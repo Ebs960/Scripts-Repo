@@ -26,6 +26,8 @@ public static class BattleUnitVisualFactory
             ? snapshot.CampaignRuntimeId
             : state.UnitId);
 
+        var staging = new GameObject("Inactive visual staging");
+        staging.SetActive(false);
         for (int i = 0; i < count; i++)
         {
             GameObject source = i == 0 ? leadSource : PickVariant(snapshot.TacticalSoldierVariants, random);
@@ -35,7 +37,7 @@ public static class BattleUnitVisualFactory
                 source = leadSource;
 
             GameObject figure = source != null
-                ? Object.Instantiate(source, parent)
+                ? Object.Instantiate(source, staging.transform)
                 : CreateFallbackFigure(parent, state.Side);
             if (figure == null)
                 continue;
@@ -43,13 +45,20 @@ public static class BattleUnitVisualFactory
             figure.name = $"Figure {i + 1}";
             figure.transform.localPosition = Vector3.zero;
             figure.transform.localRotation = Quaternion.identity;
-            SanitizeVisualClone(figure);
+            if (source != null)
+            {
+                if (source == leadSource) RemoveClonedCampaignEquipment(source.transform, figure.transform, snapshot.SourceUnit);
+                SanitizeVisualClone(figure, stripGameplay: true);
+                AttachEquipment(figure, snapshot);
+                figure.transform.SetParent(parent, false);
+                figure.SetActive(true);
+            }
+            else SanitizeVisualClone(figure);
             NormalizeFigure(figure);
-            if (source != null && source != leadSource)
-                AttachEquipment(figure, snapshot.SourceUnit);
             figures.Add(figure);
         }
 
+        Object.Destroy(staging);
         Arrange(figures, snapshot.TacticalFormationType, snapshot.TacticalFormationSpacing);
     }
 
@@ -73,10 +82,27 @@ public static class BattleUnitVisualFactory
         if (sourceUnit == null)
             return null;
 
-        var animator = sourceUnit.GetComponentInChildren<Animator>(true);
-        if (animator != null && animator.gameObject != sourceUnit.gameObject
-            && animator.GetComponent<BaseUnit>() == null)
-            return animator.gameObject;
+        var binding = UnitAnimationRigBinding.Find(sourceUnit.gameObject);
+        if (binding != null)
+        {
+            if (binding.visualRoot != null &&
+                (binding.gameObject == binding.visualRoot || binding.transform.IsChildOf(binding.visualRoot.transform)))
+                return binding.visualRoot;
+            return sourceUnit.gameObject;
+        }
+
+        var animator = UnitAnimationDriver.FindLegacyAnimator(sourceUnit.gameObject);
+        if (animator != null && animator.runtimeAnimatorController != null)
+        {
+            Transform visual = animator.transform;
+            while (visual != sourceUnit.transform && visual.parent != sourceUnit.transform) visual = visual.parent;
+            // Unbound composite prefabs can have multiple sibling visual roots.
+            foreach (var other in sourceUnit.GetComponentsInChildren<Animator>(true))
+                if (other.runtimeAnimatorController != null && !other.transform.IsChildOf(visual) && other.transform != visual &&
+                    !IsFormationExtra(other.transform, sourceUnit.transform))
+                    return sourceUnit.gameObject;
+            return visual.gameObject;
+        }
 
         for (int i = 0; i < sourceUnit.transform.childCount; i++)
         {
@@ -87,6 +113,12 @@ public static class BattleUnitVisualFactory
         }
 
         return null;
+    }
+
+    private static bool IsFormationExtra(Transform visual, Transform unit)
+    {
+        while (visual != null && visual.parent != unit) visual = visual.parent;
+        return visual != null && visual.name.StartsWith("Soldier_", System.StringComparison.Ordinal);
     }
 
     private static GameObject PickVariant(SoldierVariant[] variants, System.Random random)
@@ -127,7 +159,7 @@ public static class BattleUnitVisualFactory
         return figure;
     }
 
-    private static void SanitizeVisualClone(GameObject clone)
+    private static void SanitizeVisualClone(GameObject clone, bool stripGameplay = false)
     {
         foreach (var collider in clone.GetComponentsInChildren<Collider>(true))
             collider.enabled = false;
@@ -136,8 +168,23 @@ public static class BattleUnitVisualFactory
             body.isKinematic = true;
             body.detectCollisions = false;
         }
+        if (stripGameplay)
+        {
+            foreach (var group in clone.GetComponentsInChildren<SoldierGroup>(true))
+                for (int i = group.transform.childCount - 1; i >= 0; i--)
+                {
+                    var child = group.transform.GetChild(i);
+                    if (child.name.StartsWith("Soldier_", System.StringComparison.Ordinal))
+                        Object.DestroyImmediate(child.gameObject);
+                }
+        }
         foreach (var behaviour in clone.GetComponentsInChildren<MonoBehaviour>(true))
-            behaviour.enabled = false;
+        {
+            if (behaviour == null || behaviour is UnitAnimationRigBinding) continue;
+            if (stripGameplay)
+                Object.DestroyImmediate(behaviour);
+            else behaviour.enabled = false;
+        }
         foreach (var source in clone.GetComponentsInChildren<AudioSource>(true))
             source.enabled = false;
         foreach (var canvas in clone.GetComponentsInChildren<Canvas>(true))
@@ -150,11 +197,11 @@ public static class BattleUnitVisualFactory
             renderer.receiveShadows = true;
         }
 
-        var animator = clone.GetComponentInChildren<Animator>(true);
-        if (animator != null)
+        foreach (var animator in clone.GetComponentsInChildren<Animator>(true))
         {
             animator.applyRootMotion = false;
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            animator.updateMode = AnimatorUpdateMode.UnscaledTime;
         }
     }
 
@@ -225,30 +272,55 @@ public static class BattleUnitVisualFactory
                 figures[i].transform.localPosition += offsets[i] * fitScale;
     }
 
-    private static void AttachEquipment(GameObject figure, CombatUnit source)
+    private static void RemoveClonedCampaignEquipment(Transform source, Transform clone, CombatUnit unit)
     {
-        if (figure == null || source == null)
-            return;
-
-        AttachEquipmentItem(figure.transform, source.Weapon, "WeaponHolder", "Weapon Holder", "weaponHolder");
-        AttachEquipmentItem(figure.transform, source.ProjectileWeapon, "ProjectileWeaponHolder", "Projectile Weapon Holder", "projectileWeaponHolder");
-        AttachEquipmentItem(figure.transform, source.Shield, "ShieldHolder", "Shield Holder", "shieldHolder");
-        AttachEquipmentItem(figure.transform, source.Armor, "ArmorHolder", "Armor Holder", "armorHolder");
-        AttachEquipmentItem(figure.transform, source.Miscellaneous, "MiscHolder", "Misc Holder", "miscHolder");
+        if (unit == null) return;
+        var visuals = new List<GameObject>();
+        var copies = new HashSet<GameObject>();
+        unit.CollectEquipmentVisuals(visuals);
+        foreach (var visual in visuals)
+        {
+            if (!visual.transform.IsChildOf(source)) continue;
+            var indices = new Stack<int>();
+            for (var current = visual.transform; current != source; current = current.parent)
+                indices.Push(current.GetSiblingIndex());
+            var copy = clone;
+            while (indices.Count > 0) copy = copy.GetChild(indices.Pop());
+            if (copy != clone) copies.Add(copy.gameObject);
+        }
+        foreach (var copy in copies)
+            if (copy != null) Object.DestroyImmediate(copy);
     }
 
-    private static void AttachEquipmentItem(Transform root, EquipmentData equipment, params string[] holderNames)
+    private static void AttachEquipment(GameObject figure, BattleUnitSnapshot snapshot)
     {
-        if (equipment == null || equipment.equipmentPrefab == null)
-            return;
+        var rig = UnitAnimationRigBinding.Find(figure);
+        var driver = new UnitAnimationDriver(figure);
+        var shield = snapshot.VisualShield != null;
+        Attach(snapshot.VisualWeapon, rig?.weaponHolder, driver.Resolve(snapshot.VisualWeapon, shield), "WeaponHolder", "Weapon Holder", "weaponHolder");
+        Attach(snapshot.VisualProjectileWeapon, rig?.projectileWeaponHolder, driver.Resolve(snapshot.VisualProjectileWeapon, shield), "ProjectileWeaponHolder", "Projectile Weapon Holder", "projectileWeaponHolder");
+        Attach(snapshot.VisualShield, rig?.shieldHolder, null, "ShieldHolder", "Shield Holder", "shieldHolder");
+        Attach(snapshot.VisualArmor, rig?.armorHolder, null, "ArmorHolder", "Armor Holder", "armorHolder");
+        Attach(snapshot.VisualHead, rig?.headHolder, null, "HeadHolder", "Head Holder", "headHolder");
+        Attach(snapshot.VisualMisc, null, null, "MiscHolder", "Misc Holder", "miscHolder");
 
-        Transform holder = FindHolder(root, holderNames);
-        if (holder == null)
-            return;
+        var active = snapshot.VisualProjectileWeapon ?? snapshot.VisualWeapon;
+        var profile = driver.Resolve(active, shield);
+        var back = active != null && active.backEquipmentPrefab != null ? active.backEquipmentPrefab : profile?.backEquipmentPrefab;
+        var backHolder = rig?.backEquipmentHolder ?? FindHolder(figure.transform, new[] { "BackEquipmentHolder" });
+        if (back != null && backHolder != null) SanitizeVisualClone(Object.Instantiate(back, backHolder, false), stripGameplay: true);
 
-        var item = Object.Instantiate(equipment.equipmentPrefab, holder);
-        item.transform.localPosition = Vector3.zero;
-        SanitizeVisualClone(item);
+        void Attach(EquipmentData data, Transform holder, UnitAnimationProfile pose, params string[] holderNames)
+        {
+            if (data == null || data.equipmentPrefab == null) return;
+            holder ??= FindHolder(figure.transform, holderNames);
+            if (holder == null) return;
+            var item = Object.Instantiate(data.equipmentPrefab, holder, false);
+            item.transform.localPosition = pose != null && pose.overrideWeaponPose ? pose.weaponLocalPosition : Vector3.zero;
+            if (pose != null && pose.overrideWeaponPose)
+                item.transform.localRotation = Quaternion.Euler(pose.weaponLocalEulerAngles);
+            SanitizeVisualClone(item, stripGameplay: true);
+        }
     }
 
     private static Transform FindHolder(Transform root, string[] names)

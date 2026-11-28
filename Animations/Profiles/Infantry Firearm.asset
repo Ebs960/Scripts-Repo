@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 90d10fed4b13467284f91014f3f648f1, type: 3}
+  m_Name: Infantry Firearm
+  m_EditorClassIdentifier:
+  family: 8
+  grip: 0
+  rig: 1
+  mount: 0
+  shield: 0
+  idle: {fileID: 7831638795069683802, guid: 248146b68218df34c9ed1a14ba7a443b, type: 3}
+  rangedAttack: {fileID: -203655887218126122, guid: ff599b37321da6a438ff16e32a976525, type: 3}
+  speed: 1
+  projectileReleaseSeconds: 0.3

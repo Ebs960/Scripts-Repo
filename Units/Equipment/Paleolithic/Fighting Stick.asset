@@ -25,6 +25,7 @@ MonoBehaviour:
   projectileSpawnName: ProjectileSpawn
   useEquipmentProjectileSpawn: 1
   isTwoHanded: 0
+  animationFamily: 5
   targetUnit: 2
   attackBonusAgainst: []
   defenseBonusAgainst: []

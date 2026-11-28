@@ -102,6 +102,7 @@ public abstract class BaseUnit : MonoBehaviour
         public int damage;
         public bool isRanged;
         public bool isMelee;
+        public bool isCharge;
     }
 
     /// <summary>
@@ -154,11 +155,7 @@ public abstract class BaseUnit : MonoBehaviour
                     ctx.attacker.transform.rotation = Quaternion.LookRotation(fwd.normalized, Vector3.up);
             }
 
-            if (ctx.attacker != null && ctx.attacker.animator != null)
-            {
-                var au = (BaseUnit)ctx.attacker;
-                au.SetAnimatorTriggerForFormation(attackHash);
-            }
+            ctx.attacker?.PlayWeaponAnimation(ctx.weapon, ctx.isRanged, ctx.isCharge);
         }
         catch { }
 
@@ -781,11 +778,6 @@ public abstract class BaseUnit : MonoBehaviour
     protected static readonly int routHash = Animator.StringToHash("Rout");
     protected static readonly int isFortifiedHash = Animator.StringToHash("IsFortified");
 
-    // Cached parameter-existence flags (set once in Awake, avoids allocating parameters array each call)
-    protected bool _hasWalkParam;
-    protected bool _hasHitParam;
-    protected bool _hasDeathParam;
-    protected bool _hasFortifyParam;
 
     #endregion
 
@@ -809,26 +801,74 @@ public abstract class BaseUnit : MonoBehaviour
             soldierGroup.SyncBoolParametersFrom(animator);
     }
 
+    private UnitAnimationDriver animationDriver;
+    private UnitAnimationEventRelay animationRelay;
+    private UnitAnimationRigBinding animationRig;
+    private Animator animationSource;
+    private bool animationAllowsInference;
+    private int projectileAttackId;
+    private Coroutine projectileReleaseFallback;
+    private ProjectileData queuedProjectileData;
+
+    protected void BindLeadAnimator()
+    {
+        var binding = UnitAnimationRigBinding.Find(gameObject);
+        if (binding != animationRig) animationDriver = null;
+        animator = binding != null && binding.humanoidOrRider != null
+            ? binding.humanoidOrRider : UnitAnimationDriver.FindLegacyAnimator(gameObject);
+    }
+
+    internal virtual void CollectEquipmentVisuals(List<GameObject> destination)
+    {
+        foreach (var visual in equippedItemObjects.Values)
+            if (visual != null) destination.Add(visual);
+    }
+
+    private UnitAnimationDriver GetAnimationDriver()
+    {
+        bool allowInference = this is CombatUnit combat && combat.data != null && combat.data.unitType != CombatCategory.Animal;
+        if (animationDriver != null && animationSource == animator && animationAllowsInference == allowInference) return animationDriver;
+        animationAllowsInference = allowInference;
+        if (animationRelay != null) animationRelay.CampaignOwner = null;
+        animationSource = animator;
+        animationRig = UnitAnimationRigBinding.Find(gameObject);
+        animationDriver = new UnitAnimationDriver(gameObject, animator, allowInference: allowInference);
+        if (animationDriver.Lead != null && animationDriver.Lead.gameObject != gameObject)
+        {
+            var lead = animationDriver.Lead.gameObject;
+            animationRelay = lead.GetComponent<UnitAnimationEventRelay>() ?? lead.AddComponent<UnitAnimationEventRelay>();
+            animationRelay.CampaignOwner = this;
+        }
+        animationDriver.Configure(_equippedProjectileWeapon ?? _equippedWeapon, _equippedShield != null);
+        return animationDriver;
+    }
+
+    public UnitAnimationProfile ResolveWeaponAnimation(EquipmentData weapon) =>
+        GetAnimationDriver().Resolve(weapon, _equippedShield != null);
+
+    protected void PlayWeaponAnimation(EquipmentData weapon, bool ranged, bool charge = false)
+    {
+        GetAnimationDriver().Attack(weapon, ranged, charge: charge);
+        soldierGroup?.ForwardAttack(weapon, ranged, charge);
+    }
+
     protected void SetAnimatorBoolForFormation(int hash, bool value)
     {
-        if (animator != null && HasParameter(animator, hash))
-            animator.SetBool(hash, value);
-
-        if (soldierGroup != null)
-        {
-            soldierGroup.ForwardBool(hash, value);
-            if (animator != null)
-                soldierGroup.SyncBoolParametersFrom(animator);
-        }
+        GetAnimationDriver().SetBool(hash, value);
+        soldierGroup?.ForwardBool(hash, value);
     }
 
     protected void SetAnimatorTriggerForFormation(int hash)
     {
-        if (animator != null && HasParameter(animator, hash))
-            animator.SetTrigger(hash);
+        GetAnimationDriver().TriggerLegacy(hash);
+        soldierGroup?.ForwardTrigger(hash);
+    }
 
-        if (soldierGroup != null)
-            soldierGroup.ForwardTrigger(hash);
+    protected UnitAnimationRigBinding RefreshAnimationEquipment()
+    {
+        if (!Application.isPlaying) return UnitAnimationRigBinding.Find(gameObject);
+        GetAnimationDriver().Configure(_equippedProjectileWeapon ?? _equippedWeapon, _equippedShield != null);
+        return animationRig;
     }
 
     /// <summary>
@@ -842,7 +882,8 @@ public abstract class BaseUnit : MonoBehaviour
             _equippedProjectileWeapon,
             _equippedShield,
             _equippedArmor,
-            _equippedMiscellaneous);
+            _equippedMiscellaneous,
+            _equippedHead);
     }
 
     #endregion
@@ -1570,18 +1611,11 @@ public abstract class BaseUnit : MonoBehaviour
     protected virtual void Awake()
     {
         // Find animator (check children first, like CombatUnit does)
-        animator = GetComponentInChildren<Animator>();
-        if (animator == null)
-            animator = GetComponent<Animator>();
+        BindLeadAnimator();
 
-        // Cache parameter existence once so we never iterate anim.parameters at runtime
         if (animator != null)
         {
             animator.applyRootMotion = false;
-            _hasWalkParam  = HasParameter(animator, isWalkingHash);
-            _hasHitParam   = HasParameter(animator, hitHash);
-            _hasDeathParam = HasParameter(animator, deathHash);
-            _hasFortifyParam = HasParameter(animator, isFortifiedHash);
         }
 
         // Bind to the correct planet/grid for multi-planet gameplay.
@@ -1745,6 +1779,7 @@ public abstract class BaseUnit : MonoBehaviour
     {
         ClearLoadedProjectileVisual();
         currentProjectileWeaponVisual = null;
+        RefreshAnimationEquipment();
 
         // Remove existing equipment objects
         foreach (var item in equippedItemObjects.Values)
@@ -2028,6 +2063,7 @@ public abstract class BaseUnit : MonoBehaviour
 
     protected Transform GetProjectileNockTransform(EquipmentData weapon)
     {
+        if (animationRig != null && animationRig.projectileNock != null) return animationRig.projectileNock;
         if (weapon == null)
             return null;
 
@@ -2056,6 +2092,7 @@ public abstract class BaseUnit : MonoBehaviour
             Debug.LogWarning($"{name}: Bow/projectile weapon {weapon.name} is missing {weapon.projectileSpawnName}; falling back to unit holders.");
         }
 
+        if (animationRig != null && animationRig.projectileSpawn != null) return animationRig.projectileSpawn;
         Transform unitSpawn = FindChildRecursive(transform, weapon.projectileSpawnName);
         if (unitSpawn != null)
             return unitSpawn;
@@ -2104,7 +2141,7 @@ public abstract class BaseUnit : MonoBehaviour
     public void Anim_LoadProjectile()
     {
         EquipmentData weapon = queuedProjectileEquipment != null ? queuedProjectileEquipment : CurrentProjectileWeapon;
-        ProjectileData projectile = ResolveProjectileForWeapon(weapon);
+        ProjectileData projectile = hasQueuedProjectile ? queuedProjectileData : ResolveProjectileForWeapon(weapon);
 
         if (projectile == null)
         {
@@ -2155,8 +2192,9 @@ public abstract class BaseUnit : MonoBehaviour
         currentLoadedProjectileVisual.transform.localScale = currentLoadedProjectileData.nockedLocalScale;
     }
 
-    public void Anim_ReleaseProjectile()
+    public void Anim_ReleaseProjectile(AnimationEvent animationEvent)
     {
+        if (animationDriver == null || !animationDriver.AcceptsReleaseClip(animationEvent)) return;
         FireQueuedProjectile();
         ClearLoadedProjectileVisual();
     }
@@ -2179,8 +2217,12 @@ public abstract class BaseUnit : MonoBehaviour
     public virtual void SpawnProjectileFromEquipment(EquipmentData equipment, Vector3 targetPosition,
         BaseUnit targetUnit = null, int overrideDamage = -1)
     {
-        ProjectileData projectile = ResolveProjectileForWeapon(equipment);
+        SpawnResolvedProjectile(equipment, ResolveProjectileForWeapon(equipment), targetPosition, targetUnit, overrideDamage);
+    }
 
+    private void SpawnResolvedProjectile(EquipmentData equipment, ProjectileData projectile, Vector3 targetPosition,
+        BaseUnit targetUnit, int overrideDamage)
+    {
         if (projectile == null)
         {
             Debug.LogWarning($"{name}: No projectile resolved for weapon {equipment?.name}.");
@@ -2224,43 +2266,64 @@ public abstract class BaseUnit : MonoBehaviour
     public void QueueProjectileForAnimation(EquipmentData equipment, Vector3 targetPosition,
         BaseUnit targetUnit, int damage)
     {
-        ProjectileData projectile = ResolveProjectileForWeapon(equipment);
-        if (equipment != null && projectile != null)
-        {
-            queuedProjectileEquipment = equipment;
-            queuedProjectileTargetUnit = targetUnit;
-            queuedProjectileTargetPosition = targetPosition;
-            queuedProjectileDamage = damage;
-            hasQueuedProjectile = true;
-        }
+        // Finish the previous committed shot before accepting another action.
+        FireQueuedProjectile();
+        var projectile = ResolveProjectileForWeapon(equipment);
+        if (equipment == null || projectile == null) return;
+        int id = ++projectileAttackId;
+        queuedProjectileEquipment = equipment;
+        queuedProjectileData = projectile;
+        queuedProjectileTargetUnit = targetUnit;
+        queuedProjectileTargetPosition = targetPosition;
+        queuedProjectileDamage = damage;
+        hasQueuedProjectile = true;
+        PlayWeaponAnimation(equipment, true);
+        if (isActiveAndEnabled)
+            projectileReleaseFallback = StartCoroutine(ReleaseProjectileAfter(id, GetAnimationDriver().ReleaseDelay));
         else
-        {
-            Debug.LogWarning($"{name}: Could not queue projectile attack because no compatible projectile was available.");
-            CancelQueuedProjectile();
-        }
+            FireQueuedProjectile();
+    }
+
+    private System.Collections.IEnumerator ReleaseProjectileAfter(int id, float delay)
+    {
+        yield return new WaitForSeconds(delay);
+        if (id != projectileAttackId) yield break;
+        projectileReleaseFallback = null;
+        FireQueuedProjectile();
     }
 
     public void FireQueuedProjectile()
     {
         if (!hasQueuedProjectile || queuedProjectileEquipment == null) return;
-        if (queuedProjectileTargetUnit == null && queuedProjectileTargetPosition == Vector3.zero)
-            Debug.LogWarning($"{name}: Projectile was queued but no target exists.");
-
-        SpawnProjectileFromEquipment(queuedProjectileEquipment, queuedProjectileTargetPosition,
-            queuedProjectileTargetUnit, queuedProjectileDamage);
-
-        hasQueuedProjectile = false;
-        queuedProjectileEquipment = null;
-        queuedProjectileTargetUnit = null;
-        queuedProjectileDamage = -1;
+        var equipment = queuedProjectileEquipment;
+        var projectile = queuedProjectileData;
+        var target = queuedProjectileTargetUnit;
+        var position = queuedProjectileTargetPosition;
+        int damage = queuedProjectileDamage;
+        CancelQueuedProjectile();
+        SpawnResolvedProjectile(equipment, projectile, position, target, damage);
     }
 
     public void CancelQueuedProjectile()
     {
+        projectileAttackId++;
+        if (projectileReleaseFallback != null)
+        {
+            StopCoroutine(projectileReleaseFallback);
+            projectileReleaseFallback = null;
+        }
         hasQueuedProjectile = false;
         queuedProjectileEquipment = null;
+        queuedProjectileData = null;
         queuedProjectileTargetUnit = null;
         queuedProjectileDamage = -1;
+        ClearLoadedProjectileVisual();
+    }
+
+    protected virtual void OnDisable()
+    {
+        // Disabled visuals cannot deliver animation events or advance coroutines.
+        FireQueuedProjectile();
         ClearLoadedProjectileVisual();
     }
 
@@ -2374,8 +2437,7 @@ public abstract class BaseUnit : MonoBehaviour
         }
         catch { }
 
-        if (animator != null && _hasHitParam)
-            SetAnimatorTriggerForFormation(hitHash);
+        SetAnimatorTriggerForFormation(hitHash);
 
         currentHealth -= damageAmount;
         if (attackerIsMelee && attacker != null && currentHealth > 0)
@@ -2485,8 +2547,8 @@ public abstract class BaseUnit : MonoBehaviour
         }
         catch { }
 
-        if (animator != null && _hasDeathParam)
-            SetAnimatorTriggerForFormation(deathHash);
+        FireQueuedProjectile();
+        SetAnimatorTriggerForFormation(deathHash);
 
         // Clear tile occupancy (layer-aware, stack-aware)
         if (currentTileIndex >= 0)
@@ -2753,8 +2815,7 @@ public abstract class BaseUnit : MonoBehaviour
     {
         if (isFortified == fortified) return;
         isFortified = fortified;
-        if (animator != null && _hasFortifyParam)
-            SetAnimatorBoolForFormation(isFortifiedHash, fortified);
+        SetAnimatorBoolForFormation(isFortifiedHash, fortified);
 
         try { GameEventManager.Instance?.RaiseMovePointsChanged(this, currentMovePoints, currentMovePoints); } catch { }
     }
@@ -2961,16 +3022,9 @@ public abstract class BaseUnit : MonoBehaviour
     /// </summary>
     public virtual void UpdateWalkingState(bool walking)
     {
-        if (animator == null)
-        {
-            Debug.LogWarning($"[BaseUnit] {gameObject.name} UpdateWalkingState({walking}) — animator is NULL, skipping");
-            return;
-        }
         bool wasMoving = isMoving;
-        if (_hasWalkParam)
-            SetAnimatorBoolForFormation(isWalkingHash, walking);
-        else if (soldierGroup != null && animator != null)
-            soldierGroup.SyncBoolParametersFrom(animator);
+        SetAnimatorBoolForFormation(isWalkingHash, walking);
+        SetAnimatorBoolForFormation(UnitAnimationDriver.Idle, !walking);
         isMoving = walking;
         _walkingStuckFrames = 0; // reset failsafe counter on any explicit state change
         if (!walking)
@@ -2987,6 +3041,7 @@ public abstract class BaseUnit : MonoBehaviour
 
     protected virtual void LateUpdate()
     {
+        animationDriver?.Tick();
         // If the unit says it's moving but hasn't actually changed position for 30+ frames,
         // force-clear the walking state. This catches coroutine interruption edge cases.
         if (isMoving)

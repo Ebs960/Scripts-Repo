@@ -4,6 +4,7 @@ using UnityEngine;
 public sealed class TacticalWeaponProfile
 {
     public EquipmentData equipment;
+    internal TacticalWeaponProfile CopyForBattle() => (TacticalWeaponProfile)MemberwiseClone();
     public BattleDomainMask targetDomains = BattleDomainMask.Land;
     public int minimumRange;
     public int maximumRange = 1;

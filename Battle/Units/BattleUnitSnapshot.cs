@@ -34,6 +34,9 @@ public sealed class BattleUnitSnapshot
     public readonly List<TacticalWeaponProfile> Weapons = new();
     public readonly List<GameCombat.ProjectileData> WeaponProjectiles = new();
     public readonly BattleAttackProfile SpecialAttackProfile;
+    public readonly EquipmentData VisualWeapon, VisualProjectileWeapon, VisualShield, VisualArmor, VisualHead, VisualMisc;
+    public readonly List<UnitAnimationProfile> WeaponAnimations = new();
+    public readonly UnitAnimationProfile DefaultAnimation;
 
     public readonly int Experience;
     public readonly int Level;
@@ -73,7 +76,16 @@ public sealed class BattleUnitSnapshot
         SpecialAttackProfile = source?.data != null ? source.data.defaultSpecialAttackProfile : null;
         TacticalActionPoints = tacticalActionPoints;
 
+        VisualWeapon = source != null ? source.Weapon : null;
+        VisualProjectileWeapon = source != null ? source.ProjectileWeapon : null;
+        VisualShield = source != null ? source.Shield : null;
+        VisualArmor = source != null ? source.Armor : null;
+        VisualHead = source != null ? source.equippedHead : null;
+        VisualMisc = source != null ? source.Miscellaneous : null;
+        DefaultAnimation = source != null ? source.ResolveWeaponAnimation(VisualProjectileWeapon ?? VisualWeapon) : null;
         AddWeaponProfiles(source, tacticalProfile);
+        foreach (var weapon in Weapons)
+            WeaponAnimations.Add(source != null ? source.ResolveWeaponAnimation(weapon.equipment) : null);
         SnapshotProjectileVisuals(source);
 
         Experience = source != null ? source.experience : 0;
@@ -96,7 +108,7 @@ public sealed class BattleUnitSnapshot
         {
             for (int i = 0; i < profile.weapons.Length; i++)
                 if (profile.weapons[i] != null)
-                    Weapons.Add(profile.weapons[i]);
+                    Weapons.Add(profile.weapons[i].CopyForBattle());
         }
 
         if (Weapons.Count > 0 || source == null)
