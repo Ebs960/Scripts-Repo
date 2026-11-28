@@ -30,6 +30,7 @@ MonoBehaviour:
   projectileNockName: ProjectileNock
   useEquipmentProjectileSpawn: 1
   isTwoHanded: 0
+  animationFamily: 5
   targetUnit: 0
   attackBonusAgainst: []
   defenseBonusAgainst: []

@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4740ba313c3c4e11b92a889d5ed57bc0, type: 3}
+  m_Name: UnitAnimationRegistry
+  m_EditorClassIdentifier:
+  controllers:
+  - rig: 1
+    controller: {fileID: 9100000, guid: b5d4e5b52bfa68e48add1f073afad44a, type: 2}
+    slots: {fileID: 11400000, guid: 468f8261d3134df8a4859074942b448b, type: 2}
+    compatibleLegacyControllers:
+    - {fileID: 9100000, guid: b5d4e5b52bfa68e48add1f073afad44a, type: 2}
+    - {fileID: 9100000, guid: b198a15610f78864193270c555eaf224, type: 2}
+    - {fileID: 9100000, guid: 937db298d2db09646b680c997a1b7001, type: 2}
+  - rig: 5
+    mountSpecies: 1
+    controller: {fileID: 9100000, guid: c1b1bd25a7ee442409602ac8b2e351b8, type: 2}
+    slots: {fileID: 11400000, guid: 063590e3d87949f9bdc73feaaf375740, type: 2}
+  profiles:
+  - {fileID: 11400000, guid: cf67389ab5f445099c2e50ef29f899dc, type: 2}
+  - {fileID: 11400000, guid: 60c6200da1ef42f0b7da1fea9d78cde7, type: 2}
+  - {fileID: 11400000, guid: 599c789a96e248bcaf95f5b41cd570ff, type: 2}

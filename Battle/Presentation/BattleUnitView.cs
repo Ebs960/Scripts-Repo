@@ -32,16 +32,23 @@ public sealed class BattleUnitView : MonoBehaviour
             state != null && state.Side == BattleSide.Defender ? 180f : 0f, 0f);
         BattleUnitVisualFactory.Populate(this, state, figureRoot, figures);
         animationAdapter = gameObject.AddComponent<BattleUnitAnimator>();
-        animationAdapter.Rebuild();
+        animationAdapter.Rebuild(figures, Snapshot);
         selectionRing = BattleUnitVisualFactory.CreateSelectionRing(transform, state?.Side ?? BattleSide.Attacker);
         selectionRing.SetActive(true);
         CreateHealthBar();
     }
 
     public void Face(Vector3 target){Vector3 direction=target-transform.position;direction.y=0f;if(direction.sqrMagnitude>.001f)figureRoot.rotation=Quaternion.LookRotation(direction,Vector3.up);}
-    public void PlayAttack()=>animationAdapter?.PlayAttack();
-    public void PlayHit()=>animationAdapter?.PlayHit();
-    public void PlayDeath()=>animationAdapter?.PlayDeath();
+    public void PlayAttack(int weaponIndex, bool ranged) => animationAdapter?.PlayAttack(Snapshot, weaponIndex, ranged);
+    public void PlayHit() => animationAdapter?.Play(UnitAnimationAction.Hit);
+    public void PlayDeath() => animationAdapter?.Play(UnitAnimationAction.Death);
+    public void PlayRout() => animationAdapter?.Play(UnitAnimationAction.Rout);
+    public Vector3 ProjectileOrigin => animationAdapter != null
+        ? animationAdapter.ProjectileOrigin(transform.position + Vector3.up * .35f) : transform.position + Vector3.up * .35f;
+    public System.Collections.IEnumerator WaitForProjectileRelease()
+    {
+        if (animationAdapter != null) yield return animationAdapter.WaitForRelease();
+    }
     public void BeginPresentation(bool dying=false,bool retreating=false)
     { Lifecycle=dying?VisualLifecycle.Dying:retreating?VisualLifecycle.Retreating:VisualLifecycle.PresentingAction; gameObject.SetActive(true); }
     public void FinishPresentation(bool hide=false)
@@ -50,11 +57,11 @@ public sealed class BattleUnitView : MonoBehaviour
         if(deferredFigureCount>=0){SetFigureCount(deferredFigureCount);deferredFigureCount=-1;}
         if(hide)gameObject.SetActive(false);
     }
-    public System.Collections.IEnumerator Lunge(Vector3 target,float distance=.28f)
+    public System.Collections.IEnumerator Lunge(Vector3 target, int weaponIndex = -1, float distance = .28f)
     {
         if(figureRoot==null)yield break;Vector3 start=figureRoot.localPosition;Vector3 direction=transform.InverseTransformDirection(target-transform.position);direction.y=0f;direction=direction.sqrMagnitude>.001f?direction.normalized:Vector3.forward;
         float t=0f;while(t<1f){t+=Time.unscaledDeltaTime*7f;figureRoot.localPosition=Vector3.Lerp(start,start+direction*distance,Mathf.Clamp01(t));yield return null;}
-        PlayAttack();yield return new WaitForSecondsRealtime(.16f);t=0f;while(t<1f){t+=Time.unscaledDeltaTime*8f;figureRoot.localPosition=Vector3.Lerp(start+direction*distance,start,Mathf.Clamp01(t));yield return null;}figureRoot.localPosition=start;
+        PlayAttack(weaponIndex, false);yield return new WaitForSecondsRealtime(.16f);t=0f;while(t<1f){t+=Time.unscaledDeltaTime*8f;figureRoot.localPosition=Vector3.Lerp(start+direction*distance,start,Mathf.Clamp01(t));yield return null;}figureRoot.localPosition=start;
     }
     public void SetFortified(bool value)=>animationAdapter?.SetFortified(value);
     public System.Collections.IEnumerator Traverse(IReadOnlyList<Vector3> path,float speed)

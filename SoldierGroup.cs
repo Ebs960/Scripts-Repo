@@ -40,7 +40,10 @@ public class SoldierGroup : MonoBehaviour
     private class SoldierInstance
     {
         public GameObject root;       // instantiated variant GO
-        public Animator animator;
+        public UnitAnimationDriver animation;
+        public UnitAnimationRigBinding rig;
+        public EquipmentData[] currentEquipment;
+        public int lifeRevision;
         public bool isAlive = true;   // false after visual attrition "kills" it
 
         // Equipment holders found on this variant (matched by name)
@@ -53,13 +56,6 @@ public class SoldierGroup : MonoBehaviour
         // Equipment visual instances (so we can clean them up)
         public Dictionary<string, GameObject> equipmentObjects = new Dictionary<string, GameObject>();
     }
-
-    // Cached param flags (same as BaseUnit hashes)
-    private static readonly int isWalkingHash = Animator.StringToHash("IsWalking");
-    private static readonly int attackHash = Animator.StringToHash("Attack");
-    private static readonly int hitHash = Animator.StringToHash("Hit");
-    private static readonly int deathHash = Animator.StringToHash("Death");
-    private static readonly int isFortifiedHash = Animator.StringToHash("IsFortified");
 
     /// <summary>Number of currently alive (visible) soldiers.</summary>
     public int VisibleCount => visibleCount;
@@ -130,8 +126,9 @@ public class SoldierGroup : MonoBehaviour
         GameObject fallbackTemplate = null;
         if (!useVariants && fallbackSource == gameObject)
         {
-            fallbackTemplate = Instantiate(gameObject);
-            fallbackTemplate.SetActive(false);
+            var staging = new GameObject("Inactive formation staging");
+            staging.SetActive(false);
+            fallbackTemplate = Instantiate(gameObject, staging.transform);
             SanitizeFallbackClone(fallbackTemplate);
         }
 
@@ -155,27 +152,28 @@ public class SoldierGroup : MonoBehaviour
 
             instance.name = $"Soldier_{i + 2}";
 
+            var rig = UnitAnimationRigBinding.Find(instance);
             var si = new SoldierInstance
             {
                 root = instance,
-                animator = instance.GetComponentInChildren<Animator>(),
-                weaponHolder = FindHolderByName(instance.transform, "WeaponHolder", "Weapon Holder", "weaponHolder"),
-                projectileWeaponHolder = FindHolderByName(instance.transform, "ProjectileWeaponHolder", "Projectile Weapon Holder", "projectileWeaponHolder"),
-                shieldHolder = FindHolderByName(instance.transform, "ShieldHolder", "Shield Holder", "shieldHolder"),
-                armorHolder = FindHolderByName(instance.transform, "ArmorHolder", "Armor Holder", "armorHolder"),
+                animation = new UnitAnimationDriver(instance, allLegacy: true),
+                rig = rig,
+                weaponHolder = rig != null && rig.weaponHolder != null ? rig.weaponHolder : FindHolderByName(instance.transform, "WeaponHolder", "Weapon Holder", "weaponHolder"),
+                projectileWeaponHolder = rig != null && rig.projectileWeaponHolder != null ? rig.projectileWeaponHolder : FindHolderByName(instance.transform, "ProjectileWeaponHolder", "Projectile Weapon Holder", "projectileWeaponHolder"),
+                shieldHolder = rig != null && rig.shieldHolder != null ? rig.shieldHolder : FindHolderByName(instance.transform, "ShieldHolder", "Shield Holder", "shieldHolder"),
+                armorHolder = rig != null && rig.armorHolder != null ? rig.armorHolder : FindHolderByName(instance.transform, "ArmorHolder", "Armor Holder", "armorHolder"),
                 miscHolder = FindHolderByName(instance.transform, "MiscHolder", "Misc Holder", "miscHolder")
             };
 
             // Disable root motion on additional soldier animators
-            if (si.animator != null)
-                si.animator.applyRootMotion = false;
+            foreach (var animator in instance.GetComponentsInChildren<Animator>(true)) animator.applyRootMotion = false;
 
             soldiers.Add(si);
         }
 
         // Clean up the one-time fallback template if we created one
         if (fallbackTemplate != null)
-            Destroy(fallbackTemplate);
+            Destroy(fallbackTemplate.transform.parent.gameObject);
 
         visibleCount = targetSoldierCount;
         ArrangeFormation();
@@ -183,7 +181,10 @@ public class SoldierGroup : MonoBehaviour
 
     private GameObject FindFallbackVisualSource()
     {
-        Animator leadAnimator = GetComponentInChildren<Animator>();
+        var rig = UnitAnimationRigBinding.Find(gameObject);
+        if (rig != null)
+            return rig.visualRoot != null && rig.transform.IsChildOf(rig.visualRoot.transform) ? rig.visualRoot : gameObject;
+        Animator leadAnimator = UnitAnimationDriver.FindLegacyAnimator(gameObject);
         if (leadAnimator != null)
             return leadAnimator.gameObject;
 
@@ -227,16 +228,14 @@ public class SoldierGroup : MonoBehaviour
     {
         if (fallbackSource == null) return null;
 
-        // If the lead animator lives on the unit root, clone the full visual rig and strip gameplay components.
-        if (fallbackSource == gameObject)
-        {
-            GameObject clone = Instantiate(gameObject);
-            clone.transform.SetParent(transform, true);
-            SanitizeFallbackClone(clone);
-            return clone;
-        }
-
-        return Instantiate(fallbackSource, transform);
+        var staging = new GameObject("Inactive soldier staging");
+        staging.SetActive(false);
+        var visual = Instantiate(fallbackSource, staging.transform);
+        SanitizeFallbackClone(visual);
+        visual.transform.SetParent(transform, false);
+        visual.SetActive(true);
+        Destroy(staging);
+        return visual;
     }
 
     private void SanitizeFallbackClone(GameObject clone)
@@ -246,31 +245,34 @@ public class SoldierGroup : MonoBehaviour
         foreach (var unit in clone.GetComponentsInChildren<BaseUnit>(true))
         {
             if (unit != null)
-                Destroy(unit);
+                DestroyImmediate(unit);
         }
 
         foreach (var group in clone.GetComponentsInChildren<SoldierGroup>(true))
         {
             if (group != null)
-                Destroy(group);
+                DestroyImmediate(group);
         }
+
+        foreach (var relay in clone.GetComponentsInChildren<UnitAnimationEventRelay>(true))
+            DestroyImmediate(relay);
 
         foreach (var collider in clone.GetComponentsInChildren<Collider>(true))
         {
             if (collider != null)
-                Destroy(collider);
+                collider.enabled = false;
         }
 
         foreach (var body in clone.GetComponentsInChildren<Rigidbody>(true))
         {
             if (body != null)
-                Destroy(body);
+                body.detectCollisions = false;
         }
 
         foreach (var label in clone.GetComponentsInChildren<UnitLabel>(true))
         {
             if (label != null)
-                Destroy(label.gameObject);
+                DestroyImmediate(label.gameObject);
         }
     }
 
@@ -362,67 +364,46 @@ public class SoldierGroup : MonoBehaviour
     /// <summary>Forward a trigger to all additional soldier animators (with slight random delay for variety).</summary>
     public void ForwardTrigger(int hash)
     {
-        for (int i = 0; i < soldiers.Count; i++)
-        {
-            var si = soldiers[i];
-            if (!si.isAlive || si.animator == null) continue;
-            if (!HasParameter(si.animator, hash)) continue;
-            // Small stagger so they don't fire in lockstep
-            float delay = 0.02f + (float)variantRng.NextDouble() * 0.12f;
-            StartCoroutine(DelayedTrigger(si.animator, hash, delay));
-        }
+        foreach (var soldier in soldiers)
+            if (soldier.isAlive) soldier.animation.TriggerLegacy(hash);
     }
 
-    /// <summary>Forward a bool to all additional soldier animators.</summary>
-    public void ForwardBool(int hash, bool value)
+    public void ForwardAttack(EquipmentData weapon, bool ranged, bool charge)
     {
-        foreach (var si in soldiers)
+        foreach (var soldier in soldiers)
         {
-            if (!si.isAlive || si.animator == null) continue;
-            if (HasParameter(si.animator, hash))
-                si.animator.SetBool(hash, value);
+            if (!soldier.isAlive) continue;
+            float delay = .02f + (float)variantRng.NextDouble() * .12f;
+            StartCoroutine(DelayedAttack(soldier, weapon, ranged, charge, soldier.animation.Revision, soldier.lifeRevision, delay));
         }
     }
 
-    /// <summary>
-    /// Mirror all bool parameters from the lead animator onto the additional soldier animators.
-    /// This keeps secondary models in the same controller state when units use extra bools such as IsIdle or IdleYoung.
-    /// </summary>
-    public void SyncBoolParametersFrom(Animator sourceAnimator)
-    {
-        if (sourceAnimator == null) return;
-
-        var sourceParameters = sourceAnimator.parameters;
-        if (sourceParameters == null || sourceParameters.Length == 0) return;
-
-        foreach (var si in soldiers)
-        {
-            if (!si.isAlive || si.animator == null) continue;
-
-            foreach (var parameter in sourceParameters)
-            {
-                if (parameter.type != AnimatorControllerParameterType.Bool) continue;
-                if (!HasParameter(si.animator, parameter.nameHash)) continue;
-                si.animator.SetBool(parameter.nameHash, sourceAnimator.GetBool(parameter.nameHash));
-            }
-        }
-    }
-
-    private System.Collections.IEnumerator DelayedTrigger(Animator anim, int hash, float delay)
+    private System.Collections.IEnumerator DelayedAttack(SoldierInstance soldier, EquipmentData weapon, bool ranged, bool charge,
+        int revision, int life, float delay)
     {
         yield return new WaitForSeconds(delay);
-        if (anim != null) anim.SetTrigger(hash);
+        if (soldier.root != null && soldier.isAlive && soldier.lifeRevision == life && soldier.animation.Revision == revision)
+            soldier.animation.Attack(weapon, ranged, charge: charge);
     }
 
-    private static bool HasParameter(Animator anim, int hash)
+    public void ForwardBool(int hash, bool value)
     {
-        if (anim == null) return false;
-        foreach (var parameter in anim.parameters)
-        {
-            if (parameter.nameHash == hash)
-                return true;
-        }
-        return false;
+        foreach (var soldier in soldiers)
+            if (soldier.isAlive) soldier.animation.SetBool(hash, value);
+    }
+
+    public void SyncBoolParametersFrom(Animator sourceAnimator)
+    {
+        if (sourceAnimator == null || sourceAnimator.runtimeAnimatorController == null) return;
+        foreach (var parameter in sourceAnimator.parameters)
+            if (parameter.type == AnimatorControllerParameterType.Bool)
+                ForwardBool(parameter.nameHash, sourceAnimator.GetBool(parameter.nameHash));
+    }
+
+    private void LateUpdate()
+    {
+        foreach (var soldier in soldiers)
+            if (soldier.isAlive) soldier.animation.Tick();
     }
 
     // -----------------------------------------------------------------
@@ -438,17 +419,33 @@ public class SoldierGroup : MonoBehaviour
         EquipmentData projectileWeapon,
         EquipmentData shield,
         EquipmentData armor,
-        EquipmentData misc)
+        EquipmentData misc, EquipmentData head = null)
     {
         foreach (var si in soldiers)
         {
             if (!si.isAlive || si.root == null) continue;
+            var old = si.currentEquipment;
+            if (old != null && old[0] == weapon && old[1] == projectileWeapon && old[2] == shield &&
+                old[3] == armor && old[4] == misc && old[5] == head) continue;
+            si.currentEquipment = new[] { weapon, projectileWeapon, shield, armor, misc, head };
+            si.lifeRevision++;
+            si.animation.Configure(projectileWeapon ?? weapon, shield != null);
             ClearSoldierEquipment(si);
             AttachEquipment(si, "weapon", weapon, si.weaponHolder);
             AttachEquipment(si, "projectile", projectileWeapon, si.projectileWeaponHolder);
             AttachEquipment(si, "shield", shield, si.shieldHolder);
             AttachEquipment(si, "armor", armor, si.armorHolder);
             AttachEquipment(si, "misc", misc, si.miscHolder);
+            AttachEquipment(si, "head", head, si.rig != null ? si.rig.headHolder : null);
+            var active = projectileWeapon ?? weapon;
+            var profile = si.animation.Resolve(active, shield != null);
+            var back = active != null && active.backEquipmentPrefab != null ? active.backEquipmentPrefab : profile?.backEquipmentPrefab;
+            if (si.rig != null && si.rig.backEquipmentHolder != null && back != null)
+            {
+                var item = EquipmentVisualPool.Acquire(back);
+                item.transform.SetParent(si.rig.backEquipmentHolder, false);
+                si.equipmentObjects["back"] = item;
+            }
         }
     }
 
@@ -465,6 +462,12 @@ public class SoldierGroup : MonoBehaviour
         equipObj.transform.localPosition = Vector3.zero;
         equipObj.transform.localRotation = authoredLocal;
 
+        var profile = (slotKey == "weapon" || slotKey == "projectile") ? si.animation.Resolve(data, si.currentEquipment[2] != null) : null;
+        if (profile != null && profile.overrideWeaponPose)
+        {
+            equipObj.transform.localPosition = profile.weaponLocalPosition;
+            equipObj.transform.localRotation = Quaternion.Euler(profile.weaponLocalEulerAngles);
+        }
         var renderers = equipObj.GetComponentsInChildren<Renderer>(true);
         foreach (var r in renderers)
         {
@@ -520,15 +523,16 @@ public class SoldierGroup : MonoBehaviour
             {
                 // This soldier "dies"
                 si.isAlive = false;
-                if (si.animator != null)
-                    si.animator.SetTrigger(deathHash);
+                si.lifeRevision++;
+                si.animation.Play(UnitAnimationAction.Death);
                 // Hide after death animation plays
-                StartCoroutine(HideAfterDelay(si.root, 2f));
+                StartCoroutine(HideAfterDelay(si, si.lifeRevision));
             }
             else if (i < extrasDesired && !si.isAlive)
             {
                 // Revive (e.g., healing) — re-enable
                 si.isAlive = true;
+                si.animation.Revive();
                 si.root.SetActive(true);
             }
         }
@@ -536,10 +540,10 @@ public class SoldierGroup : MonoBehaviour
         visibleCount = desired;
     }
 
-    private System.Collections.IEnumerator HideAfterDelay(GameObject go, float delay)
+    private System.Collections.IEnumerator HideAfterDelay(SoldierInstance soldier, int revision)
     {
-        yield return new WaitForSeconds(delay);
-        if (go != null) go.SetActive(false);
+        yield return new WaitForSeconds(2f);
+        if (soldier.root != null && !soldier.isAlive && soldier.lifeRevision == revision) soldier.root.SetActive(false);
     }
 
     // -----------------------------------------------------------------

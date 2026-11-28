@@ -1,18 +1,59 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>Safe adapter for heterogeneous campaign-authored animator controllers.</summary>
+/// <summary>Visual-only adapter between tactical presentation and the shared unit driver.</summary>
 public sealed class BattleUnitAnimator : MonoBehaviour
 {
-    private sealed class Entry { public Animator Animator; public readonly HashSet<int> Bools=new(); public readonly HashSet<int> Triggers=new(); }
-    private readonly List<Entry> entries=new();
-    private static readonly int Walking=Animator.StringToHash("IsWalking"), Attack=Animator.StringToHash("Attack"), Hit=Animator.StringToHash("Hit"), Death=Animator.StringToHash("Death"), Fortified=Animator.StringToHash("IsFortified");
-    public void Rebuild(){entries.Clear();foreach(var animator in GetComponentsInChildren<Animator>(true)){if(animator.runtimeAnimatorController==null)continue;var e=new Entry{Animator=animator};foreach(var p in animator.parameters){if(p.type==AnimatorControllerParameterType.Bool)e.Bools.Add(p.nameHash);else if(p.type==AnimatorControllerParameterType.Trigger)e.Triggers.Add(p.nameHash);}entries.Add(e);}}
-    public void SetWalking(bool value)=>SetBool(Walking,value);
-    public void SetFortified(bool value)=>SetBool(Fortified,value);
-    public void PlayAttack()=>Trigger(Attack);
-    public void PlayHit()=>Trigger(Hit);
-    public void PlayDeath()=>Trigger(Death);
-    private void SetBool(int id,bool value){foreach(var e in entries)if(e.Animator!=null&&e.Bools.Contains(id))e.Animator.SetBool(id,value);}
-    private void Trigger(int id){foreach(var e in entries)if(e.Animator!=null&&e.Triggers.Contains(id))e.Animator.SetTrigger(id);}
+    private readonly List<UnitAnimationDriver> drivers = new();
+    private bool released;
+    public Vector3 ProjectileOrigin(Vector3 fallback) => projectileSpawn != null ? projectileSpawn.position : fallback;
+    private Transform projectileSpawn;
+
+    public void Rebuild(IReadOnlyList<GameObject> figures, BattleUnitSnapshot snapshot)
+    {
+        drivers.Clear();
+        foreach (var figure in figures)
+        {
+            var driver = new UnitAnimationDriver(figure, allLegacy: true, unscaled: true);
+            driver.Configure(snapshot?.VisualProjectileWeapon ?? snapshot?.VisualWeapon, snapshot?.VisualShield != null);
+            drivers.Add(driver);
+            if (drivers.Count != 1) continue;
+            projectileSpawn = UnitAnimationRigBinding.Find(figure)?.projectileSpawn;
+            if (driver.Lead == null) continue;
+            var host = driver.Lead.gameObject;
+            var relay = host.GetComponent<UnitAnimationEventRelay>() ?? host.AddComponent<UnitAnimationEventRelay>();
+            relay.CampaignOwner = null;
+            relay.enabled = true;
+            relay.VisualRelease = animationEvent => { if (driver.AcceptsReleaseClip(animationEvent)) released = true; };
+        }
+    }
+
+    public void SetWalking(bool value)
+    {
+        foreach (var driver in drivers)
+        {
+            driver.SetMovement(value);
+            if (!value) driver.ClearRout();
+        }
+    }
+    public void SetFortified(bool value) { foreach (var driver in drivers) driver.SetFortified(value); }
+    public void Play(UnitAnimationAction action) { foreach (var driver in drivers) driver.Play(action); }
+
+    public void PlayAttack(BattleUnitSnapshot snapshot, int weaponIndex, bool ranged)
+    {
+        released = false;
+        bool indexed = snapshot != null && weaponIndex >= 0 && weaponIndex < snapshot.Weapons.Count;
+        var weapon = indexed ? snapshot.Weapons[weaponIndex].equipment : ranged ? snapshot?.VisualProjectileWeapon : snapshot?.VisualWeapon;
+        var profile = indexed ? snapshot.WeaponAnimations[weaponIndex] : snapshot?.DefaultAnimation;
+        foreach (var driver in drivers) driver.Attack(weapon, ranged, profile, useSnapshot: true);
+    }
+
+    public IEnumerator WaitForRelease()
+    {
+        float limit = Time.unscaledTime + (drivers.Count > 0 ? drivers[0].ReleaseDelay : .35f);
+        while (!released && Time.unscaledTime < limit) yield return null;
+    }
+
+    private void LateUpdate() { foreach (var driver in drivers) driver.Tick(); }
 }

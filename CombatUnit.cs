@@ -341,10 +341,6 @@ public class CombatUnit : BaseUnit
             // BaseUnit cached animator parameter availability during base.Awake().
             // CombatUnit can rebind/adjust its animator after that, so refresh the cache
             // against the final animator instance used by this combat unit.
-            _hasWalkParam = HasParameter(animator, isWalkingHash);
-            _hasHitParam = HasParameter(animator, hitHash);
-            _hasDeathParam = HasParameter(animator, deathHash);
-            _hasFortifyParam = HasParameter(animator, isFortifiedHash);
             // Set update mode to Normal (updates every frame with Time.deltaTime)
             animator.updateMode = AnimatorUpdateMode.Normal;
             // Ensure culling mode allows animation even when off-screen during setup
@@ -482,25 +478,11 @@ public class CombatUnit : BaseUnit
             // Don't call RecalculateStats() if data is null - properties will throw NullReferenceException
         }
 
-        // CRITICAL FIX: Use GetComponentInChildren to find Animator on child objects (like Armature)
-        // Prefabs often have Animator on child objects, not root
-        if (animator == null)
-        {
-            animator = GetComponentInChildren<Animator>();
-            if (animator == null)
-            {
-                // Fallback to root if no child Animator found
-        animator = GetComponent<Animator>();
-            }
-        }
-        // Ensure animator is not null before trying to set a trigger
+        BindLeadAnimator();
+        // Apply the idle state after the visual has been bound.
         if (animator != null) 
         {
             animator.applyRootMotion = false;
-            _hasWalkParam = HasParameter(animator, isWalkingHash);
-            _hasHitParam = HasParameter(animator, hitHash);
-            _hasDeathParam = HasParameter(animator, deathHash);
-            _hasFortifyParam = HasParameter(animator, isFortifiedHash);
 
             // Initialize as not moving (idle state)
             UpdateWalkingState(false);
@@ -2068,8 +2050,8 @@ public class CombatUnit : BaseUnit
 
         damage = ApplySharedMeleeCombatModifiers(damage, target);
 
-    // If the active weapon is a projectile weapon, queue/spawn the projectile visual and apply damage on impact.
-    if (activeWeapon != null && IsProjectileWeapon(activeWeapon))
+        // Ranged damage is still applied by the launched projectile on impact.
+        if (activeWeapon != null && IsProjectileWeapon(activeWeapon))
         {
             ProjectileData resolvedProjectile = ResolveProjectileForWeapon(activeWeapon);
             if (resolvedProjectile == null)
@@ -2081,24 +2063,25 @@ public class CombatUnit : BaseUnit
             if (!TryConsumeAttackPoint())
                 return;
 
-            SetAnimatorTriggerForFormation(rangedAttackHash);
             AddFatigue(8f);
 
             if (useAnimationEventForProjectiles)
-            {
-        QueueProjectileForAnimation(activeWeapon, target.transform.position, target, damage);
-                return;
-            }
+                QueueProjectileForAnimation(activeWeapon, target.transform.position, target, damage);
             else
             {
-        SpawnProjectileFromEquipment(activeWeapon, target.transform.position, target, damage);
-                return;
+                FireQueuedProjectile();
+                PlayWeaponAnimation(activeWeapon, true);
+                SpawnProjectileFromEquipment(activeWeapon, target.transform.position, target, damage);
             }
+            return;
         }
 
-    // Melee / instant-hit path: apply damage immediately and provide attacker context so the melee weapon behavior can trigger
-    var ctx = new BaseUnit.AttackContext { attacker = this, defender = target, weapon = activeWeapon, damage = damage, isMelee = true, isRanged = false };
-    bool targetDies = PerformAttack(ctx);
+        var ctx = new BaseUnit.AttackContext
+        {
+            attacker = this, defender = target, weapon = activeWeapon,
+            damage = damage, isMelee = true, isRanged = false, isCharge = chargeMul > 1f
+        };
+        bool targetDies = PerformAttack(ctx);
 
         if (targetDies)
         {
@@ -2327,23 +2310,11 @@ public class CombatUnit : BaseUnit
     private void LevelUp()
     {
         level++;
-        if (animator == null)
-        {
-            // CRITICAL FIX: Use GetComponentInChildren to find Animator on child objects (like Armature)
-            animator = GetComponentInChildren<Animator>();
-            if (animator == null)
-            {
-                // Fallback to root if no child Animator found
-            animator = GetComponent<Animator>();
-            }
-        }
+        BindLeadAnimator();
+        RefreshAnimationEquipment();
         if (animator != null)
         {
             animator.applyRootMotion = false;
-            _hasWalkParam = HasParameter(animator, isWalkingHash);
-            _hasHitParam = HasParameter(animator, hitHash);
-            _hasDeathParam = HasParameter(animator, deathHash);
-            _hasFortifyParam = HasParameter(animator, isFortifiedHash);
             // Update idle animation if not moving
             if (!isMoving)
             {
@@ -2502,24 +2473,6 @@ public class CombatUnit : BaseUnit
     // currentTileIndex, moveSpeed are inherited from BaseUnit
     
     // CombatUnit-specific animation hashes (base hashes like isWalkingHash, attackHash, etc. are in BaseUnit)
-    private static readonly int isIdleHash = Animator.StringToHash("IsIdle");
-    private static readonly int rangedAttackHash = Animator.StringToHash("RangedAttack");
-
-    /// <summary>
-    /// Override BaseUnit.UpdateWalkingState — sets IsWalking and syncs IsIdle.
-    /// This is the ONLY path for walking animation changes.
-    /// </summary>
-    public override void UpdateWalkingState(bool walking)
-    {
-        base.UpdateWalkingState(walking); // sets isMoving + IsWalking on animator
-
-        // Sync IsIdle (opposite of walking)
-        if (animator != null && HasParameter(animator, isIdleHash))
-        {
-            SetAnimatorBoolForFormation(isIdleHash, !walking);
-        }
-    }
-
     // Event fired when multi-tile move finishes
     public event System.Action OnMovementComplete;
 
@@ -2983,6 +2936,8 @@ public class CombatUnit : BaseUnit
             return;
         }
 
+        var rig = RefreshAnimationEquipment();
+
         // Clean up all existing equipment GameObjects from the dictionaries
         foreach (var item in equippedItemObjects.Values)
         {
@@ -3008,19 +2963,31 @@ public class CombatUnit : BaseUnit
         }
         extraEquippedItemObjects.Clear();
 
-        // Process each slot
-        ProcessEquipmentSlot(EquipmentType.Weapon, equippedWeapon, weaponHolder);
-        
-        // PROJECTILE WEAPON VISUALS:
-        // Projectile weapons usually have separate holders or visuals
-        ProcessEquipmentSlot(EquipmentType.Weapon, equippedProjectileWeapon, projectileWeaponHolder);
-        
-        ProcessEquipmentSlot(EquipmentType.Shield, equippedShield, shieldHolder);
-        ProcessEquipmentSlot(EquipmentType.Armor, equippedArmor, armorHolder);
+        Transform meleeHolder = rig != null && rig.weaponHolder != null ? rig.weaponHolder : weaponHolder;
+        Transform rangedHolder = rig != null && rig.projectileWeaponHolder != null ? rig.projectileWeaponHolder : projectileWeaponHolder;
+        if (meleeHolder != rangedHolder || equippedProjectileWeapon == null)
+            ProcessEquipmentSlot(EquipmentType.Weapon, equippedWeapon, meleeHolder);
+        if (meleeHolder != rangedHolder || equippedProjectileWeapon != null)
+            ProcessEquipmentSlot(EquipmentType.Weapon, equippedProjectileWeapon, rangedHolder);
+        ProcessEquipmentSlot(EquipmentType.Shield, equippedShield, rig != null && rig.shieldHolder != null ? rig.shieldHolder : shieldHolder);
+        ProcessEquipmentSlot(EquipmentType.Armor, equippedArmor, rig != null && rig.armorHolder != null ? rig.armorHolder : armorHolder);
+        ProcessEquipmentSlot(EquipmentType.Head, equippedHead, rig != null ? rig.headHolder : null);
         ProcessEquipmentSlot(EquipmentType.Miscellaneous, equippedMiscellaneous, miscHolder);
+        var weapon = equippedProjectileWeapon ?? equippedWeapon;
+        var profile = Application.isPlaying ? ResolveWeaponAnimation(weapon) : null;
+        var back = weapon != null && weapon.backEquipmentPrefab != null ? weapon.backEquipmentPrefab : profile?.backEquipmentPrefab;
+        if (rig != null && rig.backEquipmentHolder != null && back != null)
+            extraEquippedItemObjects["Back"] = Instantiate(back, rig.backEquipmentHolder, false);
 
         // Distribute equipment to additional soldiers in the group
         DistributeEquipmentToSoldiers();
+    }
+
+    internal override void CollectEquipmentVisuals(List<GameObject> destination)
+    {
+        base.CollectEquipmentVisuals(destination);
+        foreach (var visual in extraEquippedItemObjects.Values)
+            if (visual != null) destination.Add(visual);
     }
 
     protected override void ProcessEquipmentSlot(EquipmentType type, EquipmentData itemData, Transform holder)
@@ -3067,6 +3034,13 @@ public class CombatUnit : BaseUnit
         equipObj.transform.localPosition = Vector3.zero;
         equipObj.transform.localRotation = authoredLocal;
 
+        var profile = type == EquipmentType.Weapon && Application.isPlaying ? ResolveWeaponAnimation(itemData) : null;
+        if (profile != null && profile.overrideWeaponPose)
+        {
+            equipObj.transform.localPosition = profile.weaponLocalPosition;
+            equipObj.transform.localRotation = Quaternion.Euler(profile.weaponLocalEulerAngles);
+        }
+
         // Enable renderers
         var renderers = equipObj.GetComponentsInChildren<Renderer>(true);
         foreach (var r in renderers)
@@ -3075,7 +3049,7 @@ public class CombatUnit : BaseUnit
         }
 
         // Store reference
-        if (holder == projectileWeaponHolder)
+        if (type == EquipmentType.Weapon && itemData == equippedProjectileWeapon)
         {
             extraEquippedItemObjects["Projectile"] = equipObj;
             currentProjectileWeaponVisual = equipObj;
@@ -3168,60 +3142,29 @@ public class CombatUnit : BaseUnit
     /// </summary>
     public void TriggerAnimation(string animationName)
     {
-        if (animator != null)
+        if (string.IsNullOrEmpty(animationName)) return;
+        switch (animationName)
         {
-            // Map common animation names to hashes for consistency
-            int triggerHash = -1;
-            switch (animationName)
-            {
-                case "Attack":
-                case "attack":
-                    triggerHash = attackHash;
-                    break;
-                case "Hit":
-                case "hit":
-                    triggerHash = hitHash;
-                    break;
-                case "Death":
-                case "death":
-                    triggerHash = deathHash;
-                    break;
-                case "RangedAttack":
-                    triggerHash = rangedAttackHash;
-                    break;
-            }
-            
-            // Use hash if available, otherwise use string (for custom animations)
-            if (triggerHash != -1 && HasParameter(animator, triggerHash))
-            {
-                SetAnimatorTriggerForFormation(triggerHash);
-            }
-            else if (triggerHash != -1)
-            {
-                Debug.LogWarning($"[CombatUnit] {gameObject.name}: TriggerAnimation({animationName}) - hash found but parameter doesn't exist in animator");
-                // Missing parameters are a content-validation issue, not a runtime error.
-                // Do not call SetTrigger(string): Unity logs an Animator error for an absent parameter.
-                return;
-            }
-            else
-            {
-                int customHash = Animator.StringToHash(animationName);
-                if (!HasParameter(animator, customHash))
-                {
-                    Debug.LogWarning($"[CombatUnit] {gameObject.name}: custom animation parameter '{animationName}' is missing");
-                    return;
-                }
-                SetAnimatorTriggerForFormation(customHash);
-            }
-            
-            OnAnimationTrigger?.Invoke(animationName);
+            case "Attack":
+            case "attack":
+                PlayWeaponAnimation(Weapon, false);
+                break;
+            case "RangedAttack":
+                PlayWeaponAnimation(ProjectileWeapon ?? Weapon, true);
+                break;
+            case "hit":
+                SetAnimatorTriggerForFormation(hitHash);
+                break;
+            case "death":
+                SetAnimatorTriggerForFormation(deathHash);
+                break;
+            default:
+                SetAnimatorTriggerForFormation(Animator.StringToHash(animationName));
+                break;
         }
-        else
-        {
-            Debug.LogWarning($"[CombatUnit] {gameObject.name}: TriggerAnimation({animationName}) called but animator is null");
-        }
+        OnAnimationTrigger?.Invoke(animationName);
     }
-    
+
     /// <summary>
     /// Set walking state explicitly (for battle movement)
     /// </summary>

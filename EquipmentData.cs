@@ -85,6 +85,10 @@ public class EquipmentData : ScriptableObject
     [Header("Grip & Usage")]
     [Tooltip("If true, this weapon requires two hands. The left grip (Grip_L) will be aligned to the unit's shield holder when equipped.")]
     public bool isTwoHanded = false;
+    [Header("Unit Animation")]
+    public UnitWeaponFamily animationFamily;
+    public UnitAnimationProfile animationProfileOverride;
+    public GameObject backEquipmentPrefab;
 
     [Header("Targeting")]
     [Tooltip("Defines which unit types this equipment can be used by")]
