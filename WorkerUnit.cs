@@ -22,6 +22,7 @@ public class WorkerUnit : BaseUnit
     public int MaxWorkPoints => GetMaxWorkPoints();
 
     [field: SerializeField] public WorkerUnitData data { get; private set; }
+    public override ScriptableObject UnitDataAsset => data;
 
     [Header("Worker Points")]
     public int currentWorkPoints { get; private set; }
@@ -292,6 +293,8 @@ public class WorkerUnit : BaseUnit
         // Position the unit on the tile
         PositionUnitOnSurface(startTileIndex);
 
+        UpdateEquipmentVisuals();
+
         if (hasIdleYoungParam)
             SetAnimatorBoolForFormation(idleYoungHash, true);
 
@@ -304,6 +307,13 @@ public class WorkerUnit : BaseUnit
             if (visualCount > 1)
                 InitializeSoldierGroup(visualCount, data.GetSoldierVariants(owner), data.GetFormationType(owner), data.GetFormationSpacing(owner));
         }
+    }
+
+    protected override void OnUnitVisualModelChanged()
+    {
+        hasIdleYoungParam = HasParameter(animator, idleYoungHash);
+        hasForageParam = HasParameter(animator, forageHash);
+        hasBuildParam = HasParameter(animator, buildBoolHash);
     }
 
     public void SetCivilianAttachment(string formationId)
@@ -321,6 +331,7 @@ public class WorkerUnit : BaseUnit
         owner?.workerUnits.Remove(this);
         owner = newOwner;
         if (!newOwner.workerUnits.Contains(this)) newOwner.workerUnits.Add(this);
+        UpdateEquipmentVisuals();
         SetCivilianAttachment(null);
     }
 

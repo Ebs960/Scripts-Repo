@@ -5560,7 +5560,7 @@ return true;
         return (standardLoadouts ?? new List<UnitLoadoutTemplate>()).Where(x => x != null).Select(x => new PauseMenuManager.UnitLoadoutSaveData
         {
             archetypeId = x.archetypeId, workerArchetype = x.workerArchetype, useForNewUnits = x.useForNewUnits, configuredSlots = (int)x.configuredSlots,
-            weaponId = EquipmentId(x.weapon), shieldId = EquipmentId(x.shield), bodyId = EquipmentId(x.body), headId = EquipmentId(x.head), toolId = EquipmentId(x.tool), miscellaneousId = EquipmentId(x.miscellaneous), projectileId = ProjectileId(x.projectile)
+            weaponId = EquipmentId(x.weapon), shieldId = EquipmentId(x.shield), bodyId = EquipmentId(x.body), toolId = EquipmentId(x.tool), miscellaneousId = EquipmentId(x.miscellaneous), projectileId = ProjectileId(x.projectile)
         }).ToList();
     }
 
@@ -5573,7 +5573,7 @@ return true;
         standardLoadouts = (saved ?? Enumerable.Empty<PauseMenuManager.UnitLoadoutSaveData>()).Where(x => x != null).Select(x => new UnitLoadoutTemplate
         {
             archetypeId = x.archetypeId, workerArchetype = x.workerArchetype, useForNewUnits = x.useForNewUnits, configuredSlots = (LoadoutSlotMask)x.configuredSlots,
-            weapon = E(x.weaponId), shield = E(x.shieldId), body = E(x.bodyId), head = E(x.headId), tool = E(x.toolId), miscellaneous = E(x.miscellaneousId), projectile = P(x.projectileId)
+            weapon = E(x.weaponId), shield = E(x.shieldId), body = E(x.bodyId), tool = E(x.toolId), miscellaneous = E(x.miscellaneousId), projectile = P(x.projectileId)
         }).ToList();
     }
 

@@ -12,10 +12,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f8957b9e497dbe64993629f150a21ecf, type: 3}
   m_Name: Warrior
   m_EditorClassIdentifier: 
-  unitName: Axe Warrior
-  description: An early melee fighter armed with a stone axe for raids and settlement
+  stableId: 
+  buildableByBand: 1
+  bandProductionCost: 17
+  unitName: Warrior
+  description: An early melee fighter armed with a simple weapon for raids and settlement
     defense.
   unitType: 2
+  tacticalUnitProfile: {fileID: 0}
   selectSound: {fileID: 0}
   selectPitchVariation: 0.08
   _iconDirect: {fileID: 0}
@@ -45,12 +49,14 @@ MonoBehaviour:
   canSpawnOnDemonicMaps: 1
   canSpawnOnInfernalMaps: 1
   travelCapability: 2
-  spaceAUPerTurn: 0
-  spaceSpeedMultiplier: 1
-  orbitEntryCost: 2
+  spaceMovementPointsPerTurn: 3
+  spaceVisionRange: 2
+  spaceReconRange: 5
+  canPerformSpaceRecon: 0
+  reconActionCost: 1
+  hazardResistance: 0
+  hasJumpGateAccess: 0
   canEnterOrbit: 0
-  orbitExitCost: 1
-  orbitMovementCost: 1
   requiresSpaceportToLand: 0
   canBombardSurface: 0
   orbitVisionBonus: 3
@@ -74,6 +80,7 @@ MonoBehaviour:
   antiAirRange: 2
   interceptionChance: 0.45
   antiAirInterceptionChance: 0.25
+  interceptionEvasion: 0
   antiAirDamage: 0
   canLaunchSpaceMissions: 0
   canSpaceStrike: 0
@@ -86,6 +93,7 @@ MonoBehaviour:
   antiSpaceRange: 2
   spaceInterceptionChance: 0.45
   antiSpaceInterceptionChance: 0.25
+  spaceInterceptionEvasion: 0
   antiSpaceDamage: 0
   requiresCoastalCity: 0
   requiresHarbor: 0
@@ -93,6 +101,14 @@ MonoBehaviour:
   canAttackSpace: 0
   canAttackUnderwater: 0
   canCounterAttack: 0
+  directSpaceAttackRange: 1
+  canDirectlyAttackSpacecraft: 1
+  canCounterAttackInSpace: 0
+  spaceCounterAttackRange: 1
+  spaceAttackPattern: 0
+  spaceBlastRadius: 0
+  spaceBlastDamageMultiplier: 0.5
+  spaceBlastCanDamageFriendlies: 0
   bonusesAgainstCategories:
   - targetCategory: 0
     attackBonus: 0
@@ -112,7 +128,21 @@ MonoBehaviour:
   chargeBonusPercent: 0
   productionCost: 40
   goldCost: 30
+  canPurchaseWithPolicyPoints: 0
+  policyPointPurchaseCost: 0
+  requiresPolicyPoints: 0
+  requiredPolicyPoints: 0
+  canPurchaseWithFaith: 0
+  faithPurchaseCost: 0
+  requiresFaith: 0
+  requiredFaith: 0
+  requiredResourceCosts: []
+  hasSubstituteResourceCosts: 0
   requiredTerrains: 
+  upgradesTo: {fileID: 0}
+  upgradeGoldCost: 0
+  obsoleteWithTechs: []
+  obsoleteWithCultures: []
   buildableByWorker: 0
   workerWorkCost: 40
   baseAttack: 11
@@ -127,6 +157,8 @@ MonoBehaviour:
   baseDefense: 2
   baseHealth: 25
   baseRange: 1
+  intrinsicStatBonuses: []
+  auraBonuses: []
   sightRange: 2
   xpToNextLevel: 
   abilitiesByLevel: []
@@ -141,6 +173,7 @@ MonoBehaviour:
   unitLimit: -1
   limitCategory: 
   defaultWeapon: {fileID: 11400000, guid: 7fb103fcb52d2b44d938ddff68ce384c, type: 2}
+  defaultSpecialAttackProfile: {fileID: 0}
   defaultShield: {fileID: 0}
   defaultArmor: {fileID: 0}
   defaultMiscellaneous: {fileID: 0}
@@ -152,7 +185,7 @@ MonoBehaviour:
   culturePerTurn: 0
   policyPointsPerTurn: 0
   faithPerTurn: 0
-  goldMaintenancePerTurn: 2
+  goldMaintenancePerTurn: 3
   resourceUpkeepPerTurn: []
   upkeepFailureBehavior: 0
   upkeepFailureDebuffMultiplier: 0.5
@@ -166,6 +199,7 @@ MonoBehaviour:
   formationSpacing: 1.5
   civVisualOverrides:
   - civ: {fileID: 11400000, guid: 301a6892b8ad50c4e90e5244e555991b, type: 2}
+    icon: {fileID: 0}
     addressableAddress: Assets/Units/West African Models/West African Axe Warrior.prefab
     overrideSoldierDisplay: 1
     soldierCount: 5
@@ -173,6 +207,7 @@ MonoBehaviour:
     formationSpacing: 0.2
     soldierVariants: []
   - civ: {fileID: 11400000, guid: 39129248f5e9fdc4d954bad65646a4b9, type: 2}
+    icon: {fileID: 0}
     addressableAddress: Assets/Units/West African Models/West African Axe Warrior.prefab
     overrideSoldierDisplay: 1
     soldierCount: 5
@@ -180,9 +215,11 @@ MonoBehaviour:
     formationSpacing: 0.2
     soldierVariants: []
   - civ: {fileID: 11400000, guid: 4097346a033d8bd469056a6fcfef8ac5, type: 2}
+    icon: {fileID: 0}
     addressableAddress: Assets/Units/West African Models/West African Axe Warrior.prefab
     overrideSoldierDisplay: 1
     soldierCount: 5
     formationType: 0
     formationSpacing: 0.2
     soldierVariants: []
+  cultureGroupVisualOverrides: []

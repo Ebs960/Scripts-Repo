@@ -33,11 +33,6 @@ MonoBehaviour:
   dismantleGoldRefund: 200
   dismantleResourceRefunds: []
   equipmentProduction:
-  - equipment: {fileID: 11400000, guid: bc8163e6ef349094eae977cd7a2e313a, type: 2}
-    quantity: 1
-    productionCostOverride: 0
-    goldCostOverride: 0
-    produceImmediately: 0
   - equipment: {fileID: 11400000, guid: cb1fdcc6da71e0843ad34ef0898a5d67, type: 2}
     quantity: 1
     productionCostOverride: 0

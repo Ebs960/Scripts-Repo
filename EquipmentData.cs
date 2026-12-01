@@ -14,8 +14,7 @@ public enum EquipmentType
     Armor = Body, // Legacy serialized name/value; new assets should use Body.
     Miscellaneous = 3,
     Tool = 4,
-    Utility = Tool,
-    Head = 5
+    Utility = Tool
 }
 
 public enum EquipmentTarget
@@ -39,6 +38,17 @@ public class SubstituteResourceGroup
     public ResourceCost[] alternatives;
 }
 
+[System.Serializable]
+public struct ArmorModelVisualOverride
+{
+    [Tooltip("CombatUnitData or WorkerUnitData this model belongs to.")]
+    public ScriptableObject unitData;
+    [Tooltip("Civilization that uses this model.")]
+    public CivData civ;
+    [Tooltip("Visual-only model prefab. It must include UnitAnimationRigBinding and no gameplay unit component.")]
+    public GameObject modelPrefab;
+}
+
 [CreateAssetMenu(fileName = "NewEquipmentData", menuName = "Data/Equipment Data")]
 public class EquipmentData : ScriptableObject
 {
@@ -57,6 +67,10 @@ public class EquipmentData : ScriptableObject
     public EquipmentType equipmentType = EquipmentType.Weapon;
     [Tooltip("Inventory category for HUD/resource grouping.")]
     public ResourceCategory category = ResourceCategory.Equipment;
+
+    [Header("Armor Model Visuals")]
+    [Tooltip("Optional complete visual-model replacements keyed by unit data and civilization. Missing entries use the unit's base civilization visual.")]
+    public ArmorModelVisualOverride[] armorModelVisualOverrides;
 
     [Header("Projectile")]
     [Tooltip("Optional DEFAULT projectile data used when this equipment fires (can be overridden by unit's active projectile)")]
@@ -264,6 +278,25 @@ public class EquipmentData : ScriptableObject
             if (requiredCultures != null && requiredCultures.Any(c => c != null && (civ.researchedCultures == null || !civ.researchedCultures.Contains(c)))) return false;
         }
         return true;
+    }
+
+    public bool TryGetArmorModelVisual(BaseUnit unit, Civilization civ, out GameObject modelPrefab)
+    {
+        modelPrefab = null;
+        if (equipmentType != EquipmentType.Body || unit == null || unit.UnitDataAsset == null ||
+            civ == null || civ.civData == null || armorModelVisualOverrides == null)
+            return false;
+
+        foreach (var visualOverride in armorModelVisualOverrides)
+        {
+            if (visualOverride.unitData != unit.UnitDataAsset || visualOverride.civ != civ.civData)
+                continue;
+
+            modelPrefab = visualOverride.modelPrefab;
+            return true;
+        }
+
+        return false;
     }
 
     /// <summary>

@@ -66,10 +66,17 @@ public sealed class UnitAnimationDriver
         return Now - attackStartedAt + .12f >= animationEvent.time / speed;
     }
 
-    public UnitAnimationDriver(GameObject root, Animator fallback = null, bool allLegacy = false, bool unscaled = false, bool allowInference = true)
+    public UnitAnimationDriver(
+        GameObject root,
+        Animator fallback = null,
+        bool allLegacy = false,
+        bool unscaled = false,
+        bool allowInference = true,
+        UnitAnimationRigBinding bindingOverride = null,
+        bool useBindingOverride = false)
     {
         this.unscaled = unscaled;
-        binding = UnitAnimationRigBinding.Find(root);
+        binding = useBindingOverride ? bindingOverride : UnitAnimationRigBinding.Find(root);
         if (binding != null)
         {
             registry = binding.registry != null ? binding.registry : UnitAnimationRegistry.Default;

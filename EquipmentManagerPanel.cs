@@ -17,7 +17,7 @@ public class EquipmentManagerPanel : MonoBehaviour
     [Header("Loadout")]
     [SerializeField] private TMP_Text selectedArchetypeName;
     [SerializeField] private Image selectedArchetypeIcon;
-    [SerializeField] private EquipmentSlotUI weaponSlot, shieldSlot, bodySlot, headSlot, toolSlot, miscSlot, projectileSlot;
+    [SerializeField] private EquipmentSlotUI weaponSlot, shieldSlot, bodySlot, toolSlot, miscSlot, projectileSlot;
     [SerializeField] private TMP_Text statPreviewText;
     [Header("Equipment List")]
     [SerializeField] private RectTransform equipmentListContent;
@@ -94,7 +94,7 @@ public class EquipmentManagerPanel : MonoBehaviour
     private void UnlocksChanged() { RefreshArchetypes(false); }
 
     private IEnumerable<EquipmentSlotUI> Slots()
-    { yield return weaponSlot; yield return shieldSlot; yield return bodySlot; yield return headSlot; yield return toolSlot; yield return miscSlot; yield return projectileSlot; }
+    { yield return weaponSlot; yield return shieldSlot; yield return bodySlot; yield return toolSlot; yield return miscSlot; yield return projectileSlot; }
     private static string Id(ScriptableObject data)
     {
         if (data is CombatUnitData c && !string.IsNullOrWhiteSpace(c.stableId)) return c.stableId;
@@ -171,7 +171,7 @@ public class EquipmentManagerPanel : MonoBehaviour
     {
         if (loadout == null) return;
         Bind(weaponSlot, EquipmentType.Weapon); Bind(shieldSlot, EquipmentType.Shield); Bind(bodySlot, EquipmentType.Body);
-        Bind(headSlot, EquipmentType.Head); Bind(toolSlot, EquipmentType.Tool); Bind(miscSlot, EquipmentType.Miscellaneous);
+        Bind(toolSlot, EquipmentType.Tool); Bind(miscSlot, EquipmentType.Miscellaneous);
         bool ammo = loadout.weapon != null && loadout.weapon.usesProjectiles;
         if (projectileSlot != null) projectileSlot.gameObject.SetActive(ammo);
         if (!ammo) loadout.projectile = null;

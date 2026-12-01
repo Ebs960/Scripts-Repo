@@ -910,7 +910,6 @@ MonoBehaviour:
   weaponSlot: {fileID: 8100000000000000127}
   shieldSlot: {fileID: 8100000000000000149}
   bodySlot: {fileID: 8100000000000000171}
-  headSlot: {fileID: 8100000000000000193}
   toolSlot: {fileID: 8100000000000000215}
   miscSlot: {fileID: 8100000000000000237}
   statPreviewText: {fileID: 8100000000000000241}
@@ -3572,7 +3571,7 @@ GameObject:
   m_Layer: 5
   m_Name: Head Slot
   m_TagString: Untagged
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &8100000000000000173
 RectTransform:
   m_ObjectHideFlags: 0

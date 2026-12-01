@@ -13,7 +13,7 @@ public sealed class UnitAnimationRigBinding : MonoBehaviour
     public Animator mechanical;
     public UnitAnimationProfile mountLocomotion, mechanicalLocomotion;
     public Transform saddle, seat, riderSeatRoot;
-    public Transform weaponHolder, projectileWeaponHolder, shieldHolder, armorHolder, headHolder, backEquipmentHolder;
+    public Transform weaponHolder, projectileWeaponHolder, projectileHandHolder, shieldHolder, miscHolder, backEquipmentHolder;
     public Transform projectileSpawn, projectileNock;
 
     public static UnitAnimationRigBinding Find(GameObject root) =>

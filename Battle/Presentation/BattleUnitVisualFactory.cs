@@ -22,6 +22,12 @@ public static class BattleUnitVisualFactory
         var snapshot = state.Snapshot;
         int count = Mathf.Max(1, snapshot.TacticalFigureCount);
         GameObject leadSource = FindLeadVisualSource(snapshot.SourceUnit);
+        var armorModelPrefab = snapshot.VisualArmorModelPrefab;
+        if (armorModelPrefab != null && !UnitVisualModelController.IsValidVisualPrefab(armorModelPrefab, out var reason))
+        {
+            Debug.LogError($"Armor visual for '{snapshot.UnitData?.unitName ?? "unit"}' is invalid: {reason}", armorModelPrefab);
+            armorModelPrefab = null;
+        }
         var random = new System.Random(snapshot.CampaignRuntimeId != 0
             ? snapshot.CampaignRuntimeId
             : state.UnitId);
@@ -30,7 +36,9 @@ public static class BattleUnitVisualFactory
         staging.SetActive(false);
         for (int i = 0; i < count; i++)
         {
-            GameObject source = i == 0 ? leadSource : PickVariant(snapshot.TacticalSoldierVariants, random);
+            GameObject source = armorModelPrefab != null
+                ? armorModelPrefab
+                : i == 0 ? leadSource : PickVariant(snapshot.TacticalSoldierVariants, random);
             if (source == null && leadSource == null)
                 source = PickVariant(snapshot.TacticalSoldierVariants, random);
             if (source == null)
@@ -300,8 +308,6 @@ public static class BattleUnitVisualFactory
         Attach(snapshot.VisualWeapon, rig?.weaponHolder, driver.Resolve(snapshot.VisualWeapon, shield), "WeaponHolder", "Weapon Holder", "weaponHolder");
         Attach(snapshot.VisualProjectileWeapon, rig?.projectileWeaponHolder, driver.Resolve(snapshot.VisualProjectileWeapon, shield), "ProjectileWeaponHolder", "Projectile Weapon Holder", "projectileWeaponHolder");
         Attach(snapshot.VisualShield, rig?.shieldHolder, null, "ShieldHolder", "Shield Holder", "shieldHolder");
-        Attach(snapshot.VisualArmor, rig?.armorHolder, null, "ArmorHolder", "Armor Holder", "armorHolder");
-        Attach(snapshot.VisualHead, rig?.headHolder, null, "HeadHolder", "Head Holder", "headHolder");
         Attach(snapshot.VisualMisc, null, null, "MiscHolder", "Misc Holder", "miscHolder");
 
         var active = snapshot.VisualProjectileWeapon ?? snapshot.VisualWeapon;

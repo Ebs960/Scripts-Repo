@@ -39,6 +39,7 @@ public class CombatUnit : BaseUnit
     public EquipmentData Armor => equippedArmor;
     public EquipmentData Miscellaneous => equippedMiscellaneous;
     public EquipmentData ProjectileWeapon => equippedProjectileWeapon;
+    public override ScriptableObject UnitDataAsset => data;
 
     // === IMPLEMENT ABSTRACT MEMBERS FROM BaseUnit ===
     
@@ -2886,9 +2887,6 @@ public class CombatUnit : BaseUnit
                     changed = true;
                 }
                 break;
-            case EquipmentType.Head:
-                if (equippedHead != equipmentData) { equippedHead = equipmentData; changed = true; }
-                break;
             case EquipmentType.Tool:
                 if (equippedTool != equipmentData) { equippedTool = equipmentData; changed = true; }
                 break;
@@ -2915,6 +2913,7 @@ public class CombatUnit : BaseUnit
     /// </summary>
     public override void UpdateEquipmentVisuals()
     {
+        RefreshArmorModelVisual();
         ClearLoadedProjectileVisual();
         currentProjectileWeaponVisual = null;
 
@@ -2963,16 +2962,14 @@ public class CombatUnit : BaseUnit
         }
         extraEquippedItemObjects.Clear();
 
-        Transform meleeHolder = rig != null && rig.weaponHolder != null ? rig.weaponHolder : weaponHolder;
-        Transform rangedHolder = rig != null && rig.projectileWeaponHolder != null ? rig.projectileWeaponHolder : projectileWeaponHolder;
+        Transform meleeHolder = ResolveEquipmentHolder(EquipmentType.Weapon, rig);
+        Transform rangedHolder = ResolveEquipmentHolder(EquipmentType.Weapon, rig, true);
         if (meleeHolder != rangedHolder || equippedProjectileWeapon == null)
             ProcessEquipmentSlot(EquipmentType.Weapon, equippedWeapon, meleeHolder);
         if (meleeHolder != rangedHolder || equippedProjectileWeapon != null)
             ProcessEquipmentSlot(EquipmentType.Weapon, equippedProjectileWeapon, rangedHolder);
-        ProcessEquipmentSlot(EquipmentType.Shield, equippedShield, rig != null && rig.shieldHolder != null ? rig.shieldHolder : shieldHolder);
-        ProcessEquipmentSlot(EquipmentType.Armor, equippedArmor, rig != null && rig.armorHolder != null ? rig.armorHolder : armorHolder);
-        ProcessEquipmentSlot(EquipmentType.Head, equippedHead, rig != null ? rig.headHolder : null);
-        ProcessEquipmentSlot(EquipmentType.Miscellaneous, equippedMiscellaneous, miscHolder);
+        ProcessEquipmentSlot(EquipmentType.Shield, equippedShield, ResolveEquipmentHolder(EquipmentType.Shield, rig));
+        ProcessEquipmentSlot(EquipmentType.Miscellaneous, equippedMiscellaneous, ResolveEquipmentHolder(EquipmentType.Miscellaneous, rig));
         var weapon = equippedProjectileWeapon ?? equippedWeapon;
         var profile = Application.isPlaying ? ResolveWeaponAnimation(weapon) : null;
         var back = weapon != null && weapon.backEquipmentPrefab != null ? weapon.backEquipmentPrefab : profile?.backEquipmentPrefab;
@@ -3209,9 +3206,6 @@ public class CombatUnit : BaseUnit
                     equippedMiscellaneous = null;
                     changed = true;
                 }
-                break;
-            case EquipmentType.Head:
-                if (equippedHead != null) { equippedHead = null; changed = true; }
                 break;
             case EquipmentType.Tool:
                 if (equippedTool != null) { equippedTool = null; changed = true; }

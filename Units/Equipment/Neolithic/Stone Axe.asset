@@ -11,23 +11,26 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: d829dba301d0fda4a97b989185c8de0d, type: 3}
   m_Name: Stone Axe
+  m_EditorClassIdentifier: 
   stableId: legacy.equipment.stone.axe
-  m_EditorClassIdentifier:
   equipmentName: Stone Axe
-  equipmentAge: 1
-  rarity: 0
-  gameplayTags:
-  - legacy
   icon: {fileID: 0}
   equipmentPrefab: {fileID: 9217801293455213050, guid: 820e5766eb85bb942a5b8d5fcf0d6979, type: 3}
+  equipmentAge: 1
+  gameplayTags:
+  - legacy
   equipmentType: 0
   category: 5
   projectileData: {fileID: 0}
   projectileCategory: 0
   usesProjectiles: 0
   projectileSpawnName: ProjectileSpawn
+  projectileNockName: ProjectileNock
   useEquipmentProjectileSpawn: 0
   isTwoHanded: 0
+  animationFamily: 3
+  animationProfileOverride: {fileID: 0}
+  backEquipmentPrefab: {fileID: 0}
   targetUnit: 0
   attackBonusAgainst: []
   defenseBonusAgainst: []
@@ -52,10 +55,19 @@ MonoBehaviour:
   meleeAttackBonus: 1
   rangedAttackBonus: 0
   cityAttackBonus: 0
+  groundAttackBonus: 0
+  underwaterAttackBonus: 0
+  airAttackBonus: 0
+  spaceAttackBonus: 0
   defenseBonus: 0
   healthBonus: 0
   movementBonus: 0
   rangeBonus: 0
+  sightRangeBonus: 0
+  conditionalStatBonuses: []
+  auraBonuses: []
+  grantedAbilities: []
+  onHitEffects: []
   foodPerTurn: 0
   goldPerTurn: 0
   sciencePerTurn: 0
@@ -64,3 +76,6 @@ MonoBehaviour:
   policyPointsPerTurn: 0
   reducesWeatherDamage: 0
   weatherDamageReduction: 0
+  earthquakeDamageReductionPct: 0
+  floodDamageReductionPct: 0
+  stormDamageReductionPct: 0

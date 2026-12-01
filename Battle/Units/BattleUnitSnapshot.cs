@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using UnityEngine;
 
 public sealed class BattleUnitSnapshot
 {
@@ -34,7 +35,8 @@ public sealed class BattleUnitSnapshot
     public readonly List<TacticalWeaponProfile> Weapons = new();
     public readonly List<GameCombat.ProjectileData> WeaponProjectiles = new();
     public readonly BattleAttackProfile SpecialAttackProfile;
-    public readonly EquipmentData VisualWeapon, VisualProjectileWeapon, VisualShield, VisualArmor, VisualHead, VisualMisc;
+    public readonly EquipmentData VisualWeapon, VisualProjectileWeapon, VisualShield, VisualMisc;
+    public readonly GameObject VisualArmorModelPrefab;
     public readonly List<UnitAnimationProfile> WeaponAnimations = new();
     public readonly UnitAnimationProfile DefaultAnimation;
 
@@ -79,9 +81,10 @@ public sealed class BattleUnitSnapshot
         VisualWeapon = source != null ? source.Weapon : null;
         VisualProjectileWeapon = source != null ? source.ProjectileWeapon : null;
         VisualShield = source != null ? source.Shield : null;
-        VisualArmor = source != null ? source.Armor : null;
-        VisualHead = source != null ? source.equippedHead : null;
         VisualMisc = source != null ? source.Miscellaneous : null;
+        if (source != null && source.Armor != null &&
+            source.Armor.TryGetArmorModelVisual(source, source.owner, out var armorModelPrefab))
+            VisualArmorModelPrefab = armorModelPrefab;
         DefaultAnimation = source != null ? source.ResolveWeaponAnimation(VisualProjectileWeapon ?? VisualWeapon) : null;
         AddWeaponProfiles(source, tacticalProfile);
         foreach (var weapon in Weapons)

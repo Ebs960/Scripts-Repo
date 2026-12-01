@@ -17,7 +17,6 @@ MonoBehaviour:
   icon: {fileID: 21300000, guid: b1354862b5f0d8c4ea7c0dec783cbc12, type: 3}
   equipmentPrefab: {fileID: 6699692670475189323, guid: 07da1c7efa8a8bb4c9d30115bf9279ff, type: 3}
   equipmentAge: 1
-  rarity: 0
   gameplayTags:
   - weapon
   - general
@@ -30,6 +29,9 @@ MonoBehaviour:
   projectileNockName: ProjectileNock
   useEquipmentProjectileSpawn: 1
   isTwoHanded: 0
+  animationFamily: 6
+  animationProfileOverride: {fileID: 0}
+  backEquipmentPrefab: {fileID: 0}
   targetUnit: 0
   attackBonusAgainst: []
   defenseBonusAgainst: []

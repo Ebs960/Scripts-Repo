@@ -31,8 +31,6 @@ public abstract class BaseUnit : MonoBehaviour
     [SerializeField] protected Transform projectileHandHolder;
     [Tooltip("Transform where shields will be attached")]
     public Transform shieldHolder;
-    [Tooltip("Transform where armor will be displayed")]
-    public Transform armorHolder;
     [Tooltip("Transform where miscellaneous items will be attached")]
     public Transform miscHolder;
 
@@ -42,7 +40,6 @@ public abstract class BaseUnit : MonoBehaviour
     [SerializeField] protected EquipmentData _equippedShield;
     [SerializeField] protected EquipmentData _equippedArmor;
     [SerializeField] protected EquipmentData _equippedMiscellaneous;
-    [SerializeField] protected EquipmentData _equippedHead;
     [SerializeField] protected EquipmentData _equippedTool;
 
     [Header("Editor Equipment")]
@@ -321,6 +318,7 @@ public abstract class BaseUnit : MonoBehaviour
             if (newOwner != null && !newOwner.combatUnits.Contains(combat)) newOwner.combatUnits.Add(combat);
         }
         owner = newOwner;
+        UpdateEquipmentVisuals();
     }
     // Single source of truth for queued movement: full path and cursor.
     [System.NonSerialized] public System.Collections.Generic.List<int> moveOrderPath = null;
@@ -804,6 +802,9 @@ public abstract class BaseUnit : MonoBehaviour
     private UnitAnimationDriver animationDriver;
     private UnitAnimationEventRelay animationRelay;
     private UnitAnimationRigBinding animationRig;
+    private UnitAnimationRigBinding baseAnimationRig;
+    private Animator baseLeadAnimator;
+    private UnitVisualModelController armorVisualModelController;
     private Animator animationSource;
     private bool animationAllowsInference;
     private int projectileAttackId;
@@ -812,10 +813,24 @@ public abstract class BaseUnit : MonoBehaviour
 
     protected void BindLeadAnimator()
     {
-        var binding = UnitAnimationRigBinding.Find(gameObject);
+        var binding = GetActiveAnimationRigBinding();
         if (binding != animationRig) animationDriver = null;
-        animator = binding != null && binding.humanoidOrRider != null
-            ? binding.humanoidOrRider : UnitAnimationDriver.FindLegacyAnimator(gameObject);
+        animationRig = binding;
+        bool armorModelIsActive = armorVisualModelController != null && armorVisualModelController.ActiveBinding != null;
+        animator = armorModelIsActive
+            ? binding != null ? binding.humanoidOrRider : null
+            : binding != null && binding.humanoidOrRider != null
+                ? binding.humanoidOrRider
+                : baseLeadAnimator != null ? baseLeadAnimator : UnitAnimationDriver.FindLegacyAnimator(gameObject);
+        if (!armorModelIsActive && baseLeadAnimator == null)
+            baseLeadAnimator = animator;
+    }
+
+    private UnitAnimationRigBinding GetActiveAnimationRigBinding()
+    {
+        if (armorVisualModelController != null && armorVisualModelController.ActiveBinding != null)
+            return armorVisualModelController.ActiveBinding;
+        return baseAnimationRig != null ? baseAnimationRig : UnitAnimationRigBinding.Find(gameObject);
     }
 
     internal virtual void CollectEquipmentVisuals(List<GameObject> destination)
@@ -827,12 +842,19 @@ public abstract class BaseUnit : MonoBehaviour
     private UnitAnimationDriver GetAnimationDriver()
     {
         bool allowInference = this is CombatUnit combat && combat.data != null && combat.data.unitType != CombatCategory.Animal;
-        if (animationDriver != null && animationSource == animator && animationAllowsInference == allowInference) return animationDriver;
+        var binding = GetActiveAnimationRigBinding();
+        if (animationDriver != null && animationSource == animator && animationAllowsInference == allowInference &&
+            animationRig == binding) return animationDriver;
         animationAllowsInference = allowInference;
         if (animationRelay != null) animationRelay.CampaignOwner = null;
         animationSource = animator;
-        animationRig = UnitAnimationRigBinding.Find(gameObject);
-        animationDriver = new UnitAnimationDriver(gameObject, animator, allowInference: allowInference);
+        animationRig = binding;
+        animationDriver = new UnitAnimationDriver(
+            gameObject,
+            animator,
+            allowInference: allowInference,
+            bindingOverride: binding,
+            useBindingOverride: true);
         if (animationDriver.Lead != null && animationDriver.Lead.gameObject != gameObject)
         {
             var lead = animationDriver.Lead.gameObject;
@@ -866,7 +888,8 @@ public abstract class BaseUnit : MonoBehaviour
 
     protected UnitAnimationRigBinding RefreshAnimationEquipment()
     {
-        if (!Application.isPlaying) return UnitAnimationRigBinding.Find(gameObject);
+        if (!Application.isPlaying)
+            return GetActiveAnimationRigBinding();
         GetAnimationDriver().Configure(_equippedProjectileWeapon ?? _equippedWeapon, _equippedShield != null);
         return animationRig;
     }
@@ -883,7 +906,7 @@ public abstract class BaseUnit : MonoBehaviour
             _equippedShield,
             _equippedArmor,
             _equippedMiscellaneous,
-            _equippedHead);
+            ResolveArmorModelVisualPrefab());
     }
 
     #endregion
@@ -907,6 +930,8 @@ public abstract class BaseUnit : MonoBehaviour
     
     /// <summary>Maximum health including all bonuses</summary>
     public abstract int MaxHealth { get; }
+
+    public abstract ScriptableObject UnitDataAsset { get; }
 
     /// <summary>Returns the target equipment type this unit accepts</summary>
     protected abstract EquipmentTarget AcceptedEquipmentTarget { get; }
@@ -1000,7 +1025,6 @@ public abstract class BaseUnit : MonoBehaviour
         }
     }
 
-    public EquipmentData equippedHead { get => _equippedHead; set { if (value != null && !IsEquipmentCompatible(value)) return; _equippedHead = value; RebuildEquipmentGrantedAbilities(); if (Application.isPlaying || updateEquipmentInEditor) UpdateEquipmentVisuals(); } }
     public EquipmentData equippedTool { get => _equippedTool; set { if (value != null && !IsEquipmentCompatible(value)) return; _equippedTool = value; RebuildEquipmentGrantedAbilities(); if (Application.isPlaying || updateEquipmentInEditor) UpdateEquipmentVisuals(); } }
 
     protected void RebuildEquipmentGrantedAbilities()
@@ -1092,8 +1116,6 @@ public abstract class BaseUnit : MonoBehaviour
             yield return _equippedArmor;
         if (_equippedMiscellaneous != null)
             yield return _equippedMiscellaneous;
-        if (_equippedHead != null)
-            yield return _equippedHead;
         if (_equippedTool != null)
             yield return _equippedTool;
     }
@@ -1611,7 +1633,10 @@ public abstract class BaseUnit : MonoBehaviour
     protected virtual void Awake()
     {
         // Find animator (check children first, like CombatUnit does)
+        armorVisualModelController = GetComponent<UnitVisualModelController>();
+        baseAnimationRig = UnitAnimationRigBinding.Find(gameObject);
         BindLeadAnimator();
+        baseLeadAnimator = animator;
 
         if (animator != null)
         {
@@ -1777,9 +1802,10 @@ public abstract class BaseUnit : MonoBehaviour
     /// </summary>
     public virtual void UpdateEquipmentVisuals()
     {
+        RefreshArmorModelVisual();
         ClearLoadedProjectileVisual();
         currentProjectileWeaponVisual = null;
-        RefreshAnimationEquipment();
+        var rig = RefreshAnimationEquipment();
 
         // Remove existing equipment objects
         foreach (var item in equippedItemObjects.Values)
@@ -1800,16 +1826,106 @@ public abstract class BaseUnit : MonoBehaviour
         equippedItemObjects.Clear();
 
         // Process all equipment slots
-        ProcessEquipmentSlot(EquipmentType.Weapon, _equippedWeapon, weaponHolder);
-        ProcessEquipmentSlot(EquipmentType.Weapon, _equippedProjectileWeapon, projectileWeaponHolder);
-        ProcessEquipmentSlot(EquipmentType.Shield, _equippedShield, shieldHolder);
-        ProcessEquipmentSlot(EquipmentType.Armor, _equippedArmor, armorHolder);
-        ProcessEquipmentSlot(EquipmentType.Head, _equippedHead, armorHolder);
-        ProcessEquipmentSlot(EquipmentType.Tool, _equippedTool, miscHolder);
-        ProcessEquipmentSlot(EquipmentType.Miscellaneous, _equippedMiscellaneous, miscHolder);
+        ProcessEquipmentSlot(EquipmentType.Weapon, _equippedWeapon, ResolveEquipmentHolder(EquipmentType.Weapon, rig));
+        ProcessEquipmentSlot(EquipmentType.Weapon, _equippedProjectileWeapon, ResolveEquipmentHolder(EquipmentType.Weapon, rig, true));
+        ProcessEquipmentSlot(EquipmentType.Shield, _equippedShield, ResolveEquipmentHolder(EquipmentType.Shield, rig));
+        ProcessEquipmentSlot(EquipmentType.Tool, _equippedTool, ResolveEquipmentHolder(EquipmentType.Tool, rig));
+        ProcessEquipmentSlot(EquipmentType.Miscellaneous, _equippedMiscellaneous, ResolveEquipmentHolder(EquipmentType.Miscellaneous, rig));
 
         // Distribute equipment to additional soldiers in the group
         DistributeEquipmentToSoldiers();
+    }
+
+    protected Transform ResolveEquipmentHolder(EquipmentType type, UnitAnimationRigBinding rig = null, bool projectileWeapon = false)
+    {
+        rig = rig ?? GetActiveAnimationRigBinding();
+        bool armorModelIsActive = armorVisualModelController != null && armorVisualModelController.ActiveBinding != null;
+        switch (type)
+        {
+            case EquipmentType.Weapon:
+                if (armorModelIsActive)
+                    return rig == null ? null : (projectileWeapon ? rig.projectileWeaponHolder : rig.weaponHolder);
+                if (projectileWeapon)
+                    return rig != null && rig.projectileWeaponHolder != null ? rig.projectileWeaponHolder : projectileWeaponHolder;
+                return rig != null && rig.weaponHolder != null ? rig.weaponHolder : weaponHolder;
+            case EquipmentType.Shield:
+                if (armorModelIsActive)
+                    return rig != null ? rig.shieldHolder : null;
+                return rig != null && rig.shieldHolder != null ? rig.shieldHolder : shieldHolder;
+            case EquipmentType.Tool:
+            case EquipmentType.Miscellaneous:
+                if (armorModelIsActive)
+                    return rig != null ? rig.miscHolder : null;
+                return rig != null && rig.miscHolder != null ? rig.miscHolder : miscHolder;
+            default:
+                return null;
+        }
+    }
+
+    protected Transform ResolveProjectileHandHolder()
+    {
+        if (armorVisualModelController != null && armorVisualModelController.ActiveBinding != null)
+            return animationRig != null ? animationRig.projectileHandHolder : null;
+        if (animationRig != null && animationRig.projectileHandHolder != null)
+            return animationRig.projectileHandHolder;
+        return projectileHandHolder;
+    }
+
+    private GameObject ResolveArmorModelVisualPrefab()
+    {
+        if (_equippedArmor == null || owner == null ||
+            !_equippedArmor.TryGetArmorModelVisual(this, owner, out var modelPrefab))
+            return null;
+
+        if (modelPrefab == null)
+            Debug.LogError($"Armor '{_equippedArmor.equipmentName}' has a matching unit/civilization visual override with no model prefab.", _equippedArmor);
+
+        return modelPrefab;
+    }
+
+    private Transform[] GetArmorModelAttachmentRoots()
+    {
+        var rig = GetActiveAnimationRigBinding();
+        return new[]
+        {
+            weaponHolder,
+            projectileWeaponHolder,
+            projectileHandHolder,
+            shieldHolder,
+            miscHolder,
+            rig != null ? rig.weaponHolder : null,
+            rig != null ? rig.projectileWeaponHolder : null,
+            rig != null ? rig.projectileHandHolder : null,
+            rig != null ? rig.shieldHolder : null,
+            rig != null ? rig.miscHolder : null,
+            rig != null ? rig.backEquipmentHolder : null
+        };
+    }
+
+    protected void RefreshArmorModelVisual()
+    {
+        var modelPrefab = ResolveArmorModelVisualPrefab();
+        if (armorVisualModelController == null && modelPrefab == null)
+            return;
+
+        if (armorVisualModelController == null)
+            armorVisualModelController = GetComponent<UnitVisualModelController>() ??
+                gameObject.AddComponent<UnitVisualModelController>();
+
+        Transform visualRoot = baseAnimationRig != null && baseAnimationRig.visualRoot != null
+            ? baseAnimationRig.visualRoot.transform
+            : transform;
+        if (!armorVisualModelController.SetVisualPrefab(modelPrefab, visualRoot, GetArmorModelAttachmentRoots()))
+            return;
+
+        BindLeadAnimator();
+        if (animator != null)
+            animator.applyRootMotion = false;
+        OnUnitVisualModelChanged();
+    }
+
+    protected virtual void OnUnitVisualModelChanged()
+    {
     }
 
     protected virtual void ProcessEquipmentSlot(EquipmentType type, EquipmentData itemData, Transform holder)
@@ -1868,7 +1984,7 @@ public abstract class BaseUnit : MonoBehaviour
         }
 
         equippedItemObjects[type] = equipObj;
-        if (holder == projectileWeaponHolder)
+        if (holder == ResolveEquipmentHolder(EquipmentType.Weapon, animationRig, true))
             currentProjectileWeaponVisual = equipObj;
     }
 
@@ -1924,9 +2040,6 @@ public abstract class BaseUnit : MonoBehaviour
                     changed = true;
                 }
                 break;
-            case EquipmentType.Head:
-                if (_equippedHead != equipmentData) { equippedHead = equipmentData; changed = true; }
-                break;
             case EquipmentType.Tool:
                 if (_equippedTool != equipmentData) { equippedTool = equipmentData; changed = true; }
                 break;
@@ -1949,7 +2062,6 @@ public abstract class BaseUnit : MonoBehaviour
                 return _equippedProjectileWeapon != null ? _equippedProjectileWeapon : _equippedWeapon;
             case EquipmentType.Shield: return _equippedShield;
             case EquipmentType.Body: return _equippedArmor;
-            case EquipmentType.Head: return _equippedHead;
             case EquipmentType.Tool: return _equippedTool;
             case EquipmentType.Miscellaneous: return _equippedMiscellaneous;
             default: return null;
@@ -1965,7 +2077,6 @@ public abstract class BaseUnit : MonoBehaviour
             case EquipmentType.Weapon: equippedWeapon = null; equippedProjectileWeapon = null; break;
             case EquipmentType.Shield: equippedShield = null; break;
             case EquipmentType.Body: equippedArmor = null; break;
-            case EquipmentType.Head: equippedHead = null; break;
             case EquipmentType.Tool: equippedTool = null; break;
             case EquipmentType.Miscellaneous: equippedMiscellaneous = null; break;
         }
@@ -2097,22 +2208,26 @@ public abstract class BaseUnit : MonoBehaviour
         if (unitSpawn != null)
             return unitSpawn;
 
-        if (projectileWeaponHolder != null)
-            return projectileWeaponHolder;
+        var holder = ResolveEquipmentHolder(EquipmentType.Weapon, animationRig, true);
+        if (holder != null)
+            return holder;
 
         return transform;
     }
 
     protected Transform GetProjectileHandHolder()
     {
-        if (projectileHandHolder != null)
-            return projectileHandHolder;
+        var holder = ResolveProjectileHandHolder();
+        if (holder != null)
+            return holder;
 
         Debug.LogWarning($"{name}: ProjectileHandHolder is missing; falling back to shield/weapon/unit holder.");
-        if (shieldHolder != null)
-            return shieldHolder;
-        if (weaponHolder != null)
-            return weaponHolder;
+        var activeShieldHolder = ResolveEquipmentHolder(EquipmentType.Shield, animationRig);
+        if (activeShieldHolder != null)
+            return activeShieldHolder;
+        var activeWeaponHolder = ResolveEquipmentHolder(EquipmentType.Weapon, animationRig);
+        if (activeWeaponHolder != null)
+            return activeWeaponHolder;
         return transform;
     }
 

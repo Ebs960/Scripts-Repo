@@ -42,6 +42,10 @@ public class SoldierGroup : MonoBehaviour
         public GameObject root;       // instantiated variant GO
         public UnitAnimationDriver animation;
         public UnitAnimationRigBinding rig;
+        public UnitAnimationRigBinding baseRig;
+        public Animator baseLeadAnimator;
+        public UnitVisualModelController visualModelController;
+        public GameObject armorModelPrefab;
         public EquipmentData[] currentEquipment;
         public int lifeRevision;
         public bool isAlive = true;   // false after visual attrition "kills" it
@@ -50,8 +54,11 @@ public class SoldierGroup : MonoBehaviour
         public Transform weaponHolder;
         public Transform projectileWeaponHolder;
         public Transform shieldHolder;
-        public Transform armorHolder;
         public Transform miscHolder;
+        public Transform baseWeaponHolder;
+        public Transform baseProjectileWeaponHolder;
+        public Transform baseShieldHolder;
+        public Transform baseMiscHolder;
 
         // Equipment visual instances (so we can clean them up)
         public Dictionary<string, GameObject> equipmentObjects = new Dictionary<string, GameObject>();
@@ -153,16 +160,23 @@ public class SoldierGroup : MonoBehaviour
             instance.name = $"Soldier_{i + 2}";
 
             var rig = UnitAnimationRigBinding.Find(instance);
+            var animation = new UnitAnimationDriver(instance, allLegacy: true);
             var si = new SoldierInstance
             {
                 root = instance,
-                animation = new UnitAnimationDriver(instance, allLegacy: true),
+                animation = animation,
                 rig = rig,
+                baseRig = rig,
+                baseLeadAnimator = animation.Lead,
+                visualModelController = instance.GetComponent<UnitVisualModelController>(),
                 weaponHolder = rig != null && rig.weaponHolder != null ? rig.weaponHolder : FindHolderByName(instance.transform, "WeaponHolder", "Weapon Holder", "weaponHolder"),
                 projectileWeaponHolder = rig != null && rig.projectileWeaponHolder != null ? rig.projectileWeaponHolder : FindHolderByName(instance.transform, "ProjectileWeaponHolder", "Projectile Weapon Holder", "projectileWeaponHolder"),
                 shieldHolder = rig != null && rig.shieldHolder != null ? rig.shieldHolder : FindHolderByName(instance.transform, "ShieldHolder", "Shield Holder", "shieldHolder"),
-                armorHolder = rig != null && rig.armorHolder != null ? rig.armorHolder : FindHolderByName(instance.transform, "ArmorHolder", "Armor Holder", "armorHolder"),
-                miscHolder = FindHolderByName(instance.transform, "MiscHolder", "Misc Holder", "miscHolder")
+                miscHolder = rig != null && rig.miscHolder != null ? rig.miscHolder : FindHolderByName(instance.transform, "MiscHolder", "Misc Holder", "miscHolder"),
+                baseWeaponHolder = rig != null && rig.weaponHolder != null ? rig.weaponHolder : FindHolderByName(instance.transform, "WeaponHolder", "Weapon Holder", "weaponHolder"),
+                baseProjectileWeaponHolder = rig != null && rig.projectileWeaponHolder != null ? rig.projectileWeaponHolder : FindHolderByName(instance.transform, "ProjectileWeaponHolder", "Projectile Weapon Holder", "projectileWeaponHolder"),
+                baseShieldHolder = rig != null && rig.shieldHolder != null ? rig.shieldHolder : FindHolderByName(instance.transform, "ShieldHolder", "Shield Holder", "shieldHolder"),
+                baseMiscHolder = rig != null && rig.miscHolder != null ? rig.miscHolder : FindHolderByName(instance.transform, "MiscHolder", "Misc Holder", "miscHolder")
             };
 
             // Disable root motion on additional soldier animators
@@ -419,24 +433,68 @@ public class SoldierGroup : MonoBehaviour
         EquipmentData projectileWeapon,
         EquipmentData shield,
         EquipmentData armor,
-        EquipmentData misc, EquipmentData head = null)
+        EquipmentData misc,
+        GameObject armorModelPrefab)
     {
         foreach (var si in soldiers)
         {
             if (!si.isAlive || si.root == null) continue;
             var old = si.currentEquipment;
             if (old != null && old[0] == weapon && old[1] == projectileWeapon && old[2] == shield &&
-                old[3] == armor && old[4] == misc && old[5] == head) continue;
-            si.currentEquipment = new[] { weapon, projectileWeapon, shield, armor, misc, head };
+                old[3] == armor && old[4] == misc && si.armorModelPrefab == armorModelPrefab) continue;
+            si.currentEquipment = new[] { weapon, projectileWeapon, shield, armor, misc };
+            si.armorModelPrefab = armorModelPrefab;
             si.lifeRevision++;
             si.animation.Configure(projectileWeapon ?? weapon, shield != null);
             ClearSoldierEquipment(si);
+            if (si.visualModelController == null && armorModelPrefab != null)
+                si.visualModelController = si.root.GetComponent<UnitVisualModelController>() ??
+                    si.root.AddComponent<UnitVisualModelController>();
+            if (si.visualModelController != null)
+            {
+                var baseVisualRoot = si.baseRig != null && si.baseRig.visualRoot != null
+                    ? si.baseRig.visualRoot.transform
+                    : si.root.transform;
+                var attachments = new[]
+                {
+                    si.weaponHolder,
+                    si.projectileWeaponHolder,
+                    si.shieldHolder,
+                    si.miscHolder,
+                    si.baseRig != null ? si.baseRig.projectileHandHolder : null,
+                    si.baseRig != null ? si.baseRig.backEquipmentHolder : null
+                };
+                if (si.visualModelController.SetVisualPrefab(armorModelPrefab, baseVisualRoot, attachments))
+                {
+                    si.rig = si.visualModelController.ActiveBinding ?? si.baseRig;
+                    var lead = si.visualModelController.ActiveBinding != null
+                        ? si.visualModelController.ActiveBinding.humanoidOrRider
+                        : si.baseLeadAnimator;
+                    si.animation = new UnitAnimationDriver(
+                        si.root,
+                        lead,
+                        bindingOverride: si.rig,
+                        useBindingOverride: true);
+                    bool armorModelIsActive = si.visualModelController.ActiveBinding != null;
+                    si.weaponHolder = armorModelIsActive
+                        ? si.rig.weaponHolder
+                        : si.baseWeaponHolder;
+                    si.projectileWeaponHolder = armorModelIsActive
+                        ? si.rig.projectileWeaponHolder
+                        : si.baseProjectileWeaponHolder;
+                    si.shieldHolder = armorModelIsActive
+                        ? si.rig.shieldHolder
+                        : si.baseShieldHolder;
+                    si.miscHolder = armorModelIsActive
+                        ? si.rig.miscHolder
+                        : si.baseMiscHolder;
+                    si.animation.Configure(projectileWeapon ?? weapon, shield != null);
+                }
+            }
             AttachEquipment(si, "weapon", weapon, si.weaponHolder);
             AttachEquipment(si, "projectile", projectileWeapon, si.projectileWeaponHolder);
             AttachEquipment(si, "shield", shield, si.shieldHolder);
-            AttachEquipment(si, "armor", armor, si.armorHolder);
             AttachEquipment(si, "misc", misc, si.miscHolder);
-            AttachEquipment(si, "head", head, si.rig != null ? si.rig.headHolder : null);
             var active = projectileWeapon ?? weapon;
             var profile = si.animation.Resolve(active, shield != null);
             var back = active != null && active.backEquipmentPrefab != null ? active.backEquipmentPrefab : profile?.backEquipmentPrefab;

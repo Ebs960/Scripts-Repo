@@ -211,7 +211,7 @@ public class PauseMenuManager : MonoBehaviour
         public string archetypeId;
         public bool workerArchetype, useForNewUnits;
         public int configuredSlots;
-        public string weaponId, shieldId, bodyId, headId, toolId, miscellaneousId, projectileId;
+        public string weaponId, shieldId, bodyId, toolId, miscellaneousId, projectileId;
     }
 
     [Serializable]
