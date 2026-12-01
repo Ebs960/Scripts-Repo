@@ -25,15 +25,6 @@ public enum EquipmentTarget
     Both
 }
 
-public enum EquipmentRarity
-{
-    Common = 0,
-    Uncommon = 1,
-    Rare = 2,
-    Elite = 3,
-    Legendary = 4
-}
-
 [System.Serializable]
 public struct UnitTypeFloat
 {
@@ -59,7 +50,6 @@ public class EquipmentData : ScriptableObject
     [Tooltip("3D model that will be instantiated when this equipment is attached to a unit")]
     public GameObject equipmentPrefab;
     public TechAge equipmentAge;
-    public EquipmentRarity rarity = EquipmentRarity.Common;
     public string[] gameplayTags;
 
     [Header("Type")]

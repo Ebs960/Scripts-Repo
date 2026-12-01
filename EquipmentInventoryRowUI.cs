@@ -8,7 +8,7 @@ public class EquipmentInventoryRowUI : MonoBehaviour
     [SerializeField] private Image icon;
     [SerializeField] private TMP_Text equipmentName;
     [SerializeField] private TMP_Text stockCount;
-    [SerializeField] private TMP_Text rarity;
+    [SerializeField] private TMP_Text category;
     [SerializeField] private TMP_Text modifierSummary;
     [SerializeField] private GameObject selectedState;
     [SerializeField] private Button button;
@@ -23,7 +23,7 @@ public class EquipmentInventoryRowUI : MonoBehaviour
         if (icon != null) { icon.sprite = value != null ? value.icon : null; icon.enabled = value != null && value.icon != null; }
         if (equipmentName != null) equipmentName.text = value != null ? value.equipmentName : "None";
         if (stockCount != null) stockCount.text = value != null ? count.ToString() : string.Empty;
-        if (rarity != null) rarity.text = value != null ? value.rarity.ToString() : string.Empty;
+        if (category != null) category.text = value != null ? value.category.ToString() : string.Empty;
         if (modifierSummary != null) modifierSummary.text = summary ?? string.Empty;
         if (selectedState != null) selectedState.SetActive(selected);
     }

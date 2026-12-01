@@ -194,7 +194,7 @@ MonoBehaviour:
   button: {fileID: 8100000000000000031}
   equipmentName: {fileID: 8100000000000000043}
   stockCount: {fileID: 8100000000000000047}
-  rarity: {fileID: 8100000000000000051}
+  category: {fileID: 8100000000000000051}
   modifierSummary: {fileID: 8100000000000000055}
 --- !u!1 &8100000000000000027
 GameObject:
