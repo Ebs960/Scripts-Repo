@@ -480,14 +480,12 @@ MonoBehaviour:
   projectileWeaponHolder: {fileID: 6994464378734352570}
   projectileHandHolder: {fileID: 0}
   shieldHolder: {fileID: 7969464924439381895}
-  armorHolder: {fileID: 6357488635166993993}
   miscHolder: {fileID: 2605714886543657301}
   _equippedWeapon: {fileID: 0}
   _equippedProjectileWeapon: {fileID: 0}
   _equippedShield: {fileID: 0}
   _equippedArmor: {fileID: 0}
   _equippedMiscellaneous: {fileID: 0}
-  _equippedHead: {fileID: 0}
   _equippedTool: {fileID: 0}
   updateEquipmentInEditor: 1
   _activeProjectile: {fileID: 0}
