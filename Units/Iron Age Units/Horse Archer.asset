@@ -164,3 +164,76 @@ MonoBehaviour:
   soldierVariants: []
   formationSpacing: 0.5
   civVisualOverrides: []
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/Western Models/Western (Hellenic) Horse Archer.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 4
+    formationType: 0
+    formationSpacing: 0.5
+    soldierVariants: []
+  - cultureGroup: 1
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/Western Models/Western (Celtic) Horse Archer.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 4
+    formationType: 0
+    formationSpacing: 0.5
+    soldierVariants: []
+  - cultureGroup: 2
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/East Asian Models/East Asian Horse Archer.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 4
+    formationType: 0
+    formationSpacing: 0.5
+    soldierVariants: []
+  - cultureGroup: 3
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/West African Models/West African Horse Archer.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 4
+    formationType: 0
+    formationSpacing: 0.5
+    soldierVariants: []
+  - cultureGroup: 4
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/East African Models/East African Horse Archer.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 4
+    formationType: 0
+    formationSpacing: 0.5
+    soldierVariants: []
+  - cultureGroup: 9
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/Mesoamerican Models/Mesoamerican Horse Archer.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 4
+    formationType: 0
+    formationSpacing: 0.5
+    soldierVariants: []
+  - cultureGroup: 10
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/North American Native Models/North American Native Horse Archer.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 4
+    formationType: 0
+    formationSpacing: 0.5
+    soldierVariants: []
+  - cultureGroup: 12
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/Middle Eastern Models/Middle Eastern Horse Archer.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 4
+    formationType: 0
+    formationSpacing: 0.5
+    soldierVariants: []
+  - cultureGroup: 13
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/South Asian Models/South Asian Horse Archer.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 4
+    formationType: 0
+    formationSpacing: 0.5
+    soldierVariants: []

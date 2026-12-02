@@ -96,7 +96,7 @@ equipment item now supports instant purchase for consistency. When no bespoke
 price has been designed, its initial gold price is 175% of production cost, rounded
 up to a whole number. Designers may depart from that fallback to price scarcity,
 flexibility, or tactical impact. The Iron Leather Helmet uses that same ratio as
-the Iron Leather Armor and Leather Shield, scaled down for its smaller slot
+the Iron Hide Armor and Leather Shield, scaled down for its smaller slot
 contribution.
 
 Legacy assets also need explicit age metadata so age-based comparisons do not
