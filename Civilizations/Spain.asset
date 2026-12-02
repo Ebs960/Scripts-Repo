@@ -38,7 +38,7 @@ MonoBehaviour:
   availableLeaders:
   - {fileID: 11400000, guid: 1912f4ef2dcb4d2db4c11814a04d08a2, type: 2}
   - {fileID: 11400000, guid: 7d2b55afb5494b48936c5e0815c66d61, type: 2}
-  cultureGroup: 0
+  cultureGroup: 1
   cultureBonuses: []
   description: "Spain emerged from interconnected Iberian kingdoms and became a major center of administration, religious patronage, and oceanic commerce. It combines productive institutions with commercial income and faith."
   startingTechs: []

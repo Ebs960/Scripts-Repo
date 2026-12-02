@@ -30,7 +30,7 @@ MonoBehaviour:
   availableLeaders:
   - {fileID: 11400000, guid: 7a76036a90a2556459993a5b67c15dbc, type: 2}
   - {fileID: 11400000, guid: fd6f6a835eb312548bd0511a31edce58, type: 2}
-  cultureGroup: 0
+  cultureGroup: 1
   cultureBonuses: []
   description: "France developed strong court culture, urban life, and major centers of learning and administration. It thrives by converting cultural prestige into practical knowledge."
   startingTechs: []

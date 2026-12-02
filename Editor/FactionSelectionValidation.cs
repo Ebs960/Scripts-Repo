@@ -276,7 +276,8 @@ public static class FactionSelectionValidation
                 Check(menu.gameSetupPanel.activeSelf && !menu.leaderSelectionPanel.activeSelf, "Leader selection advances to Game Setup");
             }
             var nameLibrary = AssetDatabase.LoadAssetAtPath<GovernorCandidateNameLibrary>(root + "Governor Candidate Names.asset");
-            Check(nameLibrary != null && nameLibrary.GetRandomName(CultureGroup.Andean) != "Unnamed Candidate", "Andean governors have a name pool");
+            Check(nameLibrary != null && nameLibrary.GetRandomName(CultureGroup.WesternCeltic) != "Unnamed Candidate", "Celtic governors have a name pool");
+            Check(nameLibrary != null && nameLibrary.GetRandomName(CultureGroup.Mesoamerican) != "Unnamed Candidate", "Mesoamerican governors have a name pool");
             Debug.Log($"[Civilization Catalog] PASS: {assertions} assertions; {playable.Count} playable civilizations; all ten new leaders selectable.");
         }
         finally

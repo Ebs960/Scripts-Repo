@@ -3,15 +3,17 @@ using System.Collections.Generic;
 
 public enum CultureGroup
 {
-    Western = 0,
+    [InspectorName("Western (Hellenic)")]
+    WesternHellenic = 0,
+    [InspectorName("Western (Celtic)")]
+    WesternCeltic = 1,
     EastAsian = 2,
     WestAfrican = 3,
     EastAfrican = 4,
     Mesoamerican = 9,
     NativeNorthAmerican = 10,
     MiddleEastern = 12,
-    SouthAsian = 13,
-    Andean = 14
+    SouthAsian = 13
 }
 
 /// <summary>

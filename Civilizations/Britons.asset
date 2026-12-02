@@ -26,7 +26,7 @@ MonoBehaviour:
   - Channel Wind Herd
   availableLeaders:
   - {fileID: 11400000, guid: 507a015a147ad994f9d988a3e10fc55e, type: 2}
-  cultureGroup: 0
+  cultureGroup: 1
   cultureBonuses: []
   description: "Iron Age Brittonic societies combined hillfort defense, local kingship, and adaptable warfare across varied terrain. They favor resilient communities and steady provisioning."
   startingTechs: []

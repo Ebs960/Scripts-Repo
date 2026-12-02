@@ -24,7 +24,7 @@ MonoBehaviour:
   availableLeaders:
   - {fileID: 11400000, guid: 507a015a147ad994f9d988a3e10fc55e, type: 2}
   - {fileID: 11400000, guid: e698916196c445349a7043cc4f2fdb58, type: 2}
-  cultureGroup: 0
+  cultureGroup: 1
   cultureBonuses: []
   description: "Gibraltar occupies a strategic strait that has long served as a naval lookout and fortified gateway between sea zones. It favors secure defense paired with transit revenues."
   startingTechs: []

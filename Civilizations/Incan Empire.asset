@@ -38,7 +38,7 @@ MonoBehaviour:
   availableLeaders:
   - {fileID: 11400000, guid: e8b9f0a706f047699f2a9cb598e4e86b, type: 2}
   - {fileID: 11400000, guid: 8c44b2f28ced4be0ba532857a774223f, type: 2}
-  cultureGroup: 14
+  cultureGroup: 9
   cultureBonuses: []
   description: "Tawantinsuyu united diverse Andean communities through road networks, agricultural terraces, storehouses, and coordinated labor. The Incan Empire converts reliable food supplies into sustained construction and growth."
   startingTechs: []

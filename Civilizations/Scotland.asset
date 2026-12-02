@@ -33,7 +33,7 @@ MonoBehaviour:
   - Caledon Watch Herd
   availableLeaders:
   - {fileID: 11400000, guid: 1714416d521229a4bbc9c12bd083f7e7, type: 2}
-  cultureGroup: 0
+  cultureGroup: 1
   cultureBonuses: []
   description: "Scotland developed resilient institutions, a strong literary tradition, and major contributions to science and philosophy. It favors intellectual momentum reinforced by cultural cohesion."
   startingTechs: []

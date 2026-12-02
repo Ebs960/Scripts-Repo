@@ -178,3 +178,76 @@ MonoBehaviour:
     formationType: 0
     formationSpacing: 0.15
     soldierVariants: []
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/Western Models/Western Clubman.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 3
+    formationType: 1
+    formationSpacing: 0.5
+    soldierVariants: []
+  - cultureGroup: 1
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/Western Models/Western Clubman.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 3
+    formationType: 1
+    formationSpacing: 0.5
+    soldierVariants: []
+  - cultureGroup: 2
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/East Asian Models/East Asian Clubman.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 3
+    formationType: 1
+    formationSpacing: 0.5
+    soldierVariants: []
+  - cultureGroup: 3
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/West African Models/West African Clubman.prefab
+    overrideSoldierDisplay: 1
+    soldierCount: 3
+    formationType: 0
+    formationSpacing: 0.15
+    soldierVariants: []
+  - cultureGroup: 4
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/East African Models/East African Clubman.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 3
+    formationType: 1
+    formationSpacing: 0.5
+    soldierVariants: []
+  - cultureGroup: 9
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/Mesoamerican Models/Mesoamerican Clubman.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 3
+    formationType: 1
+    formationSpacing: 0.5
+    soldierVariants: []
+  - cultureGroup: 10
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/North American Native Models/North American Native Clubman.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 3
+    formationType: 1
+    formationSpacing: 0.5
+    soldierVariants: []
+  - cultureGroup: 12
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/Middle Eastern Models/Middle Eastern Clubman.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 3
+    formationType: 1
+    formationSpacing: 0.5
+    soldierVariants: []
+  - cultureGroup: 13
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/South Asian Models/South Asian Clubman.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 3
+    formationType: 1
+    formationSpacing: 0.5
+    soldierVariants: []

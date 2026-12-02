@@ -39,7 +39,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 9d3b530d343b4663be89128032ac5df7, type: 2}
   - {fileID: 11400000, guid: 40626504bfed4e20aedf91f1147e5350, type: 2}
   - {fileID: 11400000, guid: 52618c8776fa48de98104b27a0758f57, type: 2}
-  cultureGroup: 0
+  cultureGroup: 1
   cultureBonuses: []
   description: "The United States developed through federal institutions, migration, industrial growth, and cultural exchange. America pairs productive capacity with a strong civic and cultural identity."
   startingTechs: []

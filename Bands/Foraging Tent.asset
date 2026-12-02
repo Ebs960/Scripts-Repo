@@ -42,6 +42,8 @@ MonoBehaviour:
   cultureGroupVisualOverrides:
   - cultureGroup: 0
     visualAttachmentPrefab: {fileID: 919132149155446097, guid: 5bbe7b4ed7aea9e4982fbdc472b6234e, type: 3}
+  - cultureGroup: 1
+    visualAttachmentPrefab: {fileID: 919132149155446097, guid: 5bbe7b4ed7aea9e4982fbdc472b6234e, type: 3}
   - cultureGroup: 3
     visualAttachmentPrefab: {fileID: 919132149155446097, guid: 841f3254518869041999e9a0010607e5, type: 3}
   - cultureGroup: 2

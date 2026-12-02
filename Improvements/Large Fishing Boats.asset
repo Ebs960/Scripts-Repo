@@ -48,6 +48,11 @@ MonoBehaviour:
     constructionPrefab: {fileID: 0}
     completePrefab: {fileID: 0}
     destroyedPrefab: {fileID: 0}
+  - cultureGroup: 1
+    icon: {fileID: 21300000, guid: ab98344b67bf6824db59058684e3d1fb, type: 3}
+    constructionPrefab: {fileID: 0}
+    completePrefab: {fileID: 0}
+    destroyedPrefab: {fileID: 0}
   - cultureGroup: 2
     icon: {fileID: 21300000, guid: 65da850272ac2504ab2245ffc875bcf4, type: 3}
     constructionPrefab: {fileID: 0}

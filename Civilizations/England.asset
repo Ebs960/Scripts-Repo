@@ -30,7 +30,7 @@ MonoBehaviour:
   availableLeaders:
   - {fileID: 11400000, guid: 94b09ab2381784c458b260bd64dedc58, type: 2}
   - {fileID: 11400000, guid: e698916196c445349a7043cc4f2fdb58, type: 2}
-  cultureGroup: 0
+  cultureGroup: 1
   cultureBonuses: []
   description: "Medieval and early modern England expanded administrative capacity, maritime reach, and commercial institutions. It excels at turning workshop output into wider economic reach."
   startingTechs: []
