@@ -154,28 +154,7 @@ MonoBehaviour:
   formationType: 0
   soldierVariants: []
   formationSpacing: 0.15
-  civVisualOverrides:
-  - civ: {fileID: 11400000, guid: 301a6892b8ad50c4e90e5244e555991b, type: 2}
-    addressableAddress: Assets/Units/West African Models/West African Bowman.prefab
-    overrideSoldierDisplay: 1
-    soldierCount: 4
-    formationType: 0
-    formationSpacing: 0.15
-    soldierVariants: []
-  - civ: {fileID: 11400000, guid: 39129248f5e9fdc4d954bad65646a4b9, type: 2}
-    addressableAddress: Assets/Units/West African Models/West African Bowman.prefab
-    overrideSoldierDisplay: 1
-    soldierCount: 4
-    formationType: 0
-    formationSpacing: 0.15
-    soldierVariants: []
-  - civ: {fileID: 11400000, guid: 4097346a033d8bd469056a6fcfef8ac5, type: 2}
-    addressableAddress: Assets/Units/West African Models/West African Bowman.prefab
-    overrideSoldierDisplay: 1
-    soldierCount: 4
-    formationType: 0
-    formationSpacing: 0.15
-    soldierVariants: []
+  civVisualOverrides: []
   cultureGroupVisualOverrides:
   - cultureGroup: 0
     icon: {fileID: 0}

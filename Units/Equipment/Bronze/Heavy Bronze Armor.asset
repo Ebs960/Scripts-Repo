@@ -1,0 +1,199 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d829dba301d0fda4a97b989185c8de0d, type: 3}
+  m_Name: Heavy Bronze Armor
+  stableId: legacy.equipment.bronze.chestplate
+  m_EditorClassIdentifier:
+  equipmentName: Heavy Bronze Armor
+  equipmentAge: 3
+  rarity: 0
+  gameplayTags:
+  - legacy
+  icon: {fileID: 0}
+  equipmentPrefab: {fileID: 0}
+  equipmentType: 2
+  category: 5
+  armorModelVisualOverrides:
+  - unitData: {fileID: 11400000, guid: e6cb4930b102fe345b2898e3ed940ca0, type: 2}
+    civ: {fileID: 11400000, guid: 0c3de23525b34c04b23a90f31d2357f6, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: c996a65ab67542bab0353f2d68a7a4dd, type: 3}
+  - unitData: {fileID: 11400000, guid: e6cb4930b102fe345b2898e3ed940ca0, type: 2}
+    civ: {fileID: 11400000, guid: fd40c750163cf0b40965f2a2cb5e7b94, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: e0a8302231d1468583cf7dc9cde3fb29, type: 3}
+  - unitData: {fileID: 11400000, guid: e6cb4930b102fe345b2898e3ed940ca0, type: 2}
+    civ: {fileID: 11400000, guid: 301a6892b8ad50c4e90e5244e555991b, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: d2a5577019764fe7aa41d72d0982ca31, type: 3}
+  - unitData: {fileID: 11400000, guid: e6cb4930b102fe345b2898e3ed940ca0, type: 2}
+    civ: {fileID: 11400000, guid: e07c9ddbee3f7da498fe718a19dcb22c, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: 3768f71c507f4606b5466a1fe92a6c3d, type: 3}
+  - unitData: {fileID: 11400000, guid: e6cb4930b102fe345b2898e3ed940ca0, type: 2}
+    civ: {fileID: 11400000, guid: 07843d53afd7edb4ab65b0c1e61c2140, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: c996a65ab67542bab0353f2d68a7a4dd, type: 3}
+  - unitData: {fileID: 11400000, guid: e6cb4930b102fe345b2898e3ed940ca0, type: 2}
+    civ: {fileID: 11400000, guid: b89280a654ebe92459449d6a66fe50ab, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: b6c4ad681dd84e988e740088a3bdd5bf, type: 3}
+  - unitData: {fileID: 11400000, guid: e6cb4930b102fe345b2898e3ed940ca0, type: 2}
+    civ: {fileID: 11400000, guid: e1dc68799771f004ba736d9c23ecca7a, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: c996a65ab67542bab0353f2d68a7a4dd, type: 3}
+  - unitData: {fileID: 11400000, guid: e6cb4930b102fe345b2898e3ed940ca0, type: 2}
+    civ: {fileID: 11400000, guid: 46b9be47a06809e4baf66e0dca03588b, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: 3bf5d116d66b47449f47c38880776841, type: 3}
+  - unitData: {fileID: 11400000, guid: e6cb4930b102fe345b2898e3ed940ca0, type: 2}
+    civ: {fileID: 11400000, guid: 40b53e88121ea6345aaf1cead21953a0, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: c996a65ab67542bab0353f2d68a7a4dd, type: 3}
+  - unitData: {fileID: 11400000, guid: e6cb4930b102fe345b2898e3ed940ca0, type: 2}
+    civ: {fileID: 11400000, guid: f26bd0858db1b4649942db951f2293bc, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: c996a65ab67542bab0353f2d68a7a4dd, type: 3}
+  - unitData: {fileID: 11400000, guid: e6cb4930b102fe345b2898e3ed940ca0, type: 2}
+    civ: {fileID: 11400000, guid: fd36916eea3132848948206c912faf09, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: bec35f92f5cb45779c8e5a2bea8cb15e, type: 3}
+  - unitData: {fileID: 11400000, guid: e6cb4930b102fe345b2898e3ed940ca0, type: 2}
+    civ: {fileID: 11400000, guid: d1a7bd9d5509edd4e99ce59ea636b262, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: c996a65ab67542bab0353f2d68a7a4dd, type: 3}
+  - unitData: {fileID: 11400000, guid: e6cb4930b102fe345b2898e3ed940ca0, type: 2}
+    civ: {fileID: 11400000, guid: 39129248f5e9fdc4d954bad65646a4b9, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: d2a5577019764fe7aa41d72d0982ca31, type: 3}
+  - unitData: {fileID: 11400000, guid: e6cb4930b102fe345b2898e3ed940ca0, type: 2}
+    civ: {fileID: 11400000, guid: f05123cc0a1460f4cbfcdffdfa3200e9, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: c996a65ab67542bab0353f2d68a7a4dd, type: 3}
+  - unitData: {fileID: 11400000, guid: e6cb4930b102fe345b2898e3ed940ca0, type: 2}
+    civ: {fileID: 11400000, guid: bf976d55bf40ed5479a4fa1673152a73, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: c996a65ab67542bab0353f2d68a7a4dd, type: 3}
+  - unitData: {fileID: 11400000, guid: e6cb4930b102fe345b2898e3ed940ca0, type: 2}
+    civ: {fileID: 11400000, guid: 9e490822520c4f33aa1a82aaa7aea2e9, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: bec35f92f5cb45779c8e5a2bea8cb15e, type: 3}
+  - unitData: {fileID: 11400000, guid: e6cb4930b102fe345b2898e3ed940ca0, type: 2}
+    civ: {fileID: 11400000, guid: 69025c0c133b456ba36853873ae10a6c, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: 3768f71c507f4606b5466a1fe92a6c3d, type: 3}
+  - unitData: {fileID: 11400000, guid: e6cb4930b102fe345b2898e3ed940ca0, type: 2}
+    civ: {fileID: 11400000, guid: 46cea3626c044c2ab3ca25c3302ac817, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: f8586fb13f3d4096b92e3699d3d16c6f, type: 3}
+  - unitData: {fileID: 11400000, guid: e6cb4930b102fe345b2898e3ed940ca0, type: 2}
+    civ: {fileID: 11400000, guid: 92e2060b45e33304793fe94ddc5bdc8e, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: fea6f226815b498dbe3058036d6d32df, type: 3}
+  - unitData: {fileID: 11400000, guid: e6cb4930b102fe345b2898e3ed940ca0, type: 2}
+    civ: {fileID: 11400000, guid: 1cc28ad13461eba4c826afe555c7f74d, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: b6c4ad681dd84e988e740088a3bdd5bf, type: 3}
+  - unitData: {fileID: 11400000, guid: e6cb4930b102fe345b2898e3ed940ca0, type: 2}
+    civ: {fileID: 11400000, guid: 4097346a033d8bd469056a6fcfef8ac5, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: d2a5577019764fe7aa41d72d0982ca31, type: 3}
+  - unitData: {fileID: 11400000, guid: e6cb4930b102fe345b2898e3ed940ca0, type: 2}
+    civ: {fileID: 11400000, guid: c8e126a91ef83e449b94bad32dc06bbc, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: c996a65ab67542bab0353f2d68a7a4dd, type: 3}
+  - unitData: {fileID: 11400000, guid: e6cb4930b102fe345b2898e3ed940ca0, type: 2}
+    civ: {fileID: 11400000, guid: 92376482cce3093429fb6878de9eae19, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: bec35f92f5cb45779c8e5a2bea8cb15e, type: 3}
+  - unitData: {fileID: 11400000, guid: e6cb4930b102fe345b2898e3ed940ca0, type: 2}
+    civ: {fileID: 11400000, guid: 616044bb37c77984cb61b75e569f6c1d, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: c996a65ab67542bab0353f2d68a7a4dd, type: 3}
+  - unitData: {fileID: 11400000, guid: e6cb4930b102fe345b2898e3ed940ca0, type: 2}
+    civ: {fileID: 11400000, guid: 472432aa07af41cd9f6de997805f68f9, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: c996a65ab67542bab0353f2d68a7a4dd, type: 3}
+  - unitData: {fileID: 11400000, guid: e6cb4930b102fe345b2898e3ed940ca0, type: 2}
+    civ: {fileID: 11400000, guid: aafb245f3dc21a94fa68262b40dd804d, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: c996a65ab67542bab0353f2d68a7a4dd, type: 3}
+  - unitData: {fileID: 11400000, guid: e6cb4930b102fe345b2898e3ed940ca0, type: 2}
+    civ: {fileID: 11400000, guid: 89d2129ed9cca354db64ad8655e81c0d, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: bec35f92f5cb45779c8e5a2bea8cb15e, type: 3}
+  - unitData: {fileID: 11400000, guid: e6cb4930b102fe345b2898e3ed940ca0, type: 2}
+    civ: {fileID: 11400000, guid: 35c253e6569830548918c1c8136c50a3, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: c996a65ab67542bab0353f2d68a7a4dd, type: 3}
+  - unitData: {fileID: 11400000, guid: e6cb4930b102fe345b2898e3ed940ca0, type: 2}
+    civ: {fileID: 11400000, guid: 3bbd49bd0f67c124ba85fee23e0ba118, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: d2a5577019764fe7aa41d72d0982ca31, type: 3}
+  - unitData: {fileID: 11400000, guid: 1d0111fa8d3ca944483db36c31f7f8c7, type: 2}
+    civ: {fileID: 11400000, guid: 0c3de23525b34c04b23a90f31d2357f6, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: 289176ac7fb847d3981f97447c8ba930, type: 3}
+  - unitData: {fileID: 11400000, guid: 1d0111fa8d3ca944483db36c31f7f8c7, type: 2}
+    civ: {fileID: 11400000, guid: fd40c750163cf0b40965f2a2cb5e7b94, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: b6f98df01968419aadab2fe52fe2fe68, type: 3}
+  - unitData: {fileID: 11400000, guid: 1d0111fa8d3ca944483db36c31f7f8c7, type: 2}
+    civ: {fileID: 11400000, guid: 301a6892b8ad50c4e90e5244e555991b, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: b3258411270143609b2a4aa3013c3fa5, type: 3}
+  - unitData: {fileID: 11400000, guid: 1d0111fa8d3ca944483db36c31f7f8c7, type: 2}
+    civ: {fileID: 11400000, guid: e07c9ddbee3f7da498fe718a19dcb22c, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: a9ad75871f404fe3aaa341bd79415d34, type: 3}
+  - unitData: {fileID: 11400000, guid: 1d0111fa8d3ca944483db36c31f7f8c7, type: 2}
+    civ: {fileID: 11400000, guid: 07843d53afd7edb4ab65b0c1e61c2140, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: 289176ac7fb847d3981f97447c8ba930, type: 3}
+  - unitData: {fileID: 11400000, guid: 1d0111fa8d3ca944483db36c31f7f8c7, type: 2}
+    civ: {fileID: 11400000, guid: b89280a654ebe92459449d6a66fe50ab, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: 8ad7e168e21241afbdcf256224d2731d, type: 3}
+  - unitData: {fileID: 11400000, guid: 1d0111fa8d3ca944483db36c31f7f8c7, type: 2}
+    civ: {fileID: 11400000, guid: e1dc68799771f004ba736d9c23ecca7a, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: 289176ac7fb847d3981f97447c8ba930, type: 3}
+  - unitData: {fileID: 11400000, guid: 1d0111fa8d3ca944483db36c31f7f8c7, type: 2}
+    civ: {fileID: 11400000, guid: 46b9be47a06809e4baf66e0dca03588b, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: f467ab925ba74ecd949671111d44ba3c, type: 3}
+  - unitData: {fileID: 11400000, guid: 1d0111fa8d3ca944483db36c31f7f8c7, type: 2}
+    civ: {fileID: 11400000, guid: 40b53e88121ea6345aaf1cead21953a0, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: 289176ac7fb847d3981f97447c8ba930, type: 3}
+  - unitData: {fileID: 11400000, guid: 1d0111fa8d3ca944483db36c31f7f8c7, type: 2}
+    civ: {fileID: 11400000, guid: f26bd0858db1b4649942db951f2293bc, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: 289176ac7fb847d3981f97447c8ba930, type: 3}
+  - unitData: {fileID: 11400000, guid: 1d0111fa8d3ca944483db36c31f7f8c7, type: 2}
+    civ: {fileID: 11400000, guid: fd36916eea3132848948206c912faf09, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: a9b40ceeb54f483f858b1d4cad643c7f, type: 3}
+  - unitData: {fileID: 11400000, guid: 1d0111fa8d3ca944483db36c31f7f8c7, type: 2}
+    civ: {fileID: 11400000, guid: d1a7bd9d5509edd4e99ce59ea636b262, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: 289176ac7fb847d3981f97447c8ba930, type: 3}
+  - unitData: {fileID: 11400000, guid: 1d0111fa8d3ca944483db36c31f7f8c7, type: 2}
+    civ: {fileID: 11400000, guid: 39129248f5e9fdc4d954bad65646a4b9, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: b3258411270143609b2a4aa3013c3fa5, type: 3}
+  - unitData: {fileID: 11400000, guid: 1d0111fa8d3ca944483db36c31f7f8c7, type: 2}
+    civ: {fileID: 11400000, guid: f05123cc0a1460f4cbfcdffdfa3200e9, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: 289176ac7fb847d3981f97447c8ba930, type: 3}
+  - unitData: {fileID: 11400000, guid: 1d0111fa8d3ca944483db36c31f7f8c7, type: 2}
+    civ: {fileID: 11400000, guid: bf976d55bf40ed5479a4fa1673152a73, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: 289176ac7fb847d3981f97447c8ba930, type: 3}
+  - unitData: {fileID: 11400000, guid: 1d0111fa8d3ca944483db36c31f7f8c7, type: 2}
+    civ: {fileID: 11400000, guid: 9e490822520c4f33aa1a82aaa7aea2e9, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: a9b40ceeb54f483f858b1d4cad643c7f, type: 3}
+  - unitData: {fileID: 11400000, guid: 1d0111fa8d3ca944483db36c31f7f8c7, type: 2}
+    civ: {fileID: 11400000, guid: 69025c0c133b456ba36853873ae10a6c, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: a9ad75871f404fe3aaa341bd79415d34, type: 3}
+  - unitData: {fileID: 11400000, guid: 1d0111fa8d3ca944483db36c31f7f8c7, type: 2}
+    civ: {fileID: 11400000, guid: 46cea3626c044c2ab3ca25c3302ac817, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: 0e6f75f78bd74841a3cae32798274fb5, type: 3}
+  - unitData: {fileID: 11400000, guid: 1d0111fa8d3ca944483db36c31f7f8c7, type: 2}
+    civ: {fileID: 11400000, guid: 92e2060b45e33304793fe94ddc5bdc8e, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: 0b07c8862f3c4c4c8af60f4d829988dc, type: 3}
+  - unitData: {fileID: 11400000, guid: 1d0111fa8d3ca944483db36c31f7f8c7, type: 2}
+    civ: {fileID: 11400000, guid: 1cc28ad13461eba4c826afe555c7f74d, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: 8ad7e168e21241afbdcf256224d2731d, type: 3}
+  - unitData: {fileID: 11400000, guid: 1d0111fa8d3ca944483db36c31f7f8c7, type: 2}
+    civ: {fileID: 11400000, guid: 4097346a033d8bd469056a6fcfef8ac5, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: b3258411270143609b2a4aa3013c3fa5, type: 3}
+  - unitData: {fileID: 11400000, guid: 1d0111fa8d3ca944483db36c31f7f8c7, type: 2}
+    civ: {fileID: 11400000, guid: c8e126a91ef83e449b94bad32dc06bbc, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: 289176ac7fb847d3981f97447c8ba930, type: 3}
+  - unitData: {fileID: 11400000, guid: 1d0111fa8d3ca944483db36c31f7f8c7, type: 2}
+    civ: {fileID: 11400000, guid: 92376482cce3093429fb6878de9eae19, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: a9b40ceeb54f483f858b1d4cad643c7f, type: 3}
+  - unitData: {fileID: 11400000, guid: 1d0111fa8d3ca944483db36c31f7f8c7, type: 2}
+    civ: {fileID: 11400000, guid: 616044bb37c77984cb61b75e569f6c1d, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: 289176ac7fb847d3981f97447c8ba930, type: 3}
+  - unitData: {fileID: 11400000, guid: 1d0111fa8d3ca944483db36c31f7f8c7, type: 2}
+    civ: {fileID: 11400000, guid: 472432aa07af41cd9f6de997805f68f9, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: 289176ac7fb847d3981f97447c8ba930, type: 3}
+  - unitData: {fileID: 11400000, guid: 1d0111fa8d3ca944483db36c31f7f8c7, type: 2}
+    civ: {fileID: 11400000, guid: aafb245f3dc21a94fa68262b40dd804d, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: 289176ac7fb847d3981f97447c8ba930, type: 3}
+  - unitData: {fileID: 11400000, guid: 1d0111fa8d3ca944483db36c31f7f8c7, type: 2}
+    civ: {fileID: 11400000, guid: 89d2129ed9cca354db64ad8655e81c0d, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: a9b40ceeb54f483f858b1d4cad643c7f, type: 3}
+  - unitData: {fileID: 11400000, guid: 1d0111fa8d3ca944483db36c31f7f8c7, type: 2}
+    civ: {fileID: 11400000, guid: 35c253e6569830548918c1c8136c50a3, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: 289176ac7fb847d3981f97447c8ba930, type: 3}
+  - unitData: {fileID: 11400000, guid: 1d0111fa8d3ca944483db36c31f7f8c7, type: 2}
+    civ: {fileID: 11400000, guid: 3bbd49bd0f67c124ba85fee23e0ba118, type: 2}
+    modelPrefab: {fileID: 5592079415181166752, guid: b3258411270143609b2a4aa3013c3fa5, type: 3}

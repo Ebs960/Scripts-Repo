@@ -197,29 +197,77 @@ MonoBehaviour:
   formationType: 0
   soldierVariants: []
   formationSpacing: 1.5
-  civVisualOverrides:
-  - civ: {fileID: 11400000, guid: 301a6892b8ad50c4e90e5244e555991b, type: 2}
+  civVisualOverrides: []
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
     icon: {fileID: 0}
-    addressableAddress: Assets/Units/West African Models/West African Axe Warrior.prefab
-    overrideSoldierDisplay: 1
+    addressableAddress: Assets/Units/Western Models/Western Warrior.prefab
+    overrideSoldierDisplay: 0
     soldierCount: 5
     formationType: 0
-    formationSpacing: 0.2
+    formationSpacing: 1.5
     soldierVariants: []
-  - civ: {fileID: 11400000, guid: 39129248f5e9fdc4d954bad65646a4b9, type: 2}
+  - cultureGroup: 1
     icon: {fileID: 0}
-    addressableAddress: Assets/Units/West African Models/West African Axe Warrior.prefab
-    overrideSoldierDisplay: 1
+    addressableAddress: Assets/Units/Western Models/Western Warrior.prefab
+    overrideSoldierDisplay: 0
     soldierCount: 5
     formationType: 0
-    formationSpacing: 0.2
+    formationSpacing: 1.5
     soldierVariants: []
-  - civ: {fileID: 11400000, guid: 4097346a033d8bd469056a6fcfef8ac5, type: 2}
+  - cultureGroup: 2
     icon: {fileID: 0}
-    addressableAddress: Assets/Units/West African Models/West African Axe Warrior.prefab
-    overrideSoldierDisplay: 1
+    addressableAddress: Assets/Units/East Asian Models/East Asian Warrior.prefab
+    overrideSoldierDisplay: 0
     soldierCount: 5
     formationType: 0
-    formationSpacing: 0.2
+    formationSpacing: 1.5
     soldierVariants: []
-  cultureGroupVisualOverrides: []
+  - cultureGroup: 3
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/West African Models/West African Warrior.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 5
+    formationType: 0
+    formationSpacing: 1.5
+    soldierVariants: []
+  - cultureGroup: 4
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/East African Models/East African Warrior.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 5
+    formationType: 0
+    formationSpacing: 1.5
+    soldierVariants: []
+  - cultureGroup: 9
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/Mesoamerican Models/Mesoamerican Warrior.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 5
+    formationType: 0
+    formationSpacing: 1.5
+    soldierVariants: []
+  - cultureGroup: 10
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/North American Native Models/North American Native Warrior.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 5
+    formationType: 0
+    formationSpacing: 1.5
+    soldierVariants: []
+  - cultureGroup: 12
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/Middle Eastern Models/Middle Eastern Warrior.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 5
+    formationType: 0
+    formationSpacing: 1.5
+    soldierVariants: []
+  - cultureGroup: 13
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/South Asian Models/South Asian Warrior.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 5
+    formationType: 0
+    formationSpacing: 1.5
+    soldierVariants: []
