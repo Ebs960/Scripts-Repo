@@ -26980,6 +26980,8 @@ MonoBehaviour:
   backgroundImage: {fileID: 919830013}
   fallbackSprite: {fileID: 0}
   persistenceKey: MainMenu.HistoricalBackgrounds.v1
+  panSeconds: 16
+  crossfadeSeconds: 1
 --- !u!1 &7742024001006065625
 GameObject:
   m_ObjectHideFlags: 0

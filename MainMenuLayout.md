@@ -28,18 +28,22 @@ to the menu restores its last selected button.
 The prefab's Images reference the supplied main menu shell and generic button art.
 The historical Image has a saved preview sprite and is bound to the rotator.
 The shared `UI/Historical Background Catalog.asset` contains all 25 numbered
-background sprites and a fallback. Only the background choice, version text,
-and focus restoration are handled at runtime.
+background sprites and a fallback. Background selection and animation, version
+text, and focus restoration are handled at runtime.
 
 ## Rotation And Persistence
 
 Selection logic lives in the static `HistoricalBackgroundSelector`; the rotator and
 the regular loading screen (`LoadingHistoricalBackground` on
-`UI/Loading UI Manager.prefab`) are thin consumers of it and share one history.
-The rotator chooses once per loaded menu instance, not whenever the menu panel is
-re-enabled; the loading screen chooses once per loading session (first show
-through hide), never on progress or status updates. Null and duplicate sprite
-entries are ignored. A shuffled bag is
+`UI/Loading UI Manager.prefab`) share one history.
+With multiple backgrounds, the main menu pans each image left over 16 seconds,
+then crossfades to the next image over 1 second. Artwork stays cover-fit and is
+slightly zoomed when needed to allow horizontal travel without exposing the
+backdrop. The title and controls stay fixed. Hiding the menu pauses the
+animation; returning resumes it without drawing another image. A single
+background or fallback remains static. The loading screen still chooses once
+per loading session (first show through hide), never on progress or status
+updates. Null and duplicate sprite entries are ignored. A shuffled bag is
 stored immediately in PlayerPrefs under `MainMenu.HistoricalBackgrounds.v1`,
 including the remaining order, last index, and a catalog signature. Each valid
 image appears once per cycle; when multiple images exist, a new cycle does not
@@ -60,9 +64,8 @@ progress bar and percentage, and a `RectMask2D` viewport on the right showing on
 historical background with the same cover-fit sizing. The canvas uses Scale With
 Screen Size, 1920x1080, 0.5 match. The space-travel loading prefab is unchanged.
 
-Options and Back navigation never draw another background. Clear the configured
-PlayerPrefs key to reset the order; use a different key only for a separate
-independent catalog.
+Clear the configured PlayerPrefs key to reset the order; use a different key
+only for a separate independent catalog.
 
 ## Existing Behavior
 
@@ -122,10 +125,11 @@ existing Editor/player behavior.
 
 Before release, run the MainMenu scene at the resolutions above. Check each main
 button, Options and Back, New Game through Civilization Selection, Leader
-Selection and Game Setup, and every Back route. Verify one background remains
-selected during navigation, then restart the menu/application to verify the
-remaining shuffle order persists. Verify cover cropping and the noninteractive
-background with assigned art. Check Quit in the Editor and in a player build.
+Selection and Game Setup, and every Back route. Verify the leftward pan reaches
+the edge after about 16 seconds, crossfades without exposing the backdrop, and
+resumes from its previous position after returning from Options. Restart the
+menu/application to verify the remaining shuffle order persists. Verify the
+background never intercepts input. Check Quit in the Editor and in a player build.
 ## New campaign selection artwork
 
 - [Civilization artwork and emblems](./UI/Selection%20UI/Civilizations) are organized separately from [leader artwork](./UI/Selection%20UI/Leaders). Keep each image's `.meta` file with it when moving or renaming it.
