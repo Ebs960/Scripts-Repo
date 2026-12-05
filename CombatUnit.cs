@@ -2080,7 +2080,7 @@ public class CombatUnit : BaseUnit
         var ctx = new BaseUnit.AttackContext
         {
             attacker = this, defender = target, weapon = activeWeapon,
-            damage = damage, isMelee = true, isRanged = false, isCharge = chargeMul > 1f
+            damage = damage, isMelee = true, isRanged = false
         };
         bool targetDies = PerformAttack(ctx);
 

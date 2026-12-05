@@ -7,7 +7,7 @@ public enum UnitWeaponGrip { Any, OneHanded, TwoHanded }
 public enum UnitAnimationRig { Any, Infantry, Rider, Chariot, Siege, Mount, Mechanical }
 public enum UnitMountSpecies { Any, Horse, Camel, Elephant }
 public enum UnitShieldUsage { Any, WithShield, WithoutShield }
-public enum UnitAnimationAction { Attack, RangedAttack, Reload, Charge, Hit, Rout, Death, Victory }
+public enum UnitAnimationAction { Attack, RangedAttack, Reload, Hit, Rout, Death, Victory }
 
 [CreateAssetMenu(menuName = "Data/Animation/Unit Profile")]
 public sealed class UnitAnimationProfile : ScriptableObject
@@ -18,7 +18,7 @@ public sealed class UnitAnimationProfile : ScriptableObject
     public UnitMountSpecies mount;
     public UnitShieldUsage shield;
     public AnimationClip idle, locomotion, meleeAttack, rangedAttack, defensiveStance;
-    public AnimationClip reload, retrieveProjectile, hit, rout, death, charge, victory;
+    public AnimationClip reload, retrieveProjectile, hit, rout, death, victory;
     [Min(.1f)] public float speed = 1f;
     [Tooltip("Seconds from the start of a ranged attack at normal playback speed.")]
     [Min(.01f)] public float projectileReleaseSeconds = .35f;

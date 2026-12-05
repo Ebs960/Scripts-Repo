@@ -214,21 +214,17 @@ public sealed class UnitAnimationDriver
     public void SetFortified(bool fortified) => SetBool(Fortified, fortified);
     public void ClearRout() => SetBool(LegacyRouting, false);
 
-    public void Attack(EquipmentData weapon, bool ranged, UnitAnimationProfile snapshot = null, bool useSnapshot = false, bool charge = false)
+    public void Attack(EquipmentData weapon, bool ranged, UnitAnimationProfile snapshot = null, bool useSnapshot = false)
     {
         if (dead) return;
         overlappingAttack = Now < busyUntil;
         attackStartedAt = Now;
         if (!overlappingAttack) Apply(useSnapshot ? snapshot : Resolve(weapon, shielded));
-        bool useCharge = charge && !ranged && activeProfile?.charge != null &&
-            entries.Exists(entry => entry.animator == Lead && entry.triggers.Contains(ActionHashes[(int)UnitAnimationAction.Charge]));
-        var clip = ranged ? activeProfile?.rangedAttack : useCharge ? activeProfile.charge : activeProfile?.meleeAttack;
+        var clip = ranged ? activeProfile?.rangedAttack : activeProfile?.meleeAttack;
         float duration = clip != null ? clip.length / Mathf.Max(.1f, Lead != null ? Lead.speed : 1f) : .55f;
         busyUntil = Now + Mathf.Max(ranged ? ReleaseDelay : 0f, duration);
         refreshPending = true;
-        Play(ranged ? UnitAnimationAction.RangedAttack : useCharge ? UnitAnimationAction.Charge : UnitAnimationAction.Attack);
-        if (charge && !ranged && !useCharge)
-            Trigger(ActionHashes[(int)UnitAnimationAction.Charge], UnitAnimationAction.Charge, secondaryOnly: true);
+        Play(ranged ? UnitAnimationAction.RangedAttack : UnitAnimationAction.Attack);
     }
 
     public void Revive()

@@ -90,7 +90,6 @@ public sealed class UnitAnimationRegistry : ScriptableObject
             Replace(slots.hit, profile.hit);
             Replace(slots.rout, profile.rout);
             Replace(slots.death, profile.death);
-            Replace(slots.charge, profile.charge);
             Replace(slots.victory, profile.victory);
             controller.ApplyOverrides(clips);
             overrides[key] = controller;

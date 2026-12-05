@@ -99,7 +99,6 @@ public abstract class BaseUnit : MonoBehaviour
         public int damage;
         public bool isRanged;
         public bool isMelee;
-        public bool isCharge;
     }
 
     /// <summary>
@@ -152,7 +151,7 @@ public abstract class BaseUnit : MonoBehaviour
                     ctx.attacker.transform.rotation = Quaternion.LookRotation(fwd.normalized, Vector3.up);
             }
 
-            ctx.attacker?.PlayWeaponAnimation(ctx.weapon, ctx.isRanged, ctx.isCharge);
+            ctx.attacker?.PlayWeaponAnimation(ctx.weapon, ctx.isRanged);
         }
         catch { }
 
@@ -868,10 +867,10 @@ public abstract class BaseUnit : MonoBehaviour
     public UnitAnimationProfile ResolveWeaponAnimation(EquipmentData weapon) =>
         GetAnimationDriver().Resolve(weapon, _equippedShield != null);
 
-    protected void PlayWeaponAnimation(EquipmentData weapon, bool ranged, bool charge = false)
+    protected void PlayWeaponAnimation(EquipmentData weapon, bool ranged)
     {
-        GetAnimationDriver().Attack(weapon, ranged, charge: charge);
-        soldierGroup?.ForwardAttack(weapon, ranged, charge);
+        GetAnimationDriver().Attack(weapon, ranged);
+        soldierGroup?.ForwardAttack(weapon, ranged);
     }
 
     protected void SetAnimatorBoolForFormation(int hash, bool value)

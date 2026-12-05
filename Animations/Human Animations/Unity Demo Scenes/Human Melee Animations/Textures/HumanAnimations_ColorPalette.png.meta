@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 634139a30efdd044a971d7eeef74e5e4
+guid: bd92044b083333147aa5652814c34a44
 TextureImporter:
   internalIDToNameTable: []
   externalObjects: {}
@@ -140,9 +140,9 @@ TextureImporter:
   assetBundleVariant: 
 AssetOrigin:
   serializedVersion: 1
-  productId: 340690
-  packageName: Human Soldier Animations FREE
+  productId: 345572
+  packageName: Human Throwing Animations FREE
   packageVersion: 1.0
-  assetPath: Assets/Kevin Iglesias/Human Animations/Unity Demo Scenes/Human Melee
-    Animations/Textures/HumanAnimations_ColorPalette.png
-  uploadId: 825260
+  assetPath: Assets/Scripts Repo/Animations/Human Animations/Unity Demo Scenes/Human
+    Melee Animations/Textures/HumanAnimations_ColorPalette.png
+  uploadId: 825318

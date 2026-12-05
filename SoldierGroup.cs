@@ -382,22 +382,22 @@ public class SoldierGroup : MonoBehaviour
             if (soldier.isAlive) soldier.animation.TriggerLegacy(hash);
     }
 
-    public void ForwardAttack(EquipmentData weapon, bool ranged, bool charge)
+    public void ForwardAttack(EquipmentData weapon, bool ranged)
     {
         foreach (var soldier in soldiers)
         {
             if (!soldier.isAlive) continue;
             float delay = .02f + (float)variantRng.NextDouble() * .12f;
-            StartCoroutine(DelayedAttack(soldier, weapon, ranged, charge, soldier.animation.Revision, soldier.lifeRevision, delay));
+            StartCoroutine(DelayedAttack(soldier, weapon, ranged, soldier.animation.Revision, soldier.lifeRevision, delay));
         }
     }
 
-    private System.Collections.IEnumerator DelayedAttack(SoldierInstance soldier, EquipmentData weapon, bool ranged, bool charge,
+    private System.Collections.IEnumerator DelayedAttack(SoldierInstance soldier, EquipmentData weapon, bool ranged,
         int revision, int life, float delay)
     {
         yield return new WaitForSeconds(delay);
         if (soldier.root != null && soldier.isAlive && soldier.lifeRevision == life && soldier.animation.Revision == revision)
-            soldier.animation.Attack(weapon, ranged, charge: charge);
+            soldier.animation.Attack(weapon, ranged);
     }
 
     public void ForwardBool(int hash, bool value)
