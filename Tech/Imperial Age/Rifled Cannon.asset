@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Rifled Cannon
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Rifled Cannon
-  techAge: 12
+  techAge: 13
   description: 
   techIcon: {fileID: 21300000, guid: f71a4ce16ef03eb4096d32bd0b479852, type: 3}
   positionHint: 0
@@ -25,7 +25,7 @@ MonoBehaviour:
   requiredCultures: []
   requiredCityCount: 0
   requiredControlledBiomes: 
-  unlockedGovernments: []
+  IsVictoryTech: 0
   unlockedReligions: []
   unlockedLeaders: []
   unlocksReligion: 0
@@ -50,6 +50,7 @@ MonoBehaviour:
   flatFaithBonus: 0
   flatPolicyPointsBonus: 0
   unitBonuses: []
+  unitProductionModifiers: []
   unitYieldBonuses: []
   workerBonuses: []
   workerYieldBonuses: []
@@ -60,6 +61,7 @@ MonoBehaviour:
   improvementBonuses: []
   buildingBonuses: []
   cityBonuses: []
+  nonStateReligionUnhappinessModifiers: []
   diseaseBonuses: []
   attritionBonuses: []
   genericYieldBonuses: []
@@ -71,7 +73,8 @@ MonoBehaviour:
   unlockedGovernorTraits: []
   unitLimitModifiers: []
   buildingLimitModifiers: []
+  citySlotModifiers: []
   cityCapIncrease: 0
   pantheonCapIncrease: 0
   unlocksUnitStacking: 0
-  unitStackSizeGranted: 2
+  unitStackSizeGranted: 4
