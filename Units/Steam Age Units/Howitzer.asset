@@ -12,9 +12,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f8957b9e497dbe64993629f150a21ecf, type: 3}
   m_Name: Howitzer
   m_EditorClassIdentifier: Assembly-CSharp::CombatUnitData
+  stableId: 
+  buildableByBand: 0
+  bandProductionCost: 10
   unitName: Howitzer
-  description: The howitzer thrives between cannon and mortar, throwing shells over awkward ground with industrial patience and punishing force.
+  description: The howitzer thrives between cannon and mortar, throwing shells over
+    awkward ground with industrial patience and punishing force.
   unitType: 4
+  tacticalUnitProfile: {fileID: 0}
   selectSound: {fileID: 0}
   selectPitchVariation: 0.08
   _iconDirect: {fileID: 21300000, guid: 3bc29c4aad9bf884db5d0dfcbdf93454, type: 3}
@@ -44,12 +49,14 @@ MonoBehaviour:
   canSpawnOnDemonicMaps: 1
   canSpawnOnInfernalMaps: 1
   travelCapability: 2
-  spaceAUPerTurn: 0
-  spaceSpeedMultiplier: 1
-  orbitEntryCost: 2
+  spaceMovementPointsPerTurn: 3
+  spaceVisionRange: 2
+  spaceReconRange: 5
+  canPerformSpaceRecon: 0
+  reconActionCost: 1
+  hazardResistance: 0
+  hasJumpGateAccess: 0
   canEnterOrbit: 0
-  orbitExitCost: 1
-  orbitMovementCost: 1
   requiresSpaceportToLand: 0
   canBombardSurface: 0
   orbitVisionBonus: 3
@@ -73,6 +80,7 @@ MonoBehaviour:
   antiAirRange: 2
   interceptionChance: 0.45
   antiAirInterceptionChance: 0.25
+  interceptionEvasion: 0
   antiAirDamage: 0
   canLaunchSpaceMissions: 0
   canSpaceStrike: 0
@@ -85,6 +93,7 @@ MonoBehaviour:
   antiSpaceRange: 2
   spaceInterceptionChance: 0.45
   antiSpaceInterceptionChance: 0.25
+  spaceInterceptionEvasion: 0
   antiSpaceDamage: 0
   requiresCoastalCity: 0
   requiresHarbor: 0
@@ -92,6 +101,14 @@ MonoBehaviour:
   canAttackSpace: 0
   canAttackUnderwater: 0
   canCounterAttack: 0
+  directSpaceAttackRange: 1
+  canDirectlyAttackSpacecraft: 1
+  canCounterAttackInSpace: 0
+  spaceCounterAttackRange: 1
+  spaceAttackPattern: 0
+  spaceBlastRadius: 0
+  spaceBlastDamageMultiplier: 0.5
+  spaceBlastCanDamageFriendlies: 0
   bonusesAgainstCategories: []
   bonusesAgainstUnits: []
   takesWeatherDamage: 1
@@ -110,7 +127,12 @@ MonoBehaviour:
   requiresFaith: 0
   requiredFaith: 0
   requiredResourceCosts: []
+  hasSubstituteResourceCosts: 0
   requiredTerrains: 
+  upgradesTo: {fileID: 0}
+  upgradeGoldCost: 0
+  obsoleteWithTechs: []
+  obsoleteWithCultures: []
   buildableByWorker: 0
   workerWorkCost: 40
   baseAttack: 0
@@ -131,7 +153,7 @@ MonoBehaviour:
   xpToNextLevel: 
   abilitiesByLevel: []
   requiredTechs:
-  - {fileID: 11400000, guid: 8a08d5871ac100c48825c5d0b7d124d1, type: 2}
+  - {fileID: 11400000, guid: 1822adea0358bb045a7eb7e885ea474d, type: 2}
   requiredCultures: []
   requiredPantheons: []
   requiredGovernments: []
@@ -141,6 +163,7 @@ MonoBehaviour:
   unitLimit: -1
   limitCategory: 
   defaultWeapon: {fileID: 0}
+  defaultSpecialAttackProfile: {fileID: 0}
   defaultShield: {fileID: 0}
   defaultArmor: {fileID: 0}
   defaultMiscellaneous: {fileID: 0}
@@ -165,3 +188,4 @@ MonoBehaviour:
   soldierVariants: []
   formationSpacing: 0.5
   civVisualOverrides: []
+  cultureGroupVisualOverrides: []

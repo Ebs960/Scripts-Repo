@@ -26,7 +26,7 @@ MonoBehaviour:
   requiredCultures: []
   requiredCityCount: 0
   requiredControlledBiomes: 
-  unlockedGovernments: []
+  IsVictoryTech: 0
   unlockedReligions: []
   unlockedLeaders: []
   unlocksReligion: 0
@@ -51,6 +51,7 @@ MonoBehaviour:
   flatFaithBonus: 0
   flatPolicyPointsBonus: 0
   unitBonuses: []
+  unitProductionModifiers: []
   unitYieldBonuses: []
   workerBonuses: []
   workerYieldBonuses: []
@@ -62,8 +63,16 @@ MonoBehaviour:
   buildingBonuses: []
   cityBonuses:
   - scope: 0
+    useLayerFilter: 0
+    layers: 
     useSeasonFilter: 0
     seasons: 
+    useNewWorldFilter: 0
+    newWorldRegions: 
+    earthWorldScope: 0
+    usePlanetFilter: 0
+    planets: 
+    planetTypes: 
     foodAdd: 0
     productionAdd: 0
     goldAdd: 0
@@ -73,6 +82,7 @@ MonoBehaviour:
     policyPointsAdd: 0
     defenseAdd: 15
     happinessAdd: 0
+    orderAdd: 0
     foodPct: 0
     productionPct: 0
     goldPct: 0
@@ -82,6 +92,8 @@ MonoBehaviour:
     policyPointsPct: 0
     defensePct: 0
     happinessPct: 0
+    orderPct: 0
+  nonStateReligionUnhappinessModifiers: []
   diseaseBonuses: []
   attritionBonuses: []
   genericYieldBonuses: []
@@ -93,7 +105,8 @@ MonoBehaviour:
   unlockedGovernorTraits: []
   unitLimitModifiers: []
   buildingLimitModifiers: []
+  citySlotModifiers: []
   cityCapIncrease: 0
   pantheonCapIncrease: 0
   unlocksUnitStacking: 0
-  unitStackSizeGranted: 2
+  unitStackSizeGranted: 4
