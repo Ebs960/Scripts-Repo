@@ -51,7 +51,7 @@ MonoBehaviour:
   culturePanel: {fileID: 0}
   herdPanel: {fileID: 0}
   bandPanel: {fileID: 0}
-  bandPanelPrefab: {fileID: 100000, guid: a84e45cc87344ab5a8bace2269edfab1, type: 3}
+  bandPanelPrefab: {fileID: 1001, guid: a84e45cc87344ab5a8bace2269edfab1, type: 3}
   governmentPanel: {fileID: 0}
   religionPanel: {fileID: 0}
   tradePanel: {fileID: 0}
@@ -59,9 +59,10 @@ MonoBehaviour:
   diplomacyPanel: {fileID: 0}
   diplomacyPanelPrefab: {fileID: 1391631452205546667, guid: d28e0f53134097b498ab316ba3eb020d, type: 3}
   equipmentPanel: {fileID: 0}
+  militaryPanel: {fileID: 0}
   unitInfoPanel: {fileID: 0}
   pauseMenuPanel: {fileID: 0}
-  playerUI: {fileID: 0}
+  gameplayHudRoot: {fileID: 0}
   spaceMapUI: {fileID: 0}
   missionNarrativePopupPrefab: {fileID: 0}
   missionSelectionPopupPrefab: {fileID: 0}

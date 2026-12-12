@@ -359,6 +359,15 @@ public class UIManager : MonoBehaviour
     }
 
 
+    /// <summary>Returns the UI to its start-of-game state: all panels closed, HUD and unit info visible.</summary>
+    public void ResetPanelsAfterLoading()
+    {
+        if (panelDict == null) return;
+        HideAllPanels();
+        if (unitInfoPanel != null)
+            unitInfoPanel.SetActive(true);
+    }
+
     private bool ShouldHideHudForPanel(string panelName)
     {
         return !string.IsNullOrWhiteSpace(panelName) && fullscreenHudHidingPanels.Contains(panelName);

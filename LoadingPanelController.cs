@@ -358,9 +358,9 @@ public class LoadingPanelController : MonoBehaviour
     /// </summary>
     private void HideAllGameUI()
     {
-        hiddenUIElements.Clear();
-        originalUIStates.Clear();
-        
+        // Do not clear the stored states here: a second call during the same loading
+        // session would record everything as "was inactive" and nothing would be restored.
+
         // Hide UIManager and its panels
         if (UIManager.Instance != null)
         {
@@ -437,12 +437,7 @@ public class LoadingPanelController : MonoBehaviour
     /// </summary>
     private void ShowAllGameUI()
     {
-        // Double-check that minimap generation is complete before showing UI
         var minimapUI = FindAnyObjectByType<MinimapUI>();
-        if (minimapUI != null && !minimapUI.MinimapsPreGenerated)
-        {
-            return;
-        }
 
         foreach (var uiElement in hiddenUIElements)
         {
@@ -455,6 +450,11 @@ public class LoadingPanelController : MonoBehaviour
             minimapUI.ShowVisualsAfterBlockingUI();
         hiddenUIElements.Clear();
         originalUIStates.Clear();
+
+        // Panels that are active in the scene must not pop open after loading; an open
+        // full-screen panel also makes UIManager hide the gameplay HUD (top bar).
+        if (UIManager.Instance != null)
+            UIManager.Instance.ResetPanelsAfterLoading();
         
         // Trigger any UI systems that were waiting for loading to complete
         TriggerDeferredUIInitialization();
@@ -540,14 +540,15 @@ MusicManager.Instance.InitializeMusicTracks();
     /// </summary>
     private void StoreAndHideUIElement(GameObject uiElement)
     {
-        if (uiElement != null)
-        {
+        if (uiElement == null) return;
+
+        if (!originalUIStates.ContainsKey(uiElement))
             originalUIStates[uiElement] = uiElement.activeSelf;
-            if (uiElement.activeSelf)
-            {
-                uiElement.SetActive(false);
+        if (uiElement.activeSelf)
+        {
+            uiElement.SetActive(false);
+            if (!hiddenUIElements.Contains(uiElement))
                 hiddenUIElements.Add(uiElement);
-            }
         }
     }
 }
