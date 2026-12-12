@@ -307,6 +307,42 @@ public sealed class BiomeTerrainHDRPShaderGUI : ShaderGUI
             EditorGUI.indentLevel--;
         }
 
+        // ===================== Campaign Terrain Style =====================
+        if (Foldout("CampaignStyle", "Campaign Terrain Style (driven by CampaignTerrainStyleProfile)", false))
+        {
+            EditorGUI.indentLevel++;
+            EditorGUILayout.HelpBox(
+                "HexMapChunkManager writes these from the active Campaign Terrain Style profile. " +
+                "Edit the profile asset; values changed here are overwritten. Style Enabled = 0 is the legacy texture path.",
+                MessageType.Info);
+            DrawShaderProperty(materialEditor, Find(properties, "_CampaignStyleEnabled"), "Style Enabled");
+            DrawTextureProperty(materialEditor, Find(properties, "_CampaignSliceAverageTex"), new GUIContent("Slice Average Albedo"));
+
+            Header("Ground Texture Detail");
+            DrawVectorProperty(materialEditor, Find(properties, "_CampaignGroundDetail"), "Ground (texture, normal, smoothness, metallic)");
+            DrawVectorProperty(materialEditor, Find(properties, "_CampaignMountainDetail"), "Mountain (texture, normal)");
+            DrawVectorProperty(materialEditor, Find(properties, "_CampaignDetailRatioRange"), "Detail Ratio Range (min, max)");
+            DrawShaderProperty(materialEditor, Find(properties, "_DetailFadeStart"), "Detail Fade Start Distance");
+            DrawShaderProperty(materialEditor, Find(properties, "_DetailFadeEnd"), "Detail Fade End Distance");
+            DrawShaderProperty(materialEditor, Find(properties, "_FarDetailMultiplier"), "Far Detail Multiplier");
+
+            Header("Biome Colors");
+            DrawColorProperty(materialEditor, Find(properties, "_CampaignMountainRockColor"), "Mountain Rock Color");
+            DrawColorProperty(materialEditor, Find(properties, "_CampaignCliffColor"), "Cliff Color");
+            DrawShaderProperty(materialEditor, Find(properties, "_CampaignCliffBiomeInfluence"), "Cliff Biome Color Influence");
+
+            Header("Surface Variation");
+            DrawShaderProperty(materialEditor, Find(properties, "_CampaignRockSlice"), "Rock Variant Slice");
+
+            Header("Campaign Lighting");
+            DrawVectorProperty(materialEditor, Find(properties, "_CampaignLightDirectionWS"), "Light Direction WS");
+            DrawColorProperty(materialEditor, Find(properties, "_CampaignLightColor"), "Light Color");
+            DrawShaderProperty(materialEditor, Find(properties, "_CampaignAmbientFloor"), "Ambient Floor");
+            DrawShaderProperty(materialEditor, Find(properties, "_CampaignDirectionalStrength"), "Directional Strength");
+            DrawShaderProperty(materialEditor, Find(properties, "_CampaignAOStrength"), "AO Strength");
+            EditorGUI.indentLevel--;
+        }
+
         // ===================== Lighting (fallback controls) =====================
         if (Foldout("Lighting", "Lighting (fallback controls)", false))
         {

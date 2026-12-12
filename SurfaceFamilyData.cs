@@ -35,6 +35,21 @@ public class SurfaceFamilyData : ScriptableObject
     public float normalStrength = 1f;
     public float roughnessOffset = 0f;
 
+    [Header("Campaign Terrain Style")]
+    [Tooltip("Use the authored average colors below instead of measuring them from the textures at build time. " +
+             "Ignored by the legacy terrain look and independent of Default Tint.")]
+    public bool useAuthoredAverageAlbedo = false;
+    [Tooltip("Average color of the base albedo variants. Texture detail is expressed relative to this color.")]
+    public Color authoredAverageAlbedo = new Color(0.5f, 0.5f, 0.5f, 1f);
+    [Tooltip("Average color of the mountain albedo variants.")]
+    public Color authoredMountainAverageAlbedo = new Color(0.5f, 0.5f, 0.5f, 1f);
+    [Range(0f, 2f)]
+    [Tooltip("Scales the profile's texture contribution for this family. Lower it for busy textures.")]
+    public float campaignTextureContributionScale = 1f;
+    [Range(0f, 2f)]
+    [Tooltip("Scales the profile's normal contribution for this family.")]
+    public float campaignNormalContributionScale = 1f;
+
     public int VariantCount
     {
         get

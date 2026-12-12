@@ -1252,7 +1252,12 @@ public class UIManager : MonoBehaviour
 
     public void ShowBandPanelForBand(Band band)
     {
-        if (band == null || modalVisible || IsLoadingActive()) return;
+        if (band == null) return;
+        if (modalVisible || IsLoadingActive())
+        {
+            Debug.LogWarning($"[UIManager] Band panel not shown: modalVisible={modalVisible} loadingActive={IsLoadingActive()}");
+            return;
+        }
         if (bandPanel == null)
         {
             var found = FindAnyObjectByType<BandPanel>(FindObjectsInactive.Include);

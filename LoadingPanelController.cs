@@ -228,23 +228,16 @@ public class LoadingPanelController : MonoBehaviour
 
         EndRegularLoadingSession();
             
-        // Check if we should wait for minimap generation before restoring UI
-        if (hideAllUIWhileLoading)
+        // Minimaps generate on demand, so MinimapsPreGenerated may never become true;
+        // waiting on it left the whole gameplay UI blocked after loading.
+        if (waitForMinimapCoroutine != null)
         {
-            var minimapUI = FindAnyObjectByType<MinimapUI>();
-            if (minimapUI != null && !minimapUI.MinimapsPreGenerated)
-            {
-                waitingForMinimapUiRestore = true;
-                if (waitForMinimapCoroutine != null)
-                    StopCoroutine(waitForMinimapCoroutine);
-                waitForMinimapCoroutine = StartCoroutine(WaitForMinimapCompletionAndShowUI());
-            }
-            else
-            {
-                waitingForMinimapUiRestore = false;
-                TryRestoreGameUI();
-            }
+            StopCoroutine(waitForMinimapCoroutine);
+            waitForMinimapCoroutine = null;
         }
+        waitingForMinimapUiRestore = false;
+        if (hideAllUIWhileLoading)
+            TryRestoreGameUI();
     }
 
     /// <summary>

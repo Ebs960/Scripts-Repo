@@ -50,6 +50,8 @@ MonoBehaviour:
   biomeVisualDatabase: {fileID: 11400000, guid: 73704b805f4b48549b6aefb4d0f8a79c, type: 2}
   clearSurfaceLibraryCacheBeforeBuild: 0
   iceSurfaceDatabase: {fileID: 11400000, guid: a179395d8e066d7408edab9fd9f0e3de, type: 2}
+  campaignTerrainStyle: {fileID: 11400000, guid: e952d5a4fbf144828aff75a59769feeb, type: 2}
+  managerOverrides: 0
   orbitOverlayShader: {fileID: 0}
   textureWidth: 2048
   textureHeight: 2048

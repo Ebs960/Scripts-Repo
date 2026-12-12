@@ -136,6 +136,7 @@ background never intercepts input. Check Quit in the Editor and in a player buil
 - The civilization view reads `CivData.factionSelectionArtwork`. The leader view reads `leaderSelectionEntries` in the [Game Startup prefab](./UI/Game%20Startup.prefab), matching by `LeaderData` reference. The artwork area stays empty until a selection is made.
 - All 20 playable civilizations and their 35 selectable leaders have selection illustrations assigned. The images in both selection folders are imported as Sprite (2D and UI), Single.
 - Both 1672 x 941 shells are assigned directly to the panel Images in the startup prefab. The roster, artwork slot, scrollable overview and bonuses, and Back/Next controls are saved in that hierarchy, so they can be inspected without Play Mode. At runtime the presenter uses these saved controls to populate the roster and show the selected artwork.
+- Keep the civilization roster's Content empty in the prefab. The menu creates and binds one button per playable civilization at runtime. Its Vertical Layout Group stretches the rows to the viewport width and respects their preferred height; a grid would force the rows into fixed cells.
 
 ## World setup
 

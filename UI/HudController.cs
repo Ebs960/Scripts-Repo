@@ -19,6 +19,7 @@ public class HudController : MonoBehaviour
     private Civilization currentCiv;
     private bool subscribedToTurnManager;
     private Civilization observedCiv;
+    private Coroutine waitForLoadingRoutine;
 
     private void Awake()
     {
@@ -45,6 +46,7 @@ public class HudController : MonoBehaviour
             TurnManager.Instance.OnTurnChanged -= HandleTurnChanged;
         UnsubscribeFromCivEvents();
 
+        waitForLoadingRoutine = null;
         subscribedToTurnManager = false;
     }
 
@@ -114,10 +116,23 @@ public class HudController : MonoBehaviour
     {
         bool showHud = !IsLoadingActive();
 
-        if (hudRoot != null)
+        // Never deactivate our own GameObject: that would stop this controller from
+        // ever turning the HUD back on once loading finishes.
+        if (hudRoot != null && hudRoot != gameObject)
             hudRoot.SetActive(showHud);
+        else if (TryGetComponent(out Canvas canvas))
+            canvas.enabled = showHud;
 
-        if (!showHud || currentCiv == null)
+        if (!showHud)
+        {
+            if (waitForLoadingRoutine == null && isActiveAndEnabled)
+                waitForLoadingRoutine = StartCoroutine(RefreshWhenLoadingEnds());
+            return;
+        }
+
+        if (currentCiv == null)
+            currentCiv = ResolvePlayerCivilization();
+        if (currentCiv == null)
             return;
 
         int round = TurnManager.Instance != null ? TurnManager.Instance.round : 0;
@@ -143,6 +158,14 @@ public class HudController : MonoBehaviour
 
         if (politicalAffairsDropdown != null)
             politicalAffairsDropdown.Bind(currentCiv);
+    }
+
+    private IEnumerator RefreshWhenLoadingEnds()
+    {
+        while (IsLoadingActive())
+            yield return null;
+        waitForLoadingRoutine = null;
+        ResolveAndBindPlayerCivilization();
     }
 
     private void SubscribeToCivEvents(Civilization civ)

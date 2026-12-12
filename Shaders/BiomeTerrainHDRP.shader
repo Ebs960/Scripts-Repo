@@ -153,6 +153,21 @@ Shader "Custom/BiomeTerrainHDRP"
         _CampaignDirectionalStrength ("Campaign Directional Strength", Range(0,1)) = 0.36
         _CampaignAOStrength ("Campaign AO Strength", Range(0,1)) = 0.30
 
+        [Header(Campaign Terrain Style)]
+        _CampaignStyleEnabled ("Campaign Style Enabled", Float) = 0
+        _CampaignSliceAverageTex ("Slice Average Albedo (RGB linear, A = valid)", 2D) = "black" {}
+        _CampaignGroundDetail ("Ground Detail (texture, normal, smoothness, metallic)", Vector) = (0.2, 0.2, 0.15, 0)
+        _CampaignMountainDetail ("Mountain Detail (texture, normal)", Vector) = (0.4, 0.5, 0, 0)
+        _CampaignDetailRatioRange ("Detail Ratio Range (min, max)", Vector) = (0.5, 1.5, 0, 0)
+        _DetailFadeStart ("Detail Fade Start Distance", Float) = 40
+        _DetailFadeEnd ("Detail Fade End Distance", Float) = 130
+        _FarDetailMultiplier ("Far Detail Multiplier", Range(0,1)) = 0.15
+        _CampaignMountainRockColor ("Mountain Rock Color", Color) = (0.56, 0.53, 0.48, 1)
+        _CampaignCliffColor ("Cliff Color", Color) = (0.50, 0.46, 0.40, 1)
+        _CampaignCliffBiomeInfluence ("Cliff Biome Color Influence", Range(0,1)) = 0.35
+        _CampaignRockAverageColor ("Rock Average Albedo (RGB linear, A = valid)", Vector) = (0, 0, 0, 0)
+        _CampaignRockSlice ("Rock Variant Slice", Float) = 0
+
         [Header(Debug)]
         _TerrainDebugMode ("Terrain Debug Mode", Float) = 0
     }
@@ -188,6 +203,7 @@ Shader "Custom/BiomeTerrainHDRP"
     TEXTURE2D(_FogMask);
     TEXTURE2D(_MapModeOverlay);
     TEXTURE2D(_SliceToBiomeMap);
+    TEXTURE2D(_CampaignSliceAverageTex);
 
     // ===================== Uniforms =====================
     float _BiomeNormalStrength;
@@ -280,6 +296,23 @@ Shader "Custom/BiomeTerrainHDRP"
     float4 _BiomeParams[64];
     float4 _BiomeRoughnessOffsets[16]; // packed: each float4 holds 4 biome offsets (max 64 biomes)
     // per-slice height will be read from _BiomeHeightArray if present
+
+    // Campaign terrain style. Dedicated uniforms; _BiomeParams keeps its legacy layout.
+    float _CampaignStyleEnabled;
+    float4 _CampaignGroundDetail;      // x=texture, y=normal, z=smoothness, w=metallic
+    float4 _CampaignMountainDetail;    // x=texture, y=normal
+    float4 _CampaignDetailRatioRange;  // x=min, y=max
+    float _DetailFadeStart;
+    float _DetailFadeEnd;
+    float _FarDetailMultiplier;
+    float4 _CampaignMountainRockColor;
+    float4 _CampaignCliffColor;
+    float _CampaignCliffBiomeInfluence;
+    float4 _CampaignRockAverageColor;  // rgb linear, a=valid
+    float _CampaignRockSlice;
+    float4 _CampaignBiomeBaseColor[64];     // rgb linear, a=1 when authored
+    float4 _CampaignBiomeMountainColor[64]; // rgb linear
+    float4 _CampaignBiomeDetailScale[64];   // x=texture scale, y=normal scale
 
     // ===================== Hash Functions for Hex Tiling (#4) =====================
 
@@ -545,6 +578,49 @@ Shader "Custom/BiomeTerrainHDRP"
         int g = (int)(lutSample.g * 255.0 + 0.5);
         int b = (int)(lutSample.b * 255.0 + 0.5);
         return r + g * 256 + b * 65536;
+    }
+
+    // ===================== Campaign Terrain Style =====================
+
+    // Share of texture and micro-normal detail left at this camera distance.
+    float CampaignDetailFade(float cameraDistance)
+    {
+        float detailFade = 1.0 - smoothstep(_DetailFadeStart, _DetailFadeEnd, cameraDistance);
+        return lerp(_FarDetailMultiplier, 1.0, detailFade);
+    }
+
+    // x = texture strength, y = normal strength for the owning tile, distance fade included.
+    // ForwardOnly and DepthNormalOnly both use this so their normal strength always matches.
+    float2 CampaignDetailStrength(int biomeIdx, float mountainMask, float cameraDistance)
+    {
+        float2 tierDetail = mountainMask > 0.5 ? _CampaignMountainDetail.xy : _CampaignGroundDetail.xy;
+        return saturate(tierDetail * _CampaignBiomeDetailScale[biomeIdx].xy) * CampaignDetailFade(cameraDistance);
+    }
+
+    // The base color carries the biome; the texture only contributes bounded variation
+    // around its own average color. All values are linear.
+    float3 CampaignStylizeAlbedo(float3 sampledAlbedo, float3 baseColor, float4 averageColor, float textureStrength)
+    {
+        float3 detailRatio = float3(1.0, 1.0, 1.0);
+        if (averageColor.a > 0.5)
+            detailRatio = sampledAlbedo / max(averageColor.rgb, 0.01);
+        detailRatio = clamp(detailRatio, _CampaignDetailRatioRange.x, _CampaignDetailRatioRange.y);
+        return saturate(baseColor * lerp(float3(1.0, 1.0, 1.0), detailRatio, textureStrength));
+    }
+
+    float4 CampaignSliceAverage(float sliceIndex)
+    {
+        return SAMPLE_TEXTURE2D_LOD(_CampaignSliceAverageTex, sampler_BiomeIndexMap,
+            float2((sliceIndex + 0.5) / max(_TotalSlices, 1.0), 0.5), 0);
+    }
+
+    // Authored color when present, otherwise the texture's own average, otherwise the sample.
+    float3 CampaignBiomeColor(int biomeIdx, float mountainMask, float4 averageColor, float3 sampledAlbedo)
+    {
+        float4 styleColor = mountainMask > 0.5 ? _CampaignBiomeMountainColor[biomeIdx] : _CampaignBiomeBaseColor[biomeIdx];
+        if (styleColor.a > 0.5)
+            return styleColor.rgb;
+        return averageColor.a > 0.5 ? averageColor.rgb : sampledAlbedo;
     }
 
     ENDHLSL
@@ -877,16 +953,36 @@ Shader "Custom/BiomeTerrainHDRP"
                     : SampleBiomeTexture(TEXTURE2D_ARRAY_ARGS(_BiomeAlbedoArray, sampler_BiomeAlbedoArray),
                         worldPos, triWeights, centerSlice, effectiveTiling, camDist, uv).rgb;
                 float3 rawBiomeAlbedo = baseAlbedo;
-                float3 substrateAlbedo = baseAlbedo;
 
                 // This switch proves the array content and selected slice without any other
                 // material, geometry-side, lighting, or gameplay contribution.
                 if (_ForceRawTerrainAlbedo > 0.5)
                     return float4(saturate(baseAlbedo), 1.0);
 
+                // Campaign style: the configured biome color becomes the substrate before any
+                // geometry material, seasonal response or gameplay overlay. The legacy path
+                // keeps the sampled texture untouched.
+                bool campaignStyle = _CampaignStyleEnabled > 0.5;
+                float2 styleDetail = float2(0.0, 1.0); // x=texture strength, y=normal strength
+                float styleFade = 1.0;
+                float3 styleBiomeColor = baseAlbedo;
+                if (campaignStyle)
+                {
+                    float styleMountainMask = saturate(centerSample.b);
+                    float4 sliceAverage = CampaignSliceAverage(centerSlice);
+                    styleDetail = CampaignDetailStrength(centerBiome, styleMountainMask, camDist);
+                    styleFade = CampaignDetailFade(camDist);
+                    styleBiomeColor = CampaignBiomeColor(centerBiome, styleMountainMask, sliceAverage, baseAlbedo);
+                    baseAlbedo = CampaignStylizeAlbedo(baseAlbedo, styleBiomeColor, sliceAverage, styleDetail.x);
+                }
+                float microNormalScale = campaignStyle ? styleDetail.y : 1.0;
+                float3 substrateAlbedo = baseAlbedo;
+
                 BiomeSample owningSurface = SampleFullBiome(
                     centerSlice, centerBiome, worldPos, meshNormal, triWeights, camDist, uv);
                 float3 normalWS = owningSurface.normalWS;
+                if (campaignStyle)
+                    normalWS = normalize(lerp(meshNormal, normalWS, styleDetail.y));
                 float4 mask = owningSurface.mask;
                 float3 emission = owningSurface.emission;
                 float blendedHeight = owningSurface.height;
@@ -920,6 +1016,9 @@ Shader "Custom/BiomeTerrainHDRP"
                 {
                     float mountainHash = frac(sin(dot(worldPos.xz, float2(12.9898, 78.233))) * 43758.5453);
                     float mountainRockSlice = min(floor(mountainHash * _CliffSliceCount), _CliffSliceCount - 1.0);
+                    // The style profile uses one stable rock variant instead of a per-fragment hash.
+                    if (campaignStyle)
+                        mountainRockSlice = clamp(_CampaignRockSlice, 0.0, _CliffSliceCount - 1.0);
                     float3 mountainRockAlbedo;
                     float3 mountainRockNormal;
                     if (_UseMountainTriplanar > 0.5)
@@ -941,6 +1040,13 @@ Shader "Custom/BiomeTerrainHDRP"
                             worldPos, meshNormal, triWeights, mountainRockSlice,
                             _MountainRockTiling, camDist, uv);
                     }
+                    if (campaignStyle)
+                    {
+                        float2 rockDetail = saturate(_CampaignMountainDetail.xy) * styleFade;
+                        mountainRockAlbedo = CampaignStylizeAlbedo(mountainRockAlbedo, _CampaignMountainRockColor.rgb,
+                            _CampaignRockAverageColor, rockDetail.x);
+                        mountainRockNormal = normalize(lerp(meshNormal, mountainRockNormal, rockDetail.y));
+                    }
                     materialAlbedo = lerp(materialAlbedo, mountainRockAlbedo, mountainRockBlend);
                     normalWS = normalize(lerp(normalWS, mountainRockNormal,
                         saturate(mountainRockBlend * _MountainNormalStrength)));
@@ -953,6 +1059,8 @@ Shader "Custom/BiomeTerrainHDRP"
                     // floor(hash * count) covers [0, count-1] and remains valid for
                     // a one-slice array (the previous rounding could select slice 1).
                     float cliffSlice = min(floor(hash * _CliffSliceCount), _CliffSliceCount - 1.0);
+                    if (campaignStyle)
+                        cliffSlice = clamp(_CampaignRockSlice, 0.0, _CliffSliceCount - 1.0);
                     float cliffAmount = saturate(sideBlend * _CliffStrength);
                     float3 cliffAlbedo = SampleBiomeTexture(
                         TEXTURE2D_ARRAY_ARGS(_CliffAlbedoArray, sampler_CliffAlbedoArray),
@@ -960,6 +1068,13 @@ Shader "Custom/BiomeTerrainHDRP"
                     float3 cliffNormal = SampleBiomeNormal(
                         TEXTURE2D_ARRAY_ARGS(_CliffNormalArray, sampler_CliffNormalArray),
                         worldPos, meshNormal, triWeights, cliffSlice, _CliffTiling, camDist, uv);
+                    if (campaignStyle)
+                    {
+                        float2 cliffDetail = saturate(_CampaignMountainDetail.xy) * styleFade;
+                        float3 cliffColor = lerp(_CampaignCliffColor.rgb, styleBiomeColor, saturate(_CampaignCliffBiomeInfluence));
+                        cliffAlbedo = CampaignStylizeAlbedo(cliffAlbedo, cliffColor, _CampaignRockAverageColor, cliffDetail.x);
+                        cliffNormal = normalize(lerp(meshNormal, cliffNormal, cliffDetail.y));
+                    }
                     materialAlbedo = lerp(materialAlbedo, cliffAlbedo, cliffAmount);
                     normalWS = normalize(lerp(normalWS, cliffNormal, cliffAmount));
                     mask.a = lerp(mask.a, max(0.05, mask.a * 0.3), cliffAmount);
@@ -976,6 +1091,13 @@ Shader "Custom/BiomeTerrainHDRP"
                 int roCompP = centerBiome & 3;
                 float roughnessOffset = _BiomeRoughnessOffsets[roIdxP][roCompP];
                 float smoothness = min(saturate(rawSmoothnessChannel * _SmoothnessMultiplier - roughnessOffset), 0.45);
+                if (campaignStyle)
+                {
+                    metallic = saturate(_CampaignGroundDetail.w);
+                    smoothness = saturate(_CampaignGroundDetail.z);
+                    // Texture AO is micro-detail, so it fades with distance like the albedo detail.
+                    ao = lerp(1.0, ao, styleFade);
+                }
 
                 // Seasonal material stage begins as an exact copy of the geometry material.
                 float3 seasonalAlbedo = materialAlbedo;
@@ -1021,7 +1143,7 @@ Shader "Custom/BiomeTerrainHDRP"
                         snowNx * _SnowNormalStrength * snowMask,
                         1.0,
                         snowNy * _SnowNormalStrength * snowMask));
-                    normalWS = normalize(lerp(normalWS, snowPerturb, snowMask * 0.5));
+                    normalWS = normalize(lerp(normalWS, snowPerturb, snowMask * 0.5 * microNormalScale));
 
                     // View-dependent snow sparkle (glinting highlights)
                     float sparkleHash = frac(sin(dot(floor(worldPos.xz * 50.0 + V.xz * 10.0),
@@ -1057,7 +1179,7 @@ Shader "Custom/BiomeTerrainHDRP"
                         1.0,
                         wetNy * _WetNormalStrength * inherentWet));
 
-                    normalWS = normalize(lerp(normalWS, wetPerturb, inherentWet * 0.5));
+                    normalWS = normalize(lerp(normalWS, wetPerturb, inherentWet * 0.5 * microNormalScale));
                 }
 
                 // ==========================================================
@@ -1682,6 +1804,14 @@ Shader "Custom/BiomeTerrainHDRP"
                     worldPos, triWeights, centerSlice, effectiveTiling, camDist, uv);
                 float smoothness = saturate(maskSample.a * _SmoothnessMultiplier);
                 float perceptualRoughness = 1.0 - smoothness;
+
+                // Style profile: same normal strength, distance fade and roughness as ForwardOnly.
+                if (_CampaignStyleEnabled > 0.5)
+                {
+                    float2 styleDetail = CampaignDetailStrength(centerBiome, saturate(centerSample.b), camDist);
+                    finalNormal = normalize(lerp(meshNormal, finalNormal, styleDetail.y));
+                    perceptualRoughness = 1.0 - saturate(_CampaignGroundDetail.z);
+                }
 
                 // Encode as octahedron for HDRP normal buffer
                 float2 encodedNormal = PackNormalOctQuadEncode(finalNormal);

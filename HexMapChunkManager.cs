@@ -103,6 +103,17 @@ public class HexMapChunkManager : MonoBehaviour
              "Must match the IceSurfaceDatabase assigned to ClimateManager.")]
     private IceSurfaceDatabase iceSurfaceDatabase;
 
+    [Header("Campaign Terrain Style")]
+    [SerializeField]
+    [Tooltip("Optional presentation profile. While it is assigned and lists the current planet type, its values replace the " +
+             "matching legacy settings on this component (heights, hill shape, hex geometry, lighting, seasonal strength). " +
+             "Leave empty to keep the legacy terrain look everywhere.")]
+    private CampaignTerrainStyleProfile campaignTerrainStyle;
+    [SerializeField]
+    [Tooltip("Setting groups for which this component's own values win over the active profile. " +
+             "Nothing by default, so serialized prefab values never silently override the profile.")]
+    private CampaignTerrainStyleOverride managerOverrides = CampaignTerrainStyleOverride.None;
+
     [Header("Orbit Overlay")]
     [Tooltip("Shader used for the transparent orbit highlight overlay mesh (auto-found if null).")]
     [SerializeField] private Shader orbitOverlayShader;
@@ -117,10 +128,11 @@ public class HexMapChunkManager : MonoBehaviour
     [SerializeField] private int chunksX = 8;
     [Tooltip("Number of chunk rows (Z axis).")]
     [SerializeField] private int chunksZ = 4;
-    [Header("Hex Terrain Geometry")]
+    [Header("Hex Terrain Geometry (legacy / manager override)")]
     [Range(0.90f, 1f)]
     [SerializeField]
     [FormerlySerializedAs("steppedHexTopScale")]
+    [Tooltip("Hex Geometry group. Superseded by an active Campaign Terrain Style profile unless Manager Overrides lists Hex Geometry.")]
     private float hexTopScale = 1f;
 
     [Range(0f, 0.15f)]
@@ -135,25 +147,32 @@ public class HexMapChunkManager : MonoBehaviour
     [FormerlySerializedAs("steppedBevelDrop")]
     private float bevelDrop = 0.05f;
 
+    [Header("Elevation Heights (legacy / manager override)")]
     [FormerlySerializedAs("steppedFlatHeightAboveSea")]
+    [Tooltip("Elevation Heights group. Superseded by an active Campaign Terrain Style profile unless Manager Overrides lists Elevation Heights.")]
     [SerializeField] private float flatHeightAboveSea = 0.75f;
     [FormerlySerializedAs("steppedHillHeightAboveSea")]
     [SerializeField] private float hillHeightAboveSea = 3.5f;
     [FormerlySerializedAs("steppedMountainHeightAboveSea")]
     [SerializeField] private float mountainHeightAboveSea = 7.5f;
 
-    [Header("Hill Height Variation")]
+    [Header("Hill Height Variation (legacy / manager override)")]
     [SerializeField] private bool enableHillHeightVariation = true;
+    [Tooltip("Elevation Heights group.")]
     [SerializeField, Range(0f, 2f)] private float hillHeightVariation = 1.15f;
+    [Tooltip("Hill Shape group. Superseded by an active Campaign Terrain Style profile unless Manager Overrides lists Hill Shape.")]
     [SerializeField, Min(1f)] private float hillHeightVariationWorldScale = 12f;
     [SerializeField, Range(0f, 1f)] private float hillHeightVariationSecondaryStrength = 0.25f;
     [SerializeField, Min(1f)] private float hillHeightVariationSecondaryScale = 5f;
     [SerializeField] private int hillHeightVariationSeed = 7331;
+    [Tooltip("Elevation Heights group.")]
     [SerializeField, Min(0.1f)] private float minimumFlatToHillStep = 1.5f;
+    [Tooltip("Elevation Heights group.")]
     [SerializeField, Min(0.1f)] private float minimumHillToMountainStep = 1.5f;
 
     [Header("Mountain Height Variation")]
     [SerializeField] private bool enableMountainHeightVariation = true;
+    [Tooltip("Elevation Heights group. Superseded by an active Campaign Terrain Style profile unless Manager Overrides lists Elevation Heights.")]
     [SerializeField, Range(0f, 3f)] private float mountainHeightVariation = 1.75f;
     [SerializeField, Min(1f)] private float mountainHeightVariationWorldScale = 14f;
     [SerializeField, Range(0f, 1f)] private float mountainHeightVariationSecondaryStrength = 0.25f;
@@ -163,13 +182,14 @@ public class HexMapChunkManager : MonoBehaviour
     [Header("Terrain Top Shape")]
     [SerializeField] private bool enableSurfaceUndulation = true;
     [SerializeField, Range(0f, 1f)]
-    [Tooltip("Small vertical relief applied to the top surface of each terrain tier. Does not change gameplay elevation tier.")]
+    [Tooltip("Small vertical relief applied to the top surface of each terrain tier. Does not change gameplay elevation tier. " +
+             "Hill Shape group: superseded by an active Campaign Terrain Style profile unless Manager Overrides lists Hill Shape.")]
     private float surfaceUndulationStrength = 0.12f;
     [SerializeField, Min(0.1f)]
     [Tooltip("Larger value = broader/slower rolling terrain.")]
     private float surfaceUndulationWorldScale = 10f;
     [SerializeField, Range(0f, 1f)]
-    [Tooltip("Adds subtle smaller-scale macro variation.")]
+    [Tooltip("Adds subtle smaller-scale macro variation. Hill Shape group.")]
     private float surfaceUndulationSecondaryStrength = 0.035f;
     [SerializeField, Min(0.1f)]
     [Tooltip("Larger value = broader/slower rolling terrain.")]
@@ -179,10 +199,10 @@ public class HexMapChunkManager : MonoBehaviour
     private float surfaceEdgeFalloff = 0.25f;
     [SerializeField] private int surfaceUndulationSeed = 1337;
     [SerializeField, Range(1, 4)]
-    [Tooltip("Geometry density used only for curved tile tops.")]
+    [Tooltip("Geometry density used only for curved tile tops. Hex Geometry group.")]
     private int topSubdivision = 2;
     [SerializeField, Range(2, 4)]
-    [Tooltip("Geometry density used only for Mountain tile tops.")]
+    [Tooltip("Geometry density used only for Mountain tile tops. Hex Geometry group.")]
     private int mountainTopSubdivision = 3;
 
     [Header("Mountain Shape")]
@@ -214,11 +234,7 @@ public class HexMapChunkManager : MonoBehaviour
         if (!Application.isPlaying || chunks == null || grid == null || !grid.IsBuilt)
             return;
 
-        for (int x = 0; x < chunks.GetLength(0); x++)
-        for (int z = 0; z < chunks.GetLength(1); z++)
-            chunks[x, z]?.ForceRefresh();
-        ApplyBiomeMaterialSettings();
-        CreatePickingCollider();
+        RefreshTerrainPresentation();
     }
 #endif
 
@@ -254,12 +270,15 @@ public class HexMapChunkManager : MonoBehaviour
     [SerializeField] private bool enableMapModeOverlay = true;
     [SerializeField] private bool enableTerrainHighlights = true;
     [Range(0f, 0.10f)]
+    [Tooltip("Seasonal Response group. Superseded by an active Campaign Terrain Style profile unless Manager Overrides lists Seasonal Response.")]
     [SerializeField] private float wetAlbedoDarkenMaximum = 0.10f;
     [Range(0f, 0.25f)]
+    [Tooltip("Seasonal Response group.")]
     [SerializeField] private float seasonalColorStrength = 0.08f;
     [Tooltip("Development-only: display the owning SurfaceFamily albedo slice without lighting or overlays.")]
     [SerializeField] private bool forceRawTerrainAlbedo = false;
-    [Header("Campaign Terrain Lighting")]
+    [Header("Campaign Terrain Lighting (legacy / manager override)")]
+    [Tooltip("Campaign Lighting group. Superseded by an active Campaign Terrain Style profile unless Manager Overrides lists Campaign Lighting.")]
     [Range(0f, 1f)] [SerializeField] private float campaignAmbientFloor = 0.64f;
     [Range(0f, 1f)] [SerializeField] private float campaignDirectionalStrength = 0.36f;
     [Range(0f, 1f)] [SerializeField] private float campaignAOStrength = 0.30f;
@@ -363,7 +382,7 @@ public class HexMapChunkManager : MonoBehaviour
     [Tooltip("Manual world-space Y position for ocean water surface. Set this to sit just below your coastline terrain. Overrides the computed SeaLevelWorldY.")]
     [SerializeField] private float manualOceanWaterY = 4.5f;
     [Tooltip("When true, use manualOceanWaterY for ocean water height instead of PlanetGenerator.SeaLevelWorldY.")]
-    [SerializeField] private bool useManualOceanWaterY = true;
+    [SerializeField] private bool useManualOceanWaterY = false;
 
     [Header("Ocean Plane (Fast, Water Everywhere)")]
     [Tooltip("When enabled, renders the ocean as one cheap plane mesh at sea level (low memory). Disable this if you want SDF-only water.")]
@@ -547,17 +566,17 @@ public class HexMapChunkManager : MonoBehaviour
     public PlanetGenerator PlanetGenerator => planetGenerator;
     internal int GridChunkCountX => chunksX;
     internal int GridChunkCountZ => chunksZ;
-    internal float HexTopScale => hexTopScale;
-    internal float BevelWidth => bevelWidth;
-    internal float BevelDrop => bevelDrop;
+    internal float HexTopScale => Style.hexTopScale;
+    internal float BevelWidth => Style.bevelWidth;
+    internal float BevelDrop => Style.bevelDrop;
     internal float SeamDepth => seamDepth;
-    internal int TopSubdivision => Mathf.Clamp(topSubdivision, 1, 4);
-    internal int MaximumTopSubdivision => Mathf.Max(TopSubdivision, Mathf.Clamp(mountainTopSubdivision, 2, 4));
+    internal int TopSubdivision => Mathf.Clamp(Style.topSubdivision, 1, 4);
+    internal int MaximumTopSubdivision => Mathf.Max(TopSubdivision, Mathf.Clamp(Style.mountainTopSubdivision, 2, 4));
     internal int GetTopSubdivision(int tileIndex)
     {
         if (planetGenerator != null && planetGenerator.data != null &&
             planetGenerator.data.TryGetValue(tileIndex, out HexTileData tile) && tile.elevationTier == ElevationTier.Mountain)
-            return Mathf.Clamp(mountainTopSubdivision, 2, 4);
+            return Mathf.Clamp(Style.mountainTopSubdivision, 2, 4);
         return TopSubdivision;
     }
     public float MapHeight => mapHeight;
@@ -589,6 +608,456 @@ public class HexMapChunkManager : MonoBehaviour
     private GameObject waterSurfaceOverlayObj;
     private Material waterSurfaceOverlayMaterial;
     public Material WaterSurfaceOverlayMaterial => waterSurfaceOverlayMaterial;
+
+    #region Campaign Terrain Style
+
+    /// <summary>
+    /// Effective presentation values for the current planet. Legacy fields are copied
+    /// verbatim when no profile applies, so readers never need to know which is active.
+    /// </summary>
+    private struct TerrainStyleValues
+    {
+        public bool profileActive, regionalHills, hillCrown, smoothTopNormals;
+        public float hillCrownHeight, hillCrownSharpness, hillLocalReliefInfluence;
+        public float flatHeightAboveSea, hillHeightAboveSea, mountainHeightAboveSea;
+        public float hillHeightVariation, mountainHeightVariation;
+        public float minimumFlatToHillStep, minimumHillToMountainStep;
+        public float riverMinimumDepth, riverMaximumDepth;
+        public float hillVariationWorldScale, hillVariationSecondaryStrength, hillVariationSecondaryScale;
+        public float surfaceUndulationStrength, surfaceUndulationSecondaryStrength;
+        public float hexTopScale, bevelWidth, bevelDrop;
+        public int topSubdivision, mountainTopSubdivision;
+        public float ambientFloor, directionalStrength, aoStrength;
+        public float seasonalColorStrength, wetAlbedoDarkenMaximum;
+    }
+
+    private TerrainStyleValues _style;
+    private bool _styleResolved;
+    private CampaignTerrainStyleProfile _activeStyle;
+    private float _hexRadius = 1f;
+    private float _gridPeriodX;
+    private bool[] _riverNeighborhood;
+    private readonly Dictionary<int, float> _styledRiverSurfaceCache = new Dictionary<int, float>();
+
+    // Per-biome style data pushed through dedicated uniforms (never through _BiomeParams).
+    private Vector4[] campaignBiomeBaseColors;
+    private Vector4[] campaignBiomeMountainColors;
+    private Vector4[] campaignBiomeDetailScales;
+    private Texture2D campaignSliceAverageTex;
+    private Color[] campaignSliceAverages;
+    private Vector4 campaignRockAverage;
+    private int campaignStyleGeneration;
+
+    private ref readonly TerrainStyleValues Style
+    {
+        get
+        {
+            if (!_styleResolved) ResolveTerrainStyle();
+            return ref _style;
+        }
+    }
+
+    /// <summary>True while a style profile owns surface sampling, mesh generation and material styling.</summary>
+    internal bool UsesCampaignTerrainStyle => Style.profileActive;
+    internal bool SmoothTopNormals => Style.smoothTopNormals;
+
+    /// <summary>
+    /// Precedence: manager groups listed in Manager Overrides, then the applicable profile,
+    /// then (no profile) the manager's legacy values.
+    /// </summary>
+    private void ResolveTerrainStyle()
+    {
+        CampaignTerrainStyleProfile p =
+            campaignTerrainStyle != null && planetGenerator != null && campaignTerrainStyle.AppliesTo(planetGenerator.planetType)
+                ? campaignTerrainStyle
+                : null;
+        _activeStyle = p;
+        bool heights = p != null && (managerOverrides & CampaignTerrainStyleOverride.ElevationHeights) == 0;
+        bool hills = p != null && (managerOverrides & CampaignTerrainStyleOverride.HillShape) == 0;
+        bool geometry = p != null && (managerOverrides & CampaignTerrainStyleOverride.HexGeometry) == 0;
+        bool lighting = p != null && (managerOverrides & CampaignTerrainStyleOverride.CampaignLighting) == 0;
+        bool seasonal = p != null && (managerOverrides & CampaignTerrainStyleOverride.SeasonalResponse) == 0;
+
+        _style = new TerrainStyleValues
+        {
+            profileActive = p != null,
+            regionalHills = hills,
+            hillCrown = hills && p.enableHillCrown && p.hillCrownHeight > 0f,
+            smoothTopNormals = p != null && p.smoothTopNormals,
+            hillCrownHeight = hills ? p.hillCrownHeight : 0f,
+            hillCrownSharpness = hills ? Mathf.Max(0.1f, p.hillCrownSharpness) : 1f,
+            hillLocalReliefInfluence = hills ? p.hillLocalReliefInfluence : 1f,
+            flatHeightAboveSea = heights ? p.flatHeightAboveSea : flatHeightAboveSea,
+            hillHeightAboveSea = heights ? p.hillHeightAboveSea : hillHeightAboveSea,
+            mountainHeightAboveSea = heights ? p.mountainHeightAboveSea : mountainHeightAboveSea,
+            hillHeightVariation = heights ? p.hillHeightVariation : hillHeightVariation,
+            mountainHeightVariation = heights ? p.mountainHeightVariation : mountainHeightVariation,
+            minimumFlatToHillStep = heights ? Mathf.Max(0.1f, p.minimumFlatToHillStep) : minimumFlatToHillStep,
+            minimumHillToMountainStep = heights ? Mathf.Max(0.1f, p.minimumHillToMountainStep) : minimumHillToMountainStep,
+            riverMinimumDepth = p != null ? p.riverMinimumDepthBelowBank : 0f,
+            riverMaximumDepth = p != null ? Mathf.Max(p.riverMaximumDepthBelowBank, p.riverMinimumDepthBelowBank) : 0f,
+            hillVariationWorldScale = hills ? Mathf.Max(1f, p.hillHeightVariationWorldScale) : hillHeightVariationWorldScale,
+            hillVariationSecondaryStrength = hills ? p.hillHeightVariationSecondaryStrength : hillHeightVariationSecondaryStrength,
+            hillVariationSecondaryScale = hills ? Mathf.Max(1f, p.hillHeightVariationSecondaryScale) : hillHeightVariationSecondaryScale,
+            surfaceUndulationStrength = hills ? p.surfaceUndulationStrength : surfaceUndulationStrength,
+            surfaceUndulationSecondaryStrength = hills ? p.surfaceUndulationSecondaryStrength : surfaceUndulationSecondaryStrength,
+            hexTopScale = geometry ? p.hexTopScale : hexTopScale,
+            bevelWidth = geometry ? p.bevelWidth : bevelWidth,
+            bevelDrop = geometry ? p.bevelDrop : bevelDrop,
+            topSubdivision = geometry ? p.topSubdivision : topSubdivision,
+            mountainTopSubdivision = geometry ? p.mountainTopSubdivision : mountainTopSubdivision,
+            ambientFloor = lighting ? p.campaignAmbientFloor : campaignAmbientFloor,
+            directionalStrength = lighting ? p.campaignDirectionalStrength : campaignDirectionalStrength,
+            aoStrength = lighting ? p.campaignAOStrength : campaignAOStrength,
+            seasonalColorStrength = seasonal ? p.seasonalColorStrength : seasonalColorStrength,
+            wetAlbedoDarkenMaximum = seasonal ? p.maximumWetnessDarkening : wetAlbedoDarkenMaximum,
+        };
+        _styleResolved = true;
+        _styledRiverSurfaceCache.Clear();
+        _riverNeighborhood = null;
+        if (grid != null && grid.IsBuilt)
+        {
+            _hexRadius = grid.GetLookupData().s;
+            _gridPeriodX = Mathf.Sqrt(3f) * _hexRadius * grid.Width;
+        }
+    }
+
+    /// <summary>Wraps a tile-relative X offset onto the nearest copy of the horizontally periodic grid.</summary>
+    private float WrapLocalX(float localX)
+    {
+        return enableWrap && _gridPeriodX > 0.001f ? localX - _gridPeriodX * Mathf.Round(localX / _gridPeriodX) : localX;
+    }
+
+    private static readonly float[] EdgeNormalX = { 1f, 0.5f, -0.5f, -1f, -0.5f, 0.5f };
+    private static readonly float[] EdgeNormalZ = { 0f, 0.8660254f, 0.8660254f, 0f, -0.8660254f, -0.8660254f };
+
+    private bool TryGetTile(int tileIndex, out HexTileData tile)
+    {
+        tile = null;
+        return planetGenerator != null && planetGenerator.data != null && planetGenerator.data.TryGetValue(tileIndex, out tile);
+    }
+
+    /// <summary>
+    /// Profile surface contract. One function describes tops, bevels and rims, so the mesh,
+    /// picking and every placed object read the same height. Edge heights interpolate along
+    /// the actual hex edge between shared corner heights, which both tiles of an edge agree on.
+    /// </summary>
+    private float SampleStyledSurfaceY(int tileIndex, float worldX, float worldZ, float baseY)
+    {
+        ref readonly TerrainStyleValues s = ref Style;
+        Vector3 center = grid.tileCenters[tileIndex];
+        float localX = WrapLocalX(worldX - center.x);
+        float localZ = worldZ - center.z;
+        float outerRadius = _hexRadius * s.hexTopScale;
+        float innerRadius = Mathf.Max(0.0001f, outerRadius - _hexRadius * s.bevelWidth);
+
+        int edge = 0;
+        float edgeDistance = float.MinValue;
+        for (int e = 0; e < 6; e++)
+        {
+            float d = localX * EdgeNormalX[e] + localZ * EdgeNormalZ[e];
+            if (d > edgeDistance) { edgeDistance = d; edge = e; }
+        }
+        float radial = edgeDistance / (innerRadius * 0.8660254f);
+        float radial01 = Mathf.Clamp01(radial);
+        // The edge tangent runs from corner `edge` to corner `edge + 1`.
+        float along = -localX * EdgeNormalZ[edge] + localZ * EdgeNormalX[edge];
+        float edgeT = edgeDistance > 0.0001f ? Mathf.Clamp01(0.5f + 0.5f * along / (edgeDistance * 0.5773503f)) : 0.5f;
+        float edgeY = Mathf.Lerp(GetSharedCornerWorldY(tileIndex, edge), GetSharedCornerWorldY(tileIndex, (edge + 1) % 6), edgeT);
+        float landY = Mathf.Lerp(baseY, edgeY, radial01);
+
+        bool hasTile = TryGetTile(tileIndex, out HexTileData tile);
+        if (s.hillCrown && hasTile && tile.isLand && tile.elevationTier == ElevationTier.Hill && !tile.isRiver && !tile.isLake)
+            landY += Mathf.Pow(Mathf.Clamp01(1f - radial01 * radial01), s.hillCrownSharpness) * s.hillCrownHeight;
+
+        float bevelSpan = outerRadius / innerRadius - 1f;
+        if (radial > 1f && bevelSpan > 0.0001f)
+            landY -= s.bevelDrop * Mathf.Clamp01((radial - 1f) / bevelSpan);
+
+        float edgeMask = 1f - SmoothStep(1f - Mathf.Clamp01(surfaceEdgeFalloff), 1f, radial01);
+        float micro = enableSurfaceUndulation ? SampleSurfaceUndulation(center.x + localX, worldZ) * edgeMask : 0f;
+        float carve = SampleStyledRiverCarve(tileIndex, localX, localZ, landY, out float riverInfluence);
+        float mountainPeak = hasTile
+            ? SampleMountainPeak(tile, tileIndex, new Vector2(localX, localZ), innerRadius, radial01) * (1f - riverInfluence)
+            : 0f;
+        return landY + micro + mountainPeak - carve;
+    }
+
+    /// <summary>
+    /// Carves one continuous channel along river tiles: the distance is measured to river tile
+    /// centers and to the half-segments joining them to neighboring river or open-water tiles.
+    /// Purely position-based, so both tiles of a shared edge compute the same depth.
+    /// </summary>
+    private float SampleStyledRiverCarve(int tileIndex, float localX, float localZ, float landY, out float influence)
+    {
+        influence = 0f;
+        if (_riverNeighborhood == null) BuildRiverNeighborhood();
+        if (tileIndex >= _riverNeighborhood.Length || !_riverNeighborhood[tileIndex]) return 0f;
+
+        float radius = Mathf.Min(_hexRadius * Mathf.Max(0.01f, riverHalfWidthMultiplier) * riverBankWidthMultiplier, _hexRadius * 1.5f);
+        Vector3 origin = grid.tileCenters[tileIndex];
+        var point = new Vector2(localX, localZ);
+        float best = float.MaxValue;
+        int bestTile = -1;
+
+        void Consider(int candidate)
+        {
+            if (!TryGetTile(candidate, out HexTileData river) || !river.isRiver) return;
+            Vector3 c = grid.tileCenters[candidate];
+            var riverCenter = new Vector2(WrapLocalX(c.x - origin.x), c.z - origin.z);
+            float distance = Vector2.Distance(point, riverCenter);
+            var links = grid.neighbors[candidate];
+            for (int i = 0; links != null && i < links.Count; i++)
+            {
+                if (!TryGetTile(links[i], out HexTileData linked) || (!linked.isRiver && linked.isLand)) continue;
+                Vector3 lc = grid.tileCenters[links[i]];
+                var toEdge = new Vector2(WrapLocalX(lc.x - c.x), lc.z - c.z) * 0.5f;
+                float t = Mathf.Clamp01(Vector2.Dot(point - riverCenter, toEdge) / Mathf.Max(0.0001f, toEdge.sqrMagnitude));
+                distance = Mathf.Min(distance, Vector2.Distance(point, riverCenter + toEdge * t));
+            }
+            if (distance < best - 0.0001f || (distance <= best + 0.0001f && candidate < bestTile))
+            {
+                best = distance;
+                bestTile = candidate;
+            }
+        }
+
+        Consider(tileIndex);
+        var neighbors = grid.neighbors[tileIndex];
+        for (int i = 0; neighbors != null && i < neighbors.Count; i++)
+            if (neighbors[i] >= 0) Consider(neighbors[i]);
+        if (bestTile < 0) return 0f;
+
+        influence = 1f - SmoothStep(radius * (1f - riverBankSoftness), radius, best);
+        if (influence <= 0f) return 0f;
+        float waterY = GetTileWaterSurfaceY(bestTile, planetGenerator.data[bestTile]);
+        return Mathf.Max(riverChannelCarveDepth, landY - waterY + 0.08f) * influence;
+    }
+
+    private void BuildRiverNeighborhood()
+    {
+        int count = grid != null ? grid.TileCount : 0;
+        _riverNeighborhood = new bool[count];
+        for (int i = 0; i < count; i++)
+        {
+            if (!TryGetTile(i, out HexTileData tile) || !tile.isRiver) continue;
+            _riverNeighborhood[i] = true;
+            var neighbors = grid.neighbors[i];
+            for (int n = 0; neighbors != null && n < neighbors.Count; n++)
+                if (neighbors[n] >= 0 && neighbors[n] < count) _riverNeighborhood[neighbors[n]] = true;
+        }
+    }
+
+    /// <summary>
+    /// Keeps the hydrology-derived river height inside a band just below the rendered ground
+    /// of its own tile and same-tier neighbors, so a river neither floats nor sinks out of sight.
+    /// </summary>
+    private float FitRiverSurfaceToBanks(int tileIndex, float hydrologyY)
+    {
+        if (_styledRiverSurfaceCache.TryGetValue(tileIndex, out float cached)) return cached;
+        float bankY = GetRenderedTerrainWorldY(tileIndex);
+        var neighbors = grid != null ? grid.neighbors[tileIndex] : null;
+        for (int i = 0; neighbors != null && i < neighbors.Count; i++)
+            if (neighbors[i] >= 0 && IsSameTerrainTier(tileIndex, neighbors[i]))
+                bankY = Mathf.Min(bankY, GetRenderedTerrainWorldY(neighbors[i]));
+        ref readonly TerrainStyleValues s = ref Style;
+        float fitted = Mathf.Clamp(hydrologyY, bankY - s.riverMaximumDepth, bankY - s.riverMinimumDepth);
+        _styledRiverSurfaceCache[tileIndex] = fitted;
+        return fitted;
+    }
+
+    /// <summary>
+    /// Shading normal for a tile-top boundary vertex, built only from data both tiles of an
+    /// edge share. Same-tier neighbors therefore shade as one continuous surface.
+    /// </summary>
+    internal Vector3 GetStyledBoundaryNormal(int tileIndex, int edge, float edgeT)
+    {
+        float cornerA = GetSharedCornerWorldY(tileIndex, edge);
+        float cornerB = GetSharedCornerWorldY(tileIndex, (edge + 1) % 6);
+        float baseY = GetRenderedTerrainWorldY(tileIndex);
+        Vector3 center = grid.tileCenters[tileIndex];
+        var outward = new Vector3(EdgeNormalX[edge], 0f, EdgeNormalZ[edge]);
+        var tangent = new Vector3(-EdgeNormalZ[edge], 0f, EdgeNormalX[edge]);
+        int neighbor = grid.GetTileAtPosition(center + outward * (_hexRadius * 1.05f));
+        float acrossSlope = neighbor >= 0 && neighbor != tileIndex && IsSameTerrainTier(tileIndex, neighbor)
+            ? (GetRenderedTerrainWorldY(neighbor) - baseY) / (_hexRadius * 1.7320508f)
+            : (Mathf.Lerp(cornerA, cornerB, edgeT) - baseY) / (_hexRadius * 0.8660254f);
+        float alongSlope = (cornerB - cornerA) / Mathf.Max(0.0001f, _hexRadius);
+        return (Vector3.up - outward * acrossSlope - tangent * alongSlope).normalized;
+    }
+
+    private int ChooseStyledSurfaceVariant(HexTileData tile, int stableSeed, int variantCount, int surfaceIndex, bool mountainSlices)
+    {
+        CampaignSurfaceVariantMode mode = mountainSlices ? _activeStyle.mountainVariantMode : _activeStyle.groundVariantMode;
+        if (mode == CampaignSurfaceVariantMode.SingleVariant)
+            return Mathf.Clamp(_activeStyle.singleVariantIndex, 0, variantCount - 1);
+        if (mode == CampaignSurfaceVariantMode.PerTile)
+            return ChooseSurfaceVariant(stableSeed, variantCount, -1);
+        int region = tile.isMountain && tile.mountainRangeId >= 0
+            ? 7919 * (tile.mountainRangeId + 1)
+            : Mathf.Max(0, tile.continentId + 1);
+        return ChooseSurfaceVariant(region * 31 + surfaceIndex, variantCount, -1);
+    }
+
+    /// <summary>Builds per-biome base colors and requests the average color of every albedo slice.</summary>
+    private void BuildCampaignStyleData()
+    {
+        campaignStyleGeneration++;
+        campaignBiomeBaseColors = null;
+        if (!Style.profileActive || biomeVisualDatabase == null || biomeAlbedoArray == null) return;
+
+        var visuals = biomeVisualDatabase.biomes;
+        campaignBiomeBaseColors = new Vector4[64];
+        campaignBiomeMountainColors = new Vector4[64];
+        campaignBiomeDetailScales = new Vector4[64];
+        int totalSlices = biomeAlbedoArray.depth;
+        campaignSliceAverages = new Color[totalSlices];
+        Color rock = _activeStyle.mountainRockColor.linear;
+
+        for (int i = 0; i < 64; i++)
+        {
+            campaignBiomeMountainColors[i] = new Vector4(rock.r, rock.g, rock.b, 1f);
+            campaignBiomeDetailScales[i] = new Vector4(1f, 1f, 0f, 0f);
+            BiomeVisualData visual = i < visuals.Count ? visuals[i] : null;
+            if (visual == null) continue;
+
+            // Alpha 1 marks an explicit color; alpha 0 lets the shader use the slice average.
+            bool hasEntry = _activeStyle.TryGetBiomeColor(visual.biome, out CampaignBiomeColor entry);
+            bool hasBase = hasEntry || visual.useCampaignBaseColor;
+            Color baseColor = (hasEntry ? entry.baseColor : visual.campaignBaseColor).linear;
+            if (hasBase) campaignBiomeBaseColors[i] = new Vector4(baseColor.r, baseColor.g, baseColor.b, 1f);
+
+            Color mountain = hasBase ? Color.Lerp(rock, baseColor, _activeStyle.mountainBiomeColorInfluence) : rock;
+            if (hasEntry && entry.overrideMountainColor) mountain = entry.mountainColor.linear;
+            else if (visual.useCampaignMountainColor) mountain = visual.campaignMountainColor.linear;
+            campaignBiomeMountainColors[i] = new Vector4(mountain.r, mountain.g, mountain.b, 1f);
+
+            SurfaceFamilyData family = visual.surfaceFamily;
+            if (family == null) continue;
+            campaignBiomeDetailScales[i] = new Vector4(family.campaignTextureContributionScale, family.campaignNormalContributionScale, 0f, 0f);
+            if (!family.useAuthoredAverageAlbedo || biomeSurfaceMapArray == null || i >= biomeSurfaceMapArray.Length) continue;
+            FillAuthoredAverage(biomeSurfaceMapArray[i], family.authoredAverageAlbedo.linear);
+            FillAuthoredAverage(biomeMountainSurfaceMapArray[i], family.authoredMountainAverageAlbedo.linear);
+        }
+
+        if (campaignSliceAverageTex != null) DestroyImmediate(campaignSliceAverageTex);
+        campaignSliceAverageTex = new Texture2D(totalSlices, 1, TextureFormat.RGBAFloat, false, true)
+        {
+            filterMode = FilterMode.Point,
+            wrapMode = TextureWrapMode.Clamp,
+            name = "CampaignSliceAverage"
+        };
+        campaignSliceAverageTex.SetPixels(campaignSliceAverages);
+        campaignSliceAverageTex.Apply(false, false);
+
+        int generation = campaignStyleGeneration;
+        for (int slice = 0; slice < totalSlices; slice++)
+        {
+            if (campaignSliceAverages[slice].a > 0.5f) continue;
+            int target = slice;
+            RequestAverageColor(biomeAlbedoArray, slice, average =>
+            {
+                if (generation != campaignStyleGeneration || campaignSliceAverageTex == null) return;
+                campaignSliceAverages[target] = average;
+                campaignSliceAverageTex.SetPixels(campaignSliceAverages);
+                campaignSliceAverageTex.Apply(false, false);
+            });
+        }
+
+        campaignRockAverage = Vector4.zero;
+        if (cliffAlbedoArray != null)
+        {
+            int rockSlice = Mathf.Clamp(_activeStyle.rockVariantIndex, 0, cliffAlbedoArray.depth - 1);
+            RequestAverageColor(cliffAlbedoArray, rockSlice, average =>
+            {
+                if (generation != campaignStyleGeneration) return;
+                campaignRockAverage = average;
+                if (sharedMaterial != null) sharedMaterial.SetVector("_CampaignRockAverageColor", campaignRockAverage);
+            });
+        }
+    }
+
+    private void FillAuthoredAverage(Vector4 surfaceMap, Color average)
+    {
+        int start = Mathf.RoundToInt(surfaceMap.x);
+        int count = Mathf.RoundToInt(surfaceMap.y);
+        for (int v = 0; v < count; v++)
+            if (start + v >= 0 && start + v < campaignSliceAverages.Length)
+                campaignSliceAverages[start + v] = new Color(average.r, average.g, average.b, 1f);
+    }
+
+    /// <summary>
+    /// Averages one array slice as linear float color. The slice is first drawn into a small
+    /// uncompressed render texture, because compressed arrays cannot be read back directly.
+    /// </summary>
+    private static void RequestAverageColor(Texture2DArray array, int slice, System.Action<Color> onAverage)
+    {
+        RenderTexture rt = RenderTexture.GetTemporary(16, 16, 0, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
+        Graphics.Blit(array, rt, slice, 0);
+        AsyncGPUReadback.Request(rt, 0, TextureFormat.RGBAFloat, request =>
+        {
+            RenderTexture.ReleaseTemporary(rt);
+            if (request.hasError) return;
+            var data = request.GetData<Color>();
+            if (data.Length == 0) return;
+            Color sum = Color.clear;
+            for (int i = 0; i < data.Length; i++) sum += data[i];
+            sum /= data.Length;
+            onAverage(new Color(sum.r, sum.g, sum.b, 1f));
+        });
+    }
+
+    private void ApplyCampaignStyleToMaterial(Material material)
+    {
+        bool active = Style.profileActive && campaignBiomeBaseColors != null && campaignSliceAverageTex != null;
+        material.SetFloat("_CampaignStyleEnabled", active ? 1f : 0f);
+        if (!active) return;
+
+        CampaignTerrainStyleProfile p = _activeStyle;
+        material.SetVectorArray("_CampaignBiomeBaseColor", campaignBiomeBaseColors);
+        material.SetVectorArray("_CampaignBiomeMountainColor", campaignBiomeMountainColors);
+        material.SetVectorArray("_CampaignBiomeDetailScale", campaignBiomeDetailScales);
+        material.SetTexture("_CampaignSliceAverageTex", campaignSliceAverageTex);
+        material.SetVector("_CampaignGroundDetail", new Vector4(p.groundTextureContribution, p.groundNormalContribution, p.groundSmoothness, p.groundMetallic));
+        material.SetVector("_CampaignMountainDetail", new Vector4(p.mountainTextureContribution, p.mountainNormalContribution, 0f, 0f));
+        material.SetVector("_CampaignDetailRatioRange", new Vector4(p.detailRatioMin, Mathf.Max(1f, p.detailRatioMax), 0f, 0f));
+        float fadeStart = p.detailFadeStartHexes * _hexRadius;
+        material.SetFloat("_DetailFadeStart", fadeStart);
+        material.SetFloat("_DetailFadeEnd", Mathf.Max(fadeStart + 0.01f, p.detailFadeEndHexes * _hexRadius));
+        material.SetFloat("_FarDetailMultiplier", p.farDetailMultiplier);
+        material.SetColor("_CampaignMountainRockColor", p.mountainRockColor);
+        material.SetColor("_CampaignCliffColor", p.cliffRockColor);
+        material.SetFloat("_CampaignCliffBiomeInfluence", p.cliffBiomeColorInfluence);
+        material.SetVector("_CampaignRockAverageColor", campaignRockAverage);
+        material.SetFloat("_CampaignRockSlice", Mathf.Max(0, p.rockVariantIndex));
+    }
+
+#if UNITY_EDITOR
+    /// <summary>Re-reads inspector values on a built map. Water is rebuilt only by a full rebuild.</summary>
+    private void RefreshTerrainPresentation()
+    {
+        bool wasStyled = _styleResolved && _style.profileActive;
+        ResolveTerrainStyle();
+        if ((wasStyled || _style.profileActive) && biomeIndexLookup != null && bakeResult.lut != null)
+        {
+            BuildCampaignStyleData();
+            BuildBiomeIndexMapBurst(bakeResult.width > 0 ? bakeResult.width : textureWidth, bakeResult.height > 0 ? bakeResult.height : textureHeight);
+        }
+        for (int x = 0; x < chunks.GetLength(0); x++)
+        for (int z = 0; z < chunks.GetLength(1); z++)
+            chunks[x, z]?.ForceRefresh();
+        ApplyBiomeMaterialSettings();
+        CreatePickingCollider();
+    }
+
+    private void HandleStyleProfileEdited(CampaignTerrainStyleProfile profile)
+    {
+        if (profile != campaignTerrainStyle || !Application.isPlaying || chunks == null || grid == null || !grid.IsBuilt) return;
+        RefreshTerrainPresentation();
+    }
+#endif
+
+    #endregion
 
     /// <summary>
     /// Applies the active view's inexpensive terrain/water presentation and picking state.
@@ -685,10 +1154,16 @@ public class HexMapChunkManager : MonoBehaviour
         ClimateManager.OnPlanetSeasonChanged         += HandlePlanetSeasonChanged;
         ClimateManager.OnPlanetFreezeTargetsReady     += HandleFreezeTargetsReady;
         ClimateManager.OnPlanetFreezeProgressChanged  += HandleFreezeProgressChanged;
+#if UNITY_EDITOR
+        CampaignTerrainStyleProfile.EditedInInspector += HandleStyleProfileEdited;
+#endif
     }
 
     private void OnDisable()
     {
+#if UNITY_EDITOR
+        CampaignTerrainStyleProfile.EditedInInspector -= HandleStyleProfileEdited;
+#endif
         _subscribedToPlanetReady = false;
         if (GameManager.Instance != null)
             GameManager.Instance.OnPlanetReady -= HandlePlanetReady;
@@ -1029,6 +1504,11 @@ public class HexMapChunkManager : MonoBehaviour
 
         this.planetGenerator = planetGen;
         this.grid = planetGen.Grid;
+        ResolveTerrainStyle();
+        if (campaignTerrainStyle != null)
+            Debug.Log(_style.profileActive
+                ? $"[TerrainStyle] Profile '{campaignTerrainStyle.name}' is active for {planetGen.planetType}. Manager overrides: {managerOverrides}."
+                : $"[TerrainStyle] Profile '{campaignTerrainStyle.name}' does not list {planetGen.planetType}; using legacy terrain settings.", this);
 
         // Get map dimensions — prefer the grid's own dimensions (authoritative source)
         // since the grid knows exactly how large it was built. GameManager preset values
@@ -1486,6 +1966,7 @@ public class HexMapChunkManager : MonoBehaviour
             sliceToBiomeMap.Apply(false, false);
 
             ValidateAuthoredEarthSurfaceMappings(visuals);
+            BuildCampaignStyleData();
 
             return;
         }
@@ -1567,7 +2048,9 @@ public class HexMapChunkManager : MonoBehaviour
         {
             float sea = planetGenerator != null ? planetGenerator.SeaLevelWorldY : 0f;
             // Explicitly translate the normalized hydrology contract into campaign world Y.
-            float riverY = Mathf.Lerp(sea, sea + mountainHeightAboveSea, Mathf.Clamp01(tile.renderedRiverSurface01));
+            float riverY = Mathf.Lerp(sea, sea + Style.mountainHeightAboveSea, Mathf.Clamp01(tile.renderedRiverSurface01));
+            if (Style.profileActive)
+                riverY = FitRiverSurfaceToBanks(tileIndex, riverY);
             return riverY + steppedInlandWaterSurfaceOffset + additionalOffset;
         }
         return GetRenderedTerrainWorldY(tileIndex) + steppedInlandWaterSurfaceOffset + additionalOffset;
@@ -1601,24 +2084,25 @@ public class HexMapChunkManager : MonoBehaviour
             }
         }
 
+        ref readonly TerrainStyleValues s = ref Style;
         switch (tile.elevationTier)
         {
             case ElevationTier.Mountain:
-                float nominalMountainY = seaLevelWorldY + mountainHeightAboveSea;
-                float highestPossibleHillY = seaLevelWorldY + mountainHeightAboveSea - minimumHillToMountainStep;
+                float nominalMountainY = seaLevelWorldY + s.mountainHeightAboveSea;
+                float highestPossibleHillY = seaLevelWorldY + s.mountainHeightAboveSea - s.minimumHillToMountainStep;
                 float minimumMountainY = highestPossibleHillY + 0.01f;
                 // Generated ranges are governed by their coherent macro envelope. Per-tile relief
                 // and broad noise remain deliberately secondary; isolated peaks retain the old signal.
                 float mountainSignal = tile.mountainRangeId >= 0
                     ? Mathf.Clamp01(tile.mountainRangeProfile01 + (tile.visualRelief01 - 0.5f) * 0.16f + GetMountainMacroHeightOffset(tileIndex) * 0.45f)
                     : Mathf.Clamp01(tile.visualRelief01 + GetMountainMacroHeightOffset(tileIndex));
-                float mountainLow = Mathf.Max(minimumMountainY, nominalMountainY - mountainHeightVariation);
-                float mountainHigh = nominalMountainY + mountainHeightVariation;
+                float mountainLow = Mathf.Max(minimumMountainY, nominalMountainY - s.mountainHeightVariation);
+                float mountainHigh = nominalMountainY + s.mountainHeightVariation;
                 return enableMountainHeightVariation ? Mathf.Lerp(mountainLow, mountainHigh, mountainSignal) : nominalMountainY;
             case ElevationTier.Hill:
-                float nominalHillY = seaLevelWorldY + hillHeightAboveSea;
-                float minimumHillY = seaLevelWorldY + flatHeightAboveSea + minimumFlatToHillStep;
-                float maximumHillY = seaLevelWorldY + mountainHeightAboveSea - minimumHillToMountainStep;
+                float nominalHillY = seaLevelWorldY + s.hillHeightAboveSea;
+                float minimumHillY = seaLevelWorldY + s.flatHeightAboveSea + s.minimumFlatToHillStep;
+                float maximumHillY = seaLevelWorldY + s.mountainHeightAboveSea - s.minimumHillToMountainStep;
                 // Misconfigured tier distances collapse safely to their midpoint rather than
                 // allowing a visual Hill to cross either categorical neighbour.
                 if (minimumHillY > maximumHillY)
@@ -1626,12 +2110,16 @@ public class HexMapChunkManager : MonoBehaviour
                 if (!enableHillHeightVariation) return Mathf.Clamp(nominalHillY, minimumHillY, maximumHillY);
                 // Shrink the requested interval before mapping into it. Unlike a final hard
                 // clamp, this keeps the whole relief distribution rather than making plateaus.
-                float hillLow = Mathf.Max(minimumHillY, nominalHillY - hillHeightVariation);
-                float hillHigh = Mathf.Min(maximumHillY, nominalHillY + hillHeightVariation);
-                float hillSignal = Mathf.Clamp01(tile.visualRelief01 + GetHillMacroHeightOffset(tileIndex));
+                float hillLow = Mathf.Max(minimumHillY, nominalHillY - s.hillHeightVariation);
+                float hillHigh = Mathf.Min(maximumHillY, nominalHillY + s.hillHeightVariation);
+                // Regional mode takes most of the height from the broad wrap-periodic signal, so
+                // neighboring hills form one upland instead of individual pillars.
+                float hillSignal = s.regionalHills
+                    ? Mathf.Clamp01(Mathf.Lerp(0.5f + 0.75f * GetHillMacroSignal(tileIndex), tile.visualRelief01, s.hillLocalReliefInfluence))
+                    : Mathf.Clamp01(tile.visualRelief01 + GetHillMacroHeightOffset(tileIndex));
                 return Mathf.Lerp(hillLow, hillHigh, hillSignal);
             default:
-                return seaLevelWorldY + flatHeightAboveSea;
+                return seaLevelWorldY + s.flatHeightAboveSea;
         }
     }
 
@@ -1645,9 +2133,9 @@ public class HexMapChunkManager : MonoBehaviour
             return sea - oceanFloorDepthBelowSea;
         }
 
-        if (tile.elevationTier == ElevationTier.Mountain) return sea + mountainHeightAboveSea;
-        if (tile.elevationTier == ElevationTier.Hill) return sea + hillHeightAboveSea;
-        return sea + flatHeightAboveSea;
+        if (tile.elevationTier == ElevationTier.Mountain) return sea + Style.mountainHeightAboveSea;
+        if (tile.elevationTier == ElevationTier.Hill) return sea + Style.hillHeightAboveSea;
+        return sea + Style.flatHeightAboveSea;
     }
 
     private void LogTerrainReliefDiagnostics()
@@ -1688,18 +2176,24 @@ public class HexMapChunkManager : MonoBehaviour
     /// </summary>
     private float GetHillMacroHeightOffset(int tileIndex)
     {
-        if (!enableHillHeightVariation || hillHeightVariation <= 0f || grid == null ||
+        return GetHillMacroSignal(tileIndex) * 0.10f;
+    }
+
+    /// <summary>Broad regional hill signal in [-1, 1], sampled once at the tile center.</summary>
+    private float GetHillMacroSignal(int tileIndex)
+    {
+        ref readonly TerrainStyleValues s = ref Style;
+        if (!enableHillHeightVariation || s.hillHeightVariation <= 0f || grid == null ||
             tileIndex < 0 || tileIndex >= grid.TileCount || mapWidth <= 0.0001f)
             return 0f;
 
         Vector3 center = grid.tileCenters[tileIndex];
         int planetSeed = planetGenerator != null ? planetGenerator.Seed : 0;
         int seed = unchecked(planetSeed * 486187739 + hillHeightVariationSeed);
-        float primary = PeriodicRollingNoise(center.x, center.z, hillHeightVariationWorldScale, seed);
-        float secondary = PeriodicRollingNoise(center.x, center.z, hillHeightVariationSecondaryScale, seed ^ 0x6d2b79f5);
-        float normalizedSignal = (primary + secondary * hillHeightVariationSecondaryStrength) /
-                                 (1f + hillHeightVariationSecondaryStrength);
-        return normalizedSignal * 0.10f;
+        float primary = PeriodicRollingNoise(center.x, center.z, s.hillVariationWorldScale, seed);
+        float secondary = PeriodicRollingNoise(center.x, center.z, s.hillVariationSecondaryScale, seed ^ 0x6d2b79f5);
+        return (primary + secondary * s.hillVariationSecondaryStrength) /
+               (1f + s.hillVariationSecondaryStrength);
     }
 
     /// <summary>
@@ -1708,7 +2202,7 @@ public class HexMapChunkManager : MonoBehaviour
     /// </summary>
     private float GetMountainMacroHeightOffset(int tileIndex)
     {
-        if (!enableMountainHeightVariation || mountainHeightVariation <= 0f || grid == null ||
+        if (!enableMountainHeightVariation || Style.mountainHeightVariation <= 0f || grid == null ||
             tileIndex < 0 || tileIndex >= grid.TileCount || mapWidth <= 0.0001f)
             return 0f;
 
@@ -1731,9 +2225,11 @@ public class HexMapChunkManager : MonoBehaviour
         float baseY = GetRenderedTerrainWorldY(tileIndex);
         if (grid == null || tileIndex < 0 || tileIndex >= grid.TileCount)
             return baseY;
+        if (Style.profileActive)
+            return SampleStyledSurfaceY(tileIndex, worldX, worldZ, baseY);
 
-        float radius = grid.GetLookupData().s * hexTopScale;
-        float innerRadius = Mathf.Max(0.0001f, radius - grid.GetLookupData().s * bevelWidth);
+        float radius = grid.GetLookupData().s * Style.hexTopScale;
+        float innerRadius = Mathf.Max(0.0001f, radius - grid.GetLookupData().s * Style.bevelWidth);
         Vector3 center = grid.tileCenters[tileIndex];
         Vector2 local = new Vector2(worldX - center.x, worldZ - center.z);
         // Exact regular-hex boundary coordinate: 1 on every side (not just at corners).
@@ -1757,25 +2253,29 @@ public class HexMapChunkManager : MonoBehaviour
         float stitchedY = Mathf.Lerp(baseY, Mathf.Lerp(cornerA, cornerB, edgeT), Mathf.Clamp01(radial01));
         float micro = enableSurfaceUndulation ? SampleSurfaceUndulation(worldX, worldZ) * edgeMask : 0f;
         float mountainPeak = 0f;
-        if (enableMountainShape && planetGenerator != null && planetGenerator.data != null &&
-            planetGenerator.data.TryGetValue(tileIndex, out HexTileData tile) && tile.elevationTier == ElevationTier.Mountain)
-        {
-            float prominence = tile.mountainRangeId >= 0 ? Mathf.Clamp01(tile.mountainRangeProfile01) : Mathf.Clamp01(tile.visualRelief01);
-            Vector2 ridge = tile.mountainRidgeDirectionXZ.sqrMagnitude > 0.001f ? tile.mountainRidgeDirectionXZ.normalized : Vector2.right;
-            Vector2 across = new Vector2(-ridge.y, ridge.x);
-            float along = Vector2.Dot(local, ridge) / innerRadius;
-            float perpendicular = Vector2.Dot(local, across) / innerRadius;
-            float ridgeLength = Mathf.Lerp(mountainRidgeLengthShoulder, mountainRidgeLengthSummit, prominence);
-            float ridgeWidth = Mathf.Lerp(mountainRidgeWidthShoulder, mountainRidgeWidthSummit, prominence);
-            float elliptical = along * along / (ridgeLength * ridgeLength) + perpendicular * perpendicular / (ridgeWidth * ridgeWidth);
-            float sharpness = Mathf.Lerp(mountainPeakSharpnessShoulder, mountainPeakSharpnessSummit, prominence);
-            float crest = Mathf.Pow(Mathf.Clamp01(1f - elliptical), sharpness);
-            float asymmetry = 1f + mountainShapeAsymmetry * Mathf.Sin((along * 2.1f + perpendicular * 3.7f) + tileIndex * 0.618f);
-            float boundaryFalloff = 1f - SmoothStep(mountainBoundaryFalloffStart, 1f, radial01);
-            float peakHeight = Mathf.Lerp(mountainPeakHeightShoulder, mountainPeakHeightSummit, prominence);
-            mountainPeak = crest * asymmetry * boundaryFalloff * peakHeight;
-        }
+        if (planetGenerator != null && planetGenerator.data != null &&
+            planetGenerator.data.TryGetValue(tileIndex, out HexTileData tile))
+            mountainPeak = SampleMountainPeak(tile, tileIndex, local, innerRadius, radial01);
         return stitchedY + micro + mountainPeak - SampleRiverCarveDepth(tileIndex, worldX, worldZ, stitchedY);
+    }
+
+    private float SampleMountainPeak(HexTileData tile, int tileIndex, Vector2 local, float innerRadius, float radial01)
+    {
+        if (!enableMountainShape || tile.elevationTier != ElevationTier.Mountain) return 0f;
+        float prominence = tile.mountainRangeId >= 0 ? Mathf.Clamp01(tile.mountainRangeProfile01) : Mathf.Clamp01(tile.visualRelief01);
+        Vector2 ridge = tile.mountainRidgeDirectionXZ.sqrMagnitude > 0.001f ? tile.mountainRidgeDirectionXZ.normalized : Vector2.right;
+        Vector2 across = new Vector2(-ridge.y, ridge.x);
+        float along = Vector2.Dot(local, ridge) / innerRadius;
+        float perpendicular = Vector2.Dot(local, across) / innerRadius;
+        float ridgeLength = Mathf.Lerp(mountainRidgeLengthShoulder, mountainRidgeLengthSummit, prominence);
+        float ridgeWidth = Mathf.Lerp(mountainRidgeWidthShoulder, mountainRidgeWidthSummit, prominence);
+        float elliptical = along * along / (ridgeLength * ridgeLength) + perpendicular * perpendicular / (ridgeWidth * ridgeWidth);
+        float sharpness = Mathf.Lerp(mountainPeakSharpnessShoulder, mountainPeakSharpnessSummit, prominence);
+        float crest = Mathf.Pow(Mathf.Clamp01(1f - elliptical), sharpness);
+        float asymmetry = 1f + mountainShapeAsymmetry * Mathf.Sin((along * 2.1f + perpendicular * 3.7f) + tileIndex * 0.618f);
+        float boundaryFalloff = 1f - SmoothStep(mountainBoundaryFalloffStart, 1f, radial01);
+        float peakHeight = Mathf.Lerp(mountainPeakHeightShoulder, mountainPeakHeightSummit, prominence);
+        return crest * asymmetry * boundaryFalloff * peakHeight;
     }
 
     internal bool IsSameTerrainTier(int a, int b)
@@ -1809,7 +2309,7 @@ public class HexMapChunkManager : MonoBehaviour
         Vector3 center = grid.tileCenters[tileIndex];
         float radius = grid.GetLookupData().s;
         float angle = Mathf.Deg2Rad * (corner * 60f - 30f);
-        Vector3 p = center + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * (radius * hexTopScale);
+        Vector3 p = center + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * (radius * Style.hexTopScale);
         return shared - SampleRiverCarveDepth(tileIndex, p.x, p.z, shared);
     }
 
@@ -1870,8 +2370,8 @@ public class HexMapChunkManager : MonoBehaviour
 
         int planetSeed = planetGenerator != null ? planetGenerator.Seed : 0;
         int seed = unchecked(planetSeed * 486187739 + surfaceUndulationSeed);
-        return PeriodicRollingNoise(worldX, worldZ, surfaceUndulationWorldScale, seed) * surfaceUndulationStrength
-             + PeriodicRollingNoise(worldX, worldZ, surfaceUndulationSecondaryWorldScale, seed ^ 0x5bd1e995) * surfaceUndulationSecondaryStrength;
+        return PeriodicRollingNoise(worldX, worldZ, surfaceUndulationWorldScale, seed) * Style.surfaceUndulationStrength
+             + PeriodicRollingNoise(worldX, worldZ, surfaceUndulationSecondaryWorldScale, seed ^ 0x5bd1e995) * Style.surfaceUndulationSecondaryStrength;
     }
 
     private float PeriodicRollingNoise(float x, float z, float scale, int seed)
@@ -1939,6 +2439,11 @@ public class HexMapChunkManager : MonoBehaviour
             int variantCount = Mathf.Max(1, Mathf.RoundToInt(map.y));
             int forcedVariant = Mathf.RoundToInt(map.w);
             int chosenVariant = ChooseSurfaceVariant(stableSeed, variantCount, forcedVariant);
+            // Authored forced variants always win; the profile only replaces automatic selection.
+            bool forced = forcedVariant >= 0 && forcedVariant < variantCount;
+            if (Style.profileActive && !forced && variantCount > 1)
+                chosenVariant = ChooseStyledSurfaceVariant(tile, stableSeed, variantCount, Mathf.RoundToInt(map.z),
+                    sourceMapArray == biomeMountainSurfaceMapArray);
             sliceIndex = startSlice + chosenVariant;
         }
 
@@ -2409,9 +2914,10 @@ public class HexMapChunkManager : MonoBehaviour
         sharedMaterial.SetFloat("_EnableFreezeVisuals", enableFreezeVisuals ? 1f : 0f);
         sharedMaterial.SetFloat("_EnableSeasonalColorVariation", enableSeasonalColorVariation ? 1f : 0f);
         sharedMaterial.SetFloat("_EnableTerrainHighlights", enableTerrainHighlights ? 1f : 0f);
-        sharedMaterial.SetFloat("_WetAlbedoDarkenMaximum", wetAlbedoDarkenMaximum);
-        sharedMaterial.SetFloat("_SeasonalColorStrength", seasonalColorStrength);
+        sharedMaterial.SetFloat("_WetAlbedoDarkenMaximum", Style.wetAlbedoDarkenMaximum);
+        sharedMaterial.SetFloat("_SeasonalColorStrength", Style.seasonalColorStrength);
         sharedMaterial.SetFloat("_ForceRawTerrainAlbedo", forceRawTerrainAlbedo ? 1f : 0f);
+        ApplyCampaignStyleToMaterial(sharedMaterial);
         BindCampaignLighting(sharedMaterial);
         if (!enableTerrainFogVisuals) sharedMaterial.SetFloat("_EnableFog", 0f);
         if (!enableMapModeOverlay) sharedMaterial.SetFloat("_EnableMapMode", 0f);
@@ -2490,11 +2996,15 @@ public class HexMapChunkManager : MonoBehaviour
         // authored albedo intact and can never produce the old white-terrain failure.
         Vector3 direction = sun != null ? -sun.transform.forward : Vector3.up;
         Color color = sun != null ? sun.color : Color.white;
+        ref readonly TerrainStyleValues s = ref Style;
+        if (s.profileActive && _activeStyle.overrideSunColor &&
+            (managerOverrides & CampaignTerrainStyleOverride.CampaignLighting) == 0)
+            color = _activeStyle.sunColor;
         material.SetVector("_CampaignLightDirectionWS", new Vector4(direction.x, direction.y, direction.z, 0f));
         material.SetColor("_CampaignLightColor", color);
-        material.SetFloat("_CampaignAmbientFloor", campaignAmbientFloor);
-        material.SetFloat("_CampaignDirectionalStrength", campaignDirectionalStrength);
-        material.SetFloat("_CampaignAOStrength", campaignAOStrength);
+        material.SetFloat("_CampaignAmbientFloor", s.ambientFloor);
+        material.SetFloat("_CampaignDirectionalStrength", s.directionalStrength);
+        material.SetFloat("_CampaignAOStrength", s.aoStrength);
 
         if (!terrainLightingAuditLogged)
         {
@@ -2973,20 +3483,21 @@ public class HexMapChunkManager : MonoBehaviour
         LogTerrainHeightSync(pickingMode);
     }
 
-    private int GetTopSubdivisionForDiagnostics() => Mathf.Clamp(mountainTopSubdivision, 2, 4);
+    private int GetTopSubdivisionForDiagnostics() => Mathf.Clamp(Style.mountainTopSubdivision, 2, 4);
 
 
 
     private void LogTerrainHeightSync(string pickingMode)
     {
+        ref readonly TerrainStyleValues s = ref Style;
         float sea = planetGenerator != null ? planetGenerator.SeaLevelWorldY : 0f;
         float water = GetOceanWaterSurfaceY();
-        float flat = sea + flatHeightAboveSea;
-        float hillNominal = sea + hillHeightAboveSea;
-        float mountain = sea + mountainHeightAboveSea;
-        float hillSafetyMinimum = flat + minimumFlatToHillStep;
-        float hillSafetyMaximum = mountain - minimumHillToMountainStep;
-        float configuredVariation = enableHillHeightVariation ? hillHeightVariation : 0f;
+        float flat = sea + s.flatHeightAboveSea;
+        float hillNominal = sea + s.hillHeightAboveSea;
+        float mountain = sea + s.mountainHeightAboveSea;
+        float hillSafetyMinimum = flat + s.minimumFlatToHillStep;
+        float hillSafetyMaximum = mountain - s.minimumHillToMountainStep;
+        float configuredVariation = enableHillHeightVariation ? s.hillHeightVariation : 0f;
         float hillMinimum = Mathf.Max(hillNominal - configuredVariation, hillSafetyMinimum);
         float hillMaximum = Mathf.Min(hillNominal + configuredVariation, hillSafetyMaximum);
         float ocean = sea - oceanFloorDepthBelowSea;
@@ -6017,6 +6528,8 @@ public class HexMapChunkManager : MonoBehaviour
     /// </summary>
     public void MarkTileDirty(int tileIndex)
     {
+        _styledRiverSurfaceCache.Clear();
+        _riverNeighborhood = null;
         UpdateTerrainDataTexturesForTile(tileIndex);
 
         if (tileToChunk.TryGetValue(tileIndex, out HexMapChunk chunk))
@@ -6090,6 +6603,8 @@ public class HexMapChunkManager : MonoBehaviour
     public void MarkTilesDirty(IEnumerable<int> tileIndices)
     {
         var tileList = tileIndices as IList<int> ?? tileIndices.ToList();
+        _styledRiverSurfaceCache.Clear();
+        _riverNeighborhood = null;
         UpdateTerrainDataTexturesForTiles(tileList);
 
         HashSet<HexMapChunk> affectedChunks = new HashSet<HexMapChunk>();
@@ -6266,6 +6781,8 @@ public class HexMapChunkManager : MonoBehaviour
         if (biomeEmissiveMapTexture != null) { UnityEngine.Object.DestroyImmediate(biomeEmissiveMapTexture); biomeEmissiveMapTexture = null; }
         if (lutTexture != null) { UnityEngine.Object.DestroyImmediate(lutTexture); lutTexture = null; }
         if (sliceToBiomeMap != null) { UnityEngine.Object.DestroyImmediate(sliceToBiomeMap); sliceToBiomeMap = null; }
+        campaignStyleGeneration++;
+        if (campaignSliceAverageTex != null) { UnityEngine.Object.DestroyImmediate(campaignSliceAverageTex); campaignSliceAverageTex = null; }
         if (orbitOverlayMaterial != null) { UnityEngine.Object.DestroyImmediate(orbitOverlayMaterial); orbitOverlayMaterial = null; }
         if (orbitOverlayObj != null) { UnityEngine.Object.DestroyImmediate(orbitOverlayObj); orbitOverlayObj = null; }
         if (waterSurfaceOverlayMaterial != null) { UnityEngine.Object.DestroyImmediate(waterSurfaceOverlayMaterial); waterSurfaceOverlayMaterial = null; }

@@ -35,6 +35,15 @@ public class BiomeVisualData : ScriptableObject
     public float tiling = 1f;
     public Color tint = Color.white;
 
+    [Header("Campaign Terrain Style")]
+    [Tooltip("Gives this biome a default campaign base color for style profiles that do not list it. " +
+             "Ignored by the legacy terrain look and independent of Tint.")]
+    public bool useCampaignBaseColor = false;
+    public Color campaignBaseColor = new Color(0.5f, 0.5f, 0.5f, 1f);
+    [Tooltip("Gives Mountain tiles of this biome their own campaign color instead of the profile's rock blend.")]
+    public bool useCampaignMountainColor = false;
+    public Color campaignMountainColor = new Color(0.56f, 0.53f, 0.48f, 1f);
+
     [Header("Emission")]
     [Tooltip("Per-biome emissive tint (multiply by intensity).")]
     public Color emissiveTint = Color.white;

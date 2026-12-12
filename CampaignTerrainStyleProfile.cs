@@ -1,0 +1,199 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>How a tile picks one texture variant from its surface family.</summary>
+public enum CampaignSurfaceVariantMode
+{
+    [Tooltip("Legacy behavior: every tile hashes its own variant.")]
+    PerTile,
+    [Tooltip("One variant per stable region (mountain range, then continent).")]
+    PerRegion,
+    [Tooltip("Every tile of a surface family uses the same variant.")]
+    SingleVariant
+}
+
+/// <summary>
+/// Setting groups for which HexMapChunkManager's own serialized values win over the
+/// active profile. Nothing is overridden unless a flag is set explicitly.
+/// </summary>
+[Flags]
+public enum CampaignTerrainStyleOverride
+{
+    None = 0,
+    ElevationHeights = 1 << 0,
+    HillShape = 1 << 1,
+    HexGeometry = 1 << 2,
+    CampaignLighting = 1 << 3,
+    SeasonalResponse = 1 << 4
+}
+
+[Serializable]
+public struct CampaignBiomeColor
+{
+    public Biome biome;
+    [Tooltip("Dominant ground color of this biome. Authored in sRGB like any inspector color.")]
+    public Color baseColor;
+    [Tooltip("When off, Mountain tiles of this biome blend the profile's mountain rock color with the base color.")]
+    public bool overrideMountainColor;
+    public Color mountainColor;
+}
+
+/// <summary>
+/// Presentation-only description of the campaign terrain look: color-first materials,
+/// softened tier heights, hill shape, hex geometry and lighting. It never changes
+/// simulation elevation, terrain classification, movement or combat data.
+///
+/// Precedence while a profile is active on HexMapChunkManager:
+///   1. Manager groups listed in its "Manager Overrides" mask.
+///   2. This profile.
+/// With no applicable profile the manager's legacy settings are used unchanged.
+/// </summary>
+[CreateAssetMenu(menuName = "Terrain/Campaign Terrain Style Profile", fileName = "CampaignTerrainStyleProfile")]
+public class CampaignTerrainStyleProfile : ScriptableObject
+{
+    [Header("Campaign Terrain Style")]
+    [Tooltip("Planet bodies this profile is applied to. Any other planet keeps the legacy terrain look.")]
+    public List<PlanetType> planetTypes = new List<PlanetType> { PlanetType.Earth };
+
+    [Header("Biome Colors")]
+    [Tooltip("Base color per biome. Biomes without an entry use BiomeVisualData.campaignBaseColor when enabled, " +
+             "otherwise the average color of their own texture.")]
+    public List<CampaignBiomeColor> biomeColors = new List<CampaignBiomeColor>();
+    [Tooltip("Rock color for Mountain tiles and the steep-slope rock overlay.")]
+    public Color mountainRockColor = new Color(0.56f, 0.53f, 0.48f, 1f);
+    [Range(0f, 1f)]
+    [Tooltip("How much of the biome base color shows through on Mountain tiles.")]
+    public float mountainBiomeColorInfluence = 0.30f;
+    [Tooltip("Color of elevation walls between tiers.")]
+    public Color cliffRockColor = new Color(0.50f, 0.46f, 0.40f, 1f);
+    [Range(0f, 1f)]
+    [Tooltip("How much of the owning tile's base color shows through on elevation walls.")]
+    public float cliffBiomeColorInfluence = 0.35f;
+
+    [Header("Ground Texture Detail")]
+    [Range(0f, 1f)]
+    [Tooltip("0 = solid biome color, 1 = full texture variation around the biome color.")]
+    public float groundTextureContribution = 0.20f;
+    [Range(0f, 1f)]
+    [Tooltip("0 = mesh normals only, 1 = full normal-map detail.")]
+    public float groundNormalContribution = 0.20f;
+    [Range(0f, 1f)] public float mountainTextureContribution = 0.40f;
+    [Range(0f, 1f)] public float mountainNormalContribution = 0.50f;
+    [Range(0f, 1f)]
+    [Tooltip("Lower bound of texture color divided by its average color.")]
+    public float detailRatioMin = 0.5f;
+    [Range(1f, 3f)]
+    [Tooltip("Upper bound of texture color divided by its average color.")]
+    public float detailRatioMax = 1.5f;
+    [Range(0f, 1f)] public float groundSmoothness = 0.15f;
+    [Range(0f, 1f)] public float groundMetallic = 0f;
+    [Range(0f, 0.25f)] public float seasonalColorStrength = 0.04f;
+    [Range(0f, 0.10f)] public float maximumWetnessDarkening = 0.04f;
+    [Min(0f)]
+    [Tooltip("Camera distance, in hex radii, up to which texture and normal detail keep their full contribution.")]
+    public float detailFadeStartHexes = 14f;
+    [Min(0f)]
+    [Tooltip("Camera distance, in hex radii, beyond which only the far multiplier of the detail remains.")]
+    public float detailFadeEndHexes = 45f;
+    [Range(0f, 1f)]
+    [Tooltip("Share of texture and normal detail kept at distant zoom.")]
+    public float farDetailMultiplier = 0.15f;
+
+    [Header("Elevation Heights")]
+    public float flatHeightAboveSea = 0.45f;
+    public float hillHeightAboveSea = 1.75f;
+    public float mountainHeightAboveSea = 5.00f;
+    [Range(0f, 2f)] public float hillHeightVariation = 0.45f;
+    [Range(0f, 3f)] public float mountainHeightVariation = 1.25f;
+    [Min(0.1f)] public float minimumFlatToHillStep = 0.60f;
+    [Min(0.1f)] public float minimumHillToMountainStep = 1.00f;
+    [Min(0f)]
+    [Tooltip("River surfaces stay at least this far below their own tile's rendered ground, so they never float.")]
+    public float riverMinimumDepthBelowBank = 0.10f;
+    [Min(0f)]
+    [Tooltip("River surfaces stay at most this far below their own tile's rendered ground, so they never sink out of sight.")]
+    public float riverMaximumDepthBelowBank = 0.30f;
+
+    [Header("Hill Shape")]
+    public bool enableHillCrown = true;
+    [Min(0f)] public float hillCrownHeight = 0.20f;
+    [Min(0.1f)] public float hillCrownSharpness = 1.25f;
+    [Min(1f)] public float hillHeightVariationWorldScale = 24f;
+    [Range(0f, 1f)] public float hillHeightVariationSecondaryStrength = 0.05f;
+    [Min(1f)] public float hillHeightVariationSecondaryScale = 8f;
+    [Range(0f, 1f)]
+    [Tooltip("Share of a Hill tile's height taken from its own relief instead of the broad regional signal. " +
+             "Low values make neighboring hills form one coherent upland.")]
+    public float hillLocalReliefInfluence = 0.20f;
+    [Range(0f, 1f)] public float surfaceUndulationStrength = 0.05f;
+    [Range(0f, 1f)] public float surfaceUndulationSecondaryStrength = 0f;
+
+    [Header("Surface Variation")]
+    public CampaignSurfaceVariantMode groundVariantMode = CampaignSurfaceVariantMode.SingleVariant;
+    public CampaignSurfaceVariantMode mountainVariantMode = CampaignSurfaceVariantMode.SingleVariant;
+    [Min(0)]
+    [Tooltip("Variant used by Single Variant mode. Clamped to the variants each surface family actually has.")]
+    public int singleVariantIndex = 0;
+    [Min(0)]
+    [Tooltip("Rock texture variant used for every cliff and mountain rock overlay.")]
+    public int rockVariantIndex = 0;
+
+    [Header("Hex Geometry")]
+    [Range(0.90f, 1f)] public float hexTopScale = 1.00f;
+    [Range(0f, 0.15f)] public float bevelWidth = 0.06f;
+    [Min(0f)] public float bevelDrop = 0.05f;
+    [Range(1, 4)] public int topSubdivision = 2;
+    [Range(2, 4)] public int mountainTopSubdivision = 3;
+    [Tooltip("Shade tile tops continuously across same-tier neighbors. Bevels and elevation walls keep their own hard normals.")]
+    public bool smoothTopNormals = true;
+
+    [Header("Campaign Lighting")]
+    [Range(0f, 1f)] public float campaignAmbientFloor = 0.60f;
+    [Range(0f, 1f)] public float campaignDirectionalStrength = 0.40f;
+    [Range(0f, 1f)]
+    [Tooltip("Terrain AO strength.")]
+    public float campaignAOStrength = 0.20f;
+    [Tooltip("When off, the campaign sun keeps its own color.")]
+    public bool overrideSunColor = true;
+    [Tooltip("Neutral, slightly warm sunlight used while Override Sun Color is on.")]
+    public Color sunColor = new Color(1f, 0.97f, 0.91f, 1f);
+
+#if UNITY_EDITOR
+    /// <summary>Raised after an inspector edit so a running terrain can re-read the profile.</summary>
+    public static event Action<CampaignTerrainStyleProfile> EditedInInspector;
+#endif
+
+    public bool AppliesTo(PlanetType planetType)
+    {
+        return planetTypes != null && planetTypes.Contains(planetType);
+    }
+
+    public bool TryGetBiomeColor(Biome biome, out CampaignBiomeColor entry)
+    {
+        if (biomeColors != null)
+        {
+            for (int i = 0; i < biomeColors.Count; i++)
+            {
+                if (biomeColors[i].biome != biome) continue;
+                entry = biomeColors[i];
+                return true;
+            }
+        }
+        entry = default;
+        return false;
+    }
+
+    private void OnValidate()
+    {
+        detailRatioMax = Mathf.Max(detailRatioMax, 1f);
+        detailRatioMin = Mathf.Clamp(detailRatioMin, 0f, 1f);
+        detailFadeEndHexes = Mathf.Max(detailFadeEndHexes, detailFadeStartHexes + 0.01f);
+        riverMaximumDepthBelowBank = Mathf.Max(riverMaximumDepthBelowBank, riverMinimumDepthBelowBank);
+        topSubdivision = Mathf.Clamp(topSubdivision, 1, 4);
+        mountainTopSubdivision = Mathf.Clamp(mountainTopSubdivision, 2, 4);
+#if UNITY_EDITOR
+        EditedInInspector?.Invoke(this);
+#endif
+    }
+}

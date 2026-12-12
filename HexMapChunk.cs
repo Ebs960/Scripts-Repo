@@ -410,6 +410,11 @@ public class HexMapChunk : MonoBehaviour
     {
         if (manager == null || manager.Grid == null || !manager.Grid.IsBuilt || mesh == null)
             return;
+        if (manager.UsesCampaignTerrainStyle)
+        {
+            GenerateStyledTerrainMesh();
+            return;
+        }
 
         HexGrid grid = manager.Grid;
         float fullRadius = grid.GetLookupData().s;
@@ -564,6 +569,199 @@ public class HexMapChunk : MonoBehaviour
                 triangles.Add(wallStart);
                 triangles.Add(wallStart + 1);
                 triangles.Add(wallStart + 3);
+            }
+        }
+
+        mesh.Clear();
+        mesh.indexFormat = IndexFormat.UInt32;
+        mesh.SetVertices(vertices);
+        mesh.SetUVs(0, uvs);
+        mesh.SetNormals(normals);
+        mesh.SetTangents(tangents);
+        mesh.SetTriangles(triangles, 0);
+        mesh.RecalculateBounds();
+
+        if (meshCollider != null)
+        {
+            meshCollider.sharedMesh = null;
+            meshCollider.sharedMesh = mesh;
+        }
+    }
+
+    /// <summary>
+    /// Style-profile mesh. Every top, bevel-rim and wall vertex takes its height from
+    /// SampleRenderedTerrainSurfaceY, so same-tier neighbors share identical rim heights and
+    /// walls join the real upper rim to the real lower rim instead of nominal tile heights.
+    /// </summary>
+    private void GenerateStyledTerrainMesh()
+    {
+        HexGrid grid = manager.Grid;
+        float fullRadius = grid.GetLookupData().s;
+        float outerRadius = fullRadius * manager.HexTopScale;
+        float bevelWidthWorld = Mathf.Clamp(fullRadius * manager.BevelWidth, 0f, outerRadius);
+        float innerRadius = outerRadius - bevelWidthWorld;
+        bool hasBevel = bevelWidthWorld > 0.0001f;
+        bool separatedHexes = manager.HexTopScale < 0.9999f && manager.SeamDepth > 0f;
+        bool smoothNormals = manager.SmoothTopNormals;
+        float flatY = manager.FlatY;
+        float chunkOriginX = -manager.MapWidth * 0.5f + chunkX * (manager.MapWidth / Mathf.Max(1, manager.GridChunkCountX));
+        float chunkOriginZ = -manager.MapHeight * 0.5f + chunkZ * (manager.MapHeight / Mathf.Max(1, manager.GridChunkCountZ));
+
+        int maximumSubdivision = manager.MaximumTopSubdivision;
+        int vertexEstimate = tileIndices.Count * (1 + 3 * maximumSubdivision * (maximumSubdivision + 1) + 12 * (maximumSubdivision + 1) + 24);
+        var vertices = new List<Vector3>(vertexEstimate);
+        var uvs = new List<Vector2>(vertexEstimate);
+        var normals = new List<Vector3>(vertexEstimate);
+        var tangents = new List<Vector4>(vertexEstimate);
+        var triangles = new List<int>(tileIndices.Count * (18 * maximumSubdivision * maximumSubdivision + 72 * maximumSubdivision));
+        var topLookup = new Dictionary<Vector2Int, int>();
+        var edgeTop = new int[6, maximumSubdivision + 1];
+        var rim = new Vector3[maximumSubdivision + 1];
+        var lowerY = new float[maximumSubdivision + 1];
+
+        foreach (int tileIndex in tileIndices)
+        {
+            if (tileIndex < 0 || tileIndex >= grid.TileCount)
+                continue;
+
+            Vector3 mapCenter = grid.tileCenters[tileIndex];
+            Vector3 localCenter = new Vector3(mapCenter.x - chunkOriginX, 0f, mapCenter.z - chunkOriginZ);
+            Vector2 centerUV = MapPositionToUV(mapCenter);
+            int subdivisions = manager.GetTopSubdivision(tileIndex);
+
+            int topStart = vertices.Count;
+            topLookup.Clear();
+            for (int sector = 0; sector < 6; sector++)
+            {
+                float angleA = Mathf.Deg2Rad * (60f * sector - 30f);
+                float angleB = Mathf.Deg2Rad * (60f * ((sector + 1) % 6) - 30f);
+                Vector3 cornerA = new Vector3(innerRadius * Mathf.Cos(angleA), 0f, innerRadius * Mathf.Sin(angleA));
+                Vector3 cornerB = new Vector3(innerRadius * Mathf.Cos(angleB), 0f, innerRadius * Mathf.Sin(angleB));
+                int[,] sectorVertices = new int[subdivisions + 1, subdivisions + 1];
+                for (int a = 0; a <= subdivisions; a++)
+                for (int b = 0; b <= subdivisions - a; b++)
+                {
+                    Vector3 offset = (cornerA * a + cornerB * b) / subdivisions;
+                    Vector2Int key = new Vector2Int(Mathf.RoundToInt(offset.x * 100000f), Mathf.RoundToInt(offset.z * 100000f));
+                    if (!topLookup.TryGetValue(key, out int index))
+                    {
+                        Vector3 mapPosition = mapCenter + offset;
+                        float y = manager.SampleRenderedTerrainSurfaceY(tileIndex, mapPosition.x, mapPosition.z) - flatY;
+                        index = vertices.Count;
+                        topLookup.Add(key, index);
+                        AddVertex(new Vector3(localCenter.x + offset.x, y, localCenter.z + offset.z),
+                            MapPositionToUV(mapPosition), Vector3.zero, Vector3.right, vertices, uvs, normals, tangents);
+                    }
+                    sectorVertices[a, b] = index;
+                    // a + b == subdivisions lies on the tile-top boundary, b steps from corner A to corner B.
+                    if (a + b == subdivisions) edgeTop[sector, b] = index;
+                }
+
+                for (int a = 0; a < subdivisions; a++)
+                for (int b = 0; b < subdivisions - a; b++)
+                {
+                    AddTopTriangle(sectorVertices[a, b], sectorVertices[a + 1, b], sectorVertices[a, b + 1], vertices, normals, triangles);
+                    if (a + b < subdivisions - 1)
+                        AddTopTriangle(sectorVertices[a + 1, b], sectorVertices[a + 1, b + 1], sectorVertices[a, b + 1], vertices, normals, triangles);
+                }
+            }
+
+            if (smoothNormals)
+            {
+                for (int edge = 0; edge < 6; edge++)
+                for (int k = 0; k <= subdivisions; k++)
+                    normals[edgeTop[edge, k]] = Vector3.zero;
+                for (int edge = 0; edge < 6; edge++)
+                for (int k = 0; k <= subdivisions; k++)
+                    normals[edgeTop[edge, k]] += manager.GetStyledBoundaryNormal(tileIndex, edge, k / (float)subdivisions);
+            }
+            for (int i = topStart; i < vertices.Count; i++)
+                normals[i] = normals[i].sqrMagnitude > 0.000001f ? normals[i].normalized : Vector3.up;
+
+            for (int edge = 0; edge < 6; edge++)
+            {
+                float angleA = Mathf.Deg2Rad * (60f * edge - 30f);
+                float angleB = Mathf.Deg2Rad * (60f * ((edge + 1) % 6) - 30f);
+                Vector3 outerA = new Vector3(outerRadius * Mathf.Cos(angleA), 0f, outerRadius * Mathf.Sin(angleA));
+                Vector3 outerB = new Vector3(outerRadius * Mathf.Cos(angleB), 0f, outerRadius * Mathf.Sin(angleB));
+                Vector3 outward = new Vector3(outerA.x + outerB.x, 0f, outerA.z + outerB.z).normalized;
+                Vector3 edgeTangent = (outerB - outerA).normalized;
+                int neighborIndex = grid.GetTileAtPosition(mapCenter + outward * (fullRadius * 1.05f));
+                bool hasNeighbor = neighborIndex >= 0 && neighborIndex != tileIndex;
+
+                // Rim: the tile's real outer edge, and the neighbor's real surface along the same line.
+                for (int k = 0; k <= subdivisions; k++)
+                {
+                    Vector3 offset = Vector3.Lerp(outerA, outerB, k / (float)subdivisions);
+                    float worldX = mapCenter.x + offset.x;
+                    float worldZ = mapCenter.z + offset.z;
+                    float rimY = hasBevel
+                        ? manager.SampleRenderedTerrainSurfaceY(tileIndex, worldX, worldZ) - flatY
+                        : vertices[edgeTop[edge, k]].y;
+                    rim[k] = new Vector3(localCenter.x + offset.x, rimY, localCenter.z + offset.z);
+                    if (!hasNeighbor)
+                    {
+                        lowerY[k] = rimY - Mathf.Max(10f, manager.SeamDepth);
+                        continue;
+                    }
+                    lowerY[k] = manager.SampleRenderedTerrainSurfaceY(neighborIndex, worldX, worldZ) - flatY;
+                    if (separatedHexes) lowerY[k] = Mathf.Min(lowerY[k], rimY - manager.SeamDepth);
+                }
+
+                if (hasBevel)
+                {
+                    // Bevel vertices are separate from the top so the hex outline keeps its own facet.
+                    int bevelStart = vertices.Count;
+                    for (int k = 0; k <= subdivisions; k++)
+                    {
+                        AddVertex(vertices[edgeTop[edge, k]], centerUV, Vector3.zero, edgeTangent, vertices, uvs, normals, tangents);
+                        AddVertex(rim[k], centerUV, Vector3.zero, edgeTangent, vertices, uvs, normals, tangents);
+                    }
+                    for (int k = 0; k < subdivisions; k++)
+                    {
+                        int innerA = bevelStart + k * 2, rimA = innerA + 1, innerB = innerA + 2, rimB = innerA + 3;
+                        Vector3 face = Vector3.Cross(vertices[rimB] - vertices[innerA], vertices[rimA] - vertices[innerA]);
+                        if (face.y < 0f) face = -face;
+                        normals[innerA] += face; normals[rimA] += face; normals[innerB] += face; normals[rimB] += face;
+                        triangles.Add(innerA); triangles.Add(rimB); triangles.Add(rimA);
+                        triangles.Add(innerA); triangles.Add(innerB); triangles.Add(rimB);
+                    }
+                    for (int i = bevelStart; i < vertices.Count; i++)
+                        normals[i] = normals[i].sqrMagnitude > 0.000001f ? normals[i].normalized : Vector3.up;
+                }
+
+                // Wall: only where this tile's rim is above the neighbor's surface. The lower tile
+                // adds nothing, and a crossing is split exactly where both rims meet.
+                const float epsilon = 0.0005f;
+                for (int k = 0; k < subdivisions; k++)
+                {
+                    float dropA = rim[k].y - lowerY[k];
+                    float dropB = rim[k + 1].y - lowerY[k + 1];
+                    if (dropA <= epsilon && dropB <= epsilon) continue;
+
+                    Vector3 upperA = rim[k], upperB = rim[k + 1];
+                    Vector3 lowerA = new Vector3(upperA.x, lowerY[k], upperA.z);
+                    Vector3 lowerB = new Vector3(upperB.x, lowerY[k + 1], upperB.z);
+                    if (dropA <= epsilon)
+                        upperA = lowerA = Vector3.Lerp(upperA, upperB, Mathf.Clamp01(dropA / (dropA - dropB)));
+                    else if (dropB <= epsilon)
+                        upperB = lowerB = Vector3.Lerp(upperA, upperB, Mathf.Clamp01(dropA / (dropA - dropB)));
+
+                    int wallStart = vertices.Count;
+                    // Wall UVs use the owning (upper) tile center for stable biome selection.
+                    AddVertex(upperA, centerUV, outward, edgeTangent, vertices, uvs, normals, tangents);
+                    AddVertex(upperB, centerUV, outward, edgeTangent, vertices, uvs, normals, tangents);
+                    AddVertex(lowerA, centerUV, outward, edgeTangent, vertices, uvs, normals, tangents);
+                    AddVertex(lowerB, centerUV, outward, edgeTangent, vertices, uvs, normals, tangents);
+                    if (dropA > epsilon)
+                    {
+                        triangles.Add(wallStart); triangles.Add(wallStart + 3); triangles.Add(wallStart + 2);
+                    }
+                    if (dropB > epsilon)
+                    {
+                        triangles.Add(wallStart); triangles.Add(wallStart + 1); triangles.Add(wallStart + 3);
+                    }
+                }
             }
         }
 
