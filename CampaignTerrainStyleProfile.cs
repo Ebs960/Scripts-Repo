@@ -25,7 +25,8 @@ public enum CampaignTerrainStyleOverride
     HillShape = 1 << 1,
     HexGeometry = 1 << 2,
     CampaignLighting = 1 << 3,
-    SeasonalResponse = 1 << 4
+    SeasonalResponse = 1 << 4,
+    ModularMountains = 1 << 5
 }
 
 [Serializable]
@@ -41,8 +42,9 @@ public struct CampaignBiomeColor
 
 /// <summary>
 /// Presentation-only description of the campaign terrain look: color-first materials,
-/// softened tier heights, hill shape, hex geometry and lighting. It never changes
-/// simulation elevation, terrain classification, movement or combat data.
+/// softened tier heights, hill shape, optional adjacency-based mountain visuals,
+/// hex geometry and lighting. It never changes simulation elevation, terrain
+/// classification, movement or combat data.
 ///
 /// Precedence while a profile is active on HexMapChunkManager:
 ///   1. Manager groups listed in its "Manager Overrides" mask.
@@ -148,6 +150,19 @@ public class CampaignTerrainStyleProfile : ScriptableObject
     [Tooltip("Shade tile tops continuously across same-tier neighbors. Bevels and elevation walls keep their own hard normals.")]
     public bool smoothTopNormals = true;
 
+    [Header("Modular Mountains")]
+    [Tooltip("Use authored interlocking mountain prefabs when the assigned database covers each connected mountain region.")]
+    public bool enableAdjacencyBasedMountains;
+    public MountainModelDatabase mountainModelDatabase;
+    [Min(0f)] public float modularMountainFoundationOffset = 0.20f;
+    [Min(0f), Tooltip("Open-edge skirt burial as a fraction of the full hex width.")]
+    public float openEdgeBurialDepth = 0.03f;
+    [Min(0f)] public float interiorSummitVariationStrength = 0.15f;
+    [Range(0f, 1f)] public float mountainRockTextureContribution = 0.40f;
+    [Range(0f, 1f)] public float mountainNormalMapContribution = 0.50f;
+    [Range(0f, 1f)] public float mountainBiomeMaterialBlending = 0.30f;
+    public bool dynamicMountainSnow = true;
+
     [Header("Campaign Lighting")]
     [Range(0f, 1f)] public float campaignAmbientFloor = 0.60f;
     [Range(0f, 1f)] public float campaignDirectionalStrength = 0.40f;
@@ -192,6 +207,9 @@ public class CampaignTerrainStyleProfile : ScriptableObject
         riverMaximumDepthBelowBank = Mathf.Max(riverMaximumDepthBelowBank, riverMinimumDepthBelowBank);
         topSubdivision = Mathf.Clamp(topSubdivision, 1, 4);
         mountainTopSubdivision = Mathf.Clamp(mountainTopSubdivision, 2, 4);
+        modularMountainFoundationOffset = Mathf.Max(0f, modularMountainFoundationOffset);
+        openEdgeBurialDepth = Mathf.Max(0f, openEdgeBurialDepth);
+        interiorSummitVariationStrength = Mathf.Max(0f, interiorSummitVariationStrength);
 #if UNITY_EDITOR
         EditedInInspector?.Invoke(this);
 #endif

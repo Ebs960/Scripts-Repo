@@ -114,6 +114,18 @@ public class HexMapChunkManager : MonoBehaviour
              "Nothing by default, so serialized prefab values never silently override the profile.")]
     private CampaignTerrainStyleOverride managerOverrides = CampaignTerrainStyleOverride.None;
 
+    [Header("Modular Mountains (manager override)")]
+    [SerializeField] private bool enableAdjacencyBasedMountains;
+    [SerializeField] private MountainModelDatabase mountainModelDatabase;
+    [SerializeField, Min(0f)] private float modularMountainFoundationOffset = 0.20f;
+    [SerializeField, Min(0f)] private float openEdgeBurialDepth = 0.03f;
+    [SerializeField, Min(0f)] private float interiorSummitVariationStrength = 0.15f;
+    [SerializeField, Range(0f, 1f)] private float mountainRockTextureContribution = 0.40f;
+    [SerializeField, Range(0f, 1f)] private float mountainNormalMapContribution = 0.50f;
+    [SerializeField, Range(0f, 1f)] private float mountainBiomeMaterialBlending = 0.30f;
+    [SerializeField] private bool dynamicMountainSnow = true;
+    [SerializeField] private MountainVisualRenderer mountainVisualRenderer;
+
     [Header("Orbit Overlay")]
     [Tooltip("Shader used for the transparent orbit highlight overlay mesh (auto-found if null).")]
     [SerializeField] private Shader orbitOverlayShader;
@@ -572,6 +584,17 @@ public class HexMapChunkManager : MonoBehaviour
     internal float SeamDepth => seamDepth;
     internal int TopSubdivision => Mathf.Clamp(Style.topSubdivision, 1, 4);
     internal int MaximumTopSubdivision => Mathf.Max(TopSubdivision, Mathf.Clamp(Style.mountainTopSubdivision, 2, 4));
+    internal Transform GetColumnParentForTile(int tileIndex)
+    {
+        if (columnParents == null || grid == null || tileIndex < 0 || tileIndex >= grid.TileCount ||
+            columnWidth <= 0.001f)
+            return null;
+        int column = Mathf.Clamp(
+            Mathf.FloorToInt((grid.tileCenters[tileIndex].x + mapWidth * 0.5f) / columnWidth),
+            0, columnParents.Length - 1);
+        return columnParents[column];
+    }
+
     internal int GetTopSubdivision(int tileIndex)
     {
         if (planetGenerator != null && planetGenerator.data != null &&
@@ -617,9 +640,12 @@ public class HexMapChunkManager : MonoBehaviour
     /// </summary>
     private struct TerrainStyleValues
     {
-        public bool profileActive, regionalHills, hillCrown, smoothTopNormals;
+        public bool profileActive, regionalHills, hillCrown, smoothTopNormals, modularMountains, dynamicMountainSnow;
         public float hillCrownHeight, hillCrownSharpness, hillLocalReliefInfluence;
         public float flatHeightAboveSea, hillHeightAboveSea, mountainHeightAboveSea;
+        public float modularMountainFoundationOffset, openEdgeBurialDepth, interiorSummitVariationStrength;
+        public float mountainRockTextureContribution, mountainNormalMapContribution, mountainBiomeMaterialBlending;
+        public MountainModelDatabase mountainModelDatabase;
         public float hillHeightVariation, mountainHeightVariation;
         public float minimumFlatToHillStep, minimumHillToMountainStep;
         public float riverMinimumDepth, riverMaximumDepth;
@@ -660,6 +686,10 @@ public class HexMapChunkManager : MonoBehaviour
     /// <summary>True while a style profile owns surface sampling, mesh generation and material styling.</summary>
     internal bool UsesCampaignTerrainStyle => Style.profileActive;
     internal bool SmoothTopNormals => Style.smoothTopNormals;
+    public MountainVisualRenderer MountainRenderer => mountainVisualRenderer;
+    internal GameManager.PlanetLayerType CurrentTerrainLayer => currentViewLayer;
+    internal float ColumnWidth => columnWidth;
+    internal int ChunkColumnCount => chunksX;
 
     /// <summary>
     /// Precedence: manager groups listed in Manager Overrides, then the applicable profile,
@@ -677,6 +707,7 @@ public class HexMapChunkManager : MonoBehaviour
         bool geometry = p != null && (managerOverrides & CampaignTerrainStyleOverride.HexGeometry) == 0;
         bool lighting = p != null && (managerOverrides & CampaignTerrainStyleOverride.CampaignLighting) == 0;
         bool seasonal = p != null && (managerOverrides & CampaignTerrainStyleOverride.SeasonalResponse) == 0;
+        bool modular = p != null && (managerOverrides & CampaignTerrainStyleOverride.ModularMountains) == 0;
 
         _style = new TerrainStyleValues
         {
@@ -690,6 +721,15 @@ public class HexMapChunkManager : MonoBehaviour
             flatHeightAboveSea = heights ? p.flatHeightAboveSea : flatHeightAboveSea,
             hillHeightAboveSea = heights ? p.hillHeightAboveSea : hillHeightAboveSea,
             mountainHeightAboveSea = heights ? p.mountainHeightAboveSea : mountainHeightAboveSea,
+            modularMountains = modular ? p.enableAdjacencyBasedMountains : enableAdjacencyBasedMountains,
+            mountainModelDatabase = modular ? p.mountainModelDatabase : mountainModelDatabase,
+            modularMountainFoundationOffset = modular ? p.modularMountainFoundationOffset : modularMountainFoundationOffset,
+            openEdgeBurialDepth = modular ? p.openEdgeBurialDepth : openEdgeBurialDepth,
+            interiorSummitVariationStrength = modular ? p.interiorSummitVariationStrength : interiorSummitVariationStrength,
+            mountainRockTextureContribution = modular ? p.mountainRockTextureContribution : mountainRockTextureContribution,
+            mountainNormalMapContribution = modular ? p.mountainNormalMapContribution : mountainNormalMapContribution,
+            mountainBiomeMaterialBlending = modular ? p.mountainBiomeMaterialBlending : mountainBiomeMaterialBlending,
+            dynamicMountainSnow = modular ? p.dynamicMountainSnow : dynamicMountainSnow,
             hillHeightVariation = heights ? p.hillHeightVariation : hillHeightVariation,
             mountainHeightVariation = heights ? p.mountainHeightVariation : mountainHeightVariation,
             minimumFlatToHillStep = heights ? Mathf.Max(0.1f, p.minimumFlatToHillStep) : minimumFlatToHillStep,
@@ -720,6 +760,34 @@ public class HexMapChunkManager : MonoBehaviour
             _hexRadius = grid.GetLookupData().s;
             _gridPeriodX = Mathf.Sqrt(3f) * _hexRadius * grid.Width;
         }
+    }
+
+    private void PrepareModularMountainPlan()
+    {
+        ref readonly TerrainStyleValues style = ref Style;
+        if (!style.modularMountains || style.mountainModelDatabase == null)
+        {
+            mountainVisualRenderer?.ClearVisuals();
+            if (style.modularMountains && style.mountainModelDatabase == null)
+                Debug.LogWarning("[HexMapChunkManager] Modular mountains are enabled but no MountainModelDatabase is assigned; procedural mountains remain active.", this);
+            return;
+        }
+
+        if (mountainVisualRenderer == null)
+            mountainVisualRenderer = GetComponent<MountainVisualRenderer>();
+        if (mountainVisualRenderer == null)
+            mountainVisualRenderer = gameObject.AddComponent<MountainVisualRenderer>();
+
+        mountainVisualRenderer.BuildPlacementPlan(
+            this,
+            planetGenerator,
+            style.mountainModelDatabase,
+            style.openEdgeBurialDepth,
+            style.interiorSummitVariationStrength,
+            style.mountainRockTextureContribution,
+            style.mountainNormalMapContribution,
+            style.mountainBiomeMaterialBlending,
+            style.dynamicMountainSnow);
     }
 
     /// <summary>Wraps a tile-relative X offset onto the nearest copy of the horizontally periodic grid.</summary>
@@ -1038,6 +1106,7 @@ public class HexMapChunkManager : MonoBehaviour
     {
         bool wasStyled = _styleResolved && _style.profileActive;
         ResolveTerrainStyle();
+        PrepareModularMountainPlan();
         if ((wasStyled || _style.profileActive) && biomeIndexLookup != null && bakeResult.lut != null)
         {
             BuildCampaignStyleData();
@@ -1046,6 +1115,8 @@ public class HexMapChunkManager : MonoBehaviour
         for (int x = 0; x < chunks.GetLength(0); x++)
         for (int z = 0; z < chunks.GetLength(1); z++)
             chunks[x, z]?.ForceRefresh();
+        mountainVisualRenderer?.BuildVisuals();
+        RefreshGhostMountainCopies();
         ApplyBiomeMaterialSettings();
         CreatePickingCollider();
     }
@@ -1087,6 +1158,7 @@ public class HexMapChunkManager : MonoBehaviour
 
         SetGhostColumnVisibility(ghostColumnsLeft, terrainVisible, surfaceWaterVisible);
         SetGhostColumnVisibility(ghostColumnsRight, terrainVisible, surfaceWaterVisible);
+        mountainVisualRenderer?.SetVisible(terrainVisible);
 
         SetRendererEnabled(_riverSurfaceObj, surfaceWaterVisible);
         SetRendererEnabled(_riverSurfaceGhostL, surfaceWaterVisible);
@@ -1311,7 +1383,7 @@ public class HexMapChunkManager : MonoBehaviour
         var climate = GameManager.Instance != null ? GameManager.Instance.GetClimateManager(planetGenerator.planetIndex) : ClimateManager.Instance;
         string season = climate != null ? climate.GetSeasonForPlanet(planetGenerator.planetIndex).ToString() : "Unknown";
 
-        float nominalTierY = GetNominalTerrainWorldY(tile);
+        float nominalTierY = GetNominalTerrainWorldY(tileIndex, tile);
         float renderedBaseY = GetRenderedTerrainWorldY(tileIndex);
         float surfaceY = SampleRenderedTerrainSurfaceY(tileIndex, hit.point.x, hit.point.z);
         Debug.Log(
@@ -1543,6 +1615,7 @@ public class HexMapChunkManager : MonoBehaviour
         }
 
         columnWidth = mapWidth / chunksX;
+        PrepareModularMountainPlan();
 
         // --- BURST: Build LUT using Burst-compiled parallel job (all CPU cores) ---
         float buildStartTime = enableBuildProfiling ? Time.realtimeSinceStartup : 0f;
@@ -1618,6 +1691,13 @@ public class HexMapChunkManager : MonoBehaviour
 
         // Build all chunk meshes (batched)
         yield return StartCoroutine(RefreshAllChunksCoroutine());
+
+        // Modular pieces sit on top of the continuous procedural foundation.
+        if (mountainVisualRenderer != null)
+        {
+            yield return StartCoroutine(mountainVisualRenderer.BuildVisualsCoroutine(Mathf.Max(1, chunksPerBatch * 16)));
+            RefreshGhostMountainCopies();
+        }
 
         // Build chunk-based water and foam meshes (batched)
         yield return StartCoroutine(BuildAllWaterMeshesCoroutine());
@@ -2085,6 +2165,8 @@ public class HexMapChunkManager : MonoBehaviour
         }
 
         ref readonly TerrainStyleValues s = ref Style;
+        if (s.modularMountains && mountainVisualRenderer != null && mountainVisualRenderer.HasPlacement(tileIndex))
+            return GetModularMountainFoundationY(tileIndex);
         switch (tile.elevationTier)
         {
             case ElevationTier.Mountain:
@@ -2123,7 +2205,27 @@ public class HexMapChunkManager : MonoBehaviour
         }
     }
 
-    private float GetNominalTerrainWorldY(HexTileData tile)
+    internal float GetModularMountainFoundationY(int tileIndex)
+    {
+        float sea = planetGenerator != null ? planetGenerator.SeaLevelWorldY : 0f;
+        return sea + Style.hillHeightAboveSea + Style.modularMountainFoundationOffset;
+    }
+
+    internal Color GetMountainMaterialColor(Biome biome)
+    {
+        int biomeIndex = (int)biome;
+        if (campaignBiomeMountainColors != null &&
+            biomeIndex >= 0 && biomeIndex < campaignBiomeMountainColors.Length)
+        {
+            Vector4 color = campaignBiomeMountainColors[biomeIndex];
+            return new Color(color.x, color.y, color.z, color.w);
+        }
+        return _activeStyle != null
+            ? _activeStyle.mountainRockColor.linear
+            : new Color(0.56f, 0.53f, 0.48f, 1f);
+    }
+
+    private float GetNominalTerrainWorldY(int tileIndex, HexTileData tile)
     {
         float sea = planetGenerator != null ? planetGenerator.SeaLevelWorldY : 0f;
         if (!tile.isLand)
@@ -2133,7 +2235,10 @@ public class HexMapChunkManager : MonoBehaviour
             return sea - oceanFloorDepthBelowSea;
         }
 
-        if (tile.elevationTier == ElevationTier.Mountain) return sea + Style.mountainHeightAboveSea;
+        if (tile.elevationTier == ElevationTier.Mountain)
+            return mountainVisualRenderer != null && mountainVisualRenderer.HasPlacement(tileIndex)
+                ? GetModularMountainFoundationY(tileIndex)
+                : sea + Style.mountainHeightAboveSea;
         if (tile.elevationTier == ElevationTier.Hill) return sea + Style.hillHeightAboveSea;
         return sea + Style.flatHeightAboveSea;
     }
@@ -2222,6 +2327,10 @@ public class HexMapChunkManager : MonoBehaviour
     /// </summary>
     public float SampleRenderedTerrainSurfaceY(int tileIndex, float worldX, float worldZ)
     {
+        if (mountainVisualRenderer != null &&
+            mountainVisualRenderer.TrySampleSurfaceY(tileIndex, worldX, worldZ, out float mountainSurfaceY))
+            return mountainSurfaceY;
+
         float baseY = GetRenderedTerrainWorldY(tileIndex);
         if (grid == null || tileIndex < 0 || tileIndex >= grid.TileCount)
             return baseY;
@@ -2261,6 +2370,7 @@ public class HexMapChunkManager : MonoBehaviour
 
     private float SampleMountainPeak(HexTileData tile, int tileIndex, Vector2 local, float innerRadius, float radial01)
     {
+        if (mountainVisualRenderer != null && mountainVisualRenderer.HasPlacement(tileIndex)) return 0f;
         if (!enableMountainShape || tile.elevationTier != ElevationTier.Mountain) return 0f;
         float prominence = tile.mountainRangeId >= 0 ? Mathf.Clamp01(tile.mountainRangeProfile01) : Mathf.Clamp01(tile.visualRelief01);
         Vector2 ridge = tile.mountainRidgeDirectionXZ.sqrMagnitude > 0.001f ? tile.mountainRidgeDirectionXZ.normalized : Vector2.right;
@@ -3424,6 +3534,7 @@ public class HexMapChunkManager : MonoBehaviour
 
     private void HandleFogChanged(int civId, List<int> changedTiles)
     {
+        mountainVisualRenderer?.RefreshMaterialParameters(changedTiles);
         if (terrainOverlayGPU != null)
         {
             terrainOverlayGPU.MarkTilesDirty(changedTiles);
@@ -5428,12 +5539,25 @@ public class HexMapChunkManager : MonoBehaviour
             CopyChildMeshToGhost(sourceChunk.transform, ghostChunk.transform, "Water", waterMaterial);
         }
 
+        mountainVisualRenderer?.CopyColumnToGhost(sourceColumnIndex, ghostObj.transform);
+
         if (debugWrapVerbose)
         {
             Debug.Log($"[HexMapChunkManager][WRAP] Created ghost column '{name}' from sourceCol={sourceColumnIndex} xOffset={xOffset:F3} ghostPos={ghostObj.transform.position}");
         }
 
         return ghostObj.transform;
+    }
+
+    private void RefreshGhostMountainCopies()
+    {
+        if (mountainVisualRenderer == null) return;
+        for (int i = 0; ghostColumnsLeft != null && i < ghostColumnsLeft.Length; i++)
+            if (ghostColumnsLeft[i] != null && ghostColumnsLeftSourceIndices != null)
+                mountainVisualRenderer.CopyColumnToGhost(ghostColumnsLeftSourceIndices[i], ghostColumnsLeft[i]);
+        for (int i = 0; ghostColumnsRight != null && i < ghostColumnsRight.Length; i++)
+            if (ghostColumnsRight[i] != null && ghostColumnsRightSourceIndices != null)
+                mountainVisualRenderer.CopyColumnToGhost(ghostColumnsRightSourceIndices[i], ghostColumnsRight[i]);
     }
 
     /// <summary>
@@ -6208,6 +6332,7 @@ public class HexMapChunkManager : MonoBehaviour
     {
         if (planetGenerator == null || planetGenerator.planetIndex != planetIndex) return;
         ApplyBiomeMaterialSettings();
+        mountainVisualRenderer?.RefreshMaterialParameters();
         if (season == Season.Winter && !enableSeasonMasks)
             enableSeasonMasks = true;
         UpdateSeasonMasksBatched(season, chunksPerBatch);
@@ -6680,6 +6805,8 @@ public class HexMapChunkManager : MonoBehaviour
     /// </summary>
     public void DestroyAllChunks()
     {
+        mountainVisualRenderer?.ClearVisuals();
+
         // Release GPU resources allocated by this manager (textures, arrays, RTs, buffers)
         ReleaseGpuResources();
 

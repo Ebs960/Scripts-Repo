@@ -104,14 +104,21 @@ public class WorldPicker : MonoBehaviour
         }
 
         Ray ray = targetCamera.ScreenPointToRay(screenPos);
-        if (!TryRaycastTerrain(ray, out RaycastHit hit, out hitWorldPos))
+        bool hitTerrain = TryRaycastTerrain(ray, out RaycastHit hit, out hitWorldPos);
+        bool hitMountain = TryRaycastMountain(ray, out int mountainTile, out Vector3 mountainWorldPoint);
+        float terrainDistance = hitTerrain ? Vector3.Dot(hitWorldPos - ray.origin, ray.direction.normalized) : float.PositiveInfinity;
+        float mountainDistance = hitMountain ? Vector3.Dot(mountainWorldPoint - ray.origin, ray.direction.normalized) : float.PositiveInfinity;
+        if (hitMountain && mountainDistance >= 0f && (!hitTerrain || mountainDistance < terrainDistance))
         {
-            lastScreenPx = spx;
-            lastScreenPy = spy;
-            cachedTileIndex = -1;
-            cachedHitWorldPos = Vector3.zero;
-            lastCameraPosition = cameraPosition;
-            lastCameraRotation = cameraRotation;
+            tileIndex = mountainTile;
+            hitWorldPos = mountainWorldPoint;
+            CachePick(spx, spy, tileIndex, hitWorldPos, cameraPosition, cameraRotation);
+            return tileIndex >= 0;
+        }
+
+        if (!hitTerrain)
+        {
+            CachePick(spx, spy, -1, Vector3.zero, cameraPosition, cameraRotation);
             return false;
         }
 
@@ -123,16 +130,61 @@ public class WorldPicker : MonoBehaviour
         if (pixelIndex >= 0 && pixelIndex < lut.Length)
             tileIndex = lut[pixelIndex];
 
-        lastScreenPx = spx;
-        lastScreenPy = spy;
-        cachedTileIndex = tileIndex;
-        cachedHitWorldPos = hitWorldPos;
-        lastCameraPosition = cameraPosition;
-        lastCameraRotation = cameraRotation;
+        CachePick(spx, spy, tileIndex, hitWorldPos, cameraPosition, cameraRotation);
 
         if (debugLog && tileIndex >= 0)
             Debug.Log($"[WorldPicker] Picked tileIndex={tileIndex} uv=({u:F3},{v:F3}) worldHit={hitWorldPos}");
 
+        return tileIndex >= 0;
+    }
+
+    private void CachePick(int screenX, int screenY, int tileIndex, Vector3 worldPosition, Vector3 cameraPosition, Quaternion cameraRotation)
+    {
+        lastScreenPx = screenX;
+        lastScreenPy = screenY;
+        cachedTileIndex = tileIndex;
+        cachedHitWorldPos = worldPosition;
+        lastCameraPosition = cameraPosition;
+        lastCameraRotation = cameraRotation;
+    }
+
+    private bool TryRaycastMountain(Ray screenRay, out int tileIndex, out Vector3 bestWorldPoint)
+    {
+        tileIndex = -1;
+        bestWorldPoint = Vector3.zero;
+        if (cachedChunkManager == null ||
+            cachedChunkManager.CurrentTerrainLayer != GameManager.PlanetLayerType.Surface ||
+            cachedChunkManager.MountainRenderer == null ||
+            cachedChunkManager.MapWidth <= 0.001f)
+            return false;
+
+        Vector3 direction = screenRay.direction.normalized;
+        float bestAlong = float.PositiveInfinity;
+        Vector3 wrapOffset = cachedChunkManager.transform.TransformVector(new Vector3(cachedChunkManager.MapWidth, 0f, 0f));
+        Vector3 localRayOrigin = cachedChunkManager.transform.InverseTransformPoint(screenRay.origin);
+        int nearestWrapMultiple = cachedChunkManager.WrapEnabled
+            ? Mathf.RoundToInt(localRayOrigin.x / cachedChunkManager.MapWidth)
+            : 0;
+        int firstDelta = cachedChunkManager.WrapEnabled ? -1 : 0;
+        int lastDelta = cachedChunkManager.WrapEnabled ? 1 : 0;
+
+        for (int delta = firstDelta; delta <= lastDelta; delta++)
+        {
+            int wrapMultiple = nearestWrapMultiple + delta;
+            Vector3 rayShift = cachedChunkManager.WrapEnabled ? -wrapOffset * wrapMultiple : Vector3.zero;
+            if (!cachedChunkManager.MountainRenderer.TryRaycast(
+                    new Ray(screenRay.origin + rayShift, screenRay.direction),
+                    out int candidateTile,
+                    out RaycastHit candidateHit))
+                continue;
+
+            Vector3 candidateWorldPoint = candidateHit.point - rayShift;
+            float along = Vector3.Dot(candidateWorldPoint - screenRay.origin, direction);
+            if (along < 0f || along > maxRaycastDistance || along >= bestAlong) continue;
+            bestAlong = along;
+            tileIndex = candidateTile;
+            bestWorldPoint = candidateWorldPoint;
+        }
         return tileIndex >= 0;
     }
 
