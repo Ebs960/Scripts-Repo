@@ -30,12 +30,10 @@ MonoBehaviour:
   projectileNockName: ProjectileNock
   useEquipmentProjectileSpawn: 1
   isTwoHanded: 0
-  targetUnit: 0
   attackBonusAgainst: []
   defenseBonusAgainst: []
   combatModifiersAgainst: []
   workPointsBonus: 0
-  allowedUnitTypes: 
   minimumLevel: 1
   requiredTechs:
   - {fileID: 11400000, guid: 6e755b419b540af499f6e68ca6343410, type: 2}

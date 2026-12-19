@@ -68,7 +68,6 @@ public class Civilization : MonoBehaviour
 
     // Equipment "can equip" cache (by unit archetype + equipment). This is used by Equipment UI filtering.
     // Key: (equipment instance id, unitType enum) packed into a long.
-    private readonly Dictionary<long, bool> _canEquipByUnitTypeCache = new Dictionary<long, bool>();
     
     // Runtime property for diplomatic state access
     public bool isPlayerControlled = false;
@@ -5305,7 +5304,6 @@ return true;
             equipmentInventory[equipment] = 0;
             
         equipmentInventory[equipment] += count;
-        _canEquipByUnitTypeCache.Clear();
         
         // Notify listeners
         OnEquipmentChanged?.Invoke(equipment, equipmentInventory[equipment]);
@@ -5361,7 +5359,6 @@ return true;
         }
             
         equipmentInventory[equipment] -= count;
-        _canEquipByUnitTypeCache.Clear();
         
         // Notify listeners
         OnEquipmentChanged?.Invoke(equipment, equipmentInventory[equipment]);
@@ -5624,7 +5621,6 @@ return true;
             }
             if (loadout.weapon != null && loadout.weapon.usesProjectiles) unit.TrySetActiveProjectile(loadout.projectile);
         }
-        _canEquipByUnitTypeCache.Clear();
         foreach (var change in deltas) OnEquipmentChanged?.Invoke(change.Key, GetEquipmentCount(change.Key));
         return true;
     }
@@ -6855,74 +6851,7 @@ return true;
         _workerAvailabilityCache.Clear();
         _buildingAvailabilityCache.Clear();
         _equipmentAvailabilityCache.Clear();
-        _canEquipByUnitTypeCache.Clear();
         RefreshUnlockedContentLists();
-    }
-
-    /// <summary>
-    /// Cached check: can a *newly produced level-1 unit archetype* equip this item, given the civ's current unlocks/inventory?
-    /// This is intentionally "unit type" based (not per-instance) for fast UI filtering.
-    /// </summary>
-    public bool CanEquipEquipmentForUnitTypeCached(CombatCategory unitType, EquipmentData equipment)
-    {
-        if (equipment == null) return false;
-
-        // Must be usable by CombatUnits for this panel.
-        if (!(equipment.targetUnit == EquipmentTarget.Both || equipment.targetUnit == EquipmentTarget.CombatUnit))
-            return false;
-
-        // Must have at least one in inventory.
-        if (!HasEquipment(equipment))
-            return false;
-
-        // Unit type restriction.
-        if (equipment.allowedUnitTypes != null && equipment.allowedUnitTypes.Length > 0)
-        {
-            bool typeAllowed = false;
-            foreach (var t in equipment.allowedUnitTypes)
-            {
-                if (t == unitType) { typeAllowed = true; break; }
-            }
-            if (!typeAllowed) return false;
-        }
-
-        // Minimum level: EquipmentManagerPanel configures defaults for archetypes; treat level 1 as baseline.
-        if (equipment.minimumLevel > 1) return false;
-
-        long key = ((long)equipment.GetRuntimeId() << 32) ^ (uint)unitType;
-        if (_canEquipByUnitTypeCache.TryGetValue(key, out var cached))
-            return cached;
-
-        // Tech prerequisites
-        if (equipment.requiredTechs != null && equipment.requiredTechs.Length > 0)
-        {
-            foreach (var tech in equipment.requiredTechs)
-            {
-                if (tech == null) continue;
-                if (researchedTechs == null || !researchedTechs.Contains(tech))
-                {
-                    _canEquipByUnitTypeCache[key] = false;
-                    return false;
-                }
-            }
-        }
-
-        // Culture prerequisites
-        if (equipment.requiredCultures != null && equipment.requiredCultures.Length > 0)
-        {
-            foreach (var culture in equipment.requiredCultures)
-            {
-                if (culture == null) continue;
-                if (researchedCultures == null || !researchedCultures.Contains(culture))
-                {
-                    _canEquipByUnitTypeCache[key] = false;
-                    return false;
-                }
-            }
-        }
-
-        _canEquipByUnitTypeCache[key] = true;
-        return true;
     }
 
     /// <summary>

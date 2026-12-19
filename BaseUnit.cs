@@ -932,9 +932,6 @@ public abstract class BaseUnit : MonoBehaviour
 
     public abstract ScriptableObject UnitDataAsset { get; }
 
-    /// <summary>Returns the target equipment type this unit accepts</summary>
-    protected abstract EquipmentTarget AcceptedEquipmentTarget { get; }
-
     private void RefreshVisionAfterEquipmentChanged()
     {
         if (UnitVisionManager.Instance == null || owner == null)
@@ -975,6 +972,7 @@ public abstract class BaseUnit : MonoBehaviour
         protected set
         {
             if (_equippedProjectileWeapon == value) return;
+            if (value != null && !IsEquipmentCompatible(value)) return;
             _equippedProjectileWeapon = value;
             RebuildEquipmentGrantedAbilities();
             if (Application.isPlaying || updateEquipmentInEditor)
@@ -1045,9 +1043,9 @@ public abstract class BaseUnit : MonoBehaviour
     /// <summary>Check if equipment is compatible with this unit type</summary>
     protected bool IsEquipmentCompatible(EquipmentData equipment)
     {
-        if (equipment == null) return true;
-        return equipment.targetUnit == EquipmentTarget.Both || 
-               equipment.targetUnit == AcceptedEquipmentTarget;
+        if (equipment == null || equipment.IsAllowedForArchetype(UnitDataAsset)) return true;
+        Debug.LogWarning($"[{GetType().Name}] {equipment.name} is not allowed for {UnitDataAsset?.name ?? gameObject.name}.", this);
+        return false;
     }
 
     #endregion
@@ -1631,6 +1629,8 @@ public abstract class BaseUnit : MonoBehaviour
 
     protected virtual void Awake()
     {
+        ValidateEquipmentCompatibility();
+
         // Find animator (check children first, like CombatUnit does)
         armorVisualModelController = GetComponent<UnitVisualModelController>();
         baseAnimationRig = UnitAnimationRigBinding.Find(gameObject);
@@ -1777,20 +1777,27 @@ public abstract class BaseUnit : MonoBehaviour
             };
         }
     }
+#endif
 
     protected virtual void ValidateEquipmentCompatibility()
     {
-        // Clear incompatible equipment
-        if (_equippedWeapon != null && !IsEquipmentCompatible(_equippedWeapon))
-            _equippedWeapon = null;
-        if (_equippedShield != null && !IsEquipmentCompatible(_equippedShield))
-            _equippedShield = null;
-        if (_equippedArmor != null && !IsEquipmentCompatible(_equippedArmor))
-            _equippedArmor = null;
-        if (_equippedMiscellaneous != null && !IsEquipmentCompatible(_equippedMiscellaneous))
-            _equippedMiscellaneous = null;
+        if (UnitDataAsset == null) return;
+        bool changed = false;
+        RemoveUnlisted(ref _equippedWeapon);
+        RemoveUnlisted(ref _equippedProjectileWeapon);
+        RemoveUnlisted(ref _equippedShield);
+        RemoveUnlisted(ref _equippedArmor);
+        RemoveUnlisted(ref _equippedMiscellaneous);
+        RemoveUnlisted(ref _equippedTool);
+        if (changed) RebuildEquipmentGrantedAbilities();
+
+        void RemoveUnlisted(ref EquipmentData item)
+        {
+            if (item == null || IsEquipmentCompatible(item)) return;
+            item = null;
+            changed = true;
+        }
     }
-#endif
 
     #endregion
 

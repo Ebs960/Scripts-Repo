@@ -17,11 +17,29 @@ public enum EquipmentType
     Utility = Tool
 }
 
-public enum EquipmentTarget
+[System.Serializable]
+public sealed class UnitEquipmentAllowlist
 {
-    CombatUnit,
-    WorkerUnit,
-    Both
+    public EquipmentData[] weapons;
+    public EquipmentData[] armor;
+    public EquipmentData[] shields;
+    public EquipmentData[] tools;
+    public EquipmentData[] miscellaneous;
+
+    public bool Contains(EquipmentData item)
+    {
+        if (item == null) return false;
+        var items = item.equipmentType switch
+        {
+            EquipmentType.Weapon => weapons,
+            EquipmentType.Body => armor,
+            EquipmentType.Shield => shields,
+            EquipmentType.Tool => tools,
+            EquipmentType.Miscellaneous => miscellaneous,
+            _ => null
+        };
+        return items != null && System.Array.IndexOf(items, item) >= 0;
+    }
 }
 
 [System.Serializable]
@@ -94,10 +112,6 @@ public class EquipmentData : ScriptableObject
     public UnitAnimationProfile animationProfileOverride;
     public GameObject backEquipmentPrefab;
 
-    [Header("Targeting")]
-    [Tooltip("Defines which unit types this equipment can be used by")]
-    public EquipmentTarget targetUnit;
-
     [Header("Per-Unit-Type Modifiers")]
     [Tooltip("Additional flat attack bonus against specific unit types (additive, can be fractional)")]
     public UnitTypeFloat[] attackBonusAgainst;
@@ -113,8 +127,6 @@ public class EquipmentData : ScriptableObject
     public float workPointsBonus;
 
     [Header("Requirements")]
-    [Tooltip("Unit types that can equip this item")]
-    public CombatCategory[] allowedUnitTypes;
     [Tooltip("Minimum unit level required to equip this item")]
     public int minimumLevel = 1;
     public TechData[] requiredTechs;
@@ -208,77 +220,34 @@ public class EquipmentData : ScriptableObject
         _ => 0f
     };
 
-    public bool IsValidForUnit(CombatUnit unit, Civilization civ = null)
+    public bool IsAllowedForArchetype(ScriptableObject archetype)
     {
-        if (unit == null) return false;
-
-        // Check if the unit type matches any of the allowed unit types
-        if (allowedUnitTypes != null && allowedUnitTypes.Length > 0)
+        return archetype switch
         {
-            bool typeAllowed = false;
-            foreach (var allowedType in allowedUnitTypes)
-            {
-                if (unit.data.unitType == allowedType)
-                {
-                    typeAllowed = true;
-                    break;
-                }
-            }
-            if (!typeAllowed) return false;
-        }
-
-        // Check minimum level requirement
-        if (unit.level < minimumLevel) return false;
-
-        // Check tech requirements (if civ provided)
-        if (civ != null && requiredTechs != null && requiredTechs.Length > 0)
-        {
-            foreach (var tech in requiredTechs)
-            {
-                if (tech == null || civ.researchedTechs == null || !civ.researchedTechs.Contains(tech))
-                    return false;
-            }
-        }
-
-        // Check culture requirements (if civ provided)
-        if (civ != null && requiredCultures != null && requiredCultures.Length > 0)
-        {
-            foreach (var culture in requiredCultures)
-            {
-                if (culture == null || civ.researchedCultures == null || !civ.researchedCultures.Contains(culture))
-                    return false;
-            }
-        }
-
-        // Check if civilization has this equipment in inventory (if civ provided)
-        if (civ != null && !civ.HasEquipment(this))
-        {
-            return false;
-        }
-
-        return true;
+            CombatUnitData combat when combat != null => combat.allowedEquipment?.Contains(this) == true,
+            WorkerUnitData worker when worker != null => worker.allowedEquipment?.Contains(this) == true,
+            _ => false
+        };
     }
 
     /// <summary>Shared validation for combat and worker units.</summary>
     public bool IsValidForUnit(BaseUnit unit, Civilization civ = null)
     {
-        if (unit == null) return false;
-        if (unit is CombatUnit combat)
+        if (unit == null || !IsAllowedForArchetype(unit.UnitDataAsset)) return false;
+        int level = unit switch
         {
-            if (targetUnit != EquipmentTarget.CombatUnit && targetUnit != EquipmentTarget.Both) return false;
-            return IsValidForUnit(combat, civ);
-        }
-        var worker = unit as WorkerUnit;
-        if (worker == null || (targetUnit != EquipmentTarget.WorkerUnit && targetUnit != EquipmentTarget.Both)) return false;
-        if (worker.level < minimumLevel) return false;
-        if (allowedUnitTypes != null && allowedUnitTypes.Length > 0) return false;
-        if (civ != null)
-        {
-            if (requiredTechs != null && requiredTechs.Any(t => t != null && (civ.researchedTechs == null || !civ.researchedTechs.Contains(t)))) return false;
-            if (requiredCultures != null && requiredCultures.Any(c => c != null && (civ.researchedCultures == null || !civ.researchedCultures.Contains(c)))) return false;
-        }
-        return true;
+            CombatUnit combat => combat.level,
+            WorkerUnit worker => worker.level,
+            _ => 0
+        };
+        return MeetsEquipRequirements(level, civ) &&
+            (civ == null || unit is WorkerUnit || civ.HasEquipment(this));
     }
+
+    public bool MeetsEquipRequirements(int level, Civilization civ) =>
+        level >= minimumLevel && (civ == null ||
+            ((requiredTechs == null || requiredTechs.All(t => t == null || (civ.researchedTechs != null && civ.researchedTechs.Contains(t)))) &&
+             (requiredCultures == null || requiredCultures.All(c => c == null || (civ.researchedCultures != null && civ.researchedCultures.Contains(c))))));
 
     public bool TryGetArmorModelVisual(BaseUnit unit, Civilization civ, out GameObject modelPrefab)
     {

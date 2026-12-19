@@ -84,7 +84,6 @@ public class WorkerUnit : BaseUnit
         }
     }
 
-    protected override EquipmentTarget AcceptedEquipmentTarget => EquipmentTarget.WorkerUnit;
     // MeleeEngageDuration removed — engagement duration deprecated.
 
     public override void ResetForNewTurn()
@@ -269,6 +268,7 @@ public class WorkerUnit : BaseUnit
     {
         // Internal setup
         data = unitData;
+        ValidateEquipmentCompatibility();
         
         var ownerProp = typeof(BaseUnit).GetProperty("owner");
         ownerProp.SetValue(this, unitOwner);
@@ -828,7 +828,6 @@ public class WorkerUnit : BaseUnit
         // Equipment bonuses
         foreach (var eq in EnumerateEquippedItems())
         {
-            if (eq == null || eq.targetUnit == EquipmentTarget.CombatUnit) continue;
             a.workAdd += eq.workPointsBonus;
             a.moveAdd += eq.movementBonus;
             a.healthAdd += eq.healthBonus;

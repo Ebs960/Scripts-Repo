@@ -69,6 +69,26 @@ public sealed class EquipmentArmorVisualMappingTests
         Assert.That(controller.ActiveBinding, Is.Null);
     }
 
+    [Test]
+    public void ArmorCompatibilityRequiresTheExactArchetypeAndArmorSlot()
+    {
+        var armor = CreateAsset<EquipmentData>();
+        armor.equipmentType = EquipmentType.Body;
+        var combat = CreateAsset<CombatUnitData>();
+        var otherCombat = CreateAsset<CombatUnitData>();
+        otherCombat.unitType = combat.unitType;
+        var worker = CreateAsset<WorkerUnitData>();
+        combat.allowedEquipment.armor = new[] { armor };
+        worker.allowedEquipment.miscellaneous = new[] { armor };
+
+        Assert.That(armor.IsAllowedForArchetype(combat), Is.True);
+        Assert.That(armor.IsAllowedForArchetype(otherCombat), Is.False);
+        Assert.That(armor.IsAllowedForArchetype(worker), Is.False);
+
+        worker.allowedEquipment.armor = new[] { armor };
+        Assert.That(armor.IsAllowedForArchetype(worker), Is.True);
+    }
+
     private T CreateAsset<T>() where T : ScriptableObject
     {
         var asset = ScriptableObject.CreateInstance<T>();

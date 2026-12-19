@@ -123,12 +123,17 @@ public class UnitLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         if (combatUnit == null || armyBadge != null)
             return;
 
+        // The label is a world-space canvas, so size the badge relative to the authored icon (designed against a 64px icon).
+        float unit = iconImage != null && iconImage.rectTransform.rect.height > 0f
+            ? iconImage.rectTransform.rect.height / 64f
+            : 1f;
+
         armyBadge = new GameObject("Army Capacity Badge", typeof(RectTransform), typeof(Image));
         armyBadge.transform.SetParent(transform, false);
         var rect = armyBadge.GetComponent<RectTransform>();
         rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-        rect.sizeDelta = new Vector2(54f, 24f);
-        rect.anchoredPosition = new Vector2(38f, -26f);
+        rect.sizeDelta = new Vector2(54f, 24f) * unit;
+        rect.anchoredPosition = new Vector2(38f, -26f) * unit;
         armyBadgeBackground = armyBadge.GetComponent<Image>();
 
         var textObject = new GameObject("Count", typeof(RectTransform), typeof(TextMeshProUGUI));
@@ -139,7 +144,7 @@ public class UnitLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         textRect.offsetMin = textRect.offsetMax = Vector2.zero;
         armyBadgeText = textObject.GetComponent<TextMeshProUGUI>();
         armyBadgeText.font = TMP_Settings.defaultFontAsset;
-        armyBadgeText.fontSize = 14f;
+        armyBadgeText.fontSize = 14f * unit;
         armyBadgeText.fontStyle = FontStyles.Bold;
         armyBadgeText.alignment = TextAlignmentOptions.Center;
         armyBadgeText.color = Color.white;
@@ -154,13 +159,16 @@ public class UnitLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         if (armyBadge == null)
             return;
 
-        bool isRepresentative = CampaignArmyService.IsRepresentative(combatUnit);
-        armyBadge.SetActive(isRepresentative);
-        if (!isRepresentative)
+        // Only real armies get a badge: wild animals and lone units are not formations.
+        int count = combatUnit.owner != null && CampaignArmyService.IsRepresentative(combatUnit)
+            ? CampaignArmyService.GetMembers(combatUnit).Count
+            : 0;
+        bool showBadge = count > 1;
+        armyBadge.SetActive(showBadge);
+        if (!showBadge)
             return;
 
-        int count = CampaignArmyService.GetMembers(combatUnit).Count;
-        int capacity = combatUnit.owner != null ? combatUnit.owner.GetMaxArmySize() : count;
+        int capacity = combatUnit.owner.GetMaxArmySize();
         armyBadgeText.text = $"{count}/{capacity}";
         armyBadgeBackground.color = count >= capacity
             ? new Color(0.78f, 0.27f, 0.15f, 0.96f)

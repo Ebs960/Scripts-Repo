@@ -21,6 +21,8 @@ Assign `BandData.packedVisual` and `BandData.encampedVisual`, or the correspondi
 fields in a civilization visual override. A null override field falls back independently to
 the `BandData` default. Each culture (Western, West African, East African, Mesoamerican, East
 Asian, Middle Eastern, and South Asian) may therefore supply different prefabs without code.
+Spawned state visuals retain their authored local rotation and scale (including model-axis
+corrections and the Western camp's 1.3 scale); only their local position is reset to zero.
 
 Every encamped visual should follow this component contract; names are only authoring guidance
 and are never searched at runtime:

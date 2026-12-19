@@ -578,8 +578,8 @@ public sealed class Band : MonoBehaviour
             return;
         }
         stateVisual = Instantiate(visualPrefab, visualRoot != null ? visualRoot : transform, false);
-        stateVisual.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
-        stateVisual.transform.localScale = Vector3.one;
+        // Preserve authored rotation and scale; only position the visual at its parent origin.
+        stateVisual.transform.localPosition = Vector3.zero;
         DisableNestedGameplayComponents(stateVisual);
         if (state == BandState.Packed) InitializePackedAnimators();
         else

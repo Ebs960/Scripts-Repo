@@ -12,6 +12,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 459a6776fa777ce4d9c54db48a35884c, type: 3}
   m_Name: Story Teller
   m_EditorClassIdentifier: 
+  allowedEquipment:
+    weapons: []
+    armor: []
+    shields: []
+    tools: []
+    miscellaneous:
+    - {fileID: 11400000, guid: c6b7516da82f66ff8e542db7b75f730f, type: 2}
+    - {fileID: 11400000, guid: b1b8831262eaf08812c486d6ba51f9ca, type: 2}
+    - {fileID: 11400000, guid: 8d2cb6ec160235619623bd875ec7d97b, type: 2}
+    - {fileID: 11400000, guid: eaed619508e149148883fd5ee1c11203, type: 2}
   defaultWeapon: {fileID: 0}
   defaultProjectileWeapon: {fileID: 0}
   defaultShield: {fileID: 0}

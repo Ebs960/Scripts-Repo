@@ -26,11 +26,9 @@ MonoBehaviour:
   useEquipmentProjectileSpawn: 1
   isTwoHanded: 0
   animationFamily: 5
-  targetUnit: 2
   attackBonusAgainst: []
   defenseBonusAgainst: []
   workPointsBonus: 5
-  allowedUnitTypes: 02000000
   minimumLevel: 1
   requiredTechs: []
   requiredCultures: []

@@ -17,6 +17,20 @@ Later-age equipment must continue alongside the unit progression. When raw
 bonuses would make combat too volatile, prefer percentage-based or conditional
 bonuses over allowing equipment to become numerically irrelevant.
 
+## Equipment compatibility
+
+On each combat or worker unit data asset, open **Equipment Compatibility >
+Allowed Equipment** in the Inspector. Add the exact equipment assets to
+**Weapons** (including ranged weapons), **Armor**, **Shields**, **Tools**, or
+**Miscellaneous**. Empty lists allow no equipment of that type. Default
+equipment must also be listed; listing an item does not make it a default.
+Combat categories no longer determine equipment compatibility.
+
+Existing lists were seeded from the previous compatibility rules and include
+each unit's default equipment. Level, technology, culture, and stockpile
+requirements still apply when assigning equipment from inventory. Ammunition
+is selected separately according to its weapon's projectile category.
+
 ## Category curves
 
 Review and tune each of these curves independently:

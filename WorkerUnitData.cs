@@ -50,6 +50,10 @@ public class WorkerUnitData : ScriptableObject
 {
     [Tooltip("Stable save identifier. Existing assets fall back to the asset name until assigned.")]
     public string stableId;
+    [Header("Equipment Compatibility")]
+    [Tooltip("Only items explicitly listed in their slot can be equipped, including default equipment.")]
+    public UnitEquipmentAllowlist allowedEquipment = new UnitEquipmentAllowlist();
+
     [Header("Default Equipment")]
     [Tooltip("Default weapon equipped by this worker (optional)")]
     public EquipmentData defaultWeapon;

@@ -794,6 +794,10 @@ public class CombatUnitData : ScriptableObject
     [Tooltip("Unique identifier for units that share the same limit (leave empty for individual limits)")]
     public string limitCategory = "";
 
+    [Header("Equipment Compatibility")]
+    [Tooltip("Only items explicitly listed in their slot can be equipped, including default equipment.")]
+    public UnitEquipmentAllowlist allowedEquipment = new UnitEquipmentAllowlist();
+
     [Header("Default Equipment")]
     [Tooltip("Default weapon equipped by this unit (optional)")]
     public EquipmentData defaultWeapon;

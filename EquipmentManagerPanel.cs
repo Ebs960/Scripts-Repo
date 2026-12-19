@@ -186,16 +186,10 @@ public class EquipmentManagerPanel : MonoBehaviour
     }
     private bool IsCompatible(EquipmentData item)
     {
-        if (item == null || item.equipmentType != selectedSlot) return false;
-        if (selectedArchetype is CombatUnitData c) return (item.targetUnit == EquipmentTarget.CombatUnit || item.targetUnit == EquipmentTarget.Both) && currentCiv.CanEquipEquipmentForUnitTypeCached(c.unitType, item);
-        if (item.targetUnit != EquipmentTarget.WorkerUnit && item.targetUnit != EquipmentTarget.Both) return false;
-        if (item.allowedUnitTypes != null && item.allowedUnitTypes.Length > 0) return false;
-        if (item.minimumLevel > 1) return false;
-        return RequirementsMet(item);
+        return item != null && item.equipmentType == selectedSlot &&
+            item.IsAllowedForArchetype(selectedArchetype) && item.MeetsEquipRequirements(1, currentCiv) &&
+            (!(selectedArchetype is CombatUnitData) || currentCiv.HasEquipment(item));
     }
-    private bool RequirementsMet(EquipmentData item) =>
-        (item.requiredTechs == null || item.requiredTechs.All(x => x == null || (currentCiv.researchedTechs != null && currentCiv.researchedTechs.Contains(x)))) &&
-        (item.requiredCultures == null || item.requiredCultures.All(x => x == null || (currentCiv.researchedCultures != null && currentCiv.researchedCultures.Contains(x))));
     private void AddEquipmentRow(EquipmentData item)
     {
         var go = Instantiate(equipmentRowPrefab, equipmentListContent); equipmentRows.Add(go); var row = go.GetComponent<EquipmentInventoryRowUI>(); if (row == null) return;

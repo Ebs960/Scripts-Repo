@@ -28,14 +28,12 @@ MonoBehaviour:
   projectileSpawnName: ProjectileSpawn
   useEquipmentProjectileSpawn: 1
   isTwoHanded: 0
-  targetUnit: 0
   attackBonusAgainst:
   - unitType: 25
     value: 1
   defenseBonusAgainst: []
   combatModifiersAgainst: []
   workPointsBonus: 0
-  allowedUnitTypes: 07000000
   minimumLevel: 1
   requiredTechs:
   - {fileID: 11400000, guid: 3f605ba1460d7674ba2587a74833bd8b, type: 2}

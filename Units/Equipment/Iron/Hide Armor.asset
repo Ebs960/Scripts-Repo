@@ -251,7 +251,6 @@ MonoBehaviour:
   projectileSpawnName: ProjectileSpawn
   useEquipmentProjectileSpawn: 1
   isTwoHanded: 0
-  targetUnit: 0
   attackBonusAgainst: []
   defenseBonusAgainst:
   - unitType: 0
@@ -260,7 +259,6 @@ MonoBehaviour:
     value: 2
   combatModifiersAgainst: []
   workPointsBonus: 0
-  allowedUnitTypes: 150000001700000005000000070000000000000002000000
   minimumLevel: 1
   requiredTechs: []
   requiredCultures: []

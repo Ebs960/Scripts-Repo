@@ -57,7 +57,6 @@ public class CombatUnit : BaseUnit
     public override int BaseHealth => useOverrideStats && health > 0 ? health : (data?.baseHealth ?? 0);
     public override float BaseRange => useOverrideStats && range > 0 ? range : (data?.baseRange ?? 0);
     
-    protected override EquipmentTarget AcceptedEquipmentTarget => EquipmentTarget.CombatUnit;
     /// <summary>
     /// Editor button to equip all default equipment from the assigned data asset.
     /// </summary>
@@ -394,19 +393,19 @@ public class CombatUnit : BaseUnit
         // Improved fallback: Auto-assign defaults if data exists
         if (data != null)
         {
-            if (_equippedWeapon == null && data.defaultWeapon != null)
+            if (_equippedWeapon == null && data.defaultWeapon != null && IsEquipmentCompatible(data.defaultWeapon))
             {
                 _equippedWeapon = data.defaultWeapon;
             }
-            if (_equippedShield == null && data.defaultShield != null)
+            if (_equippedShield == null && data.defaultShield != null && IsEquipmentCompatible(data.defaultShield))
             {
                 _equippedShield = data.defaultShield;
             }
-            if (_equippedArmor == null && data.defaultArmor != null)
+            if (_equippedArmor == null && data.defaultArmor != null && IsEquipmentCompatible(data.defaultArmor))
             {
                 _equippedArmor = data.defaultArmor;
             }
-            if (_equippedMiscellaneous == null && data.defaultMiscellaneous != null)
+            if (_equippedMiscellaneous == null && data.defaultMiscellaneous != null && IsEquipmentCompatible(data.defaultMiscellaneous))
             {
                 _equippedMiscellaneous = data.defaultMiscellaneous;
             }
@@ -439,6 +438,7 @@ public class CombatUnit : BaseUnit
     {
         data = unitData;
         owner = unitOwner;
+        ValidateEquipmentCompatibility();
         CampaignArmyService.EnsureArmyIdentity(this);
         level = 1;
         experience = 0;
@@ -2836,8 +2836,8 @@ public class CombatUnit : BaseUnit
     /// </summary>
     public override void EquipItem(EquipmentData equipmentData)
     {
-        if (equipmentData == null) return;
-        
+        if (equipmentData == null || !IsEquipmentCompatible(equipmentData)) return;
+
         bool changed = false;
         
         // Store in the specific slot based on type
@@ -3103,8 +3103,8 @@ public class CombatUnit : BaseUnit
 
     public void EquipMeleeWeapon(EquipmentData weapon)
     {
-        if (weapon == null) return;
-    _equippedWeapon = weapon;
+        if (weapon == null || !IsEquipmentCompatible(weapon)) return;
+        _equippedWeapon = weapon;
         RebuildEquipmentGrantedAbilities();
         UpdateEquipmentVisuals();
         RecalculateStats();
@@ -3120,7 +3120,7 @@ public class CombatUnit : BaseUnit
 
     public void EquipProjectileWeapon(EquipmentData weapon)
     {
-        if (weapon == null) return;
+        if (weapon == null || !IsEquipmentCompatible(weapon)) return;
         _equippedProjectileWeapon = weapon;
         RebuildEquipmentGrantedAbilities();
         UpdateEquipmentVisuals();
