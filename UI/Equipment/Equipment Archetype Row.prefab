@@ -95,16 +95,19 @@ MonoBehaviour:
   m_text: ''
   m_fontAsset: {fileID: 11400000, guid: 3f361fc091f69a748ae8db5ca0151f34, type: 2}
   m_sharedMaterial: {fileID: 4463097455792631437, guid: 3f361fc091f69a748ae8db5ca0151f34, type: 2}
-  m_fontSize: 17
-  m_fontSizeBase: 17
+  m_fontSize: 16
+  m_fontSizeBase: 16
   m_fontWeight: 400
   m_fontColor: {r: 0.96, g: 0.95, b: 0.90, a: 1}
   m_HorizontalAlignment: 1
   m_VerticalAlignment: 512
   m_TextWrappingMode: 0
-  m_overflowMode: 3
+  m_overflowMode: 1
   m_isRichText: 0
   m_isOrthographic: 1
+  m_enableAutoSizing: 1
+  m_fontSizeMin: 11
+  m_fontSizeMax: 16
 --- !u!222 &8100000000000000020
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -121,16 +124,19 @@ MonoBehaviour:
   m_text: ''
   m_fontAsset: {fileID: 11400000, guid: 3f361fc091f69a748ae8db5ca0151f34, type: 2}
   m_sharedMaterial: {fileID: 4463097455792631437, guid: 3f361fc091f69a748ae8db5ca0151f34, type: 2}
-  m_fontSize: 17
-  m_fontSizeBase: 17
+  m_fontSize: 16
+  m_fontSizeBase: 16
   m_fontWeight: 400
   m_fontColor: {r: 0.96, g: 0.95, b: 0.90, a: 1}
   m_HorizontalAlignment: 2
   m_VerticalAlignment: 512
   m_TextWrappingMode: 0
-  m_overflowMode: 3
+  m_overflowMode: 0
   m_isRichText: 0
   m_isOrthographic: 1
+  m_enableAutoSizing: 1
+  m_fontSizeMin: 11
+  m_fontSizeMax: 16
 --- !u!222 &8100000000000000024
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -147,16 +153,19 @@ MonoBehaviour:
   m_text: ''
   m_fontAsset: {fileID: 11400000, guid: 3f361fc091f69a748ae8db5ca0151f34, type: 2}
   m_sharedMaterial: {fileID: 4463097455792631437, guid: 3f361fc091f69a748ae8db5ca0151f34, type: 2}
-  m_fontSize: 13
-  m_fontSizeBase: 13
+  m_fontSize: 12
+  m_fontSizeBase: 12
   m_fontWeight: 400
   m_fontColor: {r: 0.96, g: 0.95, b: 0.90, a: 1}
   m_HorizontalAlignment: 1
   m_VerticalAlignment: 512
   m_TextWrappingMode: 0
-  m_overflowMode: 3
+  m_overflowMode: 1
   m_isRichText: 0
   m_isOrthographic: 1
+  m_enableAutoSizing: 1
+  m_fontSizeMin: 9
+  m_fontSizeMax: 12
 --- !u!114 &8100000000000000026
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -200,7 +209,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 265, y: 76}
+  m_SizeDelta: {x: 264, y: 88}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &8100000000000000006
 GameObject:
@@ -251,8 +260,8 @@ RectTransform:
   m_Father: {fileID: 8100000000000000002}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -103, y: 0}
-  m_SizeDelta: {x: 40, y: 40}
+  m_AnchoredPosition: {x: -91, y: 0}
+  m_SizeDelta: {x: 38, y: 38}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &8100000000000000014
 GameObject:
@@ -277,8 +286,8 @@ RectTransform:
   m_Father: {fileID: 8100000000000000002}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -2, y: 14}
-  m_SizeDelta: {x: 150, y: 23}
+  m_AnchoredPosition: {x: 8, y: 11}
+  m_SizeDelta: {x: 128, y: 22}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &8100000000000000018
 GameObject:
@@ -303,8 +312,8 @@ RectTransform:
   m_Father: {fileID: 8100000000000000002}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 103, y: 14}
-  m_SizeDelta: {x: 42, y: 23}
+  m_AnchoredPosition: {x: 96, y: 11}
+  m_SizeDelta: {x: 36, y: 22}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &8100000000000000022
 GameObject:
@@ -329,6 +338,6 @@ RectTransform:
   m_Father: {fileID: 8100000000000000002}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 13, y: -8}
-  m_SizeDelta: {x: 181, y: 18}
+  m_AnchoredPosition: {x: 27, y: -10}
+  m_SizeDelta: {x: 166, y: 18}
   m_Pivot: {x: 0.5, y: 0.5}

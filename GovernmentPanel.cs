@@ -421,8 +421,15 @@ public class GovernmentPanel : MonoBehaviour
             if (ui.IsBlockingModalVisible) return false;
             if (ui.GetPanel("GovernmentPanel") == null && panelRoot != null) ui.RegisterPanel("GovernmentPanel", panelRoot);
             if (!ui.TryShowPanel("governmentPanel")) return false;
+            // The registered panel can be a child of panelRoot, so the root has to be shown before checking it.
+            if (panelRoot != null && !panelRoot.activeSelf) panelRoot.SetActive(true);
             var registered = ui.GetPanel("GovernmentPanel");
-            if (registered != null && !registered.activeInHierarchy) return false;
+            if (registered != null && !registered.activeInHierarchy)
+            {
+                Debug.LogWarning("[GovernmentPanel] The registered government panel is under an inactive parent and cannot be shown.", this);
+                return false;
+            }
+            ui.RefreshUIVisibility();
         }
         if (panelRoot != null && !panelRoot.activeSelf) panelRoot.SetActive(true);
         isOpen = true;

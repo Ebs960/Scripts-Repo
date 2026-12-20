@@ -112,7 +112,6 @@ public class UIManager : MonoBehaviour
     private Dictionary<string, GameObject> panelDict;
     private string activePanelName;
     private bool campaignPresentationSuppressed;
-    private bool restoreMinimapAfterPanel;
     private bool restoreUnitAfterPanel;
     private bool restoreUnitAfterContext;
     private bool contextualUnitHidden;
@@ -543,14 +542,14 @@ public class UIManager : MonoBehaviour
             cachedMinimapUI = FindAnyObjectByType<MinimapUI>(FindObjectsInactive.Include);
         if (suppressed && !campaignPresentationSuppressed)
             CaptureCampaignPresentation();
+        // The minimap object stays active: deactivating it would stop its generation coroutines mid-load.
+        if (cachedMinimapUI != null) cachedMinimapUI.SetSuppressedByUI(suppressed);
         if (suppressed)
         {
-            if (cachedMinimapUI != null) cachedMinimapUI.gameObject.SetActive(false);
             if (unitInfoPanel != null) unitInfoPanel.SetActive(false);
         }
         else if (campaignPresentationSuppressed)
         {
-            if (cachedMinimapUI != null) cachedMinimapUI.gameObject.SetActive(restoreMinimapAfterPanel);
             if (unitInfoPanel != null) unitInfoPanel.SetActive(restoreUnitAfterPanel &&
                 UnitSelectionManager.Instance != null && UnitSelectionManager.Instance.HasSelectedUnit() &&
                 (GetPanel(activePanelName) == null || GetPanel(activePanelName) == unitInfoPanel));
@@ -569,8 +568,6 @@ public class UIManager : MonoBehaviour
     private void CaptureCampaignPresentation()
     {
         if (campaignPresentationSuppressed) return;
-        if (cachedMinimapUI == null) cachedMinimapUI = FindAnyObjectByType<MinimapUI>(FindObjectsInactive.Include);
-        restoreMinimapAfterPanel = cachedMinimapUI != null && cachedMinimapUI.gameObject.activeSelf;
         restoreUnitAfterPanel = unitInfoPanel != null && unitInfoPanel.activeSelf;
         campaignPresentationSuppressed = true;
     }
@@ -598,7 +595,7 @@ public class UIManager : MonoBehaviour
             panel = pair.Value.Value;
         }
         InputManager.MarkEscapeHandled();
-        if (panel == governmentPanel) panel.GetComponentInChildren<GovernmentPanel>(true)?.HandleEscape();
+        if (panel == governmentPanel) ResolveGovernmentPanel()?.HandleEscape();
         else if (panel == diplomacyPanel) panel.GetComponentInChildren<DiplomacyUI>(true)?.Hide();
         else if (panel == techPanel) HideTechPanel();
         else if (panel == culturePanel) HideCulturePanel();
@@ -683,35 +680,35 @@ public class UIManager : MonoBehaviour
             InputManager.MarkEscapeHandled();
             return true;
         }
-        var improvement = FindObjectsByType<ImprovementUpgradeUI>(FindObjectsSortMode.None).FirstOrDefault(item => item.IsVisible);
+        var improvement = FindObjectsByType<ImprovementUpgradeUI>().FirstOrDefault(item => item.IsVisible);
         if (improvement != null)
         {
             InputManager.MarkEscapeHandled();
             improvement.HidePanel();
             return true;
         }
-        var governor = FindObjectsByType<GovernorPanel>(FindObjectsSortMode.None).FirstOrDefault(item => item.IsVisible);
+        var governor = FindObjectsByType<GovernorPanel>().FirstOrDefault(item => item.IsVisible);
         if (governor != null)
         {
             InputManager.MarkEscapeHandled();
             governor.Hide();
             return true;
         }
-        var dropdown = FindObjectsByType<TMPro.TMP_Dropdown>(FindObjectsSortMode.None).FirstOrDefault(item => item.IsExpanded);
+        var dropdown = FindObjectsByType<TMPro.TMP_Dropdown>().FirstOrDefault(item => item.IsExpanded);
         if (dropdown != null)
         {
             InputManager.MarkEscapeHandled();
             dropdown.Hide();
             return true;
         }
-        var tracker = FindObjectsByType<CrisisMissionTrackerUI>(FindObjectsSortMode.None).FirstOrDefault(item => item.IsDetailsVisible);
+        var tracker = FindObjectsByType<CrisisMissionTrackerUI>().FirstOrDefault(item => item.IsDetailsVisible);
         if (tracker != null)
         {
             InputManager.MarkEscapeHandled();
             tracker.HideDetails();
             return true;
         }
-        var hudDropdown = FindObjectsByType<HudDropdownButton>(FindObjectsSortMode.None).FirstOrDefault(item => item.IsBodyExpanded);
+        var hudDropdown = FindObjectsByType<HudDropdownButton>().FirstOrDefault(item => item.IsBodyExpanded);
         if (hudDropdown != null)
         {
             InputManager.MarkEscapeHandled();
@@ -2188,7 +2185,7 @@ public class UIManager : MonoBehaviour
         if (gameplayHudRoot != null)
             gameplayHudRoot.SetActive(false);
         if (cachedMinimapUI != null)
-            cachedMinimapUI.gameObject.SetActive(false);
+            cachedMinimapUI.SetSuppressedByUI(true);
     }
 
     private void RestoreGameplayHudAfterMissionCrisisModal()

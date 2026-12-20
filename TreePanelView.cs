@@ -24,7 +24,7 @@ public class TreePanelView : MonoBehaviour
     public Image progressFillImage;
     public TMP_Text turnsRemainingText;
     [Tooltip("Normalized left, bottom, right, top insets of the fill channel inside the progress artwork.")]
-    public Vector4 progressChannelInsets = new Vector4(0.025f, 0.2f, 0.025f, 0.2f);
+    public Vector4 progressChannelInsets = new Vector4(0.04f, 0.44f, 0.04f, 0.44f);
     public Color progressFillColor = new Color(0.25f, 0.65f, 0.78f);
     public bool arrangeAssignedRegions = true;
     public bool fullScreen = true;
@@ -196,8 +196,11 @@ public class TreePanelView : MonoBehaviour
         {
             label.color = new Color(0.94f, 0.94f, 0.91f);
             label.enableAutoSizing = true;
-            label.fontSizeMin = 12;
-            label.fontSizeMax = Mathf.Min(24, Mathf.Max(12, label.fontSize));
+            label.fontSizeMin = 14;
+            label.fontSizeMax = label == titleText ? 32 : label == focusText ? 26
+                : label == progressText || label == turnsRemainingText ? 18
+                : Mathf.Min(24, Mathf.Max(14, label.fontSize));
+            label.textWrappingMode = TextWrappingModes.NoWrap;
         }
         if (hidePermanentDetails) HideLegacyDetails();
         Arrange();
@@ -235,10 +238,10 @@ public class TreePanelView : MonoBehaviour
         ArrangeHeader(width, top);
         if (progressChannel != null)
         {
-            float insetLeft = Mathf.Clamp(progressChannelInsets.x, 0, 0.45f);
-            float insetBottom = Mathf.Clamp(progressChannelInsets.y, 0, 0.45f);
-            float insetRight = Mathf.Clamp(progressChannelInsets.z, 0, 0.45f);
-            float insetTop = Mathf.Clamp(progressChannelInsets.w, 0, 0.45f);
+            float insetLeft = Mathf.Clamp(progressChannelInsets.x, 0, 0.49f);
+            float insetBottom = Mathf.Clamp(progressChannelInsets.y, 0, 0.49f);
+            float insetRight = Mathf.Clamp(progressChannelInsets.z, 0, 0.49f);
+            float insetTop = Mathf.Clamp(progressChannelInsets.w, 0, 0.49f);
             Vector2 channelSize = progressBackgroundImage.rectTransform.rect.size;
             Vector2 drawingScale = Vector2.one;
             if (researchProgressSprite != null)
@@ -258,8 +261,8 @@ public class TreePanelView : MonoBehaviour
                 }
             }
             Vector2 drawingInset = (Vector2.one - drawingScale) * 0.5f;
-            progressChannel.anchorMin = drawingInset + Vector2.Scale(drawingScale, new Vector2(Mathf.Min(0.45f, insetLeft), Mathf.Min(0.45f, insetBottom)));
-            progressChannel.anchorMax = Vector2.one - drawingInset - Vector2.Scale(drawingScale, new Vector2(Mathf.Min(0.45f, insetRight), Mathf.Min(0.45f, insetTop)));
+            progressChannel.anchorMin = drawingInset + Vector2.Scale(drawingScale, new Vector2(Mathf.Min(0.49f, insetLeft), Mathf.Min(0.49f, insetBottom)));
+            progressChannel.anchorMax = Vector2.one - drawingInset - Vector2.Scale(drawingScale, new Vector2(Mathf.Min(0.49f, insetRight), Mathf.Min(0.49f, insetTop)));
             progressChannel.offsetMin = progressChannel.offsetMax = Vector2.zero;
         }
         }
@@ -278,28 +281,50 @@ public class TreePanelView : MonoBehaviour
         if (header == null) return;
         var layout = header.GetComponent<LayoutGroup>();
         if (layout != null) layout.enabled = false;
-        if (closeButton != null) HeaderRect(closeButton.transform as RectTransform, width - 42, 8, 34, 34);
+        // The standard close button art has transparent padding, so its rect is larger than the visible button.
+        float closeSize = width < 900 ? 44 : 56;
+        if (closeButton != null)
+            HeaderRect(closeButton.transform as RectTransform, width - closeSize - 10, width < 900 ? 4 : (height - closeSize) * 0.5f, closeSize, closeSize);
+        float progressWidth = 0;
         if (width < 480)
         {
             HeaderRect(titleText != null ? titleText.rectTransform : null, 10, 8, width - 62, 28);
             HeaderRect(focusText != null ? focusText.rectTransform : null, 10, 40, width - 20, 24);
-            HeaderRect(researchProgress, 10, 72, width - 20, 26);
+            progressWidth = width - 20;
+            HeaderRect(researchProgress, 10, 72, progressWidth, 26);
         }
         else if (width < 900)
         {
-            HeaderRect(titleText != null ? titleText.rectTransform : null, 12, 6, width - 72, 28);
-            HeaderRect(focusText != null ? focusText.rectTransform : null, 12, 42, width * 0.4f - 18, 26);
-            HeaderRect(researchProgress, width * 0.4f, 42, width * 0.6f - 12, 26);
+            HeaderRect(titleText != null ? titleText.rectTransform : null, 12, 6, width - 72, 32);
+            HeaderRect(focusText != null ? focusText.rectTransform : null, 12, 42, width * 0.4f - 18, 30);
+            progressWidth = width * 0.6f - 12;
+            HeaderRect(researchProgress, width * 0.4f, 42, progressWidth, 30);
         }
         else
         {
-            HeaderRect(titleText != null ? titleText.rectTransform : null, 12, (height - 30) * 0.5f, 228, 30);
-            HeaderRect(focusText != null ? focusText.rectTransform : null, 252, (height - 30) * 0.5f, width - 670, 30);
-            HeaderRect(researchProgress, width - 404, (height - 26) * 0.5f, 344, 26);
+            progressWidth = Mathf.Min(540, width * 0.32f);
+            float progressLeft = width - closeSize - 34 - progressWidth;
+            HeaderRect(titleText != null ? titleText.rectTransform : null, 24, (height - 46) * 0.5f, 350, 46);
+            HeaderRect(focusText != null ? focusText.rectTransform : null, 398, (height - 40) * 0.5f, Mathf.Max(120, progressLeft - 422), 40);
+            HeaderRect(researchProgress, progressLeft, (height - 40) * 0.5f, progressWidth, 40);
         }
-        if (progressBackgroundImage != null) PlaceChild(progressBackgroundImage.rectTransform, Vector2.zero, new Vector2(0.76f, 1));
+        if (progressBackgroundImage != null)
+        {
+            var bar = progressBackgroundImage.rectTransform;
+            float barWidth = progressWidth * 0.7f;
+            Sprite art = progressBackgroundImage.sprite;
+            if (art != null && art.border == Vector4.zero && art.rect.height > 0)
+            {
+                // Unsliced bar art keeps its aspect ratio; its canvas is taller than the visible bar, so it may overflow the header slot.
+                bar.anchorMin = bar.anchorMax = new Vector2(0, 0.5f);
+                bar.pivot = new Vector2(0, 0.5f);
+                bar.anchoredPosition = Vector2.zero;
+                bar.sizeDelta = new Vector2(barWidth, barWidth * art.rect.height / art.rect.width);
+            }
+            else PlaceChild(bar, Vector2.zero, new Vector2(0.7f, 1));
+        }
         if (progressText != null && progressBackgroundImage != null) PlaceChild(progressText.rectTransform, Vector2.zero, Vector2.one);
-        if (turnsRemainingText != null) PlaceChild(turnsRemainingText.rectTransform, new Vector2(0.78f, 0), Vector2.one);
+        if (turnsRemainingText != null) PlaceChild(turnsRemainingText.rectTransform, new Vector2(0.72f, 0), Vector2.one);
     }
 
     private void HeaderRect(RectTransform rect, float left, float top, float width, float height)

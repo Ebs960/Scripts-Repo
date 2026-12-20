@@ -115,6 +115,22 @@ public sealed class CampaignUIRepairTests
     }
 
     [Test]
+    public void EveryWorldSettingCombinationHasItsOwnMapName()
+    {
+        var names = new System.Collections.Generic.Dictionary<string, string>();
+        for (int climate = 0; climate < 6; climate++)
+            for (int moisture = 0; moisture < 6; moisture++)
+                for (int land = 0; land < 6; land++)
+                    for (int roughness = 0; roughness < MapTypeNameGenerator.ElevationLevels; roughness++)
+                    {
+                        string name = MapTypeNameGenerator.GetMapTypeName(climate, moisture, land, roughness);
+                        string key = $"climate {climate}, moisture {moisture}, land {land}, roughness {roughness}";
+                        Assert.That(names.ContainsKey(name), Is.False, $"'{name}' is shared by {key} and {(names.TryGetValue(name, out var other) ? other : "")}");
+                        names[name] = key;
+                    }
+    }
+
+    [Test]
     public void MissingPanelTransitionLeavesTheExistingPanelVisible()
     {
         var root = new GameObject("UI Transition Test");

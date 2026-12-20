@@ -270,7 +270,7 @@ public static class MapTypeDescriptionGenerator
         climate = Mathf.Clamp(climate, 0, climateDescriptions.Length - 1);
         moisture = Mathf.Clamp(moisture, 0, moistureDescriptions.Length - 1);
         landType = Mathf.Clamp(landType, 0, landTypeDescriptions.Length - 1);
-        elevation = Mathf.Clamp(elevation, 0, elevationDescriptions.Length - 1);
+        elevation = Mathf.Clamp(elevation, 0, MapTypeNameGenerator.ElevationLevels - 1);
         animalPrevalence = Mathf.Clamp(animalPrevalence, 0, 5);
 
         int peopleCount = aiCivCount + 1;
@@ -350,9 +350,11 @@ public static class MapTypeDescriptionGenerator
 
         string elevationMod = elevation switch
         {
-            0 => "Open ground leaves every movement visible beneath the wide sky.",
-            1 => "Ridges and hill paths offer shelter, lookout points, and hidden crossings.",
-            _ => "High peaks and narrow passes divide the wilderness into hard, isolated places."
+            0 => "Flat, open ground leaves every movement visible beneath the wide sky.",
+            1 => "Gentle rises and shallow vales soften the land without ever closing off the horizon.",
+            2 => "Ridges and hill paths offer shelter, lookout points, and hidden crossings.",
+            3 => "High peaks and narrow passes divide the wilderness into hard, isolated places.",
+            _ => "Sheer rock walls and snowbound summits tower over everything, leaving only a few passes between deep, sheltered valleys."
         };
 
         return terrainBase + " " + elevationMod;

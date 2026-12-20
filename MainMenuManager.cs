@@ -839,14 +839,8 @@ public class MainMenuManager : MonoBehaviour
 
     private int GetElevationCategory()
     {
-        var terrainPreset = terrainPresets[selectedTerrainPreset];
-        if (terrainPreset.hills >= 0.8f && terrainPreset.mountains >= 0.9f)
-            return 3; // Alpine (extreme mountains)
-        if (terrainPreset.hills >= 0.7f && terrainPreset.mountains >= 0.85f)
-            return 2; // Mountainous
-        if (terrainPreset.hills >= 0.5f)
-            return 1; // Hilly
-        return 0; // Low
+        // The naming tables have one row per terrain roughness option (Flat .. Alpine).
+        return Mathf.Clamp(selectedTerrainPreset, 0, MapTypeNameGenerator.ElevationLevels - 1);
     }
 
     /// <summary>

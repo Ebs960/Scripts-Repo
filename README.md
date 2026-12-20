@@ -7,7 +7,7 @@ Panel names are case-insensitive. Fullscreen research and dashboards suppress
 campaign HUD, minimap, labels and selection visuals; contextual City/Band/Herd
 panels retain the campaign HUD. Closing restores the prior unit presentation
 only when a unit is still selected. Scene changes rebind scene-owned references
-without discarding registered live optional panels.
+without discarding registered live optional panels. The minimap is hidden through `MinimapUI.SetSuppressedByUI`; its GameObject stays active so generation coroutines are never interrupted.
 
 `InputManager.CampaignInputAllowed` gates campaign cameras, picking, selection
 and minimap repositioning while leaving UI and dedicated tactical/space input
@@ -20,6 +20,10 @@ ghost copies, water, camera wrapping and picking use that period. Original
 generation dimensions, coordinates and saved tile indices are retained.
 Legacy saved map-size value 3 retains its 148x74 grid; new invalid settings
 normalize to Standard instead.
+
+`MapTypeNameGenerator` names worlds from the climate, moisture, land and
+terrain-roughness dropdown indices (five roughness rows, Flat to Alpine), so
+every combination has a distinct name.
 
 Focused editor regressions are in `Editor/Tests/CampaignUIRepairTests.cs`.
 Run them through Unity's EditMode Test Runner. They cover viewport clipping,

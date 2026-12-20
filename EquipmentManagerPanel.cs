@@ -111,9 +111,10 @@ public class EquipmentManagerPanel : MonoBehaviour
             BindSelection();
             return;
         }
+        // Only archetypes the player can actually recruit are listed; captured animals and locked units are not.
         var all = new List<ScriptableObject>();
-        if (archetypeFilter != ArchetypeFilter.Workers && currentCiv.unlockedCombatUnits != null) all.AddRange(currentCiv.unlockedCombatUnits.Where(x => x != null));
-        if (archetypeFilter != ArchetypeFilter.Military && currentCiv.unlockedWorkerUnits != null) all.AddRange(currentCiv.unlockedWorkerUnits.Where(x => x != null));
+        if (archetypeFilter != ArchetypeFilter.Workers && currentCiv.unlockedCombatUnits != null) all.AddRange(currentCiv.unlockedCombatUnits.Where(CanRecruit));
+        if (archetypeFilter != ArchetypeFilter.Military && currentCiv.unlockedWorkerUnits != null) all.AddRange(currentCiv.unlockedWorkerUnits.Where(CanRecruit));
         if (!selectFirst && selectedArchetype != null && !all.Contains(selectedArchetype)) selectedArchetype = null;
         if ((selectFirst || selectedArchetype == null) && all.Count > 0) selectedArchetype = all[0];
         foreach (var data in all)
@@ -128,6 +129,26 @@ public class EquipmentManagerPanel : MonoBehaviour
         BindSelection();
     }
     private void SelectArchetype(ScriptableObject data) { selectedArchetype = data; RefreshArchetypes(false); }
+
+    private bool CanRecruit(CombatUnitData unit)
+    {
+        if (unit == null || unit.unitType == CombatCategory.Animal || !currentCiv.IsCombatUnitAvailable(unit)) return false;
+        if (unit.buildableByBand && currentCiv.bands != null && currentCiv.bands.Any(band =>
+                band != null && band.Data != null && band.Data.allowedMilitaryRecruitment != null &&
+                band.Data.allowedMilitaryRecruitment.Contains(unit)))
+            return true;
+        if (currentCiv.cities != null && currentCiv.cities.Any(city => city != null && city.CanTrainUnitInThisCity(unit)))
+            return true;
+        return unit.buildableByWorker && currentCiv.workerUnits != null && currentCiv.workerUnits.Any(worker => worker != null);
+    }
+
+    private bool CanRecruit(WorkerUnitData unit)
+    {
+        if (unit == null || !currentCiv.IsWorkerUnitAvailable(unit)) return false;
+        if (currentCiv.cities != null && currentCiv.cities.Any(city => city != null && city.CanTrainWorkerInThisCity(unit)))
+            return true;
+        return unit.buildableByWorker && currentCiv.workerUnits != null && currentCiv.workerUnits.Any(worker => worker != null);
+    }
     private void BindSelection()
     {
         if (selectedArchetype == null)

@@ -10,12 +10,13 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: aefb638669e6c094ea8c69559008949a, type: 3}
-  m_Name: Bismark
+  m_Name: Bismarck
   m_EditorClassIdentifier: 
-  leaderName: Bismark
+  leaderName: Bismarck
   portrait: {fileID: 21300000, guid: f61f18083110a224181d7de933940ea1, type: 3}
   historicalEra: 
-  biography: The Iron Chancellor who united Germany through strategy, steel, and unwavering statecraft.
+  biography: The Iron Chancellor who united Germany through strategy, steel, and
+    unwavering statecraft.
   aggressiveness: 5
   diplomacy: 8
   science: 5
@@ -42,6 +43,30 @@ MonoBehaviour:
   cultureModifier: 0
   faithModifier: 0
   militaryStrengthModifier: 0
+  meleeAttackBonus: 0
+  rangedAttackBonus: 0
+  cityAttackBonus: 0
+  tileYieldBonuses: []
+  buildingBonuses: []
+  cityBonuses: []
+  nonStateReligionUnhappinessModifiers: []
+  unitBonuses: []
+  workerBonuses: []
+  herdYieldBonuses: []
+  background: {fileID: 0}
+  leaderAnimator: {fileID: 0}
+  idleSprite: {fileID: 0}
+  speakingSprite: {fileID: 0}
+  angrySprite: {fileID: 0}
+  declareWarSprite: {fileID: 0}
+  happySprite: {fileID: 0}
+  agreementSprite: {fileID: 0}
+  idleGifPath: 
+  speakingGifPath: 
+  angryGifPath: 
+  declareWarGifPath: 
+  happyGifPath: 
+  agreementGifPath: 
   prefersAlliance: 1
   prefersTrade: 0
   isWarmonger: 0

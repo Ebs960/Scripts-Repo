@@ -635,7 +635,17 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
 
     private bool CanDisplayUIElements()
     {
-        return _minimapsPreGenerated && !IsLoadingActive();
+        return _minimapsPreGenerated && !_suppressedByUi && !IsLoadingActive();
+    }
+
+    private bool _suppressedByUi;
+
+    /// <summary>Hides the minimap visuals while another interface owns the screen, without deactivating this object.</summary>
+    public void SetSuppressedByUI(bool suppressed)
+    {
+        if (_suppressedByUi == suppressed) return;
+        _suppressedByUi = suppressed;
+        RefreshUIVisibility();
     }
 
     private void RefreshUIVisibility()
