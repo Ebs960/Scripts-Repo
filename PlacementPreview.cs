@@ -144,11 +144,15 @@ public class PlacementPreview : MonoBehaviour
             return;
         }
 
+        if (ConfirmationDialogService.IsVisible ||
+            (UIManager.Instance != null && UIManager.Instance.BlocksCampaignInput) ||
+            (InputManager.Instance != null && !InputManager.Instance.IsInputEnabled())) return;
         // Cancel input
-        bool escapePressed = Keyboard.current != null && Keyboard.current[Key.Escape].wasPressedThisFrame;
+        bool escapePressed = !InputManager.EscapeAlreadyHandled && Keyboard.current != null && Keyboard.current[Key.Escape].wasPressedThisFrame;
         bool rightMousePressed = Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame;
         if (escapePressed || rightMousePressed)
         {
+            if (escapePressed) InputManager.MarkEscapeHandled();
             Cancel();
             return;
         }

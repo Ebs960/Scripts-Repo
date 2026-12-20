@@ -31,6 +31,7 @@ public class UnitInfoPanel : MonoBehaviour
     [SerializeField] private TextMeshProUGUI workPointsText;
 
     [Header("Actions")]
+    [SerializeField] private Button equipmentButton;
     [SerializeField] private Button settleCityButton;
     [SerializeField] private Button forageButton; // new forage action for workers
     [SerializeField] private Button fortifyButton;
@@ -60,6 +61,7 @@ public class UnitInfoPanel : MonoBehaviour
 
     private CombatUnit currentCombatUnit;
     private WorkerUnit currentWorkerUnit;
+    private UnityEngine.Events.UnityAction captureAction;
     private CampaignArmyPanel campaignArmyPanel;
     private TransportUIManager transportUI;
     private GameEventManager subscribedGameEvents;
@@ -88,6 +90,9 @@ public class UnitInfoPanel : MonoBehaviour
     {
         campaignArmyPanel = CampaignArmyPanel.GetOrCreate(this);
         transportUI = GetComponentInChildren<TransportUIManager>(true);
+        if (equipmentButton == null)
+            equipmentButton = GetComponentsInChildren<Button>(true).FirstOrDefault(button => button.name == "Equipment");
+        if (equipmentButton != null) equipmentButton.onClick.AddListener(OpenSelectedUnitEquipment);
         if (settleCityButton != null)
             settleCityButton.onClick.AddListener(OnSettleCityClicked);
 
@@ -132,21 +137,21 @@ public class UnitInfoPanel : MonoBehaviour
         ClearPanelInfo();
         if (buildOptionsDropdown != null)
         {
-            buildOptionsDropdown.onValueChanged.RemoveAllListeners();
+            buildOptionsDropdown.onValueChanged.RemoveListener(OnBuildOptionSelected);
             buildOptionsDropdown.onValueChanged.AddListener(OnBuildOptionSelected);
             buildOptionsDropdown.gameObject.SetActive(false);
             buildOptionsDropdown.interactable = false;
         }
         if (unitBuildDropdown != null)
         {
-            unitBuildDropdown.onValueChanged.RemoveAllListeners();
+            unitBuildDropdown.onValueChanged.RemoveListener(OnUnitBuildOptionSelected);
             unitBuildDropdown.onValueChanged.AddListener(OnUnitBuildOptionSelected);
             unitBuildDropdown.gameObject.SetActive(false);
             unitBuildDropdown.interactable = false;
         }
         if (startBuildButton != null)
         {
-            startBuildButton.onClick.RemoveAllListeners();
+            startBuildButton.onClick.RemoveListener(OnStartBuildButtonClicked);
             startBuildButton.onClick.AddListener(OnStartBuildButtonClicked);
             // Keep the primary build button visible; disable until an action is available
             startBuildButton.gameObject.SetActive(true);
@@ -158,7 +163,7 @@ public class UnitInfoPanel : MonoBehaviour
         // Split-army button (legacy serialized field name retained for prefab compatibility)
         if (unstackButton != null)
         {
-            unstackButton.onClick.RemoveAllListeners();
+            unstackButton.onClick.RemoveListener(OnUnstackClicked);
             unstackButton.onClick.AddListener(OnUnstackClicked);
             unstackButton.gameObject.SetActive(false);
             AddTooltipToButton(unstackButton, "Split Army", "Move this member into a new army on an adjacent tile. Costs the full turn.");
@@ -375,6 +380,8 @@ public class UnitInfoPanel : MonoBehaviour
     {
         SubscribeToGameEvents();
         if (!IsVisible) return;
+        var owner = currentCombatUnit != null ? currentCombatUnit.owner : currentWorkerUnit != null ? currentWorkerUnit.owner : null;
+        if (equipmentButton != null) equipmentButton.interactable = owner != null && owner.isPlayerControlled;
         if (currentCombatUnit == null && currentWorkerUnit == null)
             HidePanel();
         else if (Time.unscaledTime >= nextStatusRefresh)
@@ -962,6 +969,11 @@ public class UnitInfoPanel : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (equipmentButton != null) equipmentButton.onClick.RemoveListener(OpenSelectedUnitEquipment);
+        if (captureButton != null && captureAction != null) captureButton.onClick.RemoveListener(captureAction);
+        if (buildHerdButton != null) buildHerdButton.onClick.RemoveListener(OnBuildHerdClicked);
+        if (startBuildButton != null) startBuildButton.onClick.RemoveListener(OnStartBuildButtonClicked);
+        if (buildOptionsDropdown != null) buildOptionsDropdown.onValueChanged.RemoveListener(OnBuildOptionSelected);
         if (settleCityButton != null)
             settleCityButton.onClick.RemoveListener(OnSettleCityClicked);
         if (forageButton != null)
@@ -975,9 +987,23 @@ public class UnitInfoPanel : MonoBehaviour
         if (unstackButton != null)
             unstackButton.onClick.RemoveListener(OnUnstackClicked);
         if (unitBuildDropdown != null)
-            unitBuildDropdown.onValueChanged.RemoveAllListeners();
+            unitBuildDropdown.onValueChanged.RemoveListener(OnUnitBuildOptionSelected);
 
         UnsubscribeFromGameEvents();
+    }
+
+    private void OpenSelectedUnitEquipment()
+    {
+        var owner = currentCombatUnit != null ? currentCombatUnit.owner : currentWorkerUnit != null ? currentWorkerUnit.owner : null;
+        if (owner == null || !owner.isPlayerControlled) return;
+        if (UIManager.Instance == null) return;
+        if (UIManager.Instance.militaryPanel != null)
+        {
+            UIManager.Instance.ShowMilitaryPanel(owner);
+            if (UIManager.Instance.militaryPanel.activeInHierarchy)
+                UIManager.Instance.militaryPanel.GetComponent<MilitaryPanel>()?.ShowEquipmentTab();
+        }
+        else UIManager.Instance.ShowEquipmentPanel(owner);
     }
     
 
@@ -1117,7 +1143,8 @@ UpdateUnitInfoForCombatUnit();
         // and the actor is adjacent to the target.
         if (captureButton != null)
         {
-            captureButton.onClick.RemoveAllListeners();
+            if (captureAction != null) captureButton.onClick.RemoveListener(captureAction);
+            captureAction = null;
             var player=CivilizationManager.Instance != null ? CivilizationManager.Instance.playerCiv : null;
             bool canIntegrate=CrisisManager.Instance != null && CrisisManager.Instance.CanIntegrateCrisisActor(player,combatUnit);
             if (canIntegrate)
@@ -1126,7 +1153,8 @@ UpdateUnitInfoForCombatUnit();
                 captureButton.interactable=true;
                 var label=captureButton.GetComponentInChildren<TextMeshProUGUI>(); if (label != null) label.text="Offer Integration";
                 AddTooltipToButton(captureButton,"Offer Integration","Peacefully incorporate this Mutant crisis actor into your civilization.");
-                captureButton.onClick.AddListener(()=>CrisisManager.Instance.TryIntegrateCrisisActor(player,combatUnit));
+                captureAction = () => CrisisManager.Instance.TryIntegrateCrisisActor(player, combatUnit);
+                captureButton.onClick.AddListener(captureAction);
                 return;
             }
             var actor = UnitSelectionManager.Instance != null ? UnitSelectionManager.Instance.GetSelectedUnit() : null;
@@ -1136,7 +1164,8 @@ UpdateUnitInfoForCombatUnit();
             AddTooltipToButton(captureButton, "Capture", "Capture an adjacent animal or worker into a herd (requires adjacency).");
             if (canCapture)
             {
-                captureButton.onClick.AddListener(() => OnCaptureClicked(actor, combatUnit));
+                captureAction = () => OnCaptureClicked(actor, combatUnit);
+                captureButton.onClick.AddListener(captureAction);
             }
         }
     }
@@ -1170,7 +1199,7 @@ UpdateUnitInfoForWorkerUnit();
         // Worker herd creation: use a single herd button (behaves like SettleCity)
         if (buildHerdButton != null)
         {
-            buildHerdButton.onClick.RemoveAllListeners();
+            buildHerdButton.onClick.RemoveListener(OnBuildHerdClicked);
             buildHerdButton.gameObject.SetActive(true);
             bool canCreateHerd = false;
             if (workerUnit != null && workerUnit.owner != null)
@@ -1190,14 +1219,16 @@ UpdateUnitInfoForWorkerUnit();
         // Capture button: allow other selected unit to capture this worker if captureable and adjacent
         if (captureButton != null)
         {
-            captureButton.onClick.RemoveAllListeners();
+            if (captureAction != null) captureButton.onClick.RemoveListener(captureAction);
+            captureAction = null;
             var actor = UnitSelectionManager.Instance != null ? UnitSelectionManager.Instance.GetSelectedUnit() : null;
             bool canCapture = actor != null && actor != workerUnit && workerUnit.data != null && workerUnit.data.captureable && AreAdjacent(actor, workerUnit);
             captureButton.gameObject.SetActive(canCapture);
             captureButton.interactable = canCapture;
             if (canCapture)
             {
-                captureButton.onClick.AddListener(() => OnCaptureClicked(actor, workerUnit));
+                captureAction = () => OnCaptureClicked(actor, workerUnit);
+                captureButton.onClick.AddListener(captureAction);
             }
         }
 

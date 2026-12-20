@@ -35,6 +35,7 @@ public class HudTopBar : MonoBehaviour
     [SerializeField] private Button policyButton;
     [SerializeField] private Button diplomacyButton;
     [SerializeField] private Button equipmentButton;
+    [SerializeField] private Button tradeButton;
     [SerializeField] private Button endTurnButton;
 
     [Header("Layer Dropdown (optional)")]
@@ -53,6 +54,8 @@ public class HudTopBar : MonoBehaviour
     private UnityEngine.Events.UnityAction policyAction;
     private UnityEngine.Events.UnityAction diplomacyAction;
     private UnityEngine.Events.UnityAction equipmentAction;
+    private UnityEngine.Events.UnityAction tradeAction;
+    private float nextTradeRefresh;
     private UnityEngine.Events.UnityAction endTurnAction;
     private UnityEngine.Events.UnityAction<int> layerChangedAction;
     private bool isSubscribedToTurnChanges;
@@ -103,6 +106,7 @@ public class HudTopBar : MonoBehaviour
         RefreshLayerDropdown();
         UpdateTurnChangePanelForCurrentTurn();
         UpdateEndTurnButtonState();
+        UpdateTradeButtonState();
     }
 
     private void OnEnable()
@@ -162,6 +166,7 @@ public class HudTopBar : MonoBehaviour
         policyAction = OpenGovernmentPanel;
         diplomacyAction = OpenDiplomacyPanel;
         equipmentAction = OpenEquipmentPanel;
+        tradeAction = OpenTradePanel;
         endTurnAction = OnEndTurnButtonClicked;
         layerChangedAction = HandleLayerChanged;
 
@@ -176,6 +181,8 @@ public class HudTopBar : MonoBehaviour
 
         if (equipmentButton != null)
             equipmentButton.onClick.AddListener(equipmentAction);
+        if (tradeButton != null)
+            tradeButton.onClick.AddListener(tradeAction);
 
         if (endTurnButton != null)
             endTurnButton.onClick.AddListener(endTurnAction);
@@ -249,10 +256,33 @@ public class HudTopBar : MonoBehaviour
         if (UIManager.Instance != null && currentCiv != null)
         {
             if (UIManager.Instance.militaryPanel != null)
+            {
                 UIManager.Instance.ShowMilitaryPanel(currentCiv);
+                if (UIManager.Instance.militaryPanel.activeInHierarchy)
+                    UIManager.Instance.militaryPanel.GetComponent<MilitaryPanel>()?.ShowEquipmentTab();
+            }
             else
                 UIManager.Instance.ShowEquipmentPanel(currentCiv);
         }
+    }
+
+    private void OpenTradePanel()
+    {
+        if (currentCiv != null) UIManager.Instance?.ShowTradePanel(currentCiv);
+    }
+
+    private void Update()
+    {
+        if (Time.unscaledTime < nextTradeRefresh) return;
+        nextTradeRefresh = Time.unscaledTime + 0.25f;
+        UpdateTradeButtonState();
+    }
+
+    private void UpdateTradeButtonState()
+    {
+        if (tradeButton == null) return;
+        tradeButton.interactable = currentCiv != null && currentCiv.isPlayerControlled &&
+            (TradeManager.Instance != null ? TradeManager.Instance.IsTradeEnabledForCivilization(currentCiv) : currentCiv.tradeEnabled);
     }
 
     private void SubscribeTurnEvents()
@@ -472,6 +502,13 @@ public class HudTopBar : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (religionButton != null && religionAction != null) religionButton.onClick.RemoveListener(religionAction);
+        if (policyButton != null && policyAction != null) policyButton.onClick.RemoveListener(policyAction);
+        if (diplomacyButton != null && diplomacyAction != null) diplomacyButton.onClick.RemoveListener(diplomacyAction);
+        if (equipmentButton != null && equipmentAction != null) equipmentButton.onClick.RemoveListener(equipmentAction);
+        if (tradeButton != null && tradeAction != null) tradeButton.onClick.RemoveListener(tradeAction);
+        if (endTurnButton != null && endTurnAction != null) endTurnButton.onClick.RemoveListener(endTurnAction);
+        if (layerDropdown != null && layerChangedAction != null) layerDropdown.onValueChanged.RemoveListener(layerChangedAction);
         UnsubscribeTurnEvents();
         UnsubscribeWorldViewEvents();
     }

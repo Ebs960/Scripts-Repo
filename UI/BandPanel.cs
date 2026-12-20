@@ -67,10 +67,11 @@ public sealed class BandPanel : MonoBehaviour
 
     public void Show(Band value)
     {
+        if (value != null && UIManager.Instance != null && !UIManager.Instance.TryShowPanel("BandPanel")) return;
         band = value; selectedGarrison.Clear(); gameObject.SetActive(value != null);
         if (value != null) Refresh();
     }
-    public void Hide() { band = null; selectedGarrison.Clear(); gameObject.SetActive(false); }
+    public void Hide() { band = null; selectedGarrison.Clear(); gameObject.SetActive(false); UIManager.Instance?.HidePanel("BandPanel"); }
     public void Close() { UnitSelectionManager.Instance?.DeselectBand(); Hide(); }
 
     public void Refresh()
@@ -190,13 +191,13 @@ public sealed class BandPanel : MonoBehaviour
     private void DeselectAll() { selectedGarrison.Clear(); RefreshGarrison(); }
     private void FormArmy() { if (!band.FormArmy(selectedGarrison.ToList(), out _)) ShowMessage("Selected units cannot form an army."); else selectedGarrison.Clear(); Refresh(); }
     private void GarrisonArmy() { int i = nearbyArmyDropdown?.value ?? 0; if (i < 0 || i >= nearbyArmies.Count) { ShowMessage("No eligible army is present."); return; } if (!band.TryGarrisonArmy(nearbyArmies[i], out string reason)) ShowMessage(reason); Refresh(); }
-    private void FoundSettlement() { City city = band.FoundSettlement(out string reason); if (city == null) { ShowMessage(reason); return; } Hide(); UIManager.Instance?.ShowPanel("CityPanel"); UIManager.Instance?.GetPanel("CityPanel")?.GetComponent<CityUI>()?.ShowForCity(city); }
+    private void FoundSettlement() { City city = band.FoundSettlement(out string reason); if (city == null) { ShowMessage(reason); return; } Hide(); if (UIManager.Instance != null && UIManager.Instance.TryShowPanel("CityPanel")) UIManager.Instance.GetPanel("CityPanel")?.GetComponent<CityUI>()?.ShowForCity(city); }
     private void Splinter() { if (!band.CanSplinterNewBand(out string reason)) { ShowMessage(reason); return; } UnitSelectionManager.Instance?.BeginSplinterTargeting(); }
     private void OnBandChanged(Band changed) { if (changed == band) Refresh(); }
     private void OnBandDestroyed(Band destroyed, BandLossReason reason) { if (destroyed != band) return; UnitSelectionManager.Instance?.DeselectBand(); Hide(); }
     private void ShowMessage(string message) { Set(garrisonMessageText, message); if (!string.IsNullOrEmpty(message)) UIManager.Instance?.ShowNotification(message); }
     private static void ClearChildren(Transform root) { if (root == null) return; for (int i=root.childCount-1;i>=0;i--) Destroy(root.GetChild(i).gameObject); }
-    private static void Wire(Button button, UnityEngine.Events.UnityAction action) { if (button == null) return; button.onClick.RemoveAllListeners(); button.onClick.AddListener(action); }
+    private static void Wire(Button button, UnityEngine.Events.UnityAction action) { if (button == null) return; button.onClick.RemoveListener(action); button.onClick.AddListener(action); }
     private static void SetAction(Button button, bool enabled) { if (button != null) button.interactable = enabled; }
     private static void Set(TMP_Text text, string value) { if (text != null) text.text = value; }
 }

@@ -309,6 +309,7 @@ public class ReligionUI : MonoBehaviour
             SyncAssignedBeliefsFromCiv();
             return;
         }
+        if (UIManager.Instance != null && !UIManager.Instance.TryShowPanel("ReligionPanel")) return;
         if (this.playerCiv != playerCiv)
         {
             UnsubscribeFromPlayerCiv();
@@ -606,6 +607,7 @@ public class ReligionUI : MonoBehaviour
         UnsubscribeFromPlayerCiv();
         CloseBeliefPanel();
         if (religionPanel != null) religionPanel.SetActive(false);
+        UIManager.Instance?.HidePanel("ReligionPanel");
     }
 
     private void SubscribeToPlayerCiv()

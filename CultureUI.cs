@@ -107,15 +107,7 @@ public class CultureUI : MonoBehaviour
             return;
         }
 
-        if (UIManager.Instance != null)
-        {
-            if (UIManager.Instance.unitInfoPanel != null)
-                UIManager.Instance.unitInfoPanel.SetActive(false);
-            if (UIManager.Instance.cityPanel != null)
-                UIManager.Instance.cityPanel.SetActive(false);
-        }
-
-        if (UIManager.Instance != null) UIManager.Instance.ShowPanel("culturePanel");
+        if (UIManager.Instance != null) { if (!UIManager.Instance.TryShowPanel("culturePanel")) return; }
         else if (culturePanel != null) culturePanel.SetActive(true);
         ConfigurePresentation();
         PopulateCultureTree();
@@ -128,8 +120,6 @@ public class CultureUI : MonoBehaviour
         ClosePopup();
         if (UIManager.Instance != null) UIManager.Instance.HidePanel("culturePanel");
         else if (culturePanel != null) culturePanel.SetActive(false);
-        if (UIManager.Instance != null && UIManager.Instance.unitInfoPanel != null)
-            UIManager.Instance.unitInfoPanel.SetActive(true);
     }
 
     void PopulateCultureTree()
@@ -183,12 +173,20 @@ public class CultureUI : MonoBehaviour
         _treeBuilt = true;
         _builtCultureCount = currentCultureCount;
         _builtUsedCustomLayout = useCustomLayout;
+        Canvas.ForceUpdateCanvases();
+        if (navigation != null)
+        {
+            navigation.ResetView();
+            var initial = cultureButtons.FirstOrDefault(item => item.RepresentedCulture == playerCiv.currentCulture)
+                ?? cultureButtons.OrderBy(item => item.RepresentedCulture.cultureAge)
+                    .ThenBy(item => ((RectTransform)item.transform).anchoredPosition.x).FirstOrDefault();
+            if (initial != null) navigation.Focus(initial.transform as RectTransform);
+        }
     }
 
     private void CreateCultureTreeBackground()
     {
-        if (backgroundData != null)
-            TreePanorama.Render(cultureContent, backgroundData.GetPlacements(), backgroundData.showEraMarkers, panoramaImage);
+        TreePanorama.Render(cultureContent, backgroundData != null ? backgroundData.GetPlacements() : null, false, panoramaImage);
     }
 
     private void CreateCultureNodesWithGridLayout()
@@ -448,6 +446,7 @@ public class CultureUI : MonoBehaviour
         if (enableNavigation && cultureScrollRect != null)
         {
             if (navigation == null) navigation = cultureScrollRect.GetComponent<TreeNavigation>();
+            if (navigation == null) navigation = cultureScrollRect.gameObject.AddComponent<TreeNavigation>();
             if (navigation != null) navigation.Configure(cultureScrollRect);
         }
         if (panelView == null) panelView = TreePanelView.GetOrCreateShell(this, culturePanel, cultureScrollRect, closeButton);

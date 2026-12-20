@@ -13,6 +13,9 @@ public class HerdWorldUI : MonoBehaviour
 
     private Herd herd;
     private Camera cam;
+    private Canvas labelCanvas;
+    private bool presentationSuppressed;
+    private bool restoreCanvas;
     private bool _dirty = true;
 
     public void Initialize(Herd h)
@@ -28,6 +31,8 @@ public class HerdWorldUI : MonoBehaviour
 
     void LateUpdate()
     {
+        if (labelCanvas == null) labelCanvas = GetComponent<Canvas>();
+        UIManager.ApplyCampaignLabelVisibility(labelCanvas, ref presentationSuppressed, ref restoreCanvas);
         if (herd == null) return;
         if (cam == null) cam = Camera.main;
         // Face camera

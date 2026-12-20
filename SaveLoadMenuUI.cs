@@ -98,8 +98,11 @@ public sealed class SaveLoadMenuUI : MonoBehaviour
     private void Update()
     {
         if (current == this && Keyboard.current != null && Keyboard.current[Key.Escape].wasPressedThisFrame
-            && !ConfirmationDialogService.IsVisible)
+            && !ConfirmationDialogService.IsVisible && !InputManager.EscapeAlreadyHandled)
+        {
+            InputManager.MarkEscapeHandled();
             Close(true);
+        }
     }
 
     private void Bind()

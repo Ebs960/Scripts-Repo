@@ -8,42 +8,14 @@ using UnityEditor;
 [CreateAssetMenu(fileName = "CultureTreeBackgroundData", menuName = "Data/Culture Tree Background Data")]
 public class CultureTreeBackgroundData : ScriptableObject
 {
-    [System.Serializable]
-    public class AgeBackground
-    {
-        [Tooltip("The tech/culture age this background represents")]
-        public TechAge age;
-
-        [Tooltip("Legacy age background. Any sprite aspect ratio is supported.")]
-        public Sprite backgroundImage;
-
-        [Tooltip("Use custom width instead of default 1792")]
-        public bool useCustomWidth = false;
-
-        [Tooltip("Custom width override (only used if useCustomWidth is true)")]
-        public float customWidth = 1792f;
-    }
-
-    [Header("Age-Based Backgrounds")]
-    [Tooltip("Assign a background image for each age. Images will be arranged in age order.")]
-    public AgeBackground[] ageBackgrounds;
-    [Header("Panoramic Segments (overrides age backgrounds when populated)")]
+    [Header("Continuous Panoramic Segments")]
     public TreePanoramaSegment[] segments;
     [Min(1)] public float displayHeight = 1024f;
     public bool showEraMarkers;
 
     public List<TreePanoramaPlacement> GetPlacements()
     {
-        if (segments != null && segments.Length > 0)
-            return TreePanorama.Resolve(segments, backgroundScale, displayHeight, imageSpacing);
-        var legacy = new List<TreePanoramaSegment>();
-        if (ageBackgrounds != null)
-            foreach (var entry in ageBackgrounds)
-                if (entry != null)
-                    legacy.Add(new TreePanoramaSegment { sprite = entry.backgroundImage,
-                        startAge = entry.age, endAge = entry.age,
-                        displayWidth = entry.useCustomWidth ? entry.customWidth : 1792f });
-        return TreePanorama.Resolve(legacy, backgroundScale, displayHeight, imageSpacing);
+        return TreePanorama.Resolve(segments, backgroundScale, displayHeight, imageSpacing);
     }
 
     [Header("Display Settings")]

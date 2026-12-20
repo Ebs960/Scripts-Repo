@@ -309,6 +309,8 @@ public class CrisisMissionTrackerUI : MonoBehaviour
             detailRoot.SetActive(false);
     }
 
+    public bool IsDetailsVisible => detailRoot != null && detailRoot.activeInHierarchy;
+
     private void PopulateDetails()
     {
         var crisis = subscribedCrisisManager.ActiveCrisis;

@@ -4894,6 +4894,7 @@ MonoBehaviour:
   policyButton: {fileID: 5658769793959749434}
   diplomacyButton: {fileID: 461639307934322477}
   equipmentButton: {fileID: 1456405985575703088}
+  tradeButton: {fileID: 2650884741514717067}
   endTurnButton: {fileID: 4535351420986874266}
   layerDropdown: {fileID: 2074013181607868691}
   turnChangePanel: {fileID: 6660902435325007938}
@@ -5361,19 +5362,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 4863893757671668058}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls:
-      - m_Target: {fileID: 0}
-        m_TargetAssemblyTypeName: CurrentCivUI, Assembly-CSharp
-        m_MethodName: OnEndTurnButtonClicked
-        m_Mode: 1
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
+      m_Calls: []
 --- !u!1 &5233884037831016748
 GameObject:
   m_ObjectHideFlags: 0
@@ -7584,19 +7573,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 5913652442783694834}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls:
-      - m_Target: {fileID: 0}
-        m_TargetAssemblyTypeName: DiplomacyUI, Assembly-CSharp
-        m_MethodName: OpenNationListPanel
-        m_Mode: 1
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
+      m_Calls: []
 --- !u!1 &7296424663482224758
 GameObject:
   m_ObjectHideFlags: 0

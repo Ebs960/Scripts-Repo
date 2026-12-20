@@ -7,6 +7,9 @@ public class ContinentWorldLabel : MonoBehaviour
     private int centerTileIndex = -1;
     private float heightOffset;
     private Camera mainCamera;
+    private TextMeshPro labelText;
+    private bool presentationSuppressed;
+    private bool restoreText;
 
     public void Initialize(TileSystem sourceTileSystem, int tileIndex, float labelHeightOffset)
     {
@@ -26,6 +29,8 @@ public class ContinentWorldLabel : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (labelText == null) labelText = GetComponent<TextMeshPro>();
+        UIManager.ApplyCampaignLabelVisibility(labelText, ref presentationSuppressed, ref restoreText);
         UpdateTransform();
     }
 

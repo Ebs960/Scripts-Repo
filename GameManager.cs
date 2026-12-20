@@ -413,25 +413,39 @@ public class GameManager : MonoBehaviour
     // Flat-map-only: tile resolution by size preset
     public static void GetFlatTileResolution(MapSize size, out int tilesX, out int tilesZ)
     {
+        size = ValidateMapSize(size, true);
         switch (size)
         {
             case MapSize.Small: tilesX = 96; tilesZ = 48; break;
             case MapSize.Standard: tilesX = 120; tilesZ = 69; break;
             case MapSize.Large: tilesX = 256; tilesZ = 128; break;
-            default: tilesX = 148; tilesZ = 74; break;
+            case (MapSize)3: tilesX = 148; tilesZ = 74; break;
+            default: tilesX = 120; tilesZ = 69; break;
         }
     }
 
     // Flat-map-only: map width/height by size preset
     public static void GetFlatMapSizeParams(MapSize size, out float width, out float height)
     {
+        size = ValidateMapSize(size, true);
         switch (size)
         {
             case MapSize.Small: width = 384f; height = 192f; break;
             case MapSize.Standard: width = 600f; height = 300f; break;
             case MapSize.Large: width = 1024f; height = 514f; break;
-            default: width = 592f; height = 296f; break;
+            case (MapSize)3: width = 592f; height = 296f; break;
+            default: width = 600f; height = 300f; break;
         }
+    }
+
+    public static MapSize ValidateMapSize(MapSize size, bool allowLegacy = false)
+    {
+        if (size == MapSize.Small || size == MapSize.Standard || size == MapSize.Large)
+            return size;
+        // Older campaigns used the switch default for value 3: keep their 148x74 tile indices.
+        if (allowLegacy && (int)size == 3) return size;
+        Debug.LogWarning($"[GameManager] Invalid map size {(int)size}; using Standard.");
+        return MapSize.Standard;
     }
 
     private void ApplyStampSettingsForMapSize(MapSize size)
@@ -519,7 +533,11 @@ public class GameManager : MonoBehaviour
         GetFlatMapSizeParams(size, out flatMapWidth, out flatMapHeight);
 }
 
-    public float GetFlatMapWidth() => flatMapWidth;
+    public float GetFlatMapWidth()
+    {
+        var grid = GetCurrentPlanetGenerator()?.Grid;
+        return grid != null && grid.IsBuilt ? grid.HorizontalPeriod : flatMapWidth;
+    }
     public float GetFlatMapHeight() => flatMapHeight;
     public float GetFlatPlaneY() => flatPlaneY;
 
@@ -561,7 +579,7 @@ public class GameManager : MonoBehaviour
         numberOfCivilizations = GameSetupData.numberOfCivilizations;
         numberOfCityStates = GameSetupData.numberOfCityStates;
         numberOfTribes = GameSetupData.numberOfTribes;
-        mapSize = GameSetupData.mapSize;
+        mapSize = ValidateMapSize(GameSetupData.mapSize, pendingLoadSave != null);
         // Set flat map dimensions from chosen size (flat-only)
         SetFlatMapDimensionsFromSize(mapSize);
         animalPrevalence = GameSetupData.animalPrevalence;
@@ -1268,7 +1286,7 @@ public class GameManager : MonoBehaviour
         numberOfCivilizations = GameSetupData.numberOfCivilizations;
         numberOfCityStates = GameSetupData.numberOfCityStates;
         numberOfTribes = GameSetupData.numberOfTribes;
-        mapSize = GameSetupData.mapSize;
+        mapSize = ValidateMapSize(GameSetupData.mapSize, pendingLoadSave != null);
         animalPrevalence = GameSetupData.animalPrevalence;
         generateMoon = GameSetupData.generateMoon;
         
@@ -1482,7 +1500,7 @@ public class GameManager : MonoBehaviour
         numberOfCivilizations = GameSetupData.numberOfCivilizations;
         numberOfCityStates = GameSetupData.numberOfCityStates;
         numberOfTribes = GameSetupData.numberOfTribes;
-        mapSize = GameSetupData.mapSize;
+        mapSize = ValidateMapSize(GameSetupData.mapSize, pendingLoadSave != null);
         animalPrevalence = GameSetupData.animalPrevalence;
         generateMoon = GameSetupData.generateMoon;
         // --- End Refresh ---
@@ -2150,7 +2168,7 @@ public class GameManager : MonoBehaviour
         }
 
         // Build grid using flat dimensions
-        MapSize sizePreset = (body == "Earth") ? GameSetupData.mapSize : MapSize.Standard;
+        MapSize sizePreset = (body == "Earth") ? ValidateMapSize(GameSetupData.mapSize, pendingLoadSave != null) : MapSize.Standard;
         GetFlatMapSizeParams(sizePreset, out float width, out float height);
         GetFlatTileResolution(sizePreset, out int tilesX, out int tilesZ);
         ApplyStampSettingsForMapSize(sizePreset);
@@ -2757,7 +2775,7 @@ public class GameManager : MonoBehaviour
             enableMultiPlanetSystem = true,
             currentPlanetIndex = currentPlanetIndex,
             gameInProgress = gameInProgress,
-            flatMapWidth = GetFlatMapWidth(),
+            flatMapWidth = flatMapWidth,
             flatMapHeight = GetFlatMapHeight(),
             isAutosave = isAutosave,
             combatUnits = new List<PauseMenuManager.CombatUnitSaveData>(),
@@ -3339,7 +3357,7 @@ public class GameManager : MonoBehaviour
         // Basic fields
         currentTurn = saveData.currentTurn;
         gameInProgress = saveData.gameInProgress;
-        mapSize = saveData.mapSize;
+        mapSize = ValidateMapSize(saveData.mapSize, true);
         // Restore flat map dimensions (fallback to preset if missing)
         if (saveData.flatMapWidth > 0f && saveData.flatMapHeight > 0f)
         {

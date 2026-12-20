@@ -17,6 +17,9 @@ public class HerdLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
 
     private Transform target;
     private Camera mainCam;
+    private Canvas labelCanvas;
+    private bool presentationSuppressed;
+    private bool restoreCanvas;
 
     private string cachedHerdName;
     private string cachedOwnerName;
@@ -47,6 +50,8 @@ public class HerdLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
 
     void LateUpdate()
     {
+        if (labelCanvas == null) labelCanvas = GetComponent<Canvas>();
+        UIManager.ApplyCampaignLabelVisibility(labelCanvas, ref presentationSuppressed, ref restoreCanvas);
         if (target == null) return;
         if (mainCam == null) mainCam = Camera.main;
         if (mainCam == null) return;

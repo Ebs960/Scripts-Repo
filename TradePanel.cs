@@ -117,6 +117,7 @@ public class TradePanel : MonoBehaviour
         if (tradePanel == null)
             tradePanel = this.gameObject;
         tradePanel.SetActive(false);
+        UIManager.Instance?.HidePanel("TradePanel");
     }
     
     /// <summary>

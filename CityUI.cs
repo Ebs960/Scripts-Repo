@@ -108,7 +108,6 @@ public class CityUI : MonoBehaviour
     private TurnManager turnSource;
     private TechManager techSource;
     private CultureManager cultureSource;
-    private GameObject hiddenUnitPanel;
 
     public City CurrentCity => currentCity;
     
@@ -172,6 +171,7 @@ public class CityUI : MonoBehaviour
 
     public void ShowForCity(City city)
     {
+        if (city != null && UIManager.Instance != null && !UIManager.Instance.TryShowPanel("CityPanel")) return;
         if (currentCity != city)
             InvalidateBuildOptionsCache();
         currentCity = city;
@@ -180,14 +180,6 @@ public class CityUI : MonoBehaviour
             Debug.LogError("CityUI: ShowForCity called with a null city.");
             gameObject.SetActive(false);
             return;
-        }
-
-        // Hide the unit info panel when the city UI is opened
-        if (UIManager.Instance != null && UIManager.Instance.unitInfoPanel != null &&
-            UIManager.Instance.unitInfoPanel.activeSelf)
-        {
-            hiddenUnitPanel = UIManager.Instance.unitInfoPanel;
-            hiddenUnitPanel.SetActive(false);
         }
 
         gameObject.SetActive(true);
@@ -1067,8 +1059,6 @@ if (currentCity == null)
     {
         CityTileOverlayController.Instance?.ExitCityAssignmentMode();
         gameObject.SetActive(false);
-        if (hiddenUnitPanel != null)
-            hiddenUnitPanel.SetActive(true);
-        hiddenUnitPanel = null;
+        UIManager.Instance?.HidePanel("CityPanel");
     }
 }

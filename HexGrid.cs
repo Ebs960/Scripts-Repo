@@ -36,6 +36,7 @@ public class HexGrid
     public int Width { get; private set; }
     public int Height { get; private set; }
     public float MapWidth { get; private set; }
+    public float HorizontalPeriod => MapWidth;
     public float MapHeight { get; private set; }
 
     // Subdivision-based generator removed in flat-only refactor.
@@ -74,6 +75,18 @@ public class HexGrid
         float minZ = -MapHeight * 0.5f;
         float offsetX = minX + w * 0.5f;
         float offsetZ = minZ + s; // top apex margin
+        // Preserve generated coordinates and legacy saves; wrapping uses the geometry's period,
+        // which can be slightly smaller than the requested width when height constrains the radius.
+        MapWidth = w * Width;
+        _lookup = new HexGridLookupData
+        {
+            gridWidth = Width, gridHeight = Height, tileCount = tileCount, s = s,
+            offsetX = offsetX, offsetZ = offsetZ, minZCorner = minZ,
+            maxZCorner = minZ + ((Height - 1) * h + 2f * s),
+            sqrt3over3_div_s = 1.7320508f / (3f * s),
+            inv3_div_s = 1f / (3f * s), twothirds_div_s = 2f / (3f * s)
+        };
+        _lookupValid = true;
 
         for (int r = 0; r < Height; r++)
         {
@@ -210,28 +223,7 @@ public class HexGrid
     /// </summary>
     public HexGridLookupData GetLookupData()
     {
-        float sX = MapWidth / (Width * Mathf.Sqrt(3f));
-        float sZ = MapHeight / (1.5f * (Height + 0.5f));
-        float s = Mathf.Max(0.001f, Mathf.Min(sX, sZ));
-        float w = Mathf.Sqrt(3f) * s;
-        float h = 1.5f * s;
-        float minX = -MapWidth * 0.5f;
-        float minZ = -MapHeight * 0.5f;
-
-        return new HexGridLookupData
-        {
-            gridWidth = Width,
-            gridHeight = Height,
-            tileCount = Width * Height,
-            s = s,
-            offsetX = minX + w * 0.5f,
-            offsetZ = minZ + s,
-            minZCorner = minZ,
-            maxZCorner = minZ + ((Height - 1) * h + 2f * s),
-            sqrt3over3_div_s = 1.7320508f / (3f * s),
-            inv3_div_s = 1f / (3f * s),
-            twothirds_div_s = 2f / (3f * s),
-        };
+        return _lookup;
     }
 
     // Corner helper APIs were removed as part of spherical-era cleanup; reintroduce if needed by mesh/UI systems.

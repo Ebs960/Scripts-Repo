@@ -75,12 +75,15 @@ public sealed class ConfirmationDialogUI : MonoBehaviour
             return;
         }
 
-        if (Keyboard.current != null && Keyboard.current[Key.Escape].wasPressedThisFrame)
+        if (!InputManager.EscapeAlreadyHandled && Keyboard.current != null && Keyboard.current[Key.Escape].wasPressedThisFrame)
+        {
+            InputManager.MarkEscapeHandled();
             Cancel();
+        }
     }
 
     private void Confirm() => Resolve(request?.onConfirm);
-    private void Cancel() => Resolve(request?.onCancel);
+    public void Cancel() => Resolve(request?.onCancel);
     public void Dismiss() => Resolve(null);
 
     private bool OwnerWasDestroyed()

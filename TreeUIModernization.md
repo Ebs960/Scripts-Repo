@@ -41,37 +41,37 @@ Full-screen/hover-popup follow-up:
 Original panorama modernization:
 
 Modified:
-- `TechTreeBackgroundData.cs`, `CultureTreeBackgroundData.cs`: configurable multi-age mural segments and legacy fallback.
+- `TechTreeBackgroundData.cs`, `CultureTreeBackgroundData.cs`: authoritative continuous multi-age mural segments.
 - `TechUI.cs`, `CultureUI.cs`: shared background rendering, final union bounds, navigation, optional shared shell, progress/actions, defensive references, right-click inspection entry points, rebuild controls.
 - `TechTreeBuilder.cs`, `CultureTreeBuilder.cs`: shared panoramas and bounds after editing. Culture layout loading also fixes an existing conditional brace/load-path defect.
 - `TechButtonUI.cs`, `CultureButtonUI.cs`: shared node styling and right-click inspection, retaining existing left-click actions, eligibility, queue badges and tooltips.
 - `TechPaletteItem.cs`, `CulturePaletteItem.cs`: convert pointer coordinates into the original layout coordinate system after content padding is added.
 
 Created:
-- `TreePanorama.cs`: serializable segments, resolved sprite rectangles, age-range lookup, shared rendering, optional era labels.
+- `TreePanorama.cs`: serializable segments, resolved sprite rectangles, age-range lookup and shared rendering without era labels.
 - `TreeContentBounds.cs`: final padded union bounds and stable layout-coordinate conversion.
 - `TreeNavigation.cs`: cursor-centered wheel zoom, normal ScrollRect panning, middle-button pan, reset and focus.
 - `TreeNodeVisual.cs`: common locked/available/active/completed surfaces and independent selected outline; optional state sprites.
 - `TreePanelView.cs`: shared configurable shell layout, dark surfaces, header progress and control binding, now extended as described above.
 - Corresponding C# `.meta` files and this guide.
 
-No modifications to TechManager, CultureManager, ResearchDatabase, UIManager, gameplay data classes, either TreeLayoutData asset format, builders, murals, connection logic or JSON position formats. Existing scene instances and serialized field names/references are retained; only the two additive prefab heading-disable lists above change prefab YAML.
+Research catalogs, gameplay data, TreeLayoutData formats, murals and saved JSON positions are unchanged. The campaign repair additionally fixes the actual viewport anchors/RectMask2D and routes panel visibility and Escape through UIManager. Existing object IDs, artwork GUIDs and controller references are retained.
 
 ## Panorama Architecture
 
-Both background assets now expose `segments`. Each entry has a sprite, inclusive `startAge`/`endAge`, and an unscaled `displayWidth`. Populated segment arrays override `ageBackgrounds`; an empty/null array uses the old age-based configuration. Segments are sorted by starting age, not rendered once for every age. One mural can span multiple ages.
+Both background assets expose authoritative `segments`. Each entry has a sprite, inclusive `startAge`/`endAge`, and an unscaled `displayWidth`. Per-age image configuration and fallback have been retired; missing panoramas log an error without preventing node creation. Segments are sorted by starting age, not rendered once for every age. One mural can span multiple ages.
 
 With `displayWidth = 0`, width is calculated from `displayHeight` and the sprite's actual rect aspect ratio. All such murals share the same displayed height and global `backgroundScale`. Explicit widths are respected and height is derived from that width and the actual aspect ratio. No cropping, stretching, or letterboxing within adjacent image rectangles is introduced. Segments are top-aligned. For different sprite ratios and a common height, leave widths at zero, or set each width to `displayHeight * sprite.rect.width / sprite.rect.height`. Arbitrary independent widths necessarily produce different heights when aspect ratios differ; identical heights AND arbitrary widths cannot both preserve entire images without cropping or distortion.
 
-`imageSpacing` defaults to zero and negative spacing is clamped to zero. No trailing spacer is added. Missing sprites/null entries are skipped safely. Legacy entries keep their previous 1792-pixel default width and custom-width overrides; height is now aspect-correct instead of assumed to be 1024 pixels.
+Segments are consecutive with no spacing or trailing spacer. Their heights are aspect-correct. Era markers are not rendered.
 
 Age lookups divide a multi-age segment into equal chronological slots for grid fallback and optional age navigation. This never relocates nodes loaded from JSON. Use ascending, non-overlapping age ranges that cover the intended timeline; missing historical ranges have no independent image or reserved chronological slot.
 
-The campaign prefabs save a `Tree Panorama` Image under the scroll content. A one-segment rebuild reuses it and applies the configured placement, without creating a second background. The renderer still creates `BackgroundContainer` for builder previews and multi-segment fallback. Backgrounds and era labels do not receive raycasts; they pan and zoom with the nodes.
+The campaign prefabs save a `Tree Panorama` Image under the scroll content. A one-segment rebuild reuses it and applies the configured placement, without creating a second background. The renderer still creates `BackgroundContainer` for builder previews and multiple segments. Backgrounds do not receive raycasts; they pan and zoom with the nodes.
 
 ## Active Campaign Murals
 
-Each tree uses its own 8192 x 682 Full Rect sprite and one segment spanning Paleolithic through Galactic. The default and Standalone texture limits are 8192. At a display height of 1024, each mural is about 12,300 layout units wide, preserving the source aspect ratio. The old age artwork remains a fallback when the `segments` array is empty.
+Each tree uses its own 8192 x 682 Full Rect sprite and one segment spanning Paleolithic through Galactic. The default and Standalone texture limits are 8192. At a display height of 1024, each mural is about 12,300 layout units wide, preserving the source aspect ratio. Old artwork files are retained but are no longer a runtime fallback.
 
 Saved nodes retain their authored positions. Age-based fallback and optional age navigation use equal-width age slots; these are not alignment markers for painted era transitions. Era markers remain disabled.
 
@@ -82,7 +82,7 @@ The campaign prefabs save the shell, header, progress bar, close button, and pan
 For each runtime panel:
 
 1. Keep all existing controller references, including ScrollRect, content, button prefab, layout JSON, background data, selected-node fields, icon and close button. Ensure the ScrollRect's Content points to that controller's content. Do not put layout groups/ContentSizeFitter on the manually positioned tree content; the bounds helper disables those components on that content only.
-2. Keep the existing ScrollRect, content, scrollbars and both pan axes. No new TreeNavigation is added by the controllers. An already-assigned navigation component remains compatible, but no zoom, reset, focus, search, minimap or other navigation controls are created. Keep the viewport Image raycastable; shell setup makes legacy scroll/viewport surfaces transparent and hides Mask graphics, preserving empty-space drag input.
+2. Keep the existing ScrollRect, content, scrollbars and both pan axes. Controllers reuse or add TreeNavigation for cursor-centered wheel zoom and middle-button panning, without creating navigation buttons. The viewport uses RectMask2D with a raycastable opaque dark Image; transparent stencil masks are disabled. Saved positions are retained, and the first opening focuses current research or the earliest node.
 3. Keep `useFloatingPopups` enabled on TechUI/CultureUI. Their legacy name/icon/description/cost/prerequisite/unlock/economic field objects are hidden on Show, not deleted. Detail generation no longer writes those fields in floating mode or changes their active state during RefreshUI. They remain available for compatibility if a project explicitly opts out of floating mode.
 4. Add/assign `TreePanelView` on the panel root to configure its values before Play Mode. When unassigned, the controller creates/reuses the existing panel's shell component. Assign `panelShell` to the panel root and `treeViewport` to the WHOLE existing ScrollRect object, not its nested masked viewport. Keep this ScrollRect and the header as direct children of the shell so its layout helper can arrange them.
 5. Enable `fullScreen`, `arrangeAssignedRegions` and `hidePermanentDetails`. The root stretches to its existing parent Canvas region; CanvasScaler is not replaced. Header layout is 52 units at wide sizes, 80 at widths below 900, and 112 below 480, enlarged if a sliced header band requires more room. Unsliced shells preserve aspect ratio. The viewport occupies the remaining opening, without a bottom/right information region. Disable arrangement only for an equivalent custom full-screen prefab layout.
@@ -99,7 +99,7 @@ Existing Canvas [existing CanvasScaler, GraphicRaycaster]
   Technology UI / Culture UI [existing controller]
     Technology List / Culture List [TreePanelView]
       Scroll View [existing ScrollRect]
-        Viewport [mask, transparent raycastable Image]
+        Viewport [RectMask2D, opaque dark raycastable Image]
           Content [existing murals, lines, icon/name nodes]
         Existing scrollbars
       ShellArtwork [shared shell Image, no raycasts, above viewport]
@@ -136,6 +136,8 @@ For a configurable shared prefab:
 9. `RefreshUI()` updates the header and visible popup. While a panel is open, lightweight observations detect active-item/progress/completion changes and player-civilization replacement; existing yield calculations refresh the header every 0.25 seconds. Unlock scanners are NOT run on every placement frame. The popup never invokes research/adoption actions.
 
 ## Scrolling and Selection
+
+Campaign movement, selection, minimap repositioning and world labels are suppressed while either tree is open. UIManager restores campaign presentation without inventing a unit selection. Escape dismisses a pinned research popup before closing the tree; the same consumed-frame guard prevents pausing on that press. X, controller Hide, and panel switching all use centralized visibility restoration.
 
 - Hover only builds information; it does not select/highlight a node or change research/adoption/queues. Locked/completed nodes still receive hover events despite the existing Button interaction eligibility.
 - Left click retains the existing research/adoption and Shift-queue behavior. Locked/completed buttons retain their previous click eligibility and state handling. The popup is beside the node; if clamping overlaps the hovered node, its raycasts pass through that overlap to keep the node clickable.

@@ -183,13 +183,11 @@ public class DiplomacyUI : MonoBehaviour
     {
         if (!gameObject.activeInHierarchy || Keyboard.current == null || !Keyboard.current[Key.Escape].wasPressedThisFrame)
             return;
+        if (UIManager.Instance != null) { UIManager.Instance.TryHandleCampaignEscape(); return; }
+        if (InputManager.EscapeAlreadyHandled) return;
+        InputManager.MarkEscapeHandled();
 
-        if (itemPickerPanel != null && itemPickerPanel.activeInHierarchy)
-            CloseItemPicker();
-        else if (confirmationDialog != null && confirmationDialog.IsVisible)
-            confirmationDialog.Cancel();
-        else
-            Hide();
+        Hide();
     }
 
     private void SetupButtonListeners()
@@ -247,6 +245,7 @@ public class DiplomacyUI : MonoBehaviour
             return;
         }
         if (playerCiv == null) return;
+        if (UIManager.Instance != null && !UIManager.Instance.TryShowPanel("DiplomacyPanel")) return;
 
         this.playerCiv = playerCiv;
         isIncomingProposal = false;
@@ -268,6 +267,7 @@ public class DiplomacyUI : MonoBehaviour
     {
         if (playerCiv == null || offer == null || offer.proposer == null || offer.recipient != playerCiv)
             return;
+        if (UIManager.Instance != null && !UIManager.Instance.TryShowPanel("DiplomacyPanel")) return;
         if (isIncomingProposal && currentOffer != null && currentOffer != offer)
         {
             UIManager.Instance?.ShowNotification("Resolve the current incoming proposal before viewing another.");
@@ -295,6 +295,7 @@ public class DiplomacyUI : MonoBehaviour
             confirmationDialog.Cancel();
             return;
         }
+
         if (itemPickerPanel != null && itemPickerPanel.activeInHierarchy)
         {
             CloseItemPicker();
@@ -312,6 +313,8 @@ public class DiplomacyUI : MonoBehaviour
         selectedCiv = null;
         currentOffer = null;
     }
+
+    public bool RequiresProposalResponse => isIncomingProposal && currentOffer != null;
 
     public void ShowOverviewTab() => SetActiveTab(LedgerTab.Overview);
     public void ShowNegotiateTab() => SetActiveTab(LedgerTab.Negotiate);

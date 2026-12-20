@@ -14,6 +14,9 @@ public sealed class BandWorldUI : MonoBehaviour
 
     private Band band;
     private Camera worldCamera;
+    private Canvas labelCanvas;
+    private bool presentationSuppressed;
+    private bool restoreCanvas;
     private static readonly HashSet<int> MissingIconWarnings = new HashSet<int>();
 
     private void OnEnable()
@@ -33,6 +36,8 @@ public sealed class BandWorldUI : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (labelCanvas == null) labelCanvas = GetComponent<Canvas>();
+        UIManager.ApplyCampaignLabelVisibility(labelCanvas, ref presentationSuppressed, ref restoreCanvas);
         if (band == null) return;
         Camera mainCamera = Camera.main;
         if (worldCamera != mainCamera) worldCamera = mainCamera;

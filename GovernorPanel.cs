@@ -54,9 +54,12 @@ public class GovernorPanel : MonoBehaviour
     {
         if (panelRoot != null && panelRoot.activeSelf && Keyboard.current != null && Keyboard.current[Key.Escape].wasPressedThisFrame)
         {
-            Hide();
+            if (UIManager.Instance != null) UIManager.Instance.TryHandleCampaignEscape();
+            else if (!InputManager.EscapeAlreadyHandled) { InputManager.MarkEscapeHandled(); Hide(); }
         }
     }
+
+    public bool IsVisible => panelRoot != null && panelRoot.activeInHierarchy;
 
     public void ShowForCity(City city)
     {

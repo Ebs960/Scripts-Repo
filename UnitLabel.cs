@@ -20,6 +20,9 @@ public class UnitLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
 
     private Transform target;
     private Camera mainCam;
+    private Canvas labelCanvas;
+    private bool presentationSuppressed;
+    private bool restoreCanvas;
     private CombatUnit combatUnit;
     private GameObject armyBadge;
     private Image armyBadgeBackground;
@@ -106,6 +109,8 @@ public class UnitLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
 
     void LateUpdate()
     {
+        if (labelCanvas == null) labelCanvas = GetComponent<Canvas>();
+        UIManager.ApplyCampaignLabelVisibility(labelCanvas, ref presentationSuppressed, ref restoreCanvas);
         if (target == null) return;
         // Throttle to every 3rd frame, staggered per instance
         if ((Time.frameCount + (this.GetRuntimeId() & 0x7FFFFFFF)) % 3 != 0) return;

@@ -758,7 +758,7 @@ public class HexMapChunkManager : MonoBehaviour
         if (grid != null && grid.IsBuilt)
         {
             _hexRadius = grid.GetLookupData().s;
-            _gridPeriodX = Mathf.Sqrt(3f) * _hexRadius * grid.Width;
+            _gridPeriodX = grid.HorizontalPeriod;
         }
     }
 
@@ -3996,9 +3996,7 @@ public class HexMapChunkManager : MonoBehaviour
     private float ComputeHexSize()
     {
         if (grid == null) return 1f;
-        float sX = grid.MapWidth / (grid.Width * Mathf.Sqrt(3f));
-        float sZ = grid.MapHeight / (1.5f * (grid.Height + 0.5f));
-        return Mathf.Max(0.001f, Mathf.Min(sX, sZ));
+        return grid.GetLookupData().s;
     }
 
     // Pre-computed hex corner unit offsets (pointy-top, angles -30 + 60k degrees)
@@ -5631,7 +5629,7 @@ public class HexMapChunkManager : MonoBehaviour
             if (colX < leftEdge - buffer)
             {
                 float oldX = colX;
-                float newX = colX + mapWidth;
+                float newX = colX + mapWidth * Mathf.Ceil((leftEdge - buffer - colX) / mapWidth);
                 // compute world-space delta for registered objects
                 Vector3 oldLocal = new Vector3(oldX, col.localPosition.y, col.localPosition.z);
                 Vector3 newLocal = new Vector3(newX, col.localPosition.y, col.localPosition.z);
@@ -5653,7 +5651,7 @@ public class HexMapChunkManager : MonoBehaviour
             else if (colX > rightEdge + buffer)
             {
                 float oldX = colX;
-                float newX = colX - mapWidth;
+                float newX = colX - mapWidth * Mathf.Ceil((colX - rightEdge - buffer) / mapWidth);
                 Vector3 oldLocal = new Vector3(oldX, col.localPosition.y, col.localPosition.z);
                 Vector3 newLocal = new Vector3(newX, col.localPosition.y, col.localPosition.z);
                 Vector3 oldWorld = transform.TransformPoint(oldLocal);

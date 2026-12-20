@@ -75,6 +75,8 @@ public class HerdPanel : MonoBehaviour
     public void ShowPanel(Herd herd)
     {
         if (herd == null) return;
+        if (UIManager.Instance != null && !UIManager.Instance.TryShowPanel("HerdPanel")) return;
+        if (currentHerd != herd) selectedGarrison.Clear();
         currentHerd = herd;
         gameObject.SetActive(true);
         Refresh();
@@ -83,7 +85,15 @@ public class HerdPanel : MonoBehaviour
     public void HidePanel()
     {
         currentHerd = null;
+        selectedGarrison.Clear();
         gameObject.SetActive(false);
+        UIManager.Instance?.HidePanel("HerdPanel");
+    }
+
+    private void OnDisable()
+    {
+        currentHerd = null;
+        selectedGarrison.Clear();
     }
 
     public void Refresh()

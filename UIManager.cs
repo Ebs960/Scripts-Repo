@@ -7,6 +7,7 @@ using UnityEngine;
 using TMPro;
 using UnityEngine.UI;
 using UnityEngine.Serialization;
+using UnityEngine.SceneManagement;
 
 public class UIManager : MonoBehaviour
 {
@@ -109,13 +110,23 @@ public class UIManager : MonoBehaviour
     private bool _wasLoadingLastFrame = false;
 
     private Dictionary<string, GameObject> panelDict;
+    private string activePanelName;
+    private bool campaignPresentationSuppressed;
+    private bool restoreMinimapAfterPanel;
+    private bool restoreUnitAfterPanel;
+    private bool restoreUnitAfterContext;
+    private bool contextualUnitHidden;
+    public static int EscapeHandledFrame => InputManager.EscapeHandledFrame;
+    public bool BlocksCampaignInput => IsLoadingActive() || modalVisible || IsElectionDecisionActive ||
+        (GameInteractionStateService.Instance != null && !GameInteractionStateService.Instance.IsCampaignInteractive) ||
+        tacticalHudSuppressed || IsAnyHudHidingPanelOpen() || SpaceMapUI.AnyVisible ||
+        (pauseMenuPanel != null && pauseMenuPanel.activeInHierarchy) ||
+        (PauseMenuManager.Instance != null && PauseMenuManager.Instance.IsPaused) ||
+        (GameManager.Instance != null && (GameManager.Instance.gamePaused || GameManager.Instance.IsMatchConcluded));
     private CrisisManager subscribedCrisisManager;
     private TurnManager subscribedTurnManager;
     private readonly Queue<ModalRequest> modalQueue = new Queue<ModalRequest>();
     private bool modalVisible;
-    private bool restoreGameplayHudAfterModal;
-    private bool restoreUnitInfoPanelAfterModal;
-    private bool restoreMinimapAfterModal;
     private MinimapUI cachedMinimapUI;
     private bool handlingSelectionReminder;
     private CrisisData pendingSelectionCrisis;
@@ -167,6 +178,7 @@ public class UIManager : MonoBehaviour
     {
         if (Instance != null && Instance != this)
         {
+            Instance.AdoptSceneReferences(this);
             Destroy(gameObject);
             return;
         }
@@ -200,38 +212,8 @@ public class UIManager : MonoBehaviour
         transform.SetParent(null, true);
         DontDestroyOnLoad(gameObject);
         defaultFont = TMP_Settings.defaultFontAsset;
-        panelDict = new Dictionary<string, GameObject>
-        {
-            { "NotificationPanel", notificationPanel },
-            { "notificationPanel", notificationPanel },
-            { "CityPanel", cityPanel },
-            { "cityPanel", cityPanel },
-            { "TechPanel", techPanel },
-            { "techPanel", techPanel },
-            { "CulturePanel", culturePanel },
-            { "culturePanel", culturePanel },
-            { "ReligionPanel", religionPanel },
-            { "religionPanel", religionPanel },
-            { "TradePanel", tradePanel },
-            { "tradePanel", tradePanel },
-            { "DiplomacyPanel", diplomacyPanel },
-            { "diplomacyPanel", diplomacyPanel },
-            { "EquipmentPanel", equipmentPanel },
-            { "equipmentPanel", equipmentPanel },
-            { "MilitaryPanel", militaryPanel },
-            { "militaryPanel", militaryPanel },
-            { "UnitInfoPanel", unitInfoPanel },
-            { "unitInfoPanel", unitInfoPanel },
-            { "HerdPanel", herdPanel },
-            { "herdPanel", herdPanel },
-            { "BandPanel", bandPanel },
-            { "bandPanel", bandPanel },
-            { "GovernmentPanel", governmentPanel },
-            { "governmentPanel", governmentPanel },
-            { "PauseMenuPanel", pauseMenuPanel },
-            { "pauseMenuPanel", pauseMenuPanel },
-            { "gameplayHudRoot", gameplayHudRoot }
-        };
+        RebuildPanelRegistry();
+        SceneManager.sceneLoaded += OnSceneLoaded;
         HideAllPanels();
 
         // Keep Gameplay HUD active - it should be visible at game start (unless loading is active)
@@ -241,7 +223,7 @@ public class UIManager : MonoBehaviour
         // Ensure the Unit Info panel is visible at startup by default (it will be hidden
         // automatically when other top-level panels are shown via ShowPanel()). Only
         // enable it if loading is not active.
-        if (unitInfoPanel != null && !IsLoadingActive())
+        if (unitInfoPanel != null && !IsLoadingActive() && UnitSelectionManager.Instance != null && UnitSelectionManager.Instance.HasSelectedUnit())
         {
             unitInfoPanel.SetActive(true);
             WireUIInteractions(unitInfoPanel);
@@ -272,6 +254,11 @@ public class UIManager : MonoBehaviour
 
     void OnDestroy()
     {
+        if (Instance == this)
+        {
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+            Instance = null;
+        }
         if (TradeManager.Instance != null)
         {
             TradeManager.Instance.OnGlobalTradeEnabled -= HandleGlobalTradeEnabled;
@@ -307,26 +294,53 @@ public class UIManager : MonoBehaviour
     /// </summary>
     public void ShowPanel(string name)
     {
-        // Don't show panels while loading is active
-        if (IsLoadingActive()) return;
-        if (modalVisible)
+        TryShowPanel(name);
+    }
+
+    public bool TryShowPanel(string name)
+    {
+        var panel = GetPanel(name);
+        if (panel == null)
         {
-            Debug.Log($"[UIManager] Ignoring ShowPanel('{name}') because a mission/crisis modal is open.");
-            return;
+            Debug.LogWarning($"[UIManager] Cannot open unregistered or missing panel '{name}'.");
+            return false;
         }
-        
-        HideAllPanels();
-        if (!panelDict.TryGetValue(name, out var panel))
-            panelDict.TryGetValue(name.ToLowerInvariant(), out panel);
-        if (panel != null)
+        if (IsLoadingActive() || modalVisible || IsElectionDecisionActive || tacticalHudSuppressed ||
+            ConfirmationDialogService.IsVisible ||
+            (GameInteractionStateService.Instance != null && !GameInteractionStateService.Instance.IsCampaignInteractive) ||
+            SpaceMapUI.AnyVisible || (GameManager.Instance != null && GameManager.Instance.IsMatchConcluded) ||
+            (PauseMenuManager.Instance != null && PauseMenuManager.Instance.IsPaused &&
+                !string.Equals(name, "PauseMenuPanel", StringComparison.OrdinalIgnoreCase)))
+            return false;
+
+        var diplomacy = diplomacyPanel != null ? diplomacyPanel.GetComponentInChildren<DiplomacyUI>(true) : null;
+        if (panel != diplomacyPanel && diplomacyPanel != null && diplomacyPanel.activeInHierarchy &&
+            diplomacy != null && diplomacy.RequiresProposalResponse)
         {
-            panel.SetActive(true);
-            WireUIInteractions(panel);
-            if (ShouldHideHudForPanel(name))
-                SetGameplayHudVisible(false);
-            else
-                SyncGameplayHudVisibilityForOpenPanels();
+            ShowNotification("Accept or reject the incoming proposal before opening another panel.");
+            return false;
         }
+        bool overlay = panel == notificationPanel || panel == gameplayHudRoot ||
+            string.Equals(name, "VictoryProgressPanel", StringComparison.OrdinalIgnoreCase);
+        if (!overlay)
+        {
+            if (!ShouldHideHudForPanel(name) && panel != unitInfoPanel && !contextualUnitHidden &&
+                unitInfoPanel != null && unitInfoPanel.activeSelf)
+            {
+                restoreUnitAfterContext = true;
+                contextualUnitHidden = true;
+            }
+            if (ShouldHideHudForPanel(name) && !campaignPresentationSuppressed)
+                CaptureCampaignPresentation();
+            foreach (var other in panelDict.Values.Distinct())
+                if (other != null && other != panel && other != notificationPanel && other != gameplayHudRoot)
+                    other.SetActive(false);
+            activePanelName = name;
+        }
+        panel.SetActive(true);
+        WireUIInteractions(panel);
+        RefreshUIVisibility();
+        return true;
     }
 
     /// <summary>
@@ -334,12 +348,11 @@ public class UIManager : MonoBehaviour
     /// </summary>
     public void HidePanel(string name)
     {
-        if (!panelDict.TryGetValue(name, out var panel))
-            panelDict.TryGetValue(name.ToLowerInvariant(), out panel);
+        var panel = GetPanel(name);
         if (panel != null)
             panel.SetActive(false);
-
-        SyncGameplayHudVisibilityForOpenPanels();
+        if (string.Equals(name, activePanelName, StringComparison.OrdinalIgnoreCase)) activePanelName = null;
+        RefreshUIVisibility();
     }
 
     /// <summary>
@@ -347,15 +360,15 @@ public class UIManager : MonoBehaviour
     /// </summary>
     public void HideAllPanels()
     {
-        foreach (var panel in panelDict.Values)
+        if (panelDict == null) return;
+        foreach (var panel in panelDict.Values.Distinct())
         {
             if (panel != null && panel != gameplayHudRoot)
                 panel.SetActive(false);
         }
 
-        // Always keep the main Gameplay HUD visible (unless loading is active)
-        if (gameplayHudRoot != null && !IsLoadingActive())
-            gameplayHudRoot.SetActive(true);
+        activePanelName = null;
+        RefreshUIVisibility();
     }
 
 
@@ -364,8 +377,7 @@ public class UIManager : MonoBehaviour
     {
         if (panelDict == null) return;
         HideAllPanels();
-        if (unitInfoPanel != null)
-            unitInfoPanel.SetActive(true);
+        RefreshUIVisibility();
     }
 
     private bool ShouldHideHudForPanel(string panelName)
@@ -390,6 +402,7 @@ public class UIManager : MonoBehaviour
 
     private bool IsAnyHudHidingPanelOpen()
     {
+        if (panelDict == null) return false;
         foreach (var kv in panelDict)
         {
             if (!ShouldHideHudForPanel(kv.Key))
@@ -404,10 +417,7 @@ public class UIManager : MonoBehaviour
 
     private void SyncGameplayHudVisibilityForOpenPanels()
     {
-        if (modalVisible)
-            return;
-
-        SetGameplayHudVisible(!IsAnyHudHidingPanelOpen());
+        RefreshUIVisibility();
     }
 
     /// <summary>
@@ -415,17 +425,300 @@ public class UIManager : MonoBehaviour
     /// </summary>
     public GameObject GetPanel(string name)
     {
-        if (!panelDict.TryGetValue(name, out var panel))
-            panelDict.TryGetValue(name.ToLowerInvariant(), out panel);
-        return panel;
+        return !string.IsNullOrWhiteSpace(name) && panelDict != null &&
+            panelDict.TryGetValue(name, out var panel) ? panel : null;
     }
 
-    /// <summary>Registers a managed panel under its PascalCase and camelCase names (the keys ShowPanel looks up).</summary>
+    /// <summary>Registers a managed panel under a case-insensitive name.</summary>
     public void RegisterPanel(string name, GameObject panel)
     {
         if (string.IsNullOrEmpty(name) || panel == null || panelDict == null) return;
         panelDict[name] = panel;
-        panelDict[char.ToLowerInvariant(name[0]) + name.Substring(1)] = panel;
+    }
+
+    private void RebuildPanelRegistry()
+    {
+        var liveRegistrations = panelDict?.Where(item => item.Value != null).ToArray();
+        panelDict = new Dictionary<string, GameObject>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["NotificationPanel"] = notificationPanel, ["CityPanel"] = cityPanel,
+            ["TechPanel"] = techPanel, ["CulturePanel"] = culturePanel,
+            ["ReligionPanel"] = religionPanel, ["TradePanel"] = tradePanel,
+            ["DiplomacyPanel"] = diplomacyPanel, ["EquipmentPanel"] = equipmentPanel,
+            ["MilitaryPanel"] = militaryPanel, ["UnitInfoPanel"] = unitInfoPanel,
+            ["HerdPanel"] = herdPanel, ["BandPanel"] = bandPanel,
+            ["GovernmentPanel"] = governmentPanel, ["PoliticalAffairsPanel"] = governmentPanel,
+            ["PauseMenuPanel"] = pauseMenuPanel, ["gameplayHudRoot"] = gameplayHudRoot
+        };
+        if (liveRegistrations != null)
+            foreach (var item in liveRegistrations)
+                if (!panelDict.ContainsKey(item.Key)) panelDict[item.Key] = item.Value;
+    }
+
+    private void AdoptSceneReferences(UIManager source)
+    {
+        foreach (var panel in new[] { source.notificationPanel, source.cityPanel, source.techPanel, source.culturePanel,
+            source.herdPanel, source.bandPanel, source.governmentPanel, source.religionPanel, source.tradePanel,
+            source.diplomacyPanel, source.equipmentPanel, source.militaryPanel, source.unitInfoPanel,
+            source.gameplayHudRoot, source.pauseMenuPanel }.Where(panel => panel != null).Distinct())
+            if (panel.transform != source.transform && panel.transform.IsChildOf(source.transform))
+                panel.transform.SetParent(transform, true);
+        if (source.notificationPanel != null) notificationPanel = source.notificationPanel;
+        if (source.cityPanel != null) cityPanel = source.cityPanel;
+        if (source.techPanel != null) techPanel = source.techPanel;
+        if (source.culturePanel != null) culturePanel = source.culturePanel;
+        if (source.herdPanel != null) herdPanel = source.herdPanel;
+        if (source.bandPanel != null) bandPanel = source.bandPanel;
+        if (source.governmentPanel != null) governmentPanel = source.governmentPanel;
+        if (source.religionPanel != null) religionPanel = source.religionPanel;
+        if (source.tradePanel != null) tradePanel = source.tradePanel;
+        if (source.diplomacyPanel != null) diplomacyPanel = source.diplomacyPanel;
+        if (source.equipmentPanel != null) equipmentPanel = source.equipmentPanel;
+        if (source.militaryPanel != null) militaryPanel = source.militaryPanel;
+        if (source.unitInfoPanel != null) unitInfoPanel = source.unitInfoPanel;
+        if (source.pauseMenuPanel != null) pauseMenuPanel = source.pauseMenuPanel;
+        if (source.gameplayHudRoot != null) gameplayHudRoot = source.gameplayHudRoot;
+        if (source.tradeButton != null) tradeButton = source.tradeButton;
+        if (source.spaceMapUI != null) spaceMapUI = source.spaceMapUI;
+        if (source.cityPanelPrefab != null) cityPanelPrefab = source.cityPanelPrefab;
+        if (source.bandPanelPrefab != null) bandPanelPrefab = source.bandPanelPrefab;
+        if (source.diplomacyPanelPrefab != null) diplomacyPanelPrefab = source.diplomacyPanelPrefab;
+        if (source.missionNarrativePopupPrefab != null) missionNarrativePopupPrefab = source.missionNarrativePopupPrefab;
+        if (source.missionSelectionPopupPrefab != null) missionSelectionPopupPrefab = source.missionSelectionPopupPrefab;
+        if (source.crisisMissionTrackerPrefab != null) crisisMissionTrackerPrefab = source.crisisMissionTrackerPrefab;
+        RebuildPanelRegistry();
+    }
+
+    private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        modalQueue.Clear();
+        _pendingNotifications.Clear();
+        StopModalWatchdog();
+        narrativeCloseAction = null;
+        if (narrativePopupInstance != null) narrativePopupInstance.Hide();
+        if (selectionPopupInstance != null) selectionPopupInstance.Hide();
+        if (rootObject != null) rootObject.SetActive(false);
+        if (notificationCoroutine != null) StopCoroutine(notificationCoroutine);
+        notificationCoroutine = null;
+        modalVisible = false;
+        pendingSelectionCrisis = null;
+        tacticalHudSuppressed = false;
+        campaignPresentationSuppressed = false;
+        contextualUnitHidden = false;
+        activePanelName = null;
+        rootCanvas = null;
+        cachedMinimapUI = null;
+        crisisTrackerResolved = false;
+        startupMissionCrisisViewsHidden = false;
+        RebindSceneReferences();
+    }
+
+    public void RebindSceneReferences()
+    {
+        if (techPanel == null) techPanel = FindAnyObjectByType<TechUI>(FindObjectsInactive.Include)?.gameObject;
+        if (culturePanel == null) culturePanel = FindAnyObjectByType<CultureUI>(FindObjectsInactive.Include)?.gameObject;
+        if (herdPanel == null) herdPanel = FindAnyObjectByType<HerdPanel>(FindObjectsInactive.Include)?.gameObject;
+        if (bandPanel == null) bandPanel = FindAnyObjectByType<BandPanel>(FindObjectsInactive.Include)?.gameObject;
+        if (governmentPanel == null) governmentPanel = FindAnyObjectByType<GovernmentPanel>(FindObjectsInactive.Include)?.gameObject;
+        if (religionPanel == null) religionPanel = FindAnyObjectByType<ReligionUI>(FindObjectsInactive.Include)?.gameObject;
+        if (tradePanel == null) tradePanel = FindAnyObjectByType<TradePanel>(FindObjectsInactive.Include)?.gameObject;
+        if (diplomacyPanel == null) diplomacyPanel = FindAnyObjectByType<DiplomacyUI>(FindObjectsInactive.Include)?.gameObject;
+        if (equipmentPanel == null) equipmentPanel = FindAnyObjectByType<EquipmentManagerPanel>(FindObjectsInactive.Include)?.gameObject;
+        if (militaryPanel == null) militaryPanel = FindAnyObjectByType<MilitaryPanel>(FindObjectsInactive.Include)?.gameObject;
+        if (unitInfoPanel == null) unitInfoPanel = FindAnyObjectByType<UnitInfoPanel>(FindObjectsInactive.Include)?.gameObject;
+        if (gameplayHudRoot == null) gameplayHudRoot = FindAnyObjectByType<HudTopBar>(FindObjectsInactive.Include)?.gameObject;
+        cachedMinimapUI = FindAnyObjectByType<MinimapUI>(FindObjectsInactive.Include);
+        RebuildPanelRegistry();
+        wiredButtons.RemoveWhere(item => item == null);
+        wiredToggles.RemoveWhere(item => item == null);
+        WireAllPanelsForClickSound();
+        RefreshUIVisibility();
+    }
+
+    public void RefreshUIVisibility()
+    {
+        bool suppressed = BlocksCampaignInput;
+        SetGameplayHudVisible(!suppressed);
+        if (cachedMinimapUI == null)
+            cachedMinimapUI = FindAnyObjectByType<MinimapUI>(FindObjectsInactive.Include);
+        if (suppressed && !campaignPresentationSuppressed)
+            CaptureCampaignPresentation();
+        if (suppressed)
+        {
+            if (cachedMinimapUI != null) cachedMinimapUI.gameObject.SetActive(false);
+            if (unitInfoPanel != null) unitInfoPanel.SetActive(false);
+        }
+        else if (campaignPresentationSuppressed)
+        {
+            if (cachedMinimapUI != null) cachedMinimapUI.gameObject.SetActive(restoreMinimapAfterPanel);
+            if (unitInfoPanel != null) unitInfoPanel.SetActive(restoreUnitAfterPanel &&
+                UnitSelectionManager.Instance != null && UnitSelectionManager.Instance.HasSelectedUnit() &&
+                (GetPanel(activePanelName) == null || GetPanel(activePanelName) == unitInfoPanel));
+        }
+        if (!suppressed && contextualUnitHidden &&
+            (GetPanel(activePanelName) == null || !GetPanel(activePanelName).activeInHierarchy || GetPanel(activePanelName) == unitInfoPanel))
+        {
+            if (unitInfoPanel != null) unitInfoPanel.SetActive(restoreUnitAfterContext &&
+                UnitSelectionManager.Instance != null && UnitSelectionManager.Instance.HasSelectedUnit());
+            contextualUnitHidden = false;
+        }
+        UnitSelectionManager.Instance?.SetCampaignPresentationVisible(!suppressed);
+        campaignPresentationSuppressed = suppressed;
+    }
+
+    private void CaptureCampaignPresentation()
+    {
+        if (campaignPresentationSuppressed) return;
+        if (cachedMinimapUI == null) cachedMinimapUI = FindAnyObjectByType<MinimapUI>(FindObjectsInactive.Include);
+        restoreMinimapAfterPanel = cachedMinimapUI != null && cachedMinimapUI.gameObject.activeSelf;
+        restoreUnitAfterPanel = unitInfoPanel != null && unitInfoPanel.activeSelf;
+        campaignPresentationSuppressed = true;
+    }
+
+    public static void ApplyCampaignLabelVisibility(Behaviour visual, ref bool wasSuppressed, ref bool restoreEnabled)
+    {
+        if (visual == null) return;
+        bool suppressed = Instance != null && Instance.BlocksCampaignInput;
+        if (suppressed == wasSuppressed) return;
+        if (suppressed) { restoreEnabled = visual.enabled; visual.enabled = false; }
+        else visual.enabled = restoreEnabled;
+        wasSuppressed = suppressed;
+    }
+
+    public bool CloseActivePanel()
+    {
+        var panel = GetPanel(activePanelName);
+        if (panel == pauseMenuPanel && panel != null) return false;
+        if (panel == null || !panel.activeInHierarchy)
+        {
+            var pair = panelDict?.FirstOrDefault(item => item.Value != null && item.Value.activeInHierarchy &&
+                item.Value != gameplayHudRoot && item.Value != notificationPanel && item.Value != pauseMenuPanel);
+            if (!pair.HasValue || pair.Value.Value == null) return false;
+            activePanelName = pair.Value.Key;
+            panel = pair.Value.Value;
+        }
+        InputManager.MarkEscapeHandled();
+        if (panel == governmentPanel) panel.GetComponentInChildren<GovernmentPanel>(true)?.HandleEscape();
+        else if (panel == diplomacyPanel) panel.GetComponentInChildren<DiplomacyUI>(true)?.Hide();
+        else if (panel == techPanel) HideTechPanel();
+        else if (panel == culturePanel) HideCulturePanel();
+        else if (panel == religionPanel) HideReligionPanel();
+        else if (panel == tradePanel) panel.GetComponentInChildren<TradePanel>(true)?.Hide();
+        else if (panel == militaryPanel) HideMilitaryPanel();
+        else if (panel == equipmentPanel) HideEquipmentPanel();
+        else if (panel == herdPanel) HideHerdPanel();
+        else if (panel == bandPanel) panel.GetComponentInChildren<BandPanel>(true)?.Close();
+        else if (panel == cityPanel) panel.GetComponentInChildren<CityUI>(true)?.Hide();
+        else if (panel == unitInfoPanel)
+        {
+            UnitSelectionManager.Instance?.DeselectUnit();
+            HidePanel(activePanelName);
+        }
+        else HidePanel(activePanelName);
+        if (panel != null && !panel.activeInHierarchy) activePanelName = null;
+        RefreshUIVisibility();
+        return true;
+    }
+
+    public bool TryHandleCampaignEscape()
+    {
+        if (InputManager.EscapeAlreadyHandled) return true;
+        if (SpaceMapUI.AnyVisible) return true;
+        if (ConfirmationDialogService.IsVisible)
+        {
+            InputManager.MarkEscapeHandled();
+            ConfirmationDialogService.CancelActive();
+            return true;
+        }
+        if (MissileLaunchMode.Instance != null && MissileLaunchMode.Instance.BlocksMapInput)
+        {
+            InputManager.MarkEscapeHandled();
+            MissileLaunchMode.Instance.Cancel();
+            return true;
+        }
+        if (SpaceMissionTargetingMode.Instance != null && SpaceMissionTargetingMode.Instance.BlocksMapInput)
+        {
+            InputManager.MarkEscapeHandled();
+            SpaceMissionTargetingMode.Instance.Cancel();
+            return true;
+        }
+        if (PlacementPreview.Instance != null && PlacementPreview.Instance.IsActive)
+        {
+            InputManager.MarkEscapeHandled();
+            PlacementPreview.Instance.Cancel();
+            return true;
+        }
+        if (UnitSelectionManager.Instance != null && UnitSelectionManager.Instance.IsSplinterTargeting)
+        {
+            InputManager.MarkEscapeHandled();
+            UnitSelectionManager.Instance.CancelSplinterTargeting();
+            return true;
+        }
+        if (TransportUIManager.Instance != null && TransportUIManager.Instance.IsTargeting)
+        {
+            InputManager.MarkEscapeHandled();
+            TransportUIManager.Instance.CancelTargeting();
+            return true;
+        }
+        if (modalVisible || IsElectionDecisionActive || IsLoadingActive() || tacticalHudSuppressed ||
+            (GameManager.Instance != null && GameManager.Instance.IsMatchConcluded) ||
+            (GameInteractionStateService.Instance != null && !GameInteractionStateService.Instance.IsCampaignInteractive))
+        {
+            InputManager.MarkEscapeHandled();
+            return true;
+        }
+        if (SaveLoadMenuUI.IsVisible)
+        {
+            InputManager.MarkEscapeHandled();
+            SaveLoadMenuUI.CloseCurrent();
+            return true;
+        }
+        if (ResearchHoverPopup.TryDismissActive())
+        {
+            InputManager.MarkEscapeHandled();
+            return true;
+        }
+        if (CampaignArmyPanel.Active != null && CampaignArmyPanel.Active.TryCancelRename())
+        {
+            InputManager.MarkEscapeHandled();
+            return true;
+        }
+        var improvement = FindObjectsByType<ImprovementUpgradeUI>(FindObjectsSortMode.None).FirstOrDefault(item => item.IsVisible);
+        if (improvement != null)
+        {
+            InputManager.MarkEscapeHandled();
+            improvement.HidePanel();
+            return true;
+        }
+        var governor = FindObjectsByType<GovernorPanel>(FindObjectsSortMode.None).FirstOrDefault(item => item.IsVisible);
+        if (governor != null)
+        {
+            InputManager.MarkEscapeHandled();
+            governor.Hide();
+            return true;
+        }
+        var dropdown = FindObjectsByType<TMPro.TMP_Dropdown>(FindObjectsSortMode.None).FirstOrDefault(item => item.IsExpanded);
+        if (dropdown != null)
+        {
+            InputManager.MarkEscapeHandled();
+            dropdown.Hide();
+            return true;
+        }
+        var tracker = FindObjectsByType<CrisisMissionTrackerUI>(FindObjectsSortMode.None).FirstOrDefault(item => item.IsDetailsVisible);
+        if (tracker != null)
+        {
+            InputManager.MarkEscapeHandled();
+            tracker.HideDetails();
+            return true;
+        }
+        var hudDropdown = FindObjectsByType<HudDropdownButton>(FindObjectsSortMode.None).FirstOrDefault(item => item.IsBodyExpanded);
+        if (hudDropdown != null)
+        {
+            InputManager.MarkEscapeHandled();
+            hudDropdown.CollapseBody();
+            return true;
+        }
+        return CloseActivePanel();
     }
 
     /// <summary>
@@ -587,6 +880,9 @@ public class UIManager : MonoBehaviour
 
     void Update()
     {
+        if (UnityEngine.InputSystem.Keyboard.current != null &&
+            UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame)
+            TryHandleCampaignEscape();
         TrySubscribeMissionCrisisUi();
         TrySubscribeWorldNotifications();
         EnsureCrisisMissionTrackerUi();
@@ -929,7 +1225,7 @@ public class UIManager : MonoBehaviour
     {
         if (religionPanel == null) return;
 
-        ShowPanel("ReligionPanel");
+        if (!TryShowPanel("ReligionPanel")) return;
 
         var religionUI = religionPanel.GetComponent<ReligionUI>();
         if (religionUI != null)
@@ -957,6 +1253,7 @@ public class UIManager : MonoBehaviour
             ShowNotification("No civilization selected for trade.");
             return;
         }
+
         // Check via TradeManager so global unlocks are respected
         if (TradeManager.Instance != null)
         {
@@ -974,10 +1271,34 @@ public class UIManager : MonoBehaviour
                 return;
             }
         }
+        if (!TryShowPanel("TradePanel")) return;
         var tradeUI = tradePanel.GetComponent<TradePanel>();
         if (tradeUI != null)
             tradeUI.Show(civ);
-        ShowPanel("TradePanel");
+    }
+
+    public void ShowCrisisMissionDetails()
+    {
+        if (BlocksCampaignInput) return;
+        var tracker = FindAnyObjectByType<CrisisMissionTrackerUI>(FindObjectsInactive.Include);
+        if (tracker != null) { tracker.ShowDetails(); return; }
+        var manager = CrisisManager.Instance;
+        var crisis = manager != null ? manager.ActiveCrisis : null;
+        var player = GetPlayerCivilization();
+        if (crisis == null || player == null)
+        {
+            ShowNotification("There is no active crisis or mission to display.");
+            return;
+        }
+        var state = manager.GetActiveMission(player);
+        if (state != null && state.mission != null)
+            QueueNarrative(state.mission.missionName, state.mission.description, state.mission.splashImage, tag: "MISSION");
+        else
+        {
+            var available = GetAvailableCrisisMissions(crisis);
+            if (available.Count > 0) ShowMissionSelectionDirectly(crisis, available);
+            else QueueNarrative(crisis.crisisName, crisis.crisisStartText, crisis.crisisStartSplash, tag: "CRISIS");
+        }
     }
 
     /// <summary>
@@ -1021,18 +1342,24 @@ public class UIManager : MonoBehaviour
             Debug.LogWarning("UIManager: equipmentPanel is not assigned.");
             return;
         }
-        ShowPanel("EquipmentPanel");
+        var controller = equipmentPanel.GetComponent<EquipmentManagerPanel>();
+        if (controller == null)
+        {
+            Debug.LogError("[UIManager] EquipmentPanel has no EquipmentManagerPanel controller.");
+            return;
+        }
+        if (!TryShowPanel("EquipmentPanel")) return;
         if (civ != null)
-            equipmentPanel.SendMessage("Show", civ, SendMessageOptions.DontRequireReceiver);
+            controller.Show(civ);
         else
-            equipmentPanel.SendMessage("ShowDefault", SendMessageOptions.DontRequireReceiver);
+            controller.ShowDefault();
         WireUIInteractions(equipmentPanel);
     }
 
     public void HideEquipmentPanel()
     {
         if (equipmentPanel == null) return;
-    equipmentPanel.SendMessage("Hide", SendMessageOptions.DontRequireReceiver);
+        equipmentPanel.GetComponent<EquipmentManagerPanel>()?.Hide();
         HidePanel("EquipmentPanel");
     }
 
@@ -1049,7 +1376,7 @@ public class UIManager : MonoBehaviour
             Debug.LogWarning("UIManager: militaryPanel has no MilitaryPanel controller.");
             return;
         }
-        ShowPanel("MilitaryPanel");
+        if (!TryShowPanel("MilitaryPanel")) return;
         controller.Show(civ);
         WireUIInteractions(militaryPanel);
     }
@@ -1057,7 +1384,7 @@ public class UIManager : MonoBehaviour
     public void HideMilitaryPanel()
     {
         if (militaryPanel == null) return;
-        militaryPanel.SendMessage("Hide", SendMessageOptions.DontRequireReceiver);
+        militaryPanel.GetComponent<MilitaryPanel>()?.Hide();
         HidePanel("MilitaryPanel");
     }
 
@@ -1163,7 +1490,7 @@ public class UIManager : MonoBehaviour
             return;
         }
         
-        ShowPanel("DiplomacyPanel");
+        if (!TryShowPanel("DiplomacyPanel")) return;
         
         // Then find and call the DiplomacyUI component
         var diplomacyUI = diplomacyPanel.GetComponent<DiplomacyUI>();
@@ -1222,7 +1549,7 @@ public class UIManager : MonoBehaviour
         if (herdPanel == null)
         {
             Debug.LogWarning("UIManager.ShowHerdPanelForHerd: herdPanel is not assigned in Inspector. Attempting to locate in scene.");
-            var found = FindAnyObjectByType<HerdPanel>();
+            var found = FindAnyObjectByType<HerdPanel>(FindObjectsInactive.Include);
             if (found != null)
                 herdPanel = found.gameObject;
             else
@@ -1232,16 +1559,8 @@ public class UIManager : MonoBehaviour
             }
         }
 
-        // Make the Herd panel modal: hide all managed panels (including gameplayHudRoot),
-        // then activate the herd panel and populate it.
-        foreach (var kv in panelDict)
-        {
-            if (kv.Value != null)
-                kv.Value.SetActive(false);
-        }
-
-        herdPanel.SetActive(true);
-        WireUIInteractions(herdPanel);
+        RegisterPanel("HerdPanel", herdPanel);
+        if (!TryShowPanel("HerdPanel")) return;
 
         var hp = herdPanel.GetComponent<HerdPanel>();
         if (hp != null)
@@ -1279,7 +1598,7 @@ public class UIManager : MonoBehaviour
             panelDict["BandPanel"] = bandPanel;
             panelDict["bandPanel"] = bandPanel;
         }
-        ShowPanel("BandPanel");
+        if (!TryShowPanel("BandPanel")) return;
         bandPanel.GetComponent<BandPanel>()?.Show(band);
     }
 
@@ -1349,6 +1668,7 @@ public class UIManager : MonoBehaviour
         {
             pauseMenuPanel.SetActive(true);
             WireUIInteractions(pauseMenuPanel);
+            RefreshUIVisibility();
             
         }
         else
@@ -1366,6 +1686,7 @@ public class UIManager : MonoBehaviour
         if (pauseMenuPanel != null)
         {
             pauseMenuPanel.SetActive(false);
+            RefreshUIVisibility();
             
         }
         else
@@ -1727,9 +2048,8 @@ public class UIManager : MonoBehaviour
         if (backdropObject != null) backdropObject.SetActive(false);
         if (rootObject != null) rootObject.SetActive(false);
 
-        RestoreGameplayHudAfterMissionCrisisModal();
-
         modalVisible = false;
+        RestoreGameplayHudAfterMissionCrisisModal();
         Debug.Log("[UIManager] CloseCurrentMissionCrisisModal: modal closed and UI roots deactivated.");
 
         // If there are more queued narratives, show them first.
@@ -1848,9 +2168,6 @@ public class UIManager : MonoBehaviour
     }
 
     private bool tacticalHudSuppressed;
-    private bool restoreGameplayHudAfterTactical;
-    private bool restoreUnitInfoPanelAfterTactical;
-    private bool restoreMinimapAfterTactical;
 
     /// <summary>Hides the campaign top bar, unit HUD and minimap while the tactical battle UI owns the screen.</summary>
     public void SetTacticalBattleHudSuppressed(bool suppressed)
@@ -1858,34 +2175,13 @@ public class UIManager : MonoBehaviour
         if (tacticalHudSuppressed == suppressed) return;
         tacticalHudSuppressed = suppressed;
 
-        if (cachedMinimapUI == null)
-            cachedMinimapUI = FindAnyObjectByType<MinimapUI>(FindObjectsInactive.Include);
-
-        if (suppressed)
-        {
-            restoreGameplayHudAfterTactical = gameplayHudRoot != null && gameplayHudRoot.activeSelf;
-            restoreUnitInfoPanelAfterTactical = unitInfoPanel != null && unitInfoPanel.activeSelf;
-            restoreMinimapAfterTactical = cachedMinimapUI != null && cachedMinimapUI.gameObject.activeSelf;
-            if (unitInfoPanel != null) unitInfoPanel.SetActive(false);
-            if (gameplayHudRoot != null) gameplayHudRoot.SetActive(false);
-            if (cachedMinimapUI != null) cachedMinimapUI.gameObject.SetActive(false);
-            return;
-        }
-
-        if (gameplayHudRoot != null) gameplayHudRoot.SetActive(restoreGameplayHudAfterTactical && !IsLoadingActive());
-        if (unitInfoPanel != null) unitInfoPanel.SetActive(restoreUnitInfoPanelAfterTactical && !IsLoadingActive());
-        if (cachedMinimapUI != null) cachedMinimapUI.gameObject.SetActive(restoreMinimapAfterTactical && !IsLoadingActive());
-        restoreGameplayHudAfterTactical = restoreUnitInfoPanelAfterTactical = restoreMinimapAfterTactical = false;
+        RefreshUIVisibility();
     }
 
     private void SuppressGameplayHudForMissionCrisisModal()
     {
-        restoreGameplayHudAfterModal = gameplayHudRoot != null && gameplayHudRoot.activeSelf;
-        restoreUnitInfoPanelAfterModal = unitInfoPanel != null && unitInfoPanel.activeSelf;
-
-        if (cachedMinimapUI == null)
-            cachedMinimapUI = FindAnyObjectByType<MinimapUI>(FindObjectsInactive.Include);
-        restoreMinimapAfterModal = cachedMinimapUI != null && cachedMinimapUI.gameObject.activeSelf;
+        CaptureCampaignPresentation();
+        UnitSelectionManager.Instance?.SetCampaignPresentationVisible(false);
 
         if (unitInfoPanel != null)
             unitInfoPanel.SetActive(false);
@@ -1897,18 +2193,7 @@ public class UIManager : MonoBehaviour
 
     private void RestoreGameplayHudAfterMissionCrisisModal()
     {
-        if (gameplayHudRoot != null)
-            gameplayHudRoot.SetActive(restoreGameplayHudAfterModal && !IsLoadingActive());
-
-        if (unitInfoPanel != null)
-            unitInfoPanel.SetActive(restoreUnitInfoPanelAfterModal && !IsLoadingActive());
-
-        if (cachedMinimapUI != null)
-            cachedMinimapUI.gameObject.SetActive(restoreMinimapAfterModal && !IsLoadingActive());
-
-        restoreGameplayHudAfterModal = false;
-        restoreUnitInfoPanelAfterModal = false;
-        restoreMinimapAfterModal = false;
+        RefreshUIVisibility();
     }
 
     private bool TryShowPrefabModal(ModalRequest request)

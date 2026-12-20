@@ -85,8 +85,8 @@ public class TreePanelView : MonoBehaviour
         {
             previousSurface.material = null;
             previousSurface.sprite = null;
-            previousSurface.color = Color.clear;
-            previousSurface.raycastTarget = false;
+            previousSurface.color = new Color(regionColor.r, regionColor.g, regionColor.b, 1f);
+            previousSurface.raycastTarget = true;
             var previousOutline = previousSurface.GetComponent<Outline>();
             if (previousOutline != null) previousOutline.enabled = false;
         }
@@ -169,10 +169,23 @@ public class TreePanelView : MonoBehaviour
             var scroll = treeViewport.GetComponent<ScrollRect>();
             if (scroll != null && scroll.viewport != null)
             {
-                var viewportSurface = scroll.viewport.GetComponent<Image>();
-                if (viewportSurface != null) { viewportSurface.material = null; viewportSurface.color = Color.clear; }
+                var viewport = scroll.viewport;
                 var mask = scroll.viewport.GetComponent<Mask>();
-                if (mask != null) mask.showMaskGraphic = false;
+                if (mask != null) mask.enabled = false;
+                var rectMask = viewport.GetComponent<RectMask2D>();
+                if (rectMask == null) rectMask = viewport.gameObject.AddComponent<RectMask2D>();
+                rectMask.enabled = true;
+                var viewportSurface = viewport.GetComponent<Image>();
+                if (viewportSurface == null) viewportSurface = viewport.gameObject.AddComponent<Image>();
+                viewportSurface.material = null;
+                viewportSurface.sprite = null;
+                viewportSurface.color = new Color(regionColor.r, regionColor.g, regionColor.b, 1f);
+                viewportSurface.raycastTarget = true;
+                viewport.localScale = Vector3.one;
+                viewport.anchorMin = Vector2.zero;
+                viewport.anchorMax = Vector2.one;
+                viewport.offsetMin = viewport.offsetMax = Vector2.zero;
+                scroll.horizontal = scroll.vertical = true;
             }
         }
         if (progressFillImage != null) { progressFillImage.color = progressFillColor; progressFillImage.raycastTarget = false; }

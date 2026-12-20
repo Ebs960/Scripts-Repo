@@ -146,8 +146,9 @@ public class SpaceMissionTargetingMode : MonoBehaviour
         }
         if (confirmationPending || ConfirmationDialogService.IsVisible || inputConsumedFrame == Time.frameCount) return;
 
-        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+        if (!InputManager.EscapeAlreadyHandled && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
         {
+            InputManager.MarkEscapeHandled();
             Cancel();
             return;
         }

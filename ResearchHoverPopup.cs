@@ -146,6 +146,13 @@ public class ResearchHoverPopup : MonoBehaviour
         if (activePopup == this) activePopup = null;
     }
 
+    public static bool TryDismissActive()
+    {
+        if (activePopup == null || (!activePopup.visible && !activePopup.pinned)) return false;
+        activePopup.HideImmediately();
+        return true;
+    }
+
     private void HideView()
     {
         visible = false;
@@ -163,8 +170,9 @@ public class ResearchHoverPopup : MonoBehaviour
             HideImmediately();
             return;
         }
-        if (pinned && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+        if (pinned && !InputManager.EscapeAlreadyHandled && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
         {
+            InputManager.MarkEscapeHandled();
             HideImmediately();
             return;
         }

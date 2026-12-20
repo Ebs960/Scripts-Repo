@@ -189,8 +189,7 @@ public class HudCrisisMissionDropdown : MonoBehaviour
             return;
         }
 
-        if (UIManager.Instance != null)
-            UIManager.Instance.ShowPanel("MissionSelectionPanel");
+        UIManager.Instance?.ShowCrisisMissionDetails();
     }
 
     /// <summary>

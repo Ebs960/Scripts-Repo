@@ -63,7 +63,11 @@ public sealed class CampaignArmyPanel : MonoBehaviour
     private void Update()
     {
         if (renameInput == null || !isEditingName || Keyboard.current == null) return;
-        if (Keyboard.current.escapeKey.wasPressedThisFrame) CancelRename();
+        if (Keyboard.current.escapeKey.wasPressedThisFrame)
+        {
+            if (UIManager.Instance != null) UIManager.Instance.TryHandleCampaignEscape();
+            else if (!InputManager.EscapeAlreadyHandled) { InputManager.MarkEscapeHandled(); CancelRename(); }
+        }
     }
 
 
@@ -238,6 +242,13 @@ public sealed class CampaignArmyPanel : MonoBehaviour
     {
         if (renameInput != null) renameInput.SetTextWithoutNotify(nameBeforeEdit);
         SetRenameMode(false); Refresh();
+    }
+
+    public bool TryCancelRename()
+    {
+        if (!isEditingName) return false;
+        CancelRename();
+        return true;
     }
 
     private void SetRenameMode(bool editing)

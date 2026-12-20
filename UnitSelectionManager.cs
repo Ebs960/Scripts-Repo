@@ -39,6 +39,12 @@ public class UnitSelectionManager : MonoBehaviour
     private Band selectedBand;
     private bool isPendingBandSplinter;
     private GameObject selectionIndicator;
+    public void SetCampaignPresentationVisible(bool visible)
+    {
+        if (selectionIndicator != null)
+            selectionIndicator.SetActive(visible && (selectedUnit != null || selectedBand != null || selectedHerd != null));
+        if (previewParent != null) previewParent.SetActive(visible);
+    }
     // Frame guard: prevent OnTileClickedTileSystem from deselecting a unit
     // that was just selected by OnMouseDown in the same frame.
     private int lastSelectionFrame = -1;
@@ -219,6 +225,7 @@ public class UnitSelectionManager : MonoBehaviour
 
     private void OnTileHoveredTileSystem(int tileIndex, Vector3 worldPos)
     {
+        if (!InputManager.CampaignInputAllowed) return;
         cachedHoveredTileIndex = tileIndex;
         cachedHoveredWorldPos = worldPos;
         isHoveringTile = true;
@@ -242,6 +249,7 @@ public class UnitSelectionManager : MonoBehaviour
 
     private bool OnTileClickedTileSystem(int tileIndex, Vector3 worldPos)
     {
+        if (!InputManager.CampaignInputAllowed || IsPointerOverUIBlockingGameplay()) return true;
         if (TargetingModeBlocksInput)
             return true;
         if (TransportUIManager.Instance != null && TransportUIManager.Instance.TryHandleTileClick(tileIndex))
@@ -435,6 +443,11 @@ public class UnitSelectionManager : MonoBehaviour
     /// </summary>
     private void HandleInput()
     {
+        if (!InputManager.CampaignInputAllowed)
+        {
+            if (isPreviewing) { isPreviewing = false; ClearPreviewVisuals(); }
+            return;
+        }
         if (TargetingModeBlocksInput)
         {
             if (isPreviewing)
@@ -512,6 +525,7 @@ public class UnitSelectionManager : MonoBehaviour
 
     private static bool IsPointerOverUIBlockingGameplay()
     {
+        if (InputManager.PointerOverUI()) return true;
         if (EventSystem.current == null)
             return false;
 
@@ -1577,6 +1591,7 @@ public class UnitSelectionManager : MonoBehaviour
     }
 
     public void CancelSplinterTargeting() => isPendingBandSplinter = false;
+    public bool IsSplinterTargeting => isPendingBandSplinter;
 
     private void TrySplinterSelectedBandToTile(int targetTileIndex)
     {

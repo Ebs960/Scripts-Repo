@@ -310,6 +310,7 @@ public class PlanetaryCameraManager : MonoBehaviour
 
     void HandleInput()
     {
+        if (!InputManager.CampaignInputAllowed || InputManager.PointerOverUI()) return;
         // MIGRATED: Check InputManager priority (Background priority for camera)
         if (InputManager.Instance != null && !InputManager.Instance.CanProcessInput(InputManager.InputPriority.Background))
             return;

@@ -488,22 +488,23 @@ public class PauseMenuManager : MonoBehaviour
             || !canTogglePause || Instance != this)
             return;
 
-        if (ConfirmationDialogService.IsVisible ||
-            (MissileLaunchMode.Instance != null && MissileLaunchMode.Instance.BlocksMapInput) ||
-            (SpaceMissionTargetingMode.Instance != null && SpaceMissionTargetingMode.Instance.BlocksMapInput) ||
-            SpaceMapUI.AnyVisible || SpaceMapUI.EscapeHandledFrame == Time.frameCount)
+        if (InputManager.EscapeAlreadyHandled || SpaceMapUI.AnyVisible ||
+            (UIManager.Instance != null && UIManager.Instance.TryHandleCampaignEscape()))
             return;
         if (SaveLoadMenuUI.IsVisible)
         {
+            InputManager.MarkEscapeHandled();
             SaveLoadMenuUI.CloseCurrent();
             return;
         }
         if (optionsPanel != null && optionsPanel.activeInHierarchy)
         {
+            InputManager.MarkEscapeHandled();
             HideOptions();
             return;
         }
 
+        InputManager.MarkEscapeHandled();
         TogglePause();
     }
 

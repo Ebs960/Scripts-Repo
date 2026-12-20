@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -31,7 +30,6 @@ public static class TreePanorama
         var result = new List<TreePanoramaPlacement>();
         float currentX = 0;
         scale = Mathf.Max(0.01f, scale);
-        spacing = Mathf.Max(0, spacing);
         if (segments == null) return result;
         foreach (var segment in segments.Where(item => item != null && item.sprite != null)
                      .OrderBy(item => (int)item.startAge))
@@ -44,7 +42,7 @@ public static class TreePanorama
                 endAge = (TechAge)Mathf.Max((int)segment.startAge, (int)segment.endAge),
                 rect = new Rect(currentX, 0, width * scale, width / aspect * scale)
             });
-            currentX += width * scale + spacing;
+            currentX += width * scale;
         }
         return result;
     }
@@ -83,6 +81,9 @@ public static class TreePanorama
     public static RectTransform Render(RectTransform content, IList<TreePanoramaPlacement> placements, bool showEraMarkers = false, Image savedImage = null)
     {
         if (content == null) return null;
+        if (placements == null) placements = new List<TreePanoramaPlacement>();
+        if (placements.Count == 0)
+            Debug.LogError($"[TreePanorama] No panoramic sprite configured for '{content.name}'. Research nodes remain available.", content);
         bool useSavedImage = savedImage != null && placements.Count == 1;
         if (savedImage != null)
         {
@@ -91,17 +92,22 @@ public static class TreePanorama
             {
                 var placement = placements[0];
                 var rect = savedImage.rectTransform;
+                rect.SetParent(content, false);
                 rect.SetAsFirstSibling();
-                rect.anchorMin = rect.anchorMax = new Vector2(0, 1);
+                rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 1);
+                rect.localScale = Vector3.one;
                 rect.anchoredPosition = new Vector2(placement.rect.x, 0);
                 rect.sizeDelta = placement.rect.size;
                 savedImage.sprite = placement.sprite;
+                savedImage.material = null;
+                savedImage.color = Color.white;
+                savedImage.type = Image.Type.Simple;
+                savedImage.preserveAspect = true;
+                savedImage.raycastTarget = false;
             }
         }
         RectTransform container = useSavedImage
             ? savedImage.rectTransform : RenderSegments(content, placements);
-        if (showEraMarkers && placements.Count > 0 && TMP_Settings.defaultFontAsset != null)
-            RenderMarkers(content, placements);
         return container;
     }
 
@@ -129,28 +135,4 @@ public static class TreePanorama
         return container;
     }
 
-    private static void RenderMarkers(RectTransform content, IList<TreePanoramaPlacement> placements)
-    {
-            var markers = new GameObject("EraMarkers", typeof(RectTransform)).GetComponent<RectTransform>();
-            markers.SetParent(content, false);
-            markers.anchorMin = markers.anchorMax = markers.pivot = new Vector2(0, 1);
-            markers.anchoredPosition = new Vector2(0, 40);
-            markers.sizeDelta = new Vector2(Size(placements).x, 28);
-            foreach (var placement in placements)
-            {
-                var label = new GameObject("Era_" + placement.startAge, typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
-                label.rectTransform.SetParent(markers, false);
-                label.rectTransform.anchorMin = label.rectTransform.anchorMax = label.rectTransform.pivot = new Vector2(0, 1);
-                label.rectTransform.anchoredPosition = new Vector2(placement.rect.x, 0);
-                label.rectTransform.sizeDelta = new Vector2(placement.rect.width, 28);
-                label.font = TMP_Settings.defaultFontAsset;
-                label.fontSize = 14;
-                label.enableAutoSizing = true;
-                label.fontSizeMin = 10;
-                label.fontSizeMax = 14;
-                label.color = new Color(0.8f, 0.74f, 0.55f);
-                label.text = placement.startAge == placement.endAge ? placement.startAge.ToString() : placement.startAge + " - " + placement.endAge;
-                label.raycastTarget = false;
-            }
-    }
 }

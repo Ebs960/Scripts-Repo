@@ -161,13 +161,15 @@ public class SpaceMapUI : MonoBehaviour
             ValidateCombatPreview();
         }
         RefreshNavigationBar(tick);
-        if (Time.unscaledTime < ignoreCloseInputUntil || ConfirmationDialogService.IsVisible) return;
+        if (Time.unscaledTime < ignoreCloseInputUntil || ConfirmationDialogService.IsVisible ||
+            InputManager.EscapeAlreadyHandled) return;
         bool back = (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) ||
             (Gamepad.current != null && Gamepad.current.buttonEast.wasPressedThisFrame);
         if (back)
         {
             // Back out of the innermost interaction first; only an idle map closes.
             EscapeHandledFrame = Time.frameCount;
+            InputManager.MarkEscapeHandled();
             if (CloseCombatPreview()) return;
             if (spaceMapWorldController != null && spaceMapWorldController.HasPendingRoute) { spaceMapWorldController.CancelPendingRoute(); return; }
             Hide();

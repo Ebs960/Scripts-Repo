@@ -112,7 +112,7 @@ public class ImprovementUpgradeUI : MonoBehaviour
     private GameManager subscribedGame;
     private Civilization subscribedCiv;
 
-    private bool IsVisible => hasTarget && !hiding && upgradePanel != null && upgradePanel.activeSelf;
+    public bool IsVisible => hasTarget && !hiding && upgradePanel != null && upgradePanel.activeSelf;
 
     /// <summary>True while the panel is showing the given tile.</summary>
     public bool IsShowing(int tileIndex, int planetIndex)
@@ -189,11 +189,12 @@ public class ImprovementUpgradeUI : MonoBehaviour
     {
         if (!IsVisible) return;
 
-        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame &&
+        if (!InputManager.EscapeAlreadyHandled && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame &&
             !ConfirmationDialogService.IsVisible &&
             (MissileLaunchMode.Instance == null || !MissileLaunchMode.Instance.BlocksMapInput))
         {
-            HidePanel();
+            if (UIManager.Instance != null) UIManager.Instance.TryHandleCampaignEscape();
+            else { InputManager.MarkEscapeHandled(); HidePanel(); }
             return;
         }
 

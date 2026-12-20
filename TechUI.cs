@@ -106,15 +106,7 @@ public class TechUI : MonoBehaviour
             Debug.LogError("TechUI Show called with null civ");
             return;
         }
-        // Hide other panels (unit info, city, etc) when Tech UI is shown
-        if (UIManager.Instance != null) {
-            if (UIManager.Instance.unitInfoPanel != null)
-                UIManager.Instance.unitInfoPanel.SetActive(false);
-            if (UIManager.Instance.cityPanel != null)
-                UIManager.Instance.cityPanel.SetActive(false);
-            // Add more panels here if needed
-        }
-        if (UIManager.Instance != null) UIManager.Instance.ShowPanel("techPanel");
+        if (UIManager.Instance != null) { if (!UIManager.Instance.TryShowPanel("techPanel")) return; }
         else if (techPanel != null) techPanel.SetActive(true);
         ConfigurePresentation();
         PopulateTechTree();
@@ -128,12 +120,6 @@ public class TechUI : MonoBehaviour
         ClosePopup();
         if (UIManager.Instance != null) UIManager.Instance.HidePanel("techPanel");
         else if (techPanel != null) techPanel.SetActive(false);
-        // Restore other panels (unit info, city, etc) when Tech UI is closed
-        if (UIManager.Instance != null) {
-            if (UIManager.Instance.unitInfoPanel != null)
-                UIManager.Instance.unitInfoPanel.SetActive(true);
-            // Do not restore city panel unless it was open before, but for now, leave it hidden
-        }
     }
 
     void PopulateTechTree()
@@ -196,12 +182,20 @@ public class TechUI : MonoBehaviour
         _treeBuilt = true;
         _builtTechCount = currentTechCount;
         _builtUsedCustomLayout = useCustomLayout;
+        Canvas.ForceUpdateCanvases();
+        if (navigation != null)
+        {
+            navigation.ResetView();
+            var initial = techButtons.FirstOrDefault(item => item.RepresentedTech == playerCiv.currentTech)
+                ?? techButtons.OrderBy(item => item.RepresentedTech.techAge)
+                    .ThenBy(item => ((RectTransform)item.transform).anchoredPosition.x).FirstOrDefault();
+            if (initial != null) navigation.Focus(initial.transform as RectTransform);
+        }
     }
 
     private void CreateTechTreeBackground()
     {
-        if (backgroundData != null)
-            TreePanorama.Render(techContent, backgroundData.GetPlacements(), backgroundData.showEraMarkers, panoramaImage);
+        TreePanorama.Render(techContent, backgroundData != null ? backgroundData.GetPlacements() : null, false, panoramaImage);
     }
 
     private void CreateTechNodesWithGridLayout()
@@ -501,6 +495,7 @@ public class TechUI : MonoBehaviour
         if (enableNavigation && techScrollRect != null)
         {
             if (navigation == null) navigation = techScrollRect.GetComponent<TreeNavigation>();
+            if (navigation == null) navigation = techScrollRect.gameObject.AddComponent<TreeNavigation>();
             if (navigation != null) navigation.Configure(techScrollRect);
         }
         if (panelView == null) panelView = TreePanelView.GetOrCreateShell(this, techPanel, techScrollRect, closeButton);

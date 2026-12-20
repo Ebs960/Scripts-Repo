@@ -124,6 +124,14 @@ public class GovernmentPanel : MonoBehaviour
     private void Update()
     {
         if (!IsOpen || Keyboard.current == null || !Keyboard.current[Key.Escape].wasPressedThisFrame) return;
+        if (UIManager.Instance != null) { UIManager.Instance.TryHandleCampaignEscape(); return; }
+        if (InputManager.EscapeAlreadyHandled) return;
+        InputManager.MarkEscapeHandled();
+        HandleEscape();
+    }
+
+    public void HandleEscape()
+    {
         if (IsConfirmationVisible) confirmDialogUI.Cancel();
         else Close();
     }
@@ -228,9 +236,7 @@ public class GovernmentPanel : MonoBehaviour
 
         if (UIManager.Instance != null)
         {
-            UIManager.Instance.HideAllPanels();
-            if (UIManager.Instance.gameplayHudRoot != null)
-                UIManager.Instance.gameplayHudRoot.SetActive(true);
+            UIManager.Instance.HidePanel("GovernmentPanel");
         }
         if (panelRoot != null && panelRoot.activeSelf) panelRoot.SetActive(false);
     }
@@ -414,8 +420,7 @@ public class GovernmentPanel : MonoBehaviour
         {
             if (ui.IsBlockingModalVisible) return false;
             if (ui.GetPanel("GovernmentPanel") == null && panelRoot != null) ui.RegisterPanel("GovernmentPanel", panelRoot);
-            ui.ShowPanel("governmentPanel");
-            ui.HidePanel("gameplayHudRoot");
+            if (!ui.TryShowPanel("governmentPanel")) return false;
             var registered = ui.GetPanel("GovernmentPanel");
             if (registered != null && !registered.activeInHierarchy) return false;
         }

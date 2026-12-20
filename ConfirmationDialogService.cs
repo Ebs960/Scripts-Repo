@@ -65,6 +65,8 @@ public static class ConfirmationDialogService
             activeDialog.Dismiss();
     }
 
+    public static void CancelActive() => activeDialog?.Cancel();
+
     internal static void Clear(ConfirmationDialogUI dialog)
     {
         if (activeDialog == dialog)

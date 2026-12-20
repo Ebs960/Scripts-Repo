@@ -201,8 +201,8 @@ public class TileSystem : MonoBehaviour
         if (mainCamera == null) return;
 
         // MIGRATED: Check InputManager priority before processing (Background priority for TileSystem)
-        if (InputManager.Instance != null &&
-            (!InputManager.Instance.CanProcessInput(InputManager.InputPriority.Background) || InputManager.Instance.IsPointerOverUI()))
+        if (!InputManager.CampaignInputAllowed || InputManager.PointerOverUI() || (InputManager.Instance != null &&
+            (!InputManager.Instance.CanProcessInput(InputManager.InputPriority.Background) || InputManager.Instance.IsPointerOverUI())))
         {
             if (lastHoveredTileIndex >= 0)
             {

@@ -30,6 +30,14 @@ public class TransportUIManager : MonoBehaviour
     private Dictionary<long, GameObject> tileHighlights = new Dictionary<long, GameObject>();
     private int lastHandledTileClickFrame = -1;
     public bool BlocksUnitSelection => isInLoadMode || isInDeployMode || lastHandledTileClickFrame == Time.frameCount;
+    public bool IsTargeting => isInLoadMode || isInDeployMode;
+    public void CancelTargeting()
+    {
+        isInLoadMode = false;
+        isInDeployMode = false;
+        selectedUnitToUnload = null;
+        ClearAllHighlights();
+    }
 
     void Awake()
     {

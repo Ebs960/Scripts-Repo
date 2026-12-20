@@ -76,8 +76,9 @@ public class MissileLaunchMode : MonoBehaviour
         if (!_active) return;
         if (_confirmationPending || ConfirmationDialogService.IsVisible || _inputConsumedFrame == Time.frameCount) return;
 
-        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+        if (!InputManager.EscapeAlreadyHandled && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
         {
+            InputManager.MarkEscapeHandled();
             Cancel();
             return;
         }

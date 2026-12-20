@@ -94,7 +94,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 9e490822520c4f33aa1a82aaa7aea2e9, type: 2}
   - {fileID: 11400000, guid: 472432aa07af41cd9f6de997805f68f9, type: 2}
   animalPrevalence: 3
-  mapSize: 3
+  mapSize: 1
   generateMoon: 1
   overrideContinentMinDistance: 0
   continentMinDistanceOverrideTiles: 6

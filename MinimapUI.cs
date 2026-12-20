@@ -1385,6 +1385,7 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
 
     public void OnPointerDown(PointerEventData eventData)
     {
+        if (!InputManager.CampaignInputAllowed) { eventData.Use(); return; }
         if (!IsPointerOnMinimapImage(eventData)) return;
         if (minimapImage == null || minimapImage.texture == null) return;
 
@@ -1408,6 +1409,7 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
 
     public void OnPointerUp(PointerEventData eventData)
     {
+        if (!InputManager.CampaignInputAllowed) { _isDragging = false; eventData.Use(); return; }
         if (!IsPointerOnMinimapImage(eventData))
         {
             _isDragging = false;
@@ -1434,6 +1436,7 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
 
     public void OnDrag(PointerEventData eventData)
     {
+        if (!InputManager.CampaignInputAllowed) { _isDragging = false; eventData.Use(); return; }
         if (!IsPointerOnMinimapImage(eventData)) return;
         if (!_isDragging || minimapImage == null || _currentZoom <= 1.1f) return;
         eventData.Use();
@@ -1460,6 +1463,7 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
 
     private void HandleClickToMove(Vector2 localPoint)
     {
+        if (!InputManager.CampaignInputAllowed) return;
         // RawImage pixel size in local space
         var rawSize = minimapImage.rectTransform.rect.size;
 
@@ -1505,6 +1509,7 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
 
     public void OnScroll(PointerEventData eventData)
     {
+        if (!InputManager.CampaignInputAllowed) { eventData.Use(); return; }
         if (!IsPointerOnMinimapImage(eventData)) return;
         eventData.Use();
         float delta = eventData.scrollDelta.y;
@@ -1515,6 +1520,7 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
     public void OnPointerClick(PointerEventData eventData)
     {
         if (eventData == null) return;
+        if (!InputManager.CampaignInputAllowed) { eventData.Use(); return; }
         if (TryHandleZoomHitAreaClick(eventData)) eventData.Use();
     }
 
