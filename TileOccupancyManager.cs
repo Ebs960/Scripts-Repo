@@ -262,6 +262,29 @@ public class TileOccupancyManager : MonoBehaviour
         return -1;
     }
 
+    /// <summary>True when the object is a Band or Herd camp owned by the given civilization.</summary>
+    public static bool IsFriendlyCamp(GameObject obj, Civilization civ)
+    {
+        if (obj == null || civ == null) return false;
+        var band = obj.GetComponent<Band>();
+        if (band != null) return band.Owner == civ;
+        var herd = obj.GetComponent<Herd>();
+        return herd != null && herd.owner == civ;
+    }
+
+    /// <summary>
+    /// Claims a tile for an army. An empty tile is claimed normally; a tile held by a Band or
+    /// Herd camp lets one army stand alongside it. Returns the slot, or -1 when blocked.
+    /// </summary>
+    public int TryAddAlongsideCamp(int tile, TileLayer layer, GameObject occupant)
+    {
+        if (!ValidIndex(tile) || occupant == null) return -1;
+        var host = UnitRegistry.GetObject(occupants[tile, (int)layer, 0]);
+        bool hostIsCamp = host != null && host != occupant &&
+            (host.GetComponent<Band>() != null || host.GetComponent<Herd>() != null);
+        return TryAddToStack(tile, layer, occupant, hostIsCamp ? 2 : 1);
+    }
+
     /// <summary>
     /// Remove a specific occupant from a tile by instance ID. Compacts remaining slots forward.
     /// </summary>

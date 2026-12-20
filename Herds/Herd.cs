@@ -491,7 +491,7 @@ public class Herd : MonoBehaviour
         string formationId = Guid.NewGuid().ToString("N");
         for (int i = 0; i < selected.Count; i++) { var u = selected[i]; militaryGarrison.Remove(u); u.isStored = false; u.storedInHerd = null; u.planetIndex = planetIndex; u.currentTileIndex = currentTileIndex; u.AssignMilitaryFormation(formationId, MilitaryFormationType.Army); u.stackSlot = i; u.gameObject.SetActive(i == 0); if (i == 0) representative = u; }
         var ts = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance; if (representative != null && ts != null) representative.transform.position = ts.GetTileSurfacePosition(currentTileIndex);
-        (TileOccupancyManager.GetForPlanet(planetIndex) ?? TileOccupancyManager.Instance)?.TryAddToStack(currentTileIndex, TileLayer.Surface, representative.gameObject, 1);
+        (TileOccupancyManager.GetForPlanet(planetIndex) ?? TileOccupancyManager.Instance)?.TryAddAlongsideCamp(currentTileIndex, TileLayer.Surface, representative.gameObject);
         CampaignArmyService.RefreshPresentation(representative); worldUI?.MarkDirty(); return true;
     }
 

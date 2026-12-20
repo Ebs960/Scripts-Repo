@@ -544,7 +544,10 @@ public class CombatUnit : BaseUnit
         gameObject.SetActive(false);
     }
 
-    /// <summary>Returns this same unit (including health, XP and equipment) to the campaign.</summary>
+    /// <summary>
+    /// Returns this same unit (including health, XP and equipment) to the campaign. The caller
+    /// claims tile occupancy for the army representative; the Band already holds the tile.
+    /// </summary>
     public void ReleaseFromBand(int tileIndex, int targetPlanetIndex)
     {
         StoredInBand = null;
@@ -554,7 +557,6 @@ public class CombatUnit : BaseUnit
         gameObject.SetActive(true);
         var ts = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
         if (ts != null) transform.position = ts.GetTileSurfacePosition(tileIndex);
-        (TileOccupancyManager.GetForPlanet(planetIndex) ?? TileOccupancyManager.Instance)?.SetOccupant(tileIndex, gameObject, currentLayer);
     }
 
     private System.Collections.IEnumerator DeferredSubscribeToGameEventManager()

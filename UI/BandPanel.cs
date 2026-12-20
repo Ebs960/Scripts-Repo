@@ -189,7 +189,7 @@ public sealed class BandPanel : MonoBehaviour
     private void ToggleGarrison() { garrisonExpanded = !garrisonExpanded; RefreshGarrison(); }
     private void SelectAll() { selectedGarrison.Clear(); foreach (var unit in band.Garrison.Where(x => x != null)) selectedGarrison.Add(unit); RefreshGarrison(); }
     private void DeselectAll() { selectedGarrison.Clear(); RefreshGarrison(); }
-    private void FormArmy() { if (!band.FormArmy(selectedGarrison.ToList(), out _)) ShowMessage("Selected units cannot form an army."); else selectedGarrison.Clear(); Refresh(); }
+    private void FormArmy() { if (!band.FormArmy(selectedGarrison.ToList(), out _)) ShowMessage("Selected units cannot form an army. If an army is already standing at this camp, move it out first."); else selectedGarrison.Clear(); Refresh(); }
     private void GarrisonArmy() { int i = nearbyArmyDropdown?.value ?? 0; if (i < 0 || i >= nearbyArmies.Count) { ShowMessage("No eligible army is present."); return; } if (!band.TryGarrisonArmy(nearbyArmies[i], out string reason)) ShowMessage(reason); Refresh(); }
     private void FoundSettlement() { City city = band.FoundSettlement(out string reason); if (city == null) { ShowMessage(reason); return; } Hide(); if (UIManager.Instance != null && UIManager.Instance.TryShowPanel("CityPanel")) UIManager.Instance.GetPanel("CityPanel")?.GetComponent<CityUI>()?.ShowForCity(city); }
     private void Splinter() { if (!band.CanSplinterNewBand(out string reason)) { ShowMessage(reason); return; } UnitSelectionManager.Instance?.BeginSplinterTargeting(); }

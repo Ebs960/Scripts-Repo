@@ -649,6 +649,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
                     var obj = UnitRegistry.GetObject(occId);
                     if (obj == null) continue;
                     var other = obj.GetComponent<BaseUnit>();
+                    if (other == null && combatUnit != null && TileOccupancyManager.IsFriendlyCamp(obj, unit.owner)) continue;
                     if (other == null || other.owner != unit.owner) { blocked = true; break; }
 
                     if (combatUnit != null && other is CombatUnit otherCombat
@@ -692,9 +693,12 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
             // Only the army representative claims campaign occupancy.
             int claimedSlot = -1;
             if (occ != null)
-                claimedSlot = occ.TryAddToStack(targetTile, unit.currentLayer, unit.gameObject, 1);
+                claimedSlot = combatUnit != null
+                    ? occ.TryAddAlongsideCamp(targetTile, unit.currentLayer, unit.gameObject)
+                    : occ.TryAddToStack(targetTile, unit.currentLayer, unit.gameObject, 1);
             bool claimed = occ == null || claimedSlot >= 0;
-            if (claimed && claimedSlot >= 0) unit.stackSlot = claimedSlot;
+            // stackSlot is the army order; standing behind a camp must not reorder the army.
+            if (claimed && claimedSlot == 0) unit.stackSlot = claimedSlot;
             if (!claimed)
             {
                 breakReason = $"TrySetOccupant failed at step {stepIndex} tile={targetTile}";

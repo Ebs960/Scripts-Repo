@@ -86,12 +86,14 @@ public class Civilization : MonoBehaviour
 
     public void RegisterBand(Band band)
     {
-        if (band != null && !bands.Contains(band)) bands.Add(band);
+        if (band == null || bands.Contains(band)) return;
+        bands.Add(band);
+        RecalculateCachedYieldRates();
     }
 
     public void UnregisterBand(Band band)
     {
-        if (band != null) bands.Remove(band);
+        if (band != null && bands.Remove(band)) RecalculateCachedYieldRates();
     }
 
     private void RefreshBandFireVisuals(TechData changedTech = null, bool playIgnition = false)
@@ -567,6 +569,11 @@ public class Civilization : MonoBehaviour
     public int culture;
     public int policyPoints;
     public int faith;
+
+    [Tooltip("Flat science every civilization earns each turn before any other source.")]
+    [Min(0)] public int baseSciencePerTurn = 1;
+    [Tooltip("Flat culture every civilization earns each turn before any other source.")]
+    [Min(0)] public int baseCulturePerTurn = 1;
 
     /// <summary>Cached per-turn yield rates computed by BeginTurn. UI can read these instead of recomputing.</summary>
     [HideInInspector] public int cachedGoldPerTurn;
@@ -1909,12 +1916,23 @@ public class Civilization : MonoBehaviour
         }
     }
 
+    private List<CombatUnitData> authoredCombatUnlocks;
+    private List<WorkerUnitData> authoredWorkerUnlocks;
+    private List<BuildingData> authoredBuildingUnlocks;
+
     private void RefreshUnlockedContentLists()
     {
-        // Preserve any inspector-serialized entries so they aren't lost at runtime
-        var prefabCombatEntries = unlockedCombatUnits != null ? new List<CombatUnitData>(unlockedCombatUnits) : new List<CombatUnitData>();
-        var prefabWorkerEntries = unlockedWorkerUnits != null ? new List<WorkerUnitData>(unlockedWorkerUnits) : new List<WorkerUnitData>();
-        var prefabBuildingEntries = unlockedBuildings != null ? new List<BuildingData>(unlockedBuildings) : new List<BuildingData>();
+        // Inspector-authored entries are captured once; re-reading the runtime lists on every
+        // refresh would carry obsolete units forward forever.
+        if (authoredCombatUnlocks == null)
+        {
+            authoredCombatUnlocks = unlockedCombatUnits != null ? new List<CombatUnitData>(unlockedCombatUnits) : new List<CombatUnitData>();
+            authoredWorkerUnlocks = unlockedWorkerUnits != null ? new List<WorkerUnitData>(unlockedWorkerUnits) : new List<WorkerUnitData>();
+            authoredBuildingUnlocks = unlockedBuildings != null ? new List<BuildingData>(unlockedBuildings) : new List<BuildingData>();
+        }
+        var prefabCombatEntries = authoredCombatUnlocks;
+        var prefabWorkerEntries = authoredWorkerUnlocks;
+        var prefabBuildingEntries = authoredBuildingUnlocks;
         var pantheonCombatEntries = GetPantheonGrantedCombatUnits();
         var pantheonWorkerEntries = GetPantheonGrantedWorkerUnits();
         var pantheonBuildingEntries = GetPantheonGrantedBuildings();
@@ -1926,7 +1944,8 @@ public class Civilization : MonoBehaviour
         var seenCombat = new HashSet<CombatUnitData>();
         foreach (var baseUnit in ResourceCache.GetAllCombatUnits())
         {
-            if (baseUnit == null) continue;
+            // Wild animals have no unlock requirements but are never recruitable.
+            if (baseUnit == null || baseUnit.unitType == CombatCategory.Animal) continue;
             var resolvedUnit = GetUnitData(baseUnit);
             resolvedUnit = resolvedUnit != null ? resolvedUnit.GetLatestUnlockedUpgrade(this) : null;
             if (resolvedUnit == null || seenCombat.Contains(resolvedUnit)) continue;
@@ -3109,8 +3128,8 @@ public class Civilization : MonoBehaviour
 
         // 3) Collect city yields into storage
         // Compute science and culture as per-turn yields (do not accumulate them across turns).
-        int totalScienceThisTurn = 0;
-        int totalCultureThisTurn = 0;
+        int totalScienceThisTurn = baseSciencePerTurn;
+        int totalCultureThisTurn = baseCulturePerTurn;
         // Track per-turn income rates for UI caching
         int totalGoldThisTurn = 0;
         int totalFoodThisTurn = 0;
@@ -4925,13 +4944,28 @@ return true;
     }
     public void RecalculateCachedYieldRates()
     {
-        int totalScienceThisTurn = 0;
-        int totalCultureThisTurn = 0;
+        int totalScienceThisTurn = baseSciencePerTurn;
+        int totalCultureThisTurn = baseCulturePerTurn;
         int totalGoldThisTurn = 0;
         int totalFoodThisTurn = 0;
         int totalPolicyThisTurn = 0;
         int totalFaithThisTurn = 0;
         var globalBonuses = CalculateTotalBonuses(researchedTechs, researchedCultures);
+
+        // Mirrors the Band pass in BeginTurn; Band food stays in the Band's own reserve.
+        if (bands != null)
+        {
+            foreach (var band in bands)
+            {
+                if (band == null || band.Data == null) continue;
+                var yield = band.GetCurrentYields();
+                totalGoldThisTurn += Mathf.RoundToInt(yield.gold * (1 + goldModifier));
+                totalScienceThisTurn += Mathf.RoundToInt(yield.science * (1 + scienceModifier));
+                totalCultureThisTurn += Mathf.RoundToInt(yield.culture * (1 + cultureModifier));
+                totalFaithThisTurn += Mathf.RoundToInt(yield.faith * (1 + faithModifier));
+                totalPolicyThisTurn += Mathf.RoundToInt(yield.policyPoints * (1 + globalBonuses.policyPointsModifier + policyPointGenerationModifier));
+            }
+        }
 
         if (cities != null)
         {

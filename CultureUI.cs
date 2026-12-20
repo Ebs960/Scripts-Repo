@@ -722,24 +722,8 @@ public class CultureUI : MonoBehaviour
         return "Yields: " + string.Join(", ", parts);
     }
 
-    private int GetTotalCulturePerTurn(Civilization civ)
-    {
-        if (civ == null) return 0;
-        int total = 0;
-        if (civ.cities != null)
-            foreach (var city in civ.cities)
-                if (city != null) total += city.GetCulturePerTurn();
-        if (civ.combatUnits != null)
-            foreach (var u in civ.combatUnits)
-                if (u != null && u.data != null) total += civ.ComputeUnitPerTurnYield(u.data, u.Weapon, u.Shield, u.Armor, u.Miscellaneous).culture;
-        if (civ.workerUnits != null)
-            foreach (var w in civ.workerUnits)
-                if (w != null && w.data != null) total += civ.ComputeWorkerPerTurnYield(w.data).culture;
-        if (civ.herds != null)
-            foreach (var h in civ.herds)
-                if (h != null) total += h.GetAnimalYields().Culture;
-        return total;
-    }
+    // The civilization's cached rate is the same total BeginTurn applies (base, Bands, cities, units, herds).
+    private int GetTotalCulturePerTurn(Civilization civ) => civ != null ? Mathf.Max(0, civ.cachedCulturePerTurn) : 0;
 
     void ClearInfoPanel()
     {

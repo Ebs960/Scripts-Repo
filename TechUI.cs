@@ -756,21 +756,8 @@ public class TechUI : MonoBehaviour
         return "Yields: " + string.Join(", ", parts);
     }
 
-    private int GetTotalSciencePerTurn(Civilization civ)
-    {
-        if (civ == null) return 0;
-        int total = 0;
-        if (civ.cities != null)
-            foreach (var city in civ.cities)
-                if (city != null) total += city.GetSciencePerTurn();
-        if (civ.combatUnits != null)
-            foreach (var u in civ.combatUnits)
-                if (u != null && u.data != null) total += civ.ComputeUnitPerTurnYield(u.data, u.Weapon, u.Shield, u.Armor, u.Miscellaneous).science;
-        if (civ.workerUnits != null)
-            foreach (var w in civ.workerUnits)
-                if (w != null && w.data != null) total += civ.ComputeWorkerPerTurnYield(w.data).science;
-        return total;
-    }
+    // The civilization's cached rate is the same total BeginTurn applies (base, Bands, cities, units, herds).
+    private int GetTotalSciencePerTurn(Civilization civ) => civ != null ? Mathf.Max(0, civ.cachedSciencePerTurn) : 0;
     
     void ClearInfoPanel()
     {

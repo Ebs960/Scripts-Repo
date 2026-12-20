@@ -274,6 +274,13 @@ public class UnitSelectionManager : MonoBehaviour
                 SelectUnit(clickedUnit);
                 return true; // consumed
             }
+            // Clicking an army that is already selected at a camp hands the selection to the camp.
+            var campBand = GetBandOnTile(tileIndex);
+            if (campBand != null)
+            {
+                SelectBand(campBand);
+                return true;
+            }
             // Same army already selected: cycle through its member units.
             var companions = selectedUnit.GetStackedUnits();
             if (companions.Count > 0)
@@ -378,6 +385,12 @@ public class UnitSelectionManager : MonoBehaviour
             {
                 if (previewDebug) Debug.Log($"[USM] GetUnitOnTile({tileIndex}) found front unit={frontObj.name} slot=0");
                 return bu;
+            }
+            // A Band or Herd camp holds the front slot; an army standing at it sits behind.
+            foreach (var occupant in occ.GetAllOccupantObjects(tileIndex, resolvedLayer))
+            {
+                var unitAtCamp = occupant != null ? occupant.GetComponent<BaseUnit>() : null;
+                if (unitAtCamp != null) return unitAtCamp;
             }
             if (previewDebug)
             {

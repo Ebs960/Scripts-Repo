@@ -124,14 +124,21 @@ public sealed class Band : MonoBehaviour
         queuedUnit = savedQueuedUnit;
         productionProgress = Mathf.Max(0, savedProgress);
         PositionVisual(); RegisterOccupancy(); RefreshVisual();
+        owner?.RecalculateCachedYieldRates();
         NotifyChanged();
     }
 
     private void RegisterOccupancy()
     {
         if (currentTileIndex < 0) return;
-        (TileOccupancyManager.GetForPlanet(planetIndex) ?? TileOccupancyManager.Instance)
-            ?.SetOccupant(currentTileIndex, gameObject, TileLayer.Surface);
+        var occ = TileOccupancyManager.GetForPlanet(planetIndex) ?? TileOccupancyManager.Instance;
+        if (occ == null) return;
+        // A saved army standing at this camp loads before the Band; the Band takes the front slot.
+        var armies = occ.GetAllOccupantObjects(currentTileIndex, TileLayer.Surface).Where(x =>
+        { var unit = x != null ? x.GetComponent<CombatUnit>() : null; return unit != null && unit.owner == owner; }).ToList();
+        foreach (var army in armies) occ.ClearOccupantById(currentTileIndex, TileLayer.Surface, army.GetRuntimeId());
+        occ.SetOccupant(currentTileIndex, gameObject, TileLayer.Surface);
+        foreach (var army in armies) occ.TryAddAlongsideCamp(currentTileIndex, TileLayer.Surface, army);
     }
 
     public void ResetForNewTurn()
@@ -190,14 +197,14 @@ public sealed class Band : MonoBehaviour
     {
         if (state == BandState.Packed || currentMovePoints < data.packMovementCost) return false;
         UnitMovementController.Instance?.CancelBandMove(this, true);
-        currentMovePoints -= data.packMovementCost; state = BandState.Packed; RefreshVisual(); BandPacked?.Invoke(this); NotifyChanged(); return true;
+        currentMovePoints -= data.packMovementCost; state = BandState.Packed; RefreshVisual(); BandPacked?.Invoke(this); owner?.RecalculateCachedYieldRates(); NotifyChanged(); return true;
     }
 
     public bool Encamp()
     {
         if (state == BandState.Encamped || currentMovePoints < data.encampMovementCost) return false;
         UnitMovementController.Instance?.CancelBandMove(this, true);
-        currentMovePoints -= data.encampMovementCost; state = BandState.Encamped; RefreshVisual(); BandEncamped?.Invoke(this); NotifyChanged(); return true;
+        currentMovePoints -= data.encampMovementCost; state = BandState.Encamped; RefreshVisual(); BandEncamped?.Invoke(this); owner?.RecalculateCachedYieldRates(); NotifyChanged(); return true;
     }
 
     public bool TryMove(int tileIndex, int cost = 1)
@@ -337,6 +344,9 @@ public sealed class Band : MonoBehaviour
         representative = null;
         if (selected == null || selected.Count == 0 || selected.Any(x => x == null || !garrison.Contains(x))) return false;
         if (selected.Count > (owner != null ? owner.GetMaxArmySize() : CampaignArmyService.DefaultArmySize)) return false;
+        // Only one army can stand at the camp; the previous one has to march out first.
+        var occ = TileOccupancyManager.GetForPlanet(planetIndex) ?? TileOccupancyManager.Instance;
+        if (occ != null && occ.GetAllOccupantObjects(currentTileIndex, TileLayer.Surface).Any(x => x != null && x != gameObject)) return false;
         string id = Guid.NewGuid().ToString("N");
         for (int i = 0; i < selected.Count; i++)
         {
@@ -344,6 +354,7 @@ public sealed class Band : MonoBehaviour
             unit.AssignMilitaryFormation(id, MilitaryFormationType.Army); unit.stackSlot = i;
             if (i == 0) representative = unit;
         }
+        occ?.TryAddAlongsideCamp(currentTileIndex, representative.currentLayer, representative.gameObject);
         CampaignArmyService.RefreshPresentation(representative); BandGarrisonChanged?.Invoke(this); NotifyChanged(); return true;
     }
 

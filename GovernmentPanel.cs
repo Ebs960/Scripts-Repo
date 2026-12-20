@@ -286,6 +286,10 @@ public class GovernmentPanel : MonoBehaviour
         GovernmentUiUtil.SetText(civilizationNameText, GovernmentPresentation.NameOf(civ));
         GovernmentUiUtil.SetText(governmentNameText, government != null ? GovernmentPresentation.NameOf(government) : "No government");
         GovernmentUiUtil.SetText(governmentSubtitleText, government != null ? government.description : string.Empty);
+        // The subtitle sits on its own dark band; an empty band reads as a rendering glitch.
+        var subtitleBand = governmentSubtitleText != null ? governmentSubtitleText.transform.parent : null;
+        if (subtitleBand != null && subtitleBand.gameObject != overviewRoot && subtitleBand.GetComponent<Image>() != null)
+            GovernmentUiUtil.SetActive(subtitleBand.gameObject, government != null && !string.IsNullOrWhiteSpace(government.description));
         GovernmentUiUtil.SetImage(governmentArtworkImage, government != null ? government.governmentArtwork : null);
         GovernmentUiUtil.SetImage(governmentIconImage, government != null ? government.icon : null);
         GovernmentUiUtil.SetText(leaderTitleText, $"{GovernmentPresentation.GetLeaderTitle(civ)} {ElectionManager.GetCurrentRulerName(civ)}".Trim());

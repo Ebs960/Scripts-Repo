@@ -3115,6 +3115,8 @@ public abstract class BaseUnit : MonoBehaviour
                         }
                         else
                         {
+                            // An army may stand at its own civilization's Band or Herd camp.
+                            if (cu != null && TileOccupancyManager.IsFriendlyCamp(obj, myOwner)) continue;
                             hasEnemyOrNonUnit = true; break;
                         }
                     }
