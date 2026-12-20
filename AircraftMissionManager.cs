@@ -12,8 +12,12 @@ public enum StrategicMissionResult
 }
 
 public delegate bool StrategicMissionValidator<TMission>(CombatUnit unit, TMission mission, int targetTile, out string reason);
+public delegate bool StrategicMissionEffect(out string reason);
 
-/// <summary>Domain-neutral launch pipeline and combat math shared by aircraft and space missions.</summary>
+/// <summary>
+/// Domain-neutral launch pipeline shared by aircraft and space missions. Missions never deal damage on the
+/// campaign map: interception, local defense and strikes all open tactical battles.
+/// </summary>
 public static class StrategicMissionResolver
 {
     public static StrategicMissionResult Execute<TMission>(
@@ -23,10 +27,10 @@ public static class StrategicMissionResolver
         StrategicMissionValidator<TMission> validate,
         Action launched,
         Func<CombatUnit> findInterceptor,
-        Func<CombatUnit, bool> resolveInterception,
+        Action<CombatUnit> intercepted,
         Func<CombatUnit> findLocalDefender,
-        Func<CombatUnit, bool> resolveLocalDefense,
-        Action resolveEffect,
+        Action<CombatUnit> locallyDefended,
+        StrategicMissionEffect resolveEffect,
         string logPrefix)
     {
         if (!validate(unit, mission, targetTile, out string reason))
@@ -35,16 +39,81 @@ public static class StrategicMissionResolver
             return StrategicMissionResult.Invalid;
         }
 
-        launched?.Invoke();
-        if (resolveInterception(findInterceptor?.Invoke())) return StrategicMissionResult.Intercepted;
-        if (resolveLocalDefense(findLocalDefender?.Invoke())) return StrategicMissionResult.Aborted;
-        if (unit == null || unit.currentHealth <= 0) return StrategicMissionResult.Aborted;
+        CombatUnit interceptor = findInterceptor?.Invoke();
+        if (interceptor != null)
+            return StartDefensiveBattle(interceptor, unit, launched, intercepted, StrategicMissionResult.Intercepted, logPrefix);
 
-        unit.TryConsumeAttackPoint();
-        resolveEffect?.Invoke();
+        CombatUnit localDefender = findLocalDefender?.Invoke();
+        if (localDefender != null)
+            return StartDefensiveBattle(localDefender, unit, launched, locallyDefended, StrategicMissionResult.Aborted, logPrefix);
+
+        if (resolveEffect == null || !resolveEffect(out reason))
+        {
+            Debug.LogWarning($"[{logPrefix}] Mission rejected: {reason}");
+            return StrategicMissionResult.Invalid;
+        }
+
+        launched?.Invoke();
         return StrategicMissionResult.Completed;
     }
 
+    /// <summary>The defender engages the mission unit in a tactical battle, which ends the mission.</summary>
+    private static StrategicMissionResult StartDefensiveBattle(CombatUnit defender, CombatUnit missionUnit, Action launched,
+        Action<CombatUnit> engaged, StrategicMissionResult result, string logPrefix)
+    {
+        if (!defender.TryRequestBattle(missionUnit, out string reason))
+        {
+            Debug.LogWarning($"[{logPrefix}] Mission held: {defender.UnitName} could not start a battle against {missionUnit.UnitName}: {reason}");
+            return StrategicMissionResult.Invalid;
+        }
+
+        launched?.Invoke();
+        engaged?.Invoke(defender);
+        return result;
+    }
+
+    /// <summary>Picks the hostile combat unit on the tile that the mission unit can fight in a tactical battle.</summary>
+    public static CombatUnit FindBattleTarget(CombatUnit unit, int tileIndex, TileLayer[] layers)
+    {
+        if (unit == null || tileIndex < 0 || layers == null) return null;
+        var occ = TileOccupancyManager.GetForPlanet(unit.planetIndex) ?? TileOccupancyManager.Instance;
+        if (occ == null) return null;
+
+        foreach (TileLayer layer in layers)
+        {
+            foreach (GameObject go in occ.GetAllOccupantObjects(tileIndex, layer))
+            {
+                var target = go != null ? go.GetComponent<CombatUnit>() : null;
+                if (target != null && target != unit
+                    && EngagementModeResolver.ResolveEngagementMode(unit, target) == EngagementMode.TacticalBattle)
+                    return target;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>Strike missions open a tactical battle against a defender on the target tile.</summary>
+    public static bool TryStartStrikeBattle(CombatUnit unit, int tileIndex, TileLayer[] layers, out string reason)
+    {
+        CombatUnit target = FindBattleTarget(unit, tileIndex, layers);
+        if (target == null)
+        {
+            reason = "no hostile combat unit on the target tile to battle";
+            return false;
+        }
+        return unit.TryRequestBattle(target, out reason);
+    }
+
+    /// <summary>Recon has no fight; it only spends the unit's action.</summary>
+    public static bool CompleteRecon(CombatUnit unit, string notification, out string reason)
+    {
+        reason = null;
+        unit.TryConsumeAttackPoint();
+        UIManager.Instance?.ShowNotification(notification);
+        return true;
+    }
+
+    /// <summary>Whether a defender manages to engage the mission unit at all; evasion can avoid the engagement.</summary>
     public static bool RollDefensiveFire(int attack, int defense, float baseChance, float evasionChance)
     {
         float safeAttack = Mathf.Max(1f, attack);
@@ -77,8 +146,8 @@ public enum AircraftMissionResult
 }
 
 /// <summary>
-/// Runtime coordinator for aircraft missions, automatic interceptor defensive fire, and local anti-air fire.
-/// Designers enable capabilities on CombatUnitData; UI/AI can call LaunchMission to resolve the full chain.
+/// Runtime coordinator for aircraft missions. Interceptors, local anti-air and strike targets all fight the
+/// aircraft in tactical battles; designers enable capabilities on CombatUnitData and UI/AI call LaunchMission.
 /// </summary>
 public class AircraftMissionManager : MonoBehaviour
 {
@@ -86,10 +155,10 @@ public class AircraftMissionManager : MonoBehaviour
 
     public event Action<CombatUnit, AircraftMissionKind, int, int> OnAircraftMissionLaunched;
     public event Action<CombatUnit, AircraftMissionKind, int, AircraftMissionResult> OnAircraftMissionResolved;
-    /// <summary>Fired when an interceptor fires on an aircraft; bool is true only when the aircraft was destroyed and the mission stopped.</summary>
-    public event Action<CombatUnit, CombatUnit, int, bool> OnAircraftIntercepted;
-    /// <summary>Fired when local anti-air fires on an aircraft; bool is true only when the aircraft was destroyed and the mission stopped.</summary>
-    public event Action<CombatUnit, CombatUnit, int, bool> OnAntiAirEngaged;
+    /// <summary>Fired when an interceptor engages an aircraft; the fight is resolved as a tactical battle.</summary>
+    public event Action<CombatUnit, CombatUnit, int> OnAircraftIntercepted;
+    /// <summary>Fired when local anti-air engages an aircraft; the fight is resolved as a tactical battle.</summary>
+    public event Action<CombatUnit, CombatUnit, int> OnAntiAirEngaged;
 
     private void Awake()
     {
@@ -111,11 +180,19 @@ public class AircraftMissionManager : MonoBehaviour
             targetTileIndex,
             CanLaunchMission,
             () => OnAircraftMissionLaunched?.Invoke(aircraft, missionKind, targetTileIndex, planetIndex),
-            () => FindBestInterceptor(aircraft.owner, planetIndex, aircraft.currentTileIndex, targetTileIndex),
-            interceptor => ResolveInterception(interceptor, aircraft, targetTileIndex),
-            () => FindBestAntiAirDefender(aircraft.owner, planetIndex, targetTileIndex),
-            defender => ResolveAntiAir(defender, aircraft, targetTileIndex),
-            () => ResolveMissionEffect(aircraft, missionKind, targetTileIndex),
+            () => FindEngagingInterceptor(aircraft, targetTileIndex),
+            interceptor =>
+            {
+                OnAircraftIntercepted?.Invoke(interceptor, aircraft, targetTileIndex);
+                NotifyAirEvent(interceptor, aircraft, "intercepted");
+            },
+            () => FindEngagingAntiAir(aircraft, targetTileIndex),
+            defender =>
+            {
+                OnAntiAirEngaged?.Invoke(defender, aircraft, targetTileIndex);
+                NotifyAirEvent(defender, aircraft, "engaged");
+            },
+            (out string reason) => TryResolveMissionEffect(aircraft, missionKind, targetTileIndex, out reason),
             nameof(AircraftMissionManager));
 
         AircraftMissionResult result = (AircraftMissionResult)(int)outcome;
@@ -143,7 +220,7 @@ public class AircraftMissionManager : MonoBehaviour
         int range = GetAircraftMissionRange(aircraft);
         int distance = Mathf.RoundToInt(ts.GetTileDistance(aircraft.currentTileIndex, targetTileIndex));
         if (distance > range) { reason = $"target is out of aircraft mission range ({distance}>{range})"; return false; }
-        return true;
+        return HasStrikeTarget(aircraft, missionKind, targetTileIndex, out reason);
     }
 
     public CombatUnit FindBestInterceptor(Civilization attackerOwner, int planetIndex, int sourceTile, int targetTile)
@@ -193,56 +270,33 @@ public class AircraftMissionManager : MonoBehaviour
         return best;
     }
 
-    public bool ResolveInterception(CombatUnit interceptor, CombatUnit aircraft, int targetTile)
+    /// <summary>Returns the interceptor that engages the aircraft in a tactical battle, or null when none gets through.</summary>
+    private CombatUnit FindEngagingInterceptor(CombatUnit aircraft, int targetTile)
     {
-        if (interceptor == null || aircraft == null || interceptor.data == null) return false;
-
-        bool hit = RollDefensiveFire(interceptor, aircraft, interceptor.data.interceptionChance);
-        bool aircraftDestroyed = false;
-        bool interceptorDestroyed = false;
-        int damage = 0;
-        int returnDamage = 0;
-        if (hit)
-        {
-            int interceptorAttack = interceptor.CurrentAirAttack;
-            int aircraftAttack = aircraft.CurrentAirAttack;
-            int interceptorDefense = interceptor.CurrentDefense;
-            int aircraftDefense = aircraft.CurrentDefense;
-
-            damage = CalculateAirCombatDamage(interceptorAttack, aircraftDefense);
-            returnDamage = aircraftAttack > 0 ? CalculateAirCombatDamage(aircraftAttack, interceptorDefense) : 0;
-
-            aircraftDestroyed = damage > 0 && aircraft.ApplyDamage(damage, interceptor, false);
-            interceptorDestroyed = returnDamage > 0 && interceptor.ApplyDamage(returnDamage, aircraft, false);
-        }
+        CombatUnit interceptor = FindBestInterceptor(aircraft.owner, aircraft.planetIndex, aircraft.currentTileIndex, targetTile);
+        if (interceptor == null || !CanBattle(interceptor, aircraft)) return null;
+        if (RollDefensiveFire(interceptor, aircraft, interceptor.data.interceptionChance)) return interceptor;
 
         interceptor.TryConsumeAttackPoint();
-        OnAircraftIntercepted?.Invoke(interceptor, aircraft, targetTile, aircraftDestroyed);
-        NotifyAirEvent(interceptor, aircraft, aircraftDestroyed ? "destroyed" : (hit ? "damaged" : "missed"), damage);
-        if (returnDamage > 0)
-            NotifyAirEvent(aircraft, interceptor, interceptorDestroyed ? "destroyed" : "damaged", returnDamage);
-        return aircraftDestroyed;
+        NotifyAirEvent(interceptor, aircraft, "failed to intercept");
+        return null;
     }
 
-    public bool ResolveAntiAir(CombatUnit defender, CombatUnit aircraft, int targetTile)
+    /// <summary>Returns the local anti-air defender that engages the aircraft in a tactical battle, or null.</summary>
+    private CombatUnit FindEngagingAntiAir(CombatUnit aircraft, int targetTile)
     {
-        if (defender == null || aircraft == null || defender.data == null) return false;
+        CombatUnit defender = FindBestAntiAirDefender(aircraft.owner, aircraft.planetIndex, targetTile);
+        if (defender == null || !CanBattle(defender, aircraft)) return null;
+        if (RollDefensiveFire(defender, aircraft, defender.data.antiAirInterceptionChance)) return defender;
 
-        bool hit = RollDefensiveFire(defender, aircraft, defender.data.antiAirInterceptionChance);
-        bool aircraftDestroyed = false;
-        int damage = 0;
-        if (hit)
-        {
-            int attack = defender.data.antiAirDamage > 0 ? defender.data.antiAirDamage : defender.CurrentAirAttack;
-            damage = CalculateAirCombatDamage(attack, aircraft.CurrentDefense);
-            aircraftDestroyed = damage > 0 && aircraft.ApplyDamage(damage, defender, false);
-        }
-
-        OnAntiAirEngaged?.Invoke(defender, aircraft, targetTile, aircraftDestroyed);
-        NotifyAirEvent(defender, aircraft, aircraftDestroyed ? "shot down" : (hit ? "damaged" : "missed"), damage);
-        return aircraftDestroyed;
+        NotifyAirEvent(defender, aircraft, "failed to engage");
+        return null;
     }
 
+    private static bool CanBattle(CombatUnit defender, CombatUnit aircraft)
+    {
+        return EngagementModeResolver.ResolveEngagementMode(defender, aircraft) == EngagementMode.TacticalBattle;
+    }
     public static bool IsHostile(Civilization defender, Civilization attacker)
     {
         if (defender == null || attacker == null || defender == attacker) return false;
@@ -291,83 +345,53 @@ public class AircraftMissionManager : MonoBehaviour
         return StrategicMissionResolver.RollDefensiveFire(defender.CurrentAirAttack, target.CurrentDefense, baseChance, evasion);
     }
 
-    private static void ResolveMissionEffect(CombatUnit aircraft, AircraftMissionKind missionKind, int targetTile)
+    private static readonly TileLayer[] AirStrikeLayers = { TileLayer.Surface, TileLayer.Underwater, TileLayer.Atmosphere };
+
+    private static bool TryResolveMissionEffect(CombatUnit aircraft, AircraftMissionKind missionKind, int targetTile, out string reason)
     {
         switch (missionKind)
         {
             case AircraftMissionKind.AirStrike:
-                DamageUnitsOnTile(targetTile, aircraft.planetIndex, aircraft);
-                break;
             case AircraftMissionKind.CityBombardment:
-                DamageCityOnTile(targetTile, aircraft.planetIndex, aircraft);
-                break;
+                return StrategicMissionResolver.TryStartStrikeBattle(aircraft, targetTile, AirStrikeLayers, out reason);
             case AircraftMissionKind.Recon:
-                UIManager.Instance?.ShowNotification($"{aircraft.UnitName} completed an aerial reconnaissance mission.");
-                break;
+                return StrategicMissionResolver.CompleteRecon(aircraft, $"{aircraft.UnitName} completed an aerial reconnaissance mission.", out reason);
+            default:
+                reason = $"unsupported mission {missionKind}";
+                return false;
         }
     }
 
-    private static void DamageUnitsOnTile(int tileIndex, int planetIndex, CombatUnit aircraft)
+    /// <summary>Strikes are tactical battles, so they need a defender; bombardment also needs a hostile city.</summary>
+    private static bool HasStrikeTarget(CombatUnit aircraft, AircraftMissionKind missionKind, int targetTile, out string reason)
     {
-        if (aircraft == null) return;
-        var occ = TileOccupancyManager.GetForPlanet(planetIndex) ?? TileOccupancyManager.Instance;
-        if (occ == null) return;
+        reason = null;
+        if (missionKind == AircraftMissionKind.Recon) return true;
 
-        TileLayer[] layers = { TileLayer.Surface, TileLayer.Underwater, TileLayer.Atmosphere };
-        foreach (TileLayer layer in layers)
+        if (missionKind == AircraftMissionKind.CityBombardment)
         {
-            foreach (GameObject go in occ.GetAllOccupantObjects(tileIndex, layer))
+            var ts = TileSystem.GetForPlanet(aircraft.planetIndex) ?? TileSystem.Instance;
+            var tile = ts != null ? ts.GetTileData(targetTile) : null;
+            var city = tile != null ? tile.controllingCity : null;
+            if (city == null || city.centerTileIndex != targetTile || !IsHostile(city.owner, aircraft.owner))
             {
-                if (go == null) continue;
-                var combat = go.GetComponent<CombatUnit>();
-                if (combat != null && IsHostile(combat.owner, aircraft.owner))
-                {
-                    int damage = CalculateStrikeDamage(aircraft.CurrentGroundAttack, combat.CurrentDefense);
-                    if (damage > 0) combat.ApplyDamage(damage, aircraft, false);
-                    continue;
-                }
-                var worker = go.GetComponent<WorkerUnit>();
-                if (worker != null && IsHostile(worker.owner, aircraft.owner))
-                {
-                    int damage = CalculateStrikeDamage(aircraft.CurrentGroundAttack, worker.CurrentDefense);
-                    if (damage > 0) worker.ApplyDamage(damage, aircraft, false);
-                }
+                reason = "no hostile city on the target tile";
+                return false;
             }
         }
+
+        if (StrategicMissionResolver.FindBattleTarget(aircraft, targetTile, AirStrikeLayers) == null)
+        {
+            reason = "no hostile combat unit on the target tile to battle";
+            return false;
+        }
+        return true;
     }
 
-    private static void DamageCityOnTile(int tileIndex, int planetIndex, CombatUnit aircraft)
-    {
-        var ts = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
-        var tile = ts != null ? ts.GetTileData(tileIndex) : null;
-        var city = tile != null ? tile.controllingCity : null;
-        if (city == null || aircraft == null || !IsHostile(city.owner, aircraft.owner)) return;
-
-        int damage = Mathf.Max(0, aircraft.CurrentCityAttack);
-        if (damage <= 0) return;
-
-        city.defenseRating = Mathf.Max(0, city.defenseRating - damage);
-        UIManager.Instance?.ShowNotification($"{city.cityName} was bombed from the air! Defense: {city.defenseRating}/{city.maxDefense}");
-    }
-
-
-    private static int CalculateStrikeDamage(int attack, int defense)
-    {
-        return StrategicMissionResolver.CalculateDamage(attack, defense);
-    }
-
-    private static int CalculateAirCombatDamage(int attack, int defense)
-    {
-        return StrategicMissionResolver.CalculateDamage(attack, defense);
-    }
-
-    private static void NotifyAirEvent(CombatUnit defender, CombatUnit aircraft, string verb, int damage)
+    private static void NotifyAirEvent(CombatUnit defender, CombatUnit aircraft, string verb)
     {
         if (defender == null || aircraft == null) return;
         if ((defender.owner != null && defender.owner.isPlayerControlled) || (aircraft.owner != null && aircraft.owner.isPlayerControlled))
-        {
-            string damageText = damage > 0 ? $" for {damage} damage" : string.Empty;
-            UIManager.Instance?.ShowNotification($"{defender.UnitName} {verb} {aircraft.UnitName}{damageText}.");
-        }
+            UIManager.Instance?.ShowNotification($"{defender.UnitName} {verb} {aircraft.UnitName}.");
     }
 }

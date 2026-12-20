@@ -159,7 +159,7 @@ highlights are real Unity UI or world objects.
 | Ship, fleet, and structure markers | Built by `SpaceMapWorldController` | Ship Marker Icon, Fleet Marker Icon, Infrastructure Marker Icon |
 | Navigation bar | `Navigation Bar` in `Space Map UI.prefab` | Route Confirmation Row |
 | Map legend | `Legend Toggle Button` and `Map Legend Panel` | Space Map Legend |
-| Combat forecast | `Combat Forecast` (`SpaceCombatPreviewPanel`) | Combat Preview Shell |
+| Combat forecast (legacy, hidden) | `Combat Forecast` (`SpaceCombatPreviewPanel`) | Combat Preview Shell |
 | Mission strip | `Space Mission Bar.prefab` (`SpaceMissionBarView`) | Mission Bar |
 | Interplanetary travel | `Managers/Space Embark Canvas.prefab` (`SpaceEmbarkUI`) | Embarkation Panel Shell |
 
@@ -174,17 +174,21 @@ highlights are real Unity UI or world objects.
   second click on the destination both call `ConfirmPendingRoute`; Cancel only drops the preview.
 - **Legend**: collapsed by default. Its swatches are coloured at runtime from the controller's own
   colours.
-- **Combat forecast**: with one of your ships selected, clicking a hostile ship that
-  `SpaceCombatManager.CanDirectAttack` accepts opens the forecast from `BuildPreview`. Confirm calls
-  `ResolveDirectAttack` once; Cancel closes it. While it is open the map ignores clicks.
+- **Ship attacks**: with one of your ships selected, clicking a hostile ship that
+  `SpaceCombatManager.CanDirectAttack` accepts calls `SpaceCombatManager.TryStartBattle`, which opens a
+  deep-space tactical battle. The space map hides so the battle preview owns the screen. Nothing is
+  damaged on the map. The `Combat Forecast` panel is legacy and stays hidden.
 - **Missions**: `SpaceMissionManager` resolves missions on the tiles of the planet a spacecraft is
-  positioned over, so targets are planetary tile indices, never space sectors. The strip therefore
+  positioned over, so targets are planetary tile indices, never space sectors. Strikes and city
+  bombardments need a hostile combat unit on the target tile and start a tactical battle against it
+  (bombardment as a siege). Interceptors and anti-space defenses that engage turn the mission into a
+  battle with the spacecraft instead. Only recon resolves without a battle. The strip therefore
   appears in two places. On the space map it sits under the spacecraft card and shows real
   availability; a ship in open space has no planetary tile, so its commands are disabled with the
   reason. On the planet view it sits above the unit panel for a spacecraft at that planet: choosing a
   mission starts `SpaceMissionTargetingMode`, a right-click on a tile is checked with
   `CanLaunchMission`, and `LaunchMission` runs only after the confirmation dialog.
-- **Escape** backs out one step at a time: the combat forecast, then a pending route, then the map.
+- **Escape** backs out one step at a time: a pending route, then the map.
   The pause menu ignores Escape while the map or mission targeting is handling it.
 
 ## Events

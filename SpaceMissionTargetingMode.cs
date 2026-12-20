@@ -185,7 +185,7 @@ public class SpaceMissionTargetingMode : MonoBehaviour
         confirmationPending = true;
         bool shown = ConfirmationDialogService.ShowConfirmation(
             $"Confirm {MissionName(kind)}",
-            $"{unit.UnitName} will launch a {MissionName(kind).ToLowerInvariant()} mission at tile {tile}. The mission uses an action point and may be intercepted. Proceed?",
+            $"{unit.UnitName} will launch a {MissionName(kind).ToLowerInvariant()} mission at tile {tile}. Strikes and bombardments are fought as tactical battles, and defenders may intercept the mission into a battle of their own. Proceed?",
             () => Launch(unit, kind, tile),
             () => { confirmationPending = false; inputConsumedFrame = Time.frameCount; },
             "Launch", "Cancel", destructive: kind != SpaceMissionKind.Recon, owner: this);
@@ -218,9 +218,10 @@ public class SpaceMissionTargetingMode : MonoBehaviour
     {
         switch (result)
         {
-            case SpaceMissionResult.Completed: return $"{MissionName(kind)} completed.";
-            case SpaceMissionResult.Intercepted: return $"{MissionName(kind)} was intercepted before reaching its target.";
-            case SpaceMissionResult.Aborted: return $"{MissionName(kind)} was aborted.";
+            case SpaceMissionResult.Completed:
+                return kind == SpaceMissionKind.Recon ? $"{MissionName(kind)} completed." : $"{MissionName(kind)}: battle started.";
+            case SpaceMissionResult.Intercepted: return $"{MissionName(kind)} was intercepted; battle started.";
+            case SpaceMissionResult.Aborted: return $"{MissionName(kind)} was engaged by local defenses; battle started.";
             case SpaceMissionResult.Launched: return $"{MissionName(kind)} launched.";
             default: return $"{MissionName(kind)} could not be launched.";
         }

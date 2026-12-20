@@ -90,21 +90,7 @@ public class AIAttackCommand : AICommand
     {
         if (unit is CombatUnit cu)
         {
-            if (target is CombatUnit ct)
-            {
-                var mode = EngagementModeResolver.ResolveEngagementMode(cu, ct);
-                if (mode == EngagementMode.TacticalBattle)
-                {
-                    var manager = BattleManager.GetOrCreate();
-                    var preview = manager.RequestEngagement(cu, ct);
-                    if (preview != null && preview.IsValid)
-                    {
-                        return;
-                    }
-                }
-
-                cu.Attack(ct);
-            }
+            if (target is CombatUnit ct) cu.TryStartBattle(ct, out _);
             else if (target is WorkerUnit wt) cu.Attack(wt);
         }
         else if (unit is WorkerUnit wu)

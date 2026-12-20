@@ -1966,144 +1966,58 @@ public class CombatUnit : BaseUnit
         Debug.LogWarning($"[CombatUnit] Cannot attack {target.name} - no valid unit component found");
     }
 
+    /// <summary>
+    /// Campaign attacks between combat units are always resolved as tactical battles.
+    /// There is no direct map-combat damage path.
+    /// </summary>
     public void Attack(CombatUnit target)
     {
-        bool canAttack = CanAttack(target);
-        if (!canAttack)
-        {
-            Debug.Log($"[CombatUnit] {name} Attack aborted: CanAttack returned false for target={target?.name}");
-            return;
-        }
-
-        Debug.Log($"[CombatUnit] {name} Attack requested on {target.name} (selTile={currentTileIndex} tgtTile={target.currentTileIndex} range={CurrentRange})");
-
-        // Front-row damage routing: melee attacks automatically target the front unit of a stack
-        try
-        {
-            var tsRoute = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
-            if (tsRoute != null && currentTileIndex >= 0 && target.currentTileIndex >= 0)
-            {
-                int dist = tsRoute.GetWrappedHexDistance(currentTileIndex, target.currentTileIndex);
-                if (dist <= 1) // melee range — redirect to front unit
-                {
-                    var front = target.GetFrontUnit() as CombatUnit;
-                    if (front != null && front != target)
-                    {
-                        Debug.Log($"[CombatUnit] Melee damage routed from {target.name} (slot {target.stackSlot}) to front unit {front.name} (slot {front.stackSlot})");
-                        target = front;
-                    }
-                }
-            }
-        }
-        catch { }
-
-        try
-        {
-
-    // Choose active weapon based on melee engagement
-    EquipmentData activeWeapon = null;
-    if (engagedInMelee && equippedWeapon != null)
-        activeWeapon = equippedWeapon;
-    else if (equippedProjectileWeapon != null)
-        activeWeapon = equippedProjectileWeapon;
-    else if (equippedWeapon != null)
-        activeWeapon = equippedWeapon;
-    else
-        activeWeapon = equippedWeapon;
-    
-        // Tile defense bonus for target (e.g., hills)
-        int tileBonus = 0;
-        var tsTarget = TileSystem.GetForPlanet(target.planetIndex) ?? TileSystem.Instance;
-        var tileData = tsTarget != null ? tsTarget.GetTileData(target.currentTileIndex) : null;
-        if (tileData != null)
-        {
-            tileBonus = BiomeHelper.GetDefenseBonus(tileData.biome);
-            if (tileData.isHill)
-                tileBonus += 2;
-        }
-
-        // Damage calculation using floats and per-target equipment modifiers
-        float dmgMul = GetAbilityDamageMultiplier() * GetTargetedAbilityDamageMultiplierAgainst(target);
-
-        AttackType attackType = activeWeapon != null && IsProjectileWeapon(activeWeapon) ? AttackType.Ranged : AttackType.Melee;
-        CombatTargetDomain targetDomain = GetTargetDomainForCombatUnit(target);
-        float attackerValue = GetTargetedAttackValue(activeWeapon, target, targetDomain, attackType);
-        attackerValue = ApplyGoldMaintenanceToCombatStat(attackerValue);
-        float defenderValue = target.GetBaseDefenseFloat();
-        defenderValue = (defenderValue + target.GetSituationalDefenseAddAgainst(this)) * (1f + target.GetSituationalDefensePctAgainst(this));
-        defenderValue = target.ApplyGoldMaintenanceToCombatStat(defenderValue);
-
-        float rawF = Mathf.Max(0f, attackerValue - defenderValue - tileBonus);
-
-        // Charge bonus: if attacker had to move more than 1 tile to reach this target, apply a percent bonus
-        float chargeMul = 1f;
-        try
-        {
-            var tsLocal = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
-            if (tsLocal != null && currentTileIndex >= 0 && target.currentTileIndex >= 0)
-            {
-                int moveDist = tsLocal.GetWrappedHexDistance(currentTileIndex, target.currentTileIndex);
-                if (moveDist > 1 && data != null && data.chargeBonusPercent > 0f)
-                    chargeMul += data.chargeBonusPercent;
-            }
-        }
-        catch { }
-
-        int damage = Mathf.RoundToInt(rawF * dmgMul * chargeMul);
-
-        damage = ApplySharedMeleeCombatModifiers(damage, target);
-
-        // Ranged damage is still applied by the launched projectile on impact.
-        if (activeWeapon != null && IsProjectileWeapon(activeWeapon))
-        {
-            ProjectileData resolvedProjectile = ResolveProjectileForWeapon(activeWeapon);
-            if (resolvedProjectile == null)
-            {
-                Debug.LogWarning($"{name}: Ranged attack aborted because no compatible ActiveProjectile/default projectile is available for {activeWeapon.name}.");
-                return;
-            }
-
-            if (!TryConsumeAttackPoint())
-                return;
-
-            AddFatigue(8f);
-
-            if (useAnimationEventForProjectiles)
-                QueueProjectileForAnimation(activeWeapon, target.transform.position, target, damage);
-            else
-            {
-                FireQueuedProjectile();
-                PlayWeaponAnimation(activeWeapon, true);
-                SpawnProjectileFromEquipment(activeWeapon, target.transform.position, target, damage);
-            }
-            return;
-        }
-
-        var ctx = new BaseUnit.AttackContext
-        {
-            attacker = this, defender = target, weapon = activeWeapon,
-            damage = damage, isMelee = true, isRanged = false
-        };
-        bool targetDies = PerformAttack(ctx);
-
-        if (targetDies)
-        {
-            // Post-hit handling centralized in BaseUnit.ApplyDamage(attacker...)
-        }
-        else
-        {
-            // Counter-attack if target can
-            if (target.CanAttack(this))
-                target.CounterAttack(this);
-        }
-        }
-        catch (System.Exception e)
-        {
-            Debug.LogError($"[CombatUnit] Error in Attack: {e.Message}");
-        }
+        TryStartBattle(target, out _);
     }
-    
+
+    public bool TryStartBattle(CombatUnit target, out string reason)
+    {
+        reason = string.Empty;
+        if (!CanAttack(target))
+        {
+            reason = "target cannot be attacked";
+            return false;
+        }
+
+        return TryRequestBattle(target, out reason);
+    }
+
     /// <summary>
+    /// Requests a tactical battle without the map attack-range check. Missions, interception, anti-air
+    /// and space-map attacks validate their own reach before calling this.
+    /// </summary>
+    public bool TryRequestBattle(CombatUnit target, out string reason)
+    {
+        reason = string.Empty;
+        if (target == null)
+        {
+            reason = "missing target";
+            return false;
+        }
+
+        if (EngagementModeResolver.ResolveEngagementMode(this, target) != EngagementMode.TacticalBattle)
+        {
+            reason = "no valid tactical battle between these units";
+            Debug.Log($"[CombatUnit] {name} cannot battle {target.name}: {reason}");
+            return false;
+        }
+
+        var preview = BattleManager.GetOrCreate().RequestEngagement(this, target);
+        if (preview == null || !preview.IsValid)
+        {
+            reason = preview != null ? preview.RejectionReason : "battle request failed";
+            Debug.Log($"[CombatUnit] {name} battle against {target.name} rejected: {reason}");
+            return false;
+        }
+
+        return true;
+    }
+        /// <summary>
     /// Resolves hostile civilian contact without weapon, defence, counterattack, or
     /// tactical-battle calculations. The contact consumes the normal attack action.
     /// </summary>
@@ -2137,14 +2051,6 @@ public class CombatUnit : BaseUnit
     }
     
     /// <summary>
-    /// Helper to play projectile sounds towards a worker target position
-    /// </summary>
-    private void SpawnProjectileTowardsWorker(EquipmentData equipment, Vector3 targetPosition, int damage)
-    {
-        SpawnProjectileFromEquipment(equipment, targetPosition, null, damage);
-    }
-
-    /// <summary>
     /// Destroy this unit
     /// </summary>
     protected override void Die()
@@ -2161,45 +2067,6 @@ public class CombatUnit : BaseUnit
         // Base handles tile cleanup, label cleanup, and GameObject destruction
         base.Die();
     }
-
-    /// <summary>
-    /// Performs a counter-attack back at the attacker.
-    /// </summary>
-    public void CounterAttack(CombatUnit attacker)
-    {
-        if (!data.canCounterAttack) return;
-        
-        OnAnimationTrigger?.Invoke("attack");
-
-        int tileBonus = 0;
-        var tsAttacker = TileSystem.GetForPlanet(attacker.planetIndex) ?? TileSystem.Instance;
-        var tileData = tsAttacker != null ? tsAttacker.GetTileData(attacker.currentTileIndex) : null;
-        if (tileData != null)
-        {
-            tileBonus = BiomeHelper.GetDefenseBonus(tileData.biome);
-            if (tileData.isHill)
-                tileBonus += 2;
-        }
-
-        float dmgMul = GetAbilityDamageMultiplier() * GetTargetedAbilityDamageMultiplierAgainst(attacker);
-        AttackType attackType = AttackType.Melee;
-        CombatTargetDomain targetDomain = GetTargetDomainForCombatUnit(attacker);
-        EquipmentData activeWeapon = equippedWeapon;
-        float attackerValue = GetTargetedAttackValue(activeWeapon, attacker, targetDomain, attackType);
-        attackerValue = ApplyGoldMaintenanceToCombatStat(attackerValue);
-        float defenderValue = attacker.GetBaseDefenseFloat();
-        defenderValue = (defenderValue + attacker.GetSituationalDefenseAddAgainst(this)) * (1f + attacker.GetSituationalDefensePctAgainst(this));
-        defenderValue = attacker.ApplyGoldMaintenanceToCombatStat(defenderValue);
-
-        float rawF = Mathf.Max(0f, attackerValue - defenderValue - tileBonus);
-        int damage = Mathf.RoundToInt(rawF * dmgMul);
-
-        damage = ApplySharedMeleeCombatModifiers(damage, attacker);
-
-    var ctxCounter = new BaseUnit.AttackContext { attacker = this, defender = attacker, weapon = activeWeapon, damage = damage, isMelee = true, isRanged = false };
-    bool counterDidKill = PerformAttack(ctxCounter);
-    }
-
 
     // --- Float helpers for combat that include equipment per-target modifiers ---
     private float GetBaseAttackFloat()

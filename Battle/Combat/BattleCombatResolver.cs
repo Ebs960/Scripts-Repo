@@ -42,11 +42,13 @@ public sealed class BattleCombatResolver
         float defendMul = ctx.DefenderIsDefending ? ruleset.defendMultiplier : 1f;
         float exposedMul = ctx.DefenderIsExposed ? ruleset.exposedDefenseMultiplier : 1f;
 
-        float extraFlankingBonus = ctx.Attacker.Snapshot.UnitData != null
-            ? ctx.Attacker.Snapshot.UnitData.flankingBonusPercent : 0f;
+        CombatUnitData attackerData = ctx.Attacker.Snapshot.UnitData;
+        float extraFlankingBonus = attackerData != null ? attackerData.flankingBonusPercent : 0f;
         float flankMul = 1f + ((0.05f + extraFlankingBonus) * Mathf.Max(0, ctx.FlankingCount));
+        float chargeMul = ctx.IsMelee && !ctx.IsCounterAttack && ctx.Attacker.HasMoved && attackerData != null
+            ? 1f + Mathf.Max(0f, attackerData.chargeBonusPercent) : 1f;
 
-        float effectiveAttack = attackStrength * highGroundAttack * flankMul * ctx.Attacker.CommanderAttackMultiplier;
+        float effectiveAttack = attackStrength * highGroundAttack * flankMul * chargeMul * ctx.Attacker.CommanderAttackMultiplier;
         float effectiveDefense = defenseStrength * highGroundDefense * coverMul * defendMul * exposedMul * ctx.Defender.CommanderDefenseMultiplier;
 
         float scale = Mathf.Max(1f, Mathf.Max(effectiveAttack, effectiveDefense));

@@ -1525,8 +1525,7 @@ public class UnitSelectionManager : MonoBehaviour
                         if (tileSteps <= maxSteps)
                         {
                             // In range now — route through tactical engagement if eligible
-                            if (!TryRouteTacticalEngagement(selectedUnit, tgt))
-                                selectedUnit.Attack(tgt);
+                            selectedUnit.Attack(tgt);
                             pendingAttackTarget = null;
                         }
                     }
@@ -1694,8 +1693,7 @@ public class UnitSelectionManager : MonoBehaviour
                 selectedUnit.moveOrderNextStep = 0;
                 pendingAttackTarget = null;
                 ClearPreviewVisuals();
-                if (!TryRouteTacticalEngagement(selectedUnit, targetUnit))
-                    selectedUnit.Attack(targetUnit);
+                selectedUnit.Attack(targetUnit);
                 ShowQueuedPathPreviewIfAny();
                 return;
             }
@@ -2027,23 +2025,5 @@ public class UnitSelectionManager : MonoBehaviour
         src.pitch = 1f + Random.Range(-pitchVar, pitchVar);
         src.Play();
         Destroy(go, clip.length + 0.1f);
-    }
-
-    private bool TryRouteTacticalEngagement(BaseUnit attacker, BaseUnit defender)
-    {
-        if (attacker is not CombatUnit atkCombat || defender is not CombatUnit defCombat)
-            return false;
-
-        var mode = EngagementModeResolver.ResolveEngagementMode(attacker, defender);
-        if (mode != EngagementMode.TacticalBattle)
-            return false;
-
-        var manager = BattleManager.GetOrCreate();
-        var preview = manager.RequestEngagement(atkCombat, defCombat);
-        if (preview == null || !preview.IsValid)
-            return false;
-
-        pendingAttackTarget = null;
-        return true;
     }
 }

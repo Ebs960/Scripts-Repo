@@ -29,7 +29,7 @@ public static class BattleTheaterResolver
         var result = new BattleTheaterDecision { Attacker = attacker, Defender = defender, AllowsCancel = true };
         if (attacker == null || defender == null) return Reject(result, "missing attacker or defender");
         if (attacker.currentHealth <= 0 || defender.currentHealth <= 0) return Reject(result, "inactive combatant");
-        if (!AircraftMissionManager.IsHostile(attacker.owner, defender.owner)) return Reject(result, "combatants are not hostile");
+        if (!EngagementModeResolver.AreHostile(attacker, defender)) return Reject(result, "combatants are not hostile");
 
         bool attackerInSpace = IsOnSpaceMap(attacker);
         bool defenderInSpace = IsOnSpaceMap(defender);

@@ -840,22 +840,17 @@ public class AnimalManager : MonoBehaviour
                 || attacker.hasActedThisTurn;
         }
 
-        var dmg = attacker.CurrentAttack;
-        var ctx = new BaseUnit.AttackContext
-        {
-            attacker = attacker,
-            defender = defender,
-            weapon = null,
-            damage = dmg,
-            isRanged = false,
-            isMelee = true
-        };
+        if (defender is not CombatUnit combatDefender)
+            return false;
 
-        attacker.PerformAttack(ctx);
+        // Animal attacks on military units are tactical battles. Committing to the
+        // fight ends the animal's movement even while a player battle preview is pending.
+        if (!attacker.TryStartBattle(combatDefender, out _))
+            return false;
 
-        return attacker.CurrentAttackPoints < attackPointsBefore
-            || attacker.currentMovePoints != movePointsBefore
-            || attacker.hasActedThisTurn;
+        attacker.DeductMovePoints(attacker.currentMovePoints);
+        attacker.ConsumeAction();
+        return true;
     }
 
     private void ProcessSingleAnimalTurn(CombatUnit unit)

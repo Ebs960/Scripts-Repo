@@ -18,9 +18,8 @@ public enum SpaceMissionResult
 }
 
 /// <summary>
-/// Runtime coordinator for space/orbital missions, automatic interceptor defensive fire, and local anti-space fire.
-/// Designers enable capabilities on CombatUnitData; UI/AI can call LaunchMission to resolve the full chain.
-/// Mirrors the aircraft mission flow for space combat, interception, and gated passive defenses.
+/// Runtime coordinator for space/orbital missions. Interceptors, local anti-space defenses and strike targets all
+/// fight the spacecraft in tactical battles; designers enable capabilities on CombatUnitData and UI/AI call LaunchMission.
 /// </summary>
 public class SpaceMissionManager : MonoBehaviour
 {
@@ -28,10 +27,12 @@ public class SpaceMissionManager : MonoBehaviour
 
     public event Action<CombatUnit, SpaceMissionKind, int, int> OnSpaceMissionLaunched;
     public event Action<CombatUnit, SpaceMissionKind, int, SpaceMissionResult> OnSpaceMissionResolved;
-    /// <summary>Fired when an interceptor fires on a spacecraft; bool is true only when the spacecraft was destroyed and the mission stopped.</summary>
-    public event Action<CombatUnit, CombatUnit, int, bool> OnSpaceIntercepted;
-    /// <summary>Fired when local anti-space defense fires; bool is true only when the spacecraft was destroyed and the mission stopped.</summary>
-    public event Action<CombatUnit, CombatUnit, int, bool> OnAntiSpaceEngaged;
+    /// <summary>Fired when an interceptor engages a spacecraft; the fight is resolved as a tactical battle.</summary>
+    public event Action<CombatUnit, CombatUnit, int> OnSpaceIntercepted;
+    /// <summary>Fired when local anti-space defense engages a spacecraft; the fight is resolved as a tactical battle.</summary>
+    public event Action<CombatUnit, CombatUnit, int> OnAntiSpaceEngaged;
+
+    private static readonly TileLayer[] SpaceStrikeLayers = { TileLayer.Surface, TileLayer.Underwater, TileLayer.Atmosphere, TileLayer.Orbit };
 
     private void Awake()
     {
@@ -53,11 +54,19 @@ public class SpaceMissionManager : MonoBehaviour
             targetTileIndex,
             CanLaunchMission,
             () => OnSpaceMissionLaunched?.Invoke(spacecraft, missionKind, targetTileIndex, planetIndex),
-            () => FindBestInterceptor(spacecraft.owner, planetIndex, spacecraft.currentTileIndex, targetTileIndex),
-            interceptor => ResolveInterception(interceptor, spacecraft, targetTileIndex),
-            () => FindBestAntiSpaceDefender(spacecraft.owner, planetIndex, targetTileIndex),
-            defender => ResolveAntiSpace(defender, spacecraft, targetTileIndex),
-            () => ResolveMissionEffect(spacecraft, missionKind, targetTileIndex),
+            () => FindEngagingInterceptor(spacecraft, targetTileIndex),
+            interceptor =>
+            {
+                OnSpaceIntercepted?.Invoke(interceptor, spacecraft, targetTileIndex);
+                NotifySpaceEvent(interceptor, spacecraft, "intercepted");
+            },
+            () => FindEngagingAntiSpace(spacecraft, targetTileIndex),
+            defender =>
+            {
+                OnAntiSpaceEngaged?.Invoke(defender, spacecraft, targetTileIndex);
+                NotifySpaceEvent(defender, spacecraft, "engaged");
+            },
+            (out string reason) => TryResolveMissionEffect(spacecraft, missionKind, targetTileIndex, out reason),
             nameof(SpaceMissionManager));
 
         SpaceMissionResult result = (SpaceMissionResult)(int)outcome;
@@ -86,7 +95,7 @@ public class SpaceMissionManager : MonoBehaviour
         int range = GetSpaceMissionRange(spacecraft);
         int distance = Mathf.RoundToInt(ts.GetTileDistance(spacecraft.currentTileIndex, targetTileIndex));
         if (distance > range) { reason = $"target is out of space mission range ({distance}>{range})"; return false; }
-        return true;
+        return HasStrikeTarget(spacecraft, missionKind, targetTileIndex, out reason);
     }
 
     public CombatUnit FindBestInterceptor(Civilization attackerOwner, int planetIndex, int sourceTile, int targetTile)
@@ -136,54 +145,32 @@ public class SpaceMissionManager : MonoBehaviour
         return best;
     }
 
-    public bool ResolveInterception(CombatUnit interceptor, CombatUnit spacecraft, int targetTile)
+    /// <summary>Returns the interceptor that engages the spacecraft in a tactical battle, or null when none gets through.</summary>
+    private CombatUnit FindEngagingInterceptor(CombatUnit spacecraft, int targetTile)
     {
-        if (interceptor == null || spacecraft == null || interceptor.data == null) return false;
-
-        bool hit = RollDefensiveFire(interceptor, spacecraft, interceptor.data.spaceInterceptionChance);
-        bool spacecraftDestroyed = false;
-        bool interceptorDestroyed = false;
-        int damage = 0;
-        int returnDamage = 0;
-        if (hit)
-        {
-            int interceptorAttack = interceptor.CurrentSpaceAttack;
-            int spacecraftAttack = spacecraft.CurrentSpaceAttack;
-            int interceptorDefense = interceptor.CurrentDefense;
-            int spacecraftDefense = spacecraft.CurrentDefense;
-
-            damage = CalculateSpaceCombatDamage(interceptorAttack, spacecraftDefense);
-            returnDamage = spacecraftAttack > 0 ? CalculateSpaceCombatDamage(spacecraftAttack, interceptorDefense) : 0;
-
-            spacecraftDestroyed = damage > 0 && spacecraft.ApplyDamage(damage, interceptor, false);
-            interceptorDestroyed = returnDamage > 0 && interceptor.ApplyDamage(returnDamage, spacecraft, false);
-        }
+        CombatUnit interceptor = FindBestInterceptor(spacecraft.owner, spacecraft.planetIndex, spacecraft.currentTileIndex, targetTile);
+        if (interceptor == null || !CanBattle(interceptor, spacecraft)) return null;
+        if (RollDefensiveFire(interceptor, spacecraft, interceptor.data.spaceInterceptionChance)) return interceptor;
 
         interceptor.TryConsumeAttackPoint();
-        OnSpaceIntercepted?.Invoke(interceptor, spacecraft, targetTile, spacecraftDestroyed);
-        NotifySpaceEvent(interceptor, spacecraft, spacecraftDestroyed ? "destroyed" : (hit ? "damaged" : "missed"), damage);
-        if (returnDamage > 0)
-            NotifySpaceEvent(spacecraft, interceptor, interceptorDestroyed ? "destroyed" : "damaged", returnDamage);
-        return spacecraftDestroyed;
+        NotifySpaceEvent(interceptor, spacecraft, "failed to intercept");
+        return null;
     }
 
-    public bool ResolveAntiSpace(CombatUnit defender, CombatUnit spacecraft, int targetTile)
+    /// <summary>Returns the local anti-space defender that engages the spacecraft in a tactical battle, or null.</summary>
+    private CombatUnit FindEngagingAntiSpace(CombatUnit spacecraft, int targetTile)
     {
-        if (defender == null || spacecraft == null || defender.data == null) return false;
+        CombatUnit defender = FindBestAntiSpaceDefender(spacecraft.owner, spacecraft.planetIndex, targetTile);
+        if (defender == null || !CanBattle(defender, spacecraft)) return null;
+        if (RollDefensiveFire(defender, spacecraft, defender.data.antiSpaceInterceptionChance)) return defender;
 
-        bool hit = RollDefensiveFire(defender, spacecraft, defender.data.antiSpaceInterceptionChance);
-        bool spacecraftDestroyed = false;
-        int damage = 0;
-        if (hit)
-        {
-            int attack = defender.data.antiSpaceDamage > 0 ? defender.data.antiSpaceDamage : defender.CurrentSpaceAttack;
-            damage = CalculateSpaceCombatDamage(attack, spacecraft.CurrentDefense);
-            spacecraftDestroyed = damage > 0 && spacecraft.ApplyDamage(damage, defender, false);
-        }
+        NotifySpaceEvent(defender, spacecraft, "failed to engage");
+        return null;
+    }
 
-        OnAntiSpaceEngaged?.Invoke(defender, spacecraft, targetTile, spacecraftDestroyed);
-        NotifySpaceEvent(defender, spacecraft, spacecraftDestroyed ? "shot down" : (hit ? "damaged" : "missed"), damage);
-        return spacecraftDestroyed;
+    private static bool CanBattle(CombatUnit defender, CombatUnit spacecraft)
+    {
+        return EngagementModeResolver.ResolveEngagementMode(defender, spacecraft) == EngagementMode.TacticalBattle;
     }
 
     public static int GetSpaceMissionRange(CombatUnit spacecraft)
@@ -224,83 +211,51 @@ public class SpaceMissionManager : MonoBehaviour
         return StrategicMissionResolver.RollDefensiveFire(defender.CurrentSpaceAttack, target.CurrentDefense, baseChance, evasion);
     }
 
-    private static void ResolveMissionEffect(CombatUnit spacecraft, SpaceMissionKind missionKind, int targetTile)
+    private static bool TryResolveMissionEffect(CombatUnit spacecraft, SpaceMissionKind missionKind, int targetTile, out string reason)
     {
         switch (missionKind)
         {
             case SpaceMissionKind.SpaceStrike:
-                DamageUnitsOnTile(targetTile, spacecraft.planetIndex, spacecraft);
-                break;
             case SpaceMissionKind.CityBombardment:
-                DamageCityOnTile(targetTile, spacecraft.planetIndex, spacecraft);
-                break;
+                return StrategicMissionResolver.TryStartStrikeBattle(spacecraft, targetTile, SpaceStrikeLayers, out reason);
             case SpaceMissionKind.Recon:
-                UIManager.Instance?.ShowNotification($"{spacecraft.UnitName} completed a space reconnaissance mission.");
-                break;
+                return StrategicMissionResolver.CompleteRecon(spacecraft, $"{spacecraft.UnitName} completed a space reconnaissance mission.", out reason);
+            default:
+                reason = $"unsupported mission {missionKind}";
+                return false;
         }
     }
 
-    private static void DamageUnitsOnTile(int tileIndex, int planetIndex, CombatUnit spacecraft)
+    /// <summary>Strikes are tactical battles, so they need a defender; bombardment also needs a hostile city.</summary>
+    private static bool HasStrikeTarget(CombatUnit spacecraft, SpaceMissionKind missionKind, int targetTile, out string reason)
     {
-        if (spacecraft == null) return;
-        var occ = TileOccupancyManager.GetForPlanet(planetIndex) ?? TileOccupancyManager.Instance;
-        if (occ == null) return;
+        reason = null;
+        if (missionKind == SpaceMissionKind.Recon) return true;
 
-        TileLayer[] layers = { TileLayer.Surface, TileLayer.Underwater, TileLayer.Atmosphere, TileLayer.Orbit };
-        foreach (TileLayer layer in layers)
+        if (missionKind == SpaceMissionKind.CityBombardment)
         {
-            foreach (GameObject go in occ.GetAllOccupantObjects(tileIndex, layer))
+            var ts = TileSystem.GetForPlanet(spacecraft.planetIndex) ?? TileSystem.Instance;
+            var tile = ts != null ? ts.GetTileData(targetTile) : null;
+            var city = tile != null ? tile.controllingCity : null;
+            if (city == null || city.centerTileIndex != targetTile || !AircraftMissionManager.IsHostile(city.owner, spacecraft.owner))
             {
-                if (go == null) continue;
-                var combat = go.GetComponent<CombatUnit>();
-                if (combat != null && AircraftMissionManager.IsHostile(combat.owner, spacecraft.owner))
-                {
-                    int attack = layer == TileLayer.Orbit ? spacecraft.CurrentSpaceAttack : spacecraft.CurrentGroundAttack;
-                    int damage = CalculateStrikeDamage(attack, combat.CurrentDefense);
-                    if (damage > 0) combat.ApplyDamage(damage, spacecraft, false);
-                    continue;
-                }
-                var worker = go.GetComponent<WorkerUnit>();
-                if (worker != null && AircraftMissionManager.IsHostile(worker.owner, spacecraft.owner))
-                {
-                    int damage = CalculateStrikeDamage(spacecraft.CurrentGroundAttack, worker.CurrentDefense);
-                    if (damage > 0) worker.ApplyDamage(damage, spacecraft, false);
-                }
+                reason = "no hostile city on the target tile";
+                return false;
             }
         }
+
+        if (StrategicMissionResolver.FindBattleTarget(spacecraft, targetTile, SpaceStrikeLayers) == null)
+        {
+            reason = "no hostile combat unit on the target tile to battle";
+            return false;
+        }
+        return true;
     }
 
-    private static void DamageCityOnTile(int tileIndex, int planetIndex, CombatUnit spacecraft)
-    {
-        var ts = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
-        var tile = ts != null ? ts.GetTileData(tileIndex) : null;
-        var city = tile != null ? tile.controllingCity : null;
-        if (city == null || spacecraft == null || !AircraftMissionManager.IsHostile(city.owner, spacecraft.owner)) return;
-
-        int damage = Mathf.Max(0, spacecraft.CurrentCityAttack > 0 ? spacecraft.CurrentCityAttack : spacecraft.CurrentSpaceAttack);
-        if (damage <= 0) return;
-
-        city.defenseRating = Mathf.Max(0, city.defenseRating - damage);
-        UIManager.Instance?.ShowNotification($"{city.cityName} was bombarded from space! Defense: {city.defenseRating}/{city.maxDefense}");
-    }
-
-    private static int CalculateStrikeDamage(int attack, int defense)
-    {
-        return StrategicMissionResolver.CalculateDamage(attack, defense);
-    }
-
-    private static int CalculateSpaceCombatDamage(int attack, int defense)
-    {
-        return StrategicMissionResolver.CalculateDamage(attack, defense);
-    }
-
-    private static void NotifySpaceEvent(CombatUnit defender, CombatUnit spacecraft, string verb, int damage)
+    private static void NotifySpaceEvent(CombatUnit defender, CombatUnit spacecraft, string verb)
     {
         if (defender == null || spacecraft == null) return;
         if ((defender.owner != null && defender.owner.isPlayerControlled) || (spacecraft.owner != null && spacecraft.owner.isPlayerControlled))
-        {
-            string damageText = damage > 0 ? $" for {damage} damage" : string.Empty;
-            UIManager.Instance?.ShowNotification($"{defender.UnitName} {verb} {spacecraft.UnitName}{damageText}.");
-        }
+            UIManager.Instance?.ShowNotification($"{defender.UnitName} {verb} {spacecraft.UnitName}.");
     }
 }

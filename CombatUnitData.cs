@@ -691,9 +691,9 @@ public class CombatUnitData : ScriptableObject
     public int attackPointsPerTurn = 1;
 
     [Header("Charge and Flanking")]
-    [Tooltip("Percent bonus to attack when the unit must move more than 1 tile to make the attack (0 = disabled). Example: 0.2 = +20%")]
+    [Tooltip("Tactical battle melee attack bonus when the unit moved earlier in the same battle turn (0 = disabled). Example: 0.2 = +20%")]
     public float chargeBonusPercent = 0f;
-    [Tooltip("Extra flanking bonus per supporting ally or direction, added to the standard bonus. Example: 0.1 = +10 percentage points.")]
+    [Tooltip("Extra tactical battle flanking bonus per supporting direction, added to the standard bonus. Example: 0.1 = +10 percentage points.")]
     [Min(0f)] public float flankingBonusPercent;
 
     [Header("Production & Purchase")]

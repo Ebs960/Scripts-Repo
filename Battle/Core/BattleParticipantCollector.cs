@@ -225,6 +225,10 @@ public sealed class BattleParticipantCollector
                         continue;
                     if (!CanReinforce(cu, out _)) continue;
 
+                    // Wild animals never summon unrelated nearby wildlife as reinforcements.
+                    if (cu.owner == null)
+                        continue;
+
                     if (cu.owner == attackerCiv)
                     {
                         if (!HasStrategicAccess(preview, cu, tile, ts)) continue;
@@ -332,7 +336,7 @@ public sealed class BattleParticipantCollector
             var route = new SpaceHexPathfinder(grid).FindPath(unit.currentSpaceTileIndex, preview.AnchorTile);
             if (route == null || route.Count == 0 || route.Count - 1 > ruleset.reinforcementRadius)
                 continue;
-            if (unit.owner != attackerCiv && unit.owner != defenderCiv)
+            if (unit.owner == null || (unit.owner != attackerCiv && unit.owner != defenderCiv))
                 continue;
             if (!BattleTheaterResolver.AllowsDomain(BattleTheater.DeepSpace, BattleDomainResolver.Resolve(unit)))
                 continue;

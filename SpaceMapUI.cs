@@ -104,6 +104,7 @@ public class SpaceMapUI : MonoBehaviour
     [SerializeField] private RectTransform missionBarAnchor;
 
     [Header("Combat Forecast")]
+    [Tooltip("Legacy map-damage forecast. Ship attacks now open the tactical battle preview instead, so this panel is only kept hidden.")]
     [SerializeField] private SpaceCombatPreviewPanel combatPreviewPanel;
 
     [Header("World-Space Space Map")]
@@ -117,8 +118,6 @@ public class SpaceMapUI : MonoBehaviour
     public static int EscapeHandledFrame { get; private set; } = -1;
 
     private SpaceMissionBarView missionBar;
-    private CombatUnit combatAttacker;
-    private CombatUnit combatTarget;
     private int shownRouteDestination = -1;
 
     private SpaceMapSelectionKind activeKind = SpaceMapSelectionKind.None;
@@ -158,7 +157,6 @@ public class SpaceMapUI : MonoBehaviour
         {
             nextRefreshTime = Time.unscaledTime + RefreshInterval;
             RefreshActivePanel();
-            ValidateCombatPreview();
         }
         RefreshNavigationBar(tick);
         if (Time.unscaledTime < ignoreCloseInputUntil || ConfirmationDialogService.IsVisible ||
@@ -407,16 +405,20 @@ public class SpaceMapUI : MonoBehaviour
     public bool BlocksMapInput => IsCombatPreviewOpen;
     private bool IsCombatPreviewOpen => combatPreviewPanel != null && combatPreviewPanel.IsOpen;
 
-    /// <summary>Opens the forecast for an attack the combat rules already accepted. Nothing is resolved until Confirm.</summary>
-    public bool ShowCombatPreview(CombatUnit attacker, CombatUnit target)
+    /// <summary>Starts a deep-space tactical battle for an attack the combat rules already accepted.</summary>
+    public bool StartBattle(CombatUnit attacker, CombatUnit target)
     {
         var combat = SpaceCombatManager.Instance;
-        if (combat == null || combatPreviewPanel == null || !combatPreviewPanel.IsConfigured) return false;
-        SpaceCombatPreview preview = combat.BuildPreview(attacker, target);
-        if (preview.affectedUnits.Count == 0) return false;
-        combatAttacker = attacker;
-        combatTarget = target;
-        combatPreviewPanel.Show(attacker, target, preview, ConfirmAttack, () => CloseCombatPreview());
+        if (combat == null || attacker == null || target == null) return false;
+        if (!combat.TryStartBattle(attacker, target, out string reason))
+        {
+            UIManager.Instance?.ShowNotification($"Attack cancelled: {reason}.");
+            return false;
+        }
+        // Like missions, the map steps aside so the battle preview owns the screen.
+        if (BattleManager.Instance != null && BattleManager.Instance.PendingPreview != null) Hide();
+        else if (spaceMapWorldController != null) spaceMapWorldController.NotifyCombatResolved(attacker);
+        else RefreshActivePanel();
         return true;
     }
 
@@ -424,33 +426,7 @@ public class SpaceMapUI : MonoBehaviour
     {
         if (!IsCombatPreviewOpen) return false;
         combatPreviewPanel.Hide();
-        combatAttacker = null;
-        combatTarget = null;
         return true;
-    }
-
-    private void ConfirmAttack()
-    {
-        var attacker = combatAttacker;
-        var target = combatTarget;
-        CloseCombatPreview();
-        var combat = SpaceCombatManager.Instance;
-        if (combat == null || attacker == null || target == null) return;
-        if (!combat.ResolveDirectAttack(attacker, target, out string reason))
-            UIManager.Instance?.ShowNotification($"Attack cancelled: {reason}.");
-        if (spaceMapWorldController != null) spaceMapWorldController.NotifyCombatResolved(attacker);
-        else RefreshActivePanel();
-    }
-
-    // A forecast is closed as soon as the combat rules would no longer allow the attack it describes.
-    private void ValidateCombatPreview()
-    {
-        if (!IsCombatPreviewOpen) return;
-        var combat = SpaceCombatManager.Instance;
-        if (combat != null && SpaceMapSelectionInfo.IsAlive(combatAttacker) && SpaceMapSelectionInfo.IsAlive(combatTarget) &&
-            combat.CanDirectAttack(combatAttacker, combatTarget, out _)) return;
-        CloseCombatPreview();
-        UIManager.Instance?.ShowNotification("That attack is no longer possible.");
     }
 
     // Re-reads live data and drops selections whose entity no longer exists.

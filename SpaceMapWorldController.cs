@@ -427,7 +427,7 @@ public class SpaceMapWorldController : MonoBehaviour
     public Sprite FleetMarkerSprite => fleetMarkerSprite;
     public Sprite InfrastructureMarkerSprite => infrastructureMarkerSprite;
 
-    /// <summary>Called after the UI resolves a confirmed attack, so markers and the selection follow the outcome.</summary>
+    /// <summary>Called after a ship attack starts or resolves its battle, so markers and the selection follow the outcome.</summary>
     public void NotifyCombatResolved(BaseUnit attacker)
     {
         RefreshTravelVisuals();
@@ -454,7 +454,7 @@ public class SpaceMapWorldController : MonoBehaviour
             return false;
         }
         CancelPendingRoute();
-        return spaceMapUI.ShowCombatPreview(attacker, target);
+        return spaceMapUI.StartBattle(attacker, target);
     }
 
     private void ApplySelectionVisuals()

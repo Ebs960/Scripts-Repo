@@ -28,7 +28,6 @@ public class SpaceCombatManager : MonoBehaviour
     public static SpaceCombatManager Instance { get; private set; }
     public SpaceHexGrid spaceGrid;
     public event Action<CombatUnit, CombatUnit, SpaceCombatPreview> OnSpaceAttackPreviewed;
-    public event Action<CombatUnit, CombatUnit, SpaceCombatPreview> OnSpaceAttackResolved;
 
     private void Awake()
     {
@@ -80,54 +79,11 @@ public class SpaceCombatManager : MonoBehaviour
         return preview;
     }
 
-    public bool ResolveDirectAttack(CombatUnit attacker, CombatUnit primaryTarget, out string reason)
+    /// <summary>Ship-to-ship attacks are fought as deep-space tactical battles; nothing is damaged on the map.</summary>
+    public bool TryStartBattle(CombatUnit attacker, CombatUnit primaryTarget, out string reason)
     {
         if (!CanDirectAttack(attacker, primaryTarget, out reason)) return false;
-        var preview = BuildPreview(attacker, primaryTarget);
-        attacker.TryConsumeAttackPoint();
-        var damaged = new HashSet<int>();
-        bool primarySurvived = true;
-        foreach (var hit in preview.affectedUnits)
-        {
-            var go = UnitRegistry.GetObject(hit.unitId);
-            var unit = go != null ? go.GetComponent<CombatUnit>() : null;
-            if (unit == null || !damaged.Add(hit.unitId) || hit.predictedDamage <= 0) continue;
-            bool died = unit.ApplyDamage(hit.predictedDamage, attacker, false);
-            AwardSpaceCombatExperience(attacker, unit, hit.predictedDamage, died);
-            if (unit == primaryTarget) primarySurvived = !died && unit.currentHealth > 0;
-        }
-        if (primarySurvived && preview.targetMayCounterAttack && preview.predictedCounterDamage > 0)
-        {
-            primaryTarget.hasUsedSpaceReactionThisTurn = true;
-            bool counterKilled = attacker.ApplyDamage(preview.predictedCounterDamage, primaryTarget, false);
-            AwardSpaceCombatExperience(primaryTarget, attacker, preview.predictedCounterDamage, counterKilled);
-        }
-        OnSpaceAttackResolved?.Invoke(attacker, primaryTarget, preview);
-        return true;
-    }
-
-    public bool CanDirectAttack(CombatUnit attacker, ISpaceCombatTarget target, out string reason)
-    {
-        reason = null;
-        if (attacker == null || target == null || attacker.data == null) { reason = "missing attacker or target"; return false; }
-        if (target.CurrentHealth <= 0) { reason = "target is destroyed"; return false; }
-        if (!attacker.data.canDirectlyAttackSpacecraft || !attacker.data.canAttackSpace) { reason = "attacker cannot directly attack space targets"; return false; }
-        if (!attacker.HasAttackPoints()) { reason = "attacker has no attack points"; return false; }
-        int aTile = GetSpaceTile(attacker);
-        if (spaceGrid == null || spaceGrid.GetTile(aTile) == null || spaceGrid.GetTile(target.SpaceTileIndex) == null) { reason = "attacker or target has no valid space tile"; return false; }
-        int distance = spaceGrid.GetDistance(aTile, target.SpaceTileIndex);
-        if (distance > Mathf.Max(1, attacker.data.directSpaceAttackRange)) { reason = $"target is out of hex range ({distance}>{attacker.data.directSpaceAttackRange})"; return false; }
-        if (IsLineBlockedByPlanetOrTerrain(aTile, target.SpaceTileIndex)) { reason = "a planet or blocking terrain prevents the attack"; return false; }
-        return true;
-    }
-
-    public bool ResolveDirectAttack(CombatUnit attacker, ISpaceCombatTarget target, out string reason)
-    {
-        if (!CanDirectAttack(attacker, target, out reason)) return false;
-        attacker.TryConsumeAttackPoint();
-        int damage = CalculateSpaceCombatDamage(attacker.CurrentSpaceAttack, target.Defense);
-        target.ApplySpaceDamage(damage, attacker.gameObject.GetRuntimeId());
-        return true;
+        return attacker.TryRequestBattle(primaryTarget, out reason);
     }
 
     public static int CalculateSpaceCombatDamage(int attack, int defense) => Mathf.Max(0, attack - Mathf.Max(0, defense));
@@ -148,13 +104,6 @@ public class SpaceCombatManager : MonoBehaviour
         if (attacker == null || attacker.spaceFleetId < 0 || AdmiralManager.Instance == null || SpaceFleetManager.Instance == null) return 1f;
         var fleet = SpaceFleetManager.Instance.GetFleet(attacker.spaceFleetId);
         return fleet == null ? 1f : AdmiralManager.Instance.GetFleetAttackMultiplier(fleet.admiralId);
-    }
-
-    private void AwardSpaceCombatExperience(CombatUnit attacker, CombatUnit defender, int damage, bool defenderDestroyed)
-    {
-        if (attacker == null || damage <= 0) return;
-        attacker.GainExperience(damage);
-        if (defenderDestroyed) attacker.GainExperience(damage);
     }
 
     private void AddAffected(SpaceCombatPreview preview, CombatUnit attacker, CombatUnit primaryTarget, CombatUnit victim, float multiplier, bool primary)

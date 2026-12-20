@@ -536,19 +536,19 @@ public class ImprovementData : ScriptableObject
     public bool trapFriendlySafe = true;
 
     [Header("Fort Settings")]
-    [Tooltip("If true, this improvement is a fortification that can attack nearby enemies and can be neutralized by damage.")]
+    [Tooltip("If true, this improvement is a fort with hit points that can be neutralized. Its tactical-battle defenses come from grantsFortifications and tacticalFortificationProfile.")]
     public bool isFort = false;
-    [Tooltip("Base attack used when the fort fires at enemies.")]
+    [Tooltip("Unused: forts no longer fire on the campaign map. Combat happens only in tactical battles.")]
     public int fortAttack = 0;
     [Tooltip("Base defense used when incoming damage is resolved against the fort.")]
     public int fortDefense = 0;
-    [Tooltip("Maximum hit points before this fort is neutralized. Neutralized forts cannot fire or store/garrison units.")]
+    [Tooltip("Maximum hit points before this fort is neutralized. Neutralized forts cannot store/garrison units.")]
     public int fortHitPoints = 100;
-    [Tooltip("Maximum tile range this fort can fire.")]
+    [Tooltip("Unused: forts no longer fire on the campaign map.")]
     public int fortAttackRange = 1;
-    [Tooltip("If true, the fort automatically fires at enemy units that enter range.")]
+    [Tooltip("Unused: forts no longer fire on the campaign map.")]
     public bool fortAutoFireOnEnemyEntry = true;
-    [Tooltip("How many times this fort can fire each turn.")]
+    [Tooltip("Unused: forts no longer fire on the campaign map.")]
     public int fortAttacksPerTurn = 1;
 
     [Header("Zone of Control")]

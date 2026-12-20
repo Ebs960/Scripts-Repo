@@ -154,39 +154,6 @@ public class ImprovementInstance : MonoBehaviour
         return Mathf.Max(0, Mathf.RoundToInt(defense * (1f + pct)));
     }
 
-    public bool CanFortFireAt(BaseUnit target)
-    {
-        if (!IsFort || fortNeutralized || target == null) return false;
-        if (owner != null && target.owner == owner) return false;
-        if (tileIndex < 0 || target.currentTileIndex < 0) return false;
-        if (target.planetIndex != planetIndex) return false;
-        if (GetFortAttack() <= 0) return false;
-
-        int attacksRemaining = fortAttacksRemainingThisTurn < 0 ? Mathf.Max(1, data.fortAttacksPerTurn) : fortAttacksRemainingThisTurn;
-        if (attacksRemaining <= 0) return false;
-
-        var ts = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
-        if (ts == null) return false;
-        int distance = ts.GetTileDistance(tileIndex, target.currentTileIndex);
-        return distance >= 0 && distance <= Mathf.Max(1, data.fortAttackRange);
-    }
-
-    public int FireFortAt(BaseUnit target)
-    {
-        if (!CanFortFireAt(target)) return 0;
-
-        int attack = GetFortAttack();
-        float defense = target.CurrentDefense;
-        defense = (defense + target.GetSituationalDefenseAddAgainst(null)) * (1f + target.GetSituationalDefensePctAgainst(null));
-        int damage = Mathf.Max(1, Mathf.RoundToInt(attack - defense));
-        target.ApplyDamage(damage);
-
-        if (fortAttacksRemainingThisTurn < 0)
-            fortAttacksRemainingThisTurn = Mathf.Max(1, data.fortAttacksPerTurn);
-        fortAttacksRemainingThisTurn = Mathf.Max(0, fortAttacksRemainingThisTurn - 1);
-        return damage;
-    }
-
     public int ApplyFortDamage(int incomingDamage)
     {
         if (!IsFort || incomingDamage <= 0 || fortNeutralized) return 0;
