@@ -3482,7 +3482,11 @@ public abstract class BaseUnit : MonoBehaviour
 
         int flankCount = CountAdjacentAllies(target.currentTileIndex) - 1;
         if (flankCount > 0)
-            modifiedDamage = Mathf.RoundToInt(modifiedDamage * (1f + 0.1f * flankCount));
+        {
+            float extraFlankingBonus = this is CombatUnit combatUnit && combatUnit.data != null
+                ? combatUnit.data.flankingBonusPercent : 0f;
+            modifiedDamage = Mathf.RoundToInt(modifiedDamage * (1f + (0.1f + extraFlankingBonus) * flankCount));
+        }
 
         if (!IsInOrbit && !target.IsInOrbit)
         {

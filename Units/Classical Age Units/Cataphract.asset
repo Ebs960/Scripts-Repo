@@ -56,13 +56,13 @@ MonoBehaviour:
     - {fileID: 11400000, guid: 348c5e80737e73a4ca97de7cdf274abc, type: 2}
     tools: []
     miscellaneous: []
-  unitName: Cataphract
-  description: Fully armored from helm to hoof, cataphracts grind forward in bronze scale and rupture overextended lines.
+  unitName: Armored Horseman
+  description: Heavy cavalry clad in bronze scale armor.
   unitType: 22
   selectSound: {fileID: 0}
   selectPitchVariation: 0.08
   _iconDirect: {fileID: 21300000, guid: c1cde95223590f348bffad4577fd530d, type: 3}
-  addressableAddress: 
+  addressableAddress: Cataphract
   requiresAirport: 0
   requiresSpaceport: 0
   nativeLayer: 0

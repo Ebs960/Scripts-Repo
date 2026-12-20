@@ -31,7 +31,10 @@ MonoBehaviour:
   scientificFocus: 1.2
   culturalFocus: 1
   religiousFocus: 0.7
-  uniqueUnits: []
+  uniqueUnits:
+  - uniqueUnit: {fileID: 11400000, guid: 03335335a54d40f893e30a3f52938849, type: 2}
+    replacesUnit: {fileID: 11400000, guid: ade0856b32dacff45b870b7284a4c605, type: 2}
+    specialFeature: +15 Health, +25% charge attack, and +10 percentage points of flanking bonus per supporting ally.
   uniqueBuildings: []
   abilityName: Hellenistic Exchange
   abilityDescription: "+15% military attack strength and +5% Science."
