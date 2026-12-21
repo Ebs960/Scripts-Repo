@@ -42,7 +42,8 @@ MonoBehaviour:
   foodModifier: 0
   cultureModifier: 0
   faithModifier: 0
-  militaryStrengthModifier: 0.05
+  attackBonus: 0.05
+  defenseBonus: 0
   herdYieldBonuses:
   - useSpeciesFilter: 0
     species: 4

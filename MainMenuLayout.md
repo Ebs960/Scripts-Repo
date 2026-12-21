@@ -20,8 +20,9 @@ The shell occupies the left 35% of the screen. Buttons retain their original
 references and callbacks. The root canvas
 uses Scale With Screen Size, 1920x1080, with a 0.5 width/height match. Backgrounds
 cover the viewport without stretching. Decorative images and TMP labels do not
-receive raycasts. Up/down navigation wraps between the four buttons; returning
-to the menu restores its last selected button.
+receive raycasts. The menu opens with no button selected. The first directional
+input gives the menu keyboard or controller focus, and up/down navigation wraps
+between the four buttons.
 
 ## Artwork
 
@@ -29,7 +30,7 @@ The prefab's Images reference the supplied main menu shell and generic button ar
 The historical Image has a saved preview sprite and is bound to the rotator.
 The shared `UI/Historical Background Catalog.asset` contains all 25 numbered
 background sprites and a fallback. Background selection and animation, version
-text, and focus restoration are handled at runtime.
+text, and keyboard/controller focus are handled at runtime.
 
 ## Rotation And Persistence
 
@@ -137,6 +138,7 @@ background never intercepts input. Check Quit in the Editor and in a player buil
 - The civilization view reads `CivData.factionSelectionArtwork`. The leader view reads `leaderSelectionEntries` in the [Game Startup prefab](./UI/Game%20Startup.prefab), matching by `LeaderData` reference. The artwork area stays empty until a selection is made.
 - All 20 playable civilizations and their 35 selectable leaders have selection illustrations assigned. The images in both selection folders are imported as Sprite (2D and UI), Single.
 - Both 1672 x 941 shells are assigned directly to the panel Images in the startup prefab. The roster, artwork slot, scrollable overview and bonuses, and Back/Next controls are saved in that hierarchy, so they can be inspected without Play Mode. At runtime the presenter uses these saved controls to populate the roster and show the selected artwork.
+- The civilization and leader bonuses scroll areas show their own unique units and buildings above the numerical bonuses. Entries use their asset icon, the replaced item's icon, or the category icon assigned on the prefab, in that order.
 - Keep the civilization roster's Content empty in the prefab. The menu creates and binds one button per playable civilization at runtime. Its Vertical Layout Group stretches the rows to the viewport width and respects their preferred height; a grid would force the rows into fixed cells.
 
 ## World setup

@@ -41,7 +41,8 @@ MonoBehaviour:
   foodModifier: 0
   cultureModifier: 0.15
   faithModifier: 0
-  militaryStrengthModifier: 0
+  attackBonus: 0
+  defenseBonus: 0
   meleeAttackBonus: 0
   rangedAttackBonus: 0
   cityAttackBonus: 0

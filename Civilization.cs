@@ -2034,7 +2034,8 @@ public class Civilization : MonoBehaviour
         if (leader == null) return;
 
         // Apply leader-specific modifiers
-        attackBonus += leader.militaryStrengthModifier;
+        attackBonus += leader.attackBonus;
+        defenseBonus += leader.defenseBonus;
         meleeAttackBonus += leader.meleeAttackBonus;
         rangedAttackBonus += leader.rangedAttackBonus;
         cityAttackBonus += leader.cityAttackBonus;

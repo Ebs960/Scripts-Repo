@@ -1141,6 +1141,7 @@ public class MainMenuManager : MonoBehaviour
             if (button != null) button.gameObject.SetActive(false);
         civButtons.Clear();
         ApplyCivilizationArtwork(null);
+        factionSelectionPresentation.ShowCivilizationUniques(null);
         
         // Show placeholder civ icon until a civ is selected
         if (selectedCivIcon != null)
@@ -1243,7 +1244,7 @@ public class MainMenuManager : MonoBehaviour
         selectedCivilization = civData;
 
         ApplyCivilizationArtwork(civData);
-        factionSelectionPresentation.ResetDetailsScroll();
+        factionSelectionPresentation.ShowCivilizationUniques(civData);
         
         // Show the civilization name
         if (selectedCivName != null)
@@ -1271,7 +1272,7 @@ public class MainMenuManager : MonoBehaviour
             }
         }
 
-        // Show civilization bonuses + unique access
+        // Show civilization bonuses
         if (selectedCivBonuses != null)
         {
             var civBonuses = new List<string>();
@@ -1283,43 +1284,14 @@ public class MainMenuManager : MonoBehaviour
             if (civData.faithModifier != 0f) civBonuses.Add($"{(civData.faithModifier > 0 ? "+" : "")}{civData.faithModifier:P0} Faith");
             if (civData.attackBonus != 0f) civBonuses.Add($"{(civData.attackBonus > 0 ? "+" : "")}{civData.attackBonus:P0} Attack");
             if (civData.defenseBonus != 0f) civBonuses.Add($"{(civData.defenseBonus > 0 ? "+" : "")}{civData.defenseBonus:P0} Defense");
-            if (civData.movementBonus != 0f) civBonuses.Add($"{(civData.movementBonus > 0 ? "+" : "")}{civData.movementBonus:P0} Movement");
+            if (civData.meleeAttackBonus != 0f) civBonuses.Add($"{(civData.meleeAttackBonus > 0 ? "+" : "")}{civData.meleeAttackBonus:P0} Melee Attack");
+            if (civData.rangedAttackBonus != 0f) civBonuses.Add($"{(civData.rangedAttackBonus > 0 ? "+" : "")}{civData.rangedAttackBonus:P0} Ranged Attack");
+            if (civData.cityAttackBonus != 0f) civBonuses.Add($"{(civData.cityAttackBonus > 0 ? "+" : "")}{civData.cityAttackBonus:P0} City Attack");
+            if (civData.movementBonus != 0f) civBonuses.Add($"{(civData.movementBonus > 0 ? "+" : "")}{civData.movementBonus:0.#} Movement");
 
-            var uniqueAccess = new List<string>();
-            if (civData.uniqueUnits != null)
-            {
-                foreach (var unit in civData.uniqueUnits)
-                {
-                    if (unit != null && !string.IsNullOrWhiteSpace(unit.unitName))
-                    {
-                        uniqueAccess.Add($"Unique Unit: {unit.unitName}");
-                    }
-                }
-            }
-            if (civData.uniqueBuildings != null)
-            {
-                foreach (var building in civData.uniqueBuildings)
-                {
-                    if (building != null && !string.IsNullOrWhiteSpace(building.buildingName))
-                    {
-                        uniqueAccess.Add($"Unique Building: {building.buildingName}");
-                    }
-                }
-            }
-
-            var allEntries = new List<string>();
-            allEntries.AddRange(civBonuses);
-            allEntries.AddRange(uniqueAccess);
-
-            if (allEntries.Count > 0)
-            {
-                selectedCivBonuses.text = string.Join("\n", allEntries);
-            }
-            else
-            {
-                selectedCivBonuses.text = "No civilization bonuses.";
-            }
+            selectedCivBonuses.text = civBonuses.Count > 0 ? string.Join("\n", civBonuses) : "No civilization bonuses.";
         }
+        factionSelectionPresentation.ResetDetailsScroll();
         
         // Enable the select button
         if (selectCivButton != null)
@@ -1488,6 +1460,7 @@ public class MainMenuManager : MonoBehaviour
             leaderSelectionPresentation?.InitializeLeader(this);
         }
         ApplyLeaderEntryBackground(null);
+        leaderSelectionPresentation?.ShowLeaderUniques(null);
 
         // Clear existing buttons
         foreach (var button in leaderButtons)
@@ -1580,7 +1553,7 @@ public class MainMenuManager : MonoBehaviour
         selectedLeader = leaderData;
         if (selectLeaderButton != null) selectLeaderButton.interactable = true;
         ApplyLeaderEntryBackground(leaderData);
-        leaderSelectionPresentation?.ResetDetailsScroll();
+        leaderSelectionPresentation?.ShowLeaderUniques(leaderData);
 
         // Update display
         if (selectedLeaderName != null)
@@ -1618,7 +1591,11 @@ public class MainMenuManager : MonoBehaviour
             if (leaderData.foodModifier != 0) bonuses.Add($"{(leaderData.foodModifier > 0 ? "+" : "")}{leaderData.foodModifier:P0} Food");
             if (leaderData.cultureModifier != 0) bonuses.Add($"{(leaderData.cultureModifier > 0 ? "+" : "")}{leaderData.cultureModifier:P0} Culture");
             if (leaderData.faithModifier != 0) bonuses.Add($"{(leaderData.faithModifier > 0 ? "+" : "")}{leaderData.faithModifier:P0} Faith");
-            if (leaderData.militaryStrengthModifier != 0) bonuses.Add($"{(leaderData.militaryStrengthModifier > 0 ? "+" : "")}{leaderData.militaryStrengthModifier:P0} Military Strength");
+            if (leaderData.attackBonus != 0) bonuses.Add($"{(leaderData.attackBonus > 0 ? "+" : "")}{leaderData.attackBonus:P0} Attack");
+            if (leaderData.defenseBonus != 0) bonuses.Add($"{(leaderData.defenseBonus > 0 ? "+" : "")}{leaderData.defenseBonus:P0} Defense");
+            if (leaderData.meleeAttackBonus != 0) bonuses.Add($"{(leaderData.meleeAttackBonus > 0 ? "+" : "")}{leaderData.meleeAttackBonus:P0} Melee Attack");
+            if (leaderData.rangedAttackBonus != 0) bonuses.Add($"{(leaderData.rangedAttackBonus > 0 ? "+" : "")}{leaderData.rangedAttackBonus:P0} Ranged Attack");
+            if (leaderData.cityAttackBonus != 0) bonuses.Add($"{(leaderData.cityAttackBonus > 0 ? "+" : "")}{leaderData.cityAttackBonus:P0} City Attack");
 
             if (bonuses.Count > 0)
             {
@@ -1629,6 +1606,7 @@ public class MainMenuManager : MonoBehaviour
                 selectedLeaderBonuses.text = "No leader bonuses.";
             }
         }
+        leaderSelectionPresentation?.ResetDetailsScroll();
     }
 
     void OnLeaderSelected()

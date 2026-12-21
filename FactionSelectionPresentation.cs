@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -17,6 +18,10 @@ public sealed class FactionSelectionPresentation : MonoBehaviour
     [SerializeField] private ScrollRect rosterScroll;
     [SerializeField] private ScrollRect detailsScroll;
     [SerializeField] private ScrollRect bonusesScroll;
+    [SerializeField] private Sprite uniqueUnitFallback;
+    [SerializeField] private Sprite uniqueBuildingFallback;
+    private readonly List<GameObject> uniqueRows = new();
+    private readonly HashSet<ScriptableObject> displayedUniques = new();
     private AspectRatioFitter artworkFitter;
     private TextMeshProUGUI artworkPlaceholder;
     private bool usesPaintedShell;
@@ -254,9 +259,98 @@ public sealed class FactionSelectionPresentation : MonoBehaviour
         detailsScroll.verticalNormalizedPosition = 1f;
         if (bonusesScroll != null)
         {
+            LayoutRebuilder.ForceRebuildLayoutImmediate(bonusesScroll.content);
             bonusesScroll.StopMovement();
             bonusesScroll.verticalNormalizedPosition = 1f;
         }
+    }
+
+    public void ShowCivilizationUniques(CivData civ)
+    {
+        ClearUniques();
+        if (civ == null) return;
+
+        AddUnitReplacements(civ.uniqueUnitReplacements);
+        if (civ.uniqueUnits != null)
+            foreach (var unit in civ.uniqueUnits)
+                AddUniqueUnit(unit);
+        if (civ.uniqueBuildings != null)
+            foreach (var building in civ.uniqueBuildings)
+                if (building != null) AddUniqueBuilding(building, building.replacesBuilding);
+    }
+
+    public void ShowLeaderUniques(LeaderData leader)
+    {
+        ClearUniques();
+        if (leader == null) return;
+
+        AddUnitReplacements(leader.uniqueUnits);
+        if (leader.uniqueBuildings != null)
+            foreach (var entry in leader.uniqueBuildings)
+                if (entry != null) AddUniqueBuilding(entry.uniqueBuilding, entry.replacesBuilding);
+    }
+
+    private void ClearUniques()
+    {
+        foreach (var row in uniqueRows)
+        {
+            row.SetActive(false);
+            Destroy(row);
+        }
+        uniqueRows.Clear();
+        displayedUniques.Clear();
+    }
+
+    private void AddUnitReplacements(UniqueUnitDefinition[] units)
+    {
+        if (units == null) return;
+        foreach (var entry in units)
+            if (entry != null) AddUniqueUnit(entry.uniqueUnit, entry.replacesUnit);
+    }
+
+    private void AddUniqueUnit(CombatUnitData unit, CombatUnitData replacement = null)
+    {
+        if (unit == null || !displayedUniques.Add(unit)) return;
+        var sprite = unit.icon;
+        if (sprite == null && replacement != null) sprite = replacement.icon;
+        AddUniqueRow(unit.unitName, "Unique Unit", sprite != null ? sprite : uniqueUnitFallback);
+    }
+
+    private void AddUniqueBuilding(BuildingData building, BuildingData replacement)
+    {
+        if (building == null || !displayedUniques.Add(building)) return;
+        var sprite = building.icon;
+        if (sprite == null && replacement != null) sprite = replacement.icon;
+        AddUniqueRow(building.buildingName, "Unique Building", sprite != null ? sprite : uniqueBuildingFallback);
+    }
+
+    private void AddUniqueRow(string displayName, string category, Sprite sprite)
+    {
+        var content = bonusesScroll != null ? bonusesScroll.content : detailsScroll.content;
+        var row = CreateImage("Unique Content Row", content, new Color(.06f, .10f, .16f, .9f));
+        row.transform.SetSiblingIndex(uniqueRows.Count);
+        uniqueRows.Add(row.gameObject);
+
+        var layout = row.gameObject.AddComponent<HorizontalLayoutGroup>();
+        layout.padding = new RectOffset(8, 8, 6, 6);
+        layout.spacing = 12f;
+        layout.childAlignment = TextAnchor.MiddleLeft;
+        layout.childControlWidth = layout.childControlHeight = true;
+        layout.childForceExpandWidth = layout.childForceExpandHeight = false;
+
+        if (sprite != null)
+        {
+            var icon = CreateImage("Icon", row.transform, Color.white);
+            icon.sprite = sprite;
+            icon.preserveAspect = true;
+            var size = icon.gameObject.AddComponent<LayoutElement>();
+            size.minWidth = size.preferredWidth = size.preferredHeight = 48f;
+        }
+
+        var label = CreateText("Name and Category", row.transform,
+            $"<b>{displayName}</b>\n<size=75%>{category}</size>");
+        label.fontSize = 23f;
+        label.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
     }
 
     private void LateUpdate()

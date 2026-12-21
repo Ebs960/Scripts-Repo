@@ -41,7 +41,8 @@ MonoBehaviour:
   foodModifier: 0
   cultureModifier: 0.05
   faithModifier: 0
-  militaryStrengthModifier: 0
+  attackBonus: 0
+  defenseBonus: 0
   prefersAlliance: 0
   prefersTrade: 0
   isWarmonger: 0

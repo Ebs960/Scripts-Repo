@@ -46,14 +46,15 @@ MonoBehaviour:
     replacesBuilding: {fileID: 11400000, guid: 5ebb00966e740f53f74b88428b99996c, type: 2}
     specialFeature: Public School that also provides +3 Culture and +5% city Science.
   abilityName: Continental Resolve
-  abilityDescription: "+10% Production and +10% military attack strength."
+  abilityDescription: "+10% Production and +10% Defense."
   goldModifier: 0
   scienceModifier: 0
   productionModifier: 0.1
   foodModifier: 0
   cultureModifier: 0
   faithModifier: 0
-  militaryStrengthModifier: 0.1
+  attackBonus: 0
+  defenseBonus: 0.1
   meleeAttackBonus: 0
   rangedAttackBonus: 0
   cityAttackBonus: 0

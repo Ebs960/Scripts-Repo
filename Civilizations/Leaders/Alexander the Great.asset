@@ -37,14 +37,15 @@ MonoBehaviour:
     specialFeature: +15 Health, +25% charge attack, and +10 percentage points of flanking bonus per supporting ally.
   uniqueBuildings: []
   abilityName: Hellenistic Exchange
-  abilityDescription: "+15% military attack strength and +5% Science."
+  abilityDescription: "+15% Attack and +5% Science."
   goldModifier: 0
   scienceModifier: 0.05
   productionModifier: 0
   foodModifier: 0
   cultureModifier: 0
   faithModifier: 0
-  militaryStrengthModifier: 0.15
+  attackBonus: 0.15
+  defenseBonus: 0
   meleeAttackBonus: 0
   rangedAttackBonus: 0
   cityAttackBonus: 0

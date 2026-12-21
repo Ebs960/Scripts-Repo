@@ -1,6 +1,7 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
 [DisallowMultipleComponent]
@@ -11,8 +12,6 @@ public class MainMenuPresentation : MonoBehaviour
     [SerializeField] private TMP_Text version;
 
     private Button[] buttons;
-    private GameObject lastSelected;
-    private bool focusPending;
 
     private void Awake()
     {
@@ -32,34 +31,28 @@ public class MainMenuPresentation : MonoBehaviour
         if (version != null) version.text = "v" + Application.version;
     }
 
-    private void OnEnable() => focusPending = true;
-
     private void LateUpdate()
     {
         var events = EventSystem.current;
-        if (events == null || buttons == null) return;
+        if (events == null || !events.sendNavigationEvents || events.currentSelectedGameObject != null) return;
+        if (events.currentInputModule is not InputSystemUIInputModule input ||
+            input.move?.action?.WasPressedThisFrame() != true) return;
 
-        if (!focusPending)
-        {
-            foreach (var button in buttons)
-                if (button != null && events.currentSelectedGameObject == button.gameObject)
-                    lastSelected = button.gameObject;
-            return;
-        }
-        if (events.alreadySelecting) return;
-
-        focusPending = false;
-        Button first = null;
         foreach (var button in buttons)
         {
             if (button == null || !button.IsActive() || !button.IsInteractable()) continue;
-            if (button.gameObject == lastSelected)
-            {
-                events.SetSelectedGameObject(lastSelected);
-                return;
-            }
-            if (first == null) first = button;
+            button.Select();
+            return;
         }
-        if (first != null) events.SetSelectedGameObject(first.gameObject);
+    }
+
+    private void OnDisable()
+    {
+        var events = EventSystem.current;
+        if (events == null || events.alreadySelecting) return;
+
+        var selected = events.currentSelectedGameObject;
+        if (selected != null && selected.transform.IsChildOf(transform))
+            events.SetSelectedGameObject(null);
     }
 }

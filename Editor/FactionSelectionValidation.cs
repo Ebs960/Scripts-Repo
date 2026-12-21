@@ -254,7 +254,7 @@ public static class FactionSelectionValidation
                     Check(!string.IsNullOrWhiteSpace(leader.biography) && !string.IsNullOrWhiteSpace(leader.historicalEra), "Leader historical identity exists");
                     Check(!string.IsNullOrWhiteSpace(leader.abilityName) && !string.IsNullOrWhiteSpace(leader.abilityDescription), "Leader ability is described");
                     Check(leader.portrait == null && leader.background == null && leader.leaderAnimator == null, "Leader artwork remains unassigned");
-                    var bonuses = new[] { leader.foodModifier, leader.productionModifier, leader.goldModifier, leader.scienceModifier, leader.cultureModifier, leader.faithModifier, leader.militaryStrengthModifier };
+                    var bonuses = new[] { leader.foodModifier, leader.productionModifier, leader.goldModifier, leader.scienceModifier, leader.cultureModifier, leader.faithModifier, leader.attackBonus, leader.defenseBonus };
                     Check(bonuses.All(value => value >= 0f && value <= .15f) && Mathf.Abs(bonuses.Sum() - .2f) < .0001f, "Leader bonuses match the 20% initial budget");
                     Check(new[] { leader.aggressiveness, leader.diplomacy, leader.science, leader.expansion, leader.religion }.All(value => value >= 0 && value <= 10), "AI ratings are valid");
                     Check(Enum.IsDefined(typeof(LeaderAgenda), leader.primaryAgenda) && Enum.IsDefined(typeof(LeaderAgenda), leader.secondaryAgenda) &&

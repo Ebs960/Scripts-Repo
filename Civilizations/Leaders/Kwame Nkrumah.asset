@@ -41,7 +41,8 @@ MonoBehaviour:
   foodModifier: 0.05
   cultureModifier: 0.15
   faithModifier: 0
-  militaryStrengthModifier: 0
+  attackBonus: 0
+  defenseBonus: 0
   herdYieldBonuses: []
   background: {fileID: 0}
   leaderAnimator: {fileID: 0}

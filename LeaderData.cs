@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 
 /// <summary>
 /// Defines a civilization leader with their unique traits and bonuses.
@@ -77,7 +78,9 @@ public class LeaderData : ScriptableObject
     public float foodModifier = 0f;            // Percentage boost to food output
     public float cultureModifier = 0f;         // Percentage boost to culture output
     public float faithModifier = 0f;           // Percentage boost to faith output
-    public float militaryStrengthModifier = 0f; // Percentage boost to all military attacks
+    [FormerlySerializedAs("militaryStrengthModifier")]
+    public float attackBonus = 0f;             // Percentage boost to all unit attacks
+    public float defenseBonus = 0f;            // Percentage boost to all unit defense
     public float meleeAttackBonus = 0f;        // Percentage boost to melee attacks
     public float rangedAttackBonus = 0f;       // Percentage boost to ranged attacks
     public float cityAttackBonus = 0f;         // Percentage boost to city attacks
