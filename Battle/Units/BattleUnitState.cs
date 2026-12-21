@@ -44,9 +44,28 @@ public sealed class BattleUnitState
 
     public bool CounterAttackedThisActivation;
 
+    // Unique-ability state (see BattleUniqueAbilityRules). All values are saved with the battle.
+    public bool FirstMeleeBonusUsed;
+    public bool BreakthroughUsedThisTurn;
+    public bool PostAttackMoveGranted;
+    public bool IsConcealed;
+    public bool ConcealmentBroken;
+    public bool IsAimReady;
+    public int SprintCooldownRemaining;
+
     public readonly List<BattleStatusEffect> StatusEffects = new();
 
+    public UniqueUnitAbilityProfile Abilities => Snapshot?.UnitData?.uniqueAbilities;
+
     public bool IsAliveAndActive => !IsDead && !HasRetreated && !IsReserve && !IsEmbarked && CurrentHealth > 0;
+
+    public bool CanUseFollowUpMelee => HasAttackedThisTurn && !HasActed && CurrentActionPoints == 1
+        && Snapshot?.TacticalActionPoints == 2 && Snapshot.UnitData != null
+        && Snapshot.UnitData.followUpMeleeDamageMultiplier > 0f;
+
+    public bool UsesStationaryVolley(bool ranged, bool special)
+        => ranged && !special && !HasMoved && Snapshot?.UnitData != null
+            && Snapshot.UnitData.stationaryVolleyDamageMultiplier > 1f;
 
     public bool CanAct(BattleSide activeSide)
     {

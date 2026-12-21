@@ -737,6 +737,26 @@ public class CombatUnitData : ScriptableObject
     [Tooltip("Total work points required by workers to construct this unit on a tile.")]
     public int workerWorkCost = 40;
 
+    [Header("Unique Unit Rules")]
+    [Tooltip("Earliest age in which this unit can be recruited. Unique replacements stay hidden behind their generic unit until then.")]
+    public TechAge minimumRecruitmentAge;
+    [Tooltip("When > 0 and attackPointsPerTurn is 2, the unit may make a second voluntary melee strike dealing this fraction of final damage.")]
+    public float followUpMeleeDamageMultiplier;
+    [Tooltip("Total damage multiplier for a ranged attack made without moving first (shown as two projectiles). 1 disables the volley.")]
+    public float stationaryVolleyDamageMultiplier = 1f;
+    [Tooltip("Multiplier applied to all ranged damage this unit receives.")]
+    public float incomingRangedDamageMultiplier = 1f;
+    [Tooltip("Additional multiplier applied to ranged damage received while in Defense Mode.")]
+    public float defendingRangedDamageMultiplier = 1f;
+    [Tooltip("Optional projectile visual override for tactical ranged attacks.")]
+    public GameCombat.ProjectileData tacticalProjectileVisual;
+    [Tooltip("Tactical battles: entering forest costs no extra movement.")]
+    public bool ignoresTacticalForestMovementPenalty;
+    [Tooltip("Tactical battles: moving uphill costs no extra movement.")]
+    public bool ignoresTacticalUphillMovementPenalty;
+    [Tooltip("Conditional tactical and campaign abilities for unique units.")]
+    public UniqueUnitAbilityProfile uniqueAbilities = new UniqueUnitAbilityProfile();
+
     [Header("Base Stats")]
     [HideInInspector] public int baseAttack; // legacy generic fallback value
     [Tooltip("Base melee attack value for this combat unit.")]
@@ -904,14 +924,15 @@ public class CombatUnitData : ScriptableObject
 
     public bool IsBuildableFor(Civilization civ)
     {
-        return AreRequirementsMet(civ) && !AreObsoleteFor(civ);
+        return AreRequirementsMet(civ) && !AreObsoleteFor(civ) && civ.GetUnitData(this) == this;
     }
 
     public CombatUnitData GetLatestUnlockedUpgrade(Civilization civ)
     {
         if (civ == null) return null;
 
-        CombatUnitData latest = IsBuildableFor(civ) ? this : null;
+        var initial = civ.GetUnitData(this);
+        CombatUnitData latest = initial.IsBuildableFor(civ) ? initial : null;
         var visited = new System.Collections.Generic.HashSet<CombatUnitData>();
         var cursor = this;
 
@@ -919,7 +940,8 @@ public class CombatUnitData : ScriptableObject
         {
             var next = cursor.upgradesTo;
             if (next == null || visited.Contains(next)) break;
-            if (next.IsBuildableFor(civ)) latest = next;
+            var resolved = civ.GetUnitData(next);
+            if (resolved.IsBuildableFor(civ)) latest = resolved;
             cursor = next;
         }
 
@@ -949,6 +971,8 @@ public class CombatUnitData : ScriptableObject
     {
         if (civ == null) return false;
         if (!civ.CanAccessUniqueContent(this)) return false;
+        if (minimumRecruitmentAge != TechAge.PaleolithicAge && civ.GetCurrentAge() < minimumRecruitmentAge)
+            return false;
         
         // Check tech requirements
         if (requiredTechs != null && requiredTechs.Length > 0)

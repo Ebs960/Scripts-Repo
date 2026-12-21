@@ -99,7 +99,7 @@ MonoBehaviour:
   selectSound: {fileID: 0}
   selectPitchVariation: 0.08
   _iconDirect: {fileID: 0}
-  addressableAddress: 
+  addressableAddress: Assets/Units/Western Models/Western (Hellenic) Heavy Infantry.prefab
   requiresAirport: 0
   requiresSpaceport: 0
   nativeLayer: 0
@@ -254,3 +254,68 @@ MonoBehaviour:
   soldierVariants: []
   formationSpacing: 0.5
   civVisualOverrides: []
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/Western Models/Western (Hellenic) Heavy Infantry.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 6
+    formationType: 0
+    formationSpacing: 0.5
+    soldierVariants: []
+  - cultureGroup: 1
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/Western Models/Western (Celtic) Heavy Infantry.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 6
+    formationType: 0
+    formationSpacing: 0.5
+    soldierVariants: []
+  - cultureGroup: 2
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/East Asian Models/East Asian Heavy Infantry.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 6
+    formationType: 0
+    formationSpacing: 0.5
+    soldierVariants: []
+  - cultureGroup: 3
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/West African Models/West African Heavy Infantry.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 6
+    formationType: 0
+    formationSpacing: 0.5
+    soldierVariants: []
+  - cultureGroup: 4
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/East African Models/East African Heavy Infantry.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 6
+    formationType: 0
+    formationSpacing: 0.5
+    soldierVariants: []
+  - cultureGroup: 9
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/Mesoamerican Models/Mesoamerican Heavy Infantry.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 6
+    formationType: 0
+    formationSpacing: 0.5
+    soldierVariants: []
+  - cultureGroup: 10
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/North American Native Models/North American Native Heavy Infantry.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 6
+    formationType: 0
+    formationSpacing: 0.5
+    soldierVariants: []
+  - cultureGroup: 12
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/Middle Eastern Models/Middle Eastern Heavy Infantry.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 6
+    formationType: 0
+    formationSpacing: 0.5
+    soldierVariants: []

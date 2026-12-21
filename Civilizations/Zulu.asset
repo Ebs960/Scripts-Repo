@@ -36,6 +36,10 @@ MonoBehaviour:
   startingTechs: []
   startingCultures: []
   startingPolicies: []
+  uniqueUnitReplacements:
+  - uniqueUnit: {fileID: 11400000, guid: c610ec7484ee4180a5ef9f565a998224, type: 2}
+    replacesUnit: {fileID: 11400000, guid: 1d0111fa8d3ca944483db36c31f7f8c7, type: 2}
+    specialFeature: Nguni infantry with stronger flanking and reduced damage from ranged attacks.
   uniqueUnits: []
   uniqueBuildings: []
   startingBandData: {fileID: 11400000, guid: 5fd4aba38d6f41c6a17cadb0cfb90dea, type: 2}

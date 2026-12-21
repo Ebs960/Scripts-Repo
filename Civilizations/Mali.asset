@@ -37,6 +37,10 @@ MonoBehaviour:
   startingTechs: []
   startingCultures: []
   startingPolicies: []
+  uniqueUnitReplacements:
+  - uniqueUnit: {fileID: 11400000, guid: b006a0aff43744c6bc3c862023ee5f29, type: 2}
+    replacesUnit: {fileID: 11400000, guid: 6e1a9cc848fbe124c8f0b6d8c798f7f1, type: 2}
+    specialFeature: Fast Sahelian cavalry with improved sight.
   uniqueUnits: []
   uniqueBuildings: []
   startingBandData: {fileID: 11400000, guid: 5fd4aba38d6f41c6a17cadb0cfb90dea, type: 2}

@@ -76,7 +76,9 @@ public sealed class BattleUnitSnapshot
         TacticalSoldierVariants = UnitData != null ? UnitData.GetSoldierVariants(Owner) : null;
         TacticalMovePoints = tacticalMovePoints;
         SpecialAttackProfile = source?.data != null ? source.data.defaultSpecialAttackProfile : null;
-        TacticalActionPoints = tacticalActionPoints;
+        TacticalActionPoints = UnitData != null && UnitData.followUpMeleeDamageMultiplier > 0f
+            ? UnityEngine.Mathf.Clamp(UnitData.attackPointsPerTurn, 1, 2)
+            : tacticalActionPoints;
 
         VisualWeapon = source != null ? source.Weapon : null;
         VisualProjectileWeapon = source != null ? source.ProjectileWeapon : null;
@@ -93,6 +95,27 @@ public sealed class BattleUnitSnapshot
 
         Experience = source != null ? source.experience : 0;
         Level = source != null ? source.level : 1;
+        NearFriendlyCity = IsNearFriendlyCity(source, 2);
+    }
+
+    /// <summary>True when the unit's campaign tile is within <paramref name="maxDistance"/> tiles of an owned city.</summary>
+    public readonly bool NearFriendlyCity;
+
+    private static bool IsNearFriendlyCity(CombatUnit source, int maxDistance)
+    {
+        if (source == null || source.owner == null || source.owner.cities == null || source.currentTileIndex < 0)
+            return false;
+        var tiles = TileSystem.GetForPlanet(source.planetIndex) ?? TileSystem.Instance;
+        if (tiles == null) return false;
+        var nearby = new HashSet<int>(tiles.GetTilesWithinSteps(source.currentTileIndex, maxDistance) ?? new List<int>()) { source.currentTileIndex };
+        foreach (var city in source.owner.cities)
+        {
+            if (city == null || city.centerTileIndex < 0) continue;
+            if (city.planetIndex >= 0 && source.planetIndex >= 0 && city.planetIndex != source.planetIndex) continue;
+            if (nearby.Contains(city.centerTileIndex))
+                return true;
+        }
+        return false;
     }
 
     private void SnapshotProjectileVisuals(CombatUnit source)

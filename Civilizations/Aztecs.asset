@@ -37,6 +37,10 @@ MonoBehaviour:
   startingTechs: []
   startingCultures: []
   startingPolicies: []
+  uniqueUnitReplacements:
+  - uniqueUnit: {fileID: 11400000, guid: 07943e6a1d3c4daa8139e959fffb03eb, type: 2}
+    replacesUnit: {fileID: 11400000, guid: 3a5f9d86c47f40f1a02146abba39fd61, type: 2}
+    specialFeature: Can choose two melee attacks per tactical turn. The second deals 65% damage.
   uniqueUnits: []
   uniqueBuildings: []
   startingBandData: {fileID: 11400000, guid: 5fd4aba38d6f41c6a17cadb0cfb90dea, type: 2}

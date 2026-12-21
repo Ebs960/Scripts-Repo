@@ -1893,18 +1893,10 @@ public class Civilization : MonoBehaviour
         uniqueUnitReplacements.Clear();
         uniqueBuildingReplacements.Clear();
 
-        if (leader == null || leader.uniqueUnits == null) return;
+        AddUnitReplacements(civData?.uniqueUnitReplacements);
+        AddUnitReplacements(leader?.uniqueUnits);
 
-        // Process unique units from the leader
-        foreach (var uniqueUnitDef in leader.uniqueUnits)
-        {
-            if (uniqueUnitDef != null && uniqueUnitDef.replacesUnit != null && uniqueUnitDef.uniqueUnit != null)
-            {
-                uniqueUnitReplacements[uniqueUnitDef.replacesUnit] = uniqueUnitDef.uniqueUnit;
-            }
-        }
-
-        if (leader.uniqueBuildings == null) return;
+        if (leader?.uniqueBuildings == null) return;
 
         // Process unique buildings from the leader
         foreach (var uniqueBuildingDef in leader.uniqueBuildings)
@@ -1914,6 +1906,14 @@ public class Civilization : MonoBehaviour
                 uniqueBuildingReplacements[uniqueBuildingDef.replacesBuilding] = uniqueBuildingDef.uniqueBuilding;
             }
         }
+    }
+
+    private void AddUnitReplacements(UniqueUnitDefinition[] definitions)
+    {
+        if (definitions == null) return;
+        foreach (var definition in definitions)
+            if (definition?.replacesUnit != null && definition.uniqueUnit != null)
+                uniqueUnitReplacements[definition.replacesUnit] = definition.uniqueUnit;
     }
 
     private List<CombatUnitData> authoredCombatUnlocks;
@@ -1946,8 +1946,7 @@ public class Civilization : MonoBehaviour
         {
             // Wild animals have no unlock requirements but are never recruitable.
             if (baseUnit == null || baseUnit.unitType == CombatCategory.Animal) continue;
-            var resolvedUnit = GetUnitData(baseUnit);
-            resolvedUnit = resolvedUnit != null ? resolvedUnit.GetLatestUnlockedUpgrade(this) : null;
+            var resolvedUnit = baseUnit.GetLatestUnlockedUpgrade(this);
             if (resolvedUnit == null || seenCombat.Contains(resolvedUnit)) continue;
             seenCombat.Add(resolvedUnit);
             unlockedCombatUnits.Add(resolvedUnit);
@@ -1958,18 +1957,18 @@ public class Civilization : MonoBehaviour
         {
             foreach (var pref in prefabCombatEntries)
             {
-                if (pref == null) continue;
-                if (seenCombat.Contains(pref)) continue;
-                seenCombat.Add(pref);
-                unlockedCombatUnits.Add(pref);
+                var resolved = GetUnitData(pref);
+                if (resolved == null || resolved.unitType == CombatCategory.Animal ||
+                    !CanAccessUniqueContent(resolved) || !seenCombat.Add(resolved)) continue;
+                unlockedCombatUnits.Add(resolved);
             }
         }
 
         foreach (var bonusUnit in pantheonCombatEntries)
         {
-            if (bonusUnit == null || seenCombat.Contains(bonusUnit)) continue;
-            seenCombat.Add(bonusUnit);
-            unlockedCombatUnits.Add(bonusUnit);
+            var resolved = GetUnitData(bonusUnit);
+            if (resolved == null || !CanAccessUniqueContent(resolved) || !seenCombat.Add(resolved)) continue;
+            unlockedCombatUnits.Add(resolved);
         }
 
         var seenWorkers = new HashSet<WorkerUnitData>();
@@ -4362,7 +4361,8 @@ public class Civilization : MonoBehaviour
     public CombatUnitData GetUnitData(CombatUnitData standardUnit)
     {
         // Check if we should use a unique unit replacement
-        if (uniqueUnitReplacements.TryGetValue(standardUnit, out CombatUnitData uniqueReplacement))
+        if (standardUnit != null && uniqueUnitReplacements.TryGetValue(standardUnit, out CombatUnitData uniqueReplacement)
+            && uniqueReplacement.AreRequirementsMet(this) && !uniqueReplacement.AreObsoleteFor(this))
         {
             return uniqueReplacement;
         }

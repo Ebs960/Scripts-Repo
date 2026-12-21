@@ -19,6 +19,8 @@ public readonly struct BattleCombatContext
     public readonly int RandomSeed;
     public readonly TacticalWeaponProfile Weapon;
     public readonly BattleAttackProfile AttackProfile;
+    /// <summary>Optional battle session used by map-aware unique abilities (adjacency, terrain). Null disables them.</summary>
+    public readonly BattleSession Session;
 
     public BattleCombatContext(
         BattleUnitState attacker,
@@ -35,7 +37,8 @@ public readonly struct BattleCombatContext
         int flankingCount,
         int randomSeed,
         TacticalWeaponProfile weapon = null,
-        BattleAttackProfile attackProfile = null)
+        BattleAttackProfile attackProfile = null,
+        BattleSession session = null)
     {
         Attacker = attacker;
         Defender = defender;
@@ -52,6 +55,7 @@ public readonly struct BattleCombatContext
         RandomSeed = randomSeed;
         Weapon = weapon;
         AttackProfile = attackProfile;
+        Session = session;
     }
 }
 

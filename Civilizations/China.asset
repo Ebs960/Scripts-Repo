@@ -37,6 +37,10 @@ MonoBehaviour:
   startingTechs: []
   startingCultures: []
   startingPolicies: []
+  uniqueUnitReplacements:
+  - uniqueUnit: {fileID: 11400000, guid: 78bc45feb18c4f08bf4414a962d73997, type: 2}
+    replacesUnit: {fileID: 11400000, guid: 1d81c8a8bc20b714bb824fc5e808054b, type: 2}
+    specialFeature: Fires two bolts in one stationary attack for 130% total damage. Fires one normal bolt after moving.
   uniqueUnits: []
   uniqueBuildings: []
   startingBandData: {fileID: 11400000, guid: 5fd4aba38d6f41c6a17cadb0cfb90dea, type: 2}

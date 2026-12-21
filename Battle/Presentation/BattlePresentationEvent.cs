@@ -13,6 +13,7 @@ public sealed class BattlePresentationEvent
     public int WeaponIndex = -1;
     public bool IsRanged;
     public bool IsSpecial;
+    public int ProjectileCount = 1;
     public BattleAttackProfile AttackProfile;
     public int Damage;
     public int HealthBefore;
@@ -24,7 +25,6 @@ public sealed class BattlePresentationEvent
     public BattleAttackPresentation CounterAttack;
     public readonly List<BattleDamagePresentation> SplashDamage = new();
     internal readonly Dictionary<int, int> HealthBeforeByUnit = new();
-    internal bool CounterAttackedBefore;
 }
 
 public sealed class BattleAttackPresentation

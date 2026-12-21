@@ -36,6 +36,10 @@ MonoBehaviour:
   startingTechs: []
   startingCultures: []
   startingPolicies: []
+  uniqueUnitReplacements:
+  - uniqueUnit: {fileID: 11400000, guid: cdd57e8c79dc4f05ad4128fd88b00b2c, type: 2}
+    replacesUnit: {fileID: 11400000, guid: 3a5f9d86c47f40f1a02146abba39fd61, type: 2}
+    specialFeature: Unarmored Gallic swordsmen who take extra damage from ranged attacks.
   uniqueUnits: []
   uniqueBuildings: []
   startingBandData: {fileID: 11400000, guid: 5fd4aba38d6f41c6a17cadb0cfb90dea, type: 2}

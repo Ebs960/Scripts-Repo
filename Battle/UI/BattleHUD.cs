@@ -16,7 +16,7 @@ public sealed class BattleHUD : MonoBehaviour
     [Flags]
     private enum AdvancedActions
     {
-        None = 0, Embark = 1, Disembark = 2, Launch = 4, Recover = 8, Dive = 16, Shallow = 32, Scan = 64,
+        None = 0, Embark = 1, Disembark = 2, Launch = 4, Recover = 8, Dive = 16, Shallow = 32, Scan = 64, Sprint = 128,
     }
 
     private const string CanvasResource = BattleUIUtil.ResourceFolder + "TacticalBattleCanvas";
@@ -67,6 +67,7 @@ public sealed class BattleHUD : MonoBehaviour
     [SerializeField] private Button diveButton;
     [SerializeField] private Button shallowButton;
     [SerializeField] private Button activeScanButton;
+    private Button sprintButton;
 
     [Header("Roster")]
     [SerializeField] private ScrollRect rosterScroll;
@@ -252,6 +253,8 @@ public sealed class BattleHUD : MonoBehaviour
         Wire(diveButton, () => { advancedOpen = false; Submit(manager.TryChangeDepth(input.SelectedUnitId, BattleDepthBand.Deep, out string reason), reason); });
         Wire(shallowButton, () => { advancedOpen = false; Submit(manager.TryChangeDepth(input.SelectedUnitId, BattleDepthBand.Shallow, out string reason), reason); });
         Wire(activeScanButton, () => { advancedOpen = false; Submit(manager.TryActiveDetection(input.SelectedUnitId, out string reason), reason); });
+        EnsureSprintButton();
+        Wire(sprintButton, () => { advancedOpen = false; Submit(manager.TrySprint(input.SelectedUnitId, out string reason), reason); });
 
         Wire(deployedTab, () => SetReservesTab(false));
         Wire(reservesTab, () => SetReservesTab(true));
@@ -614,6 +617,7 @@ public sealed class BattleHUD : MonoBehaviour
         if (moveReason == null)
         {
             if (unit.CurrentMovePoints <= 0) moveReason = "No movement points left.";
+            else if (unit.HasAttackedThisTurn && !BattleUniqueAbilityRules.AllowsPostAttackMove(unit)) moveReason = "This unit cannot move after attacking.";
             else if (actReason != null && !unit.HasAttackedThisTurn) moveReason = actReason;
         }
 
@@ -790,6 +794,23 @@ public sealed class BattleHUD : MonoBehaviour
         SetAdvanced(diveButton, available, AdvancedActions.Dive, actReason, "Dive: Move this unit to deep water.");
         SetAdvanced(shallowButton, available, AdvancedActions.Shallow, actReason, "Shallow: Move this unit to shallow water.");
         SetAdvanced(activeScanButton, available, AdvancedActions.Scan, actReason, "Active Scan: Improve detection and end this activation.");
+        if (sprintButton != null)
+        {
+            string sprintReason = BattleUniqueAbilityRules.CanSprint(unit, session.ActiveSide, out string sprintBlock) ? null : sprintBlock;
+            SetAdvanced(sprintButton, available, AdvancedActions.Sprint, sprintReason, "Sprint: Gain +1 movement this turn, then wait for the cooldown.");
+        }
+    }
+
+    // The scene HUD predates Sprint, so the button is cloned from Active Scan to share its styling.
+    private void EnsureSprintButton()
+    {
+        if (sprintButton != null || activeScanButton == null) return;
+        sprintButton = Instantiate(activeScanButton, activeScanButton.transform.parent);
+        sprintButton.name = "SprintButton";
+        sprintButton.onClick.RemoveAllListeners();
+        var label = sprintButton.GetComponentInChildren<TextMeshProUGUI>(true);
+        if (label != null) label.text = "Sprint";
+        sprintButton.gameObject.SetActive(false);
     }
 
     private void SetAdvanced(Button button, AdvancedActions available, AdvancedActions flag, string reason, string hint)
@@ -831,6 +852,7 @@ public sealed class BattleHUD : MonoBehaviour
             if (unit.DepthBand != BattleDepthBand.Shallow) result |= AdvancedActions.Shallow;
         }
         if (profile != null && profile.sensorRange > 0) result |= AdvancedActions.Scan;
+        if (unit.Abilities != null && unit.Abilities.sprintCooldownTurns > 0) result |= AdvancedActions.Sprint;
         return result;
     }
 

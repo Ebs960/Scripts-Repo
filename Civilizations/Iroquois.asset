@@ -37,6 +37,10 @@ MonoBehaviour:
   startingTechs: []
   startingCultures: []
   startingPolicies: []
+  uniqueUnitReplacements:
+  - uniqueUnit: {fileID: 11400000, guid: 723b0c4551e64b6d9e8302310b62bcba, type: 2}
+    replacesUnit: {fileID: 11400000, guid: 3a7b5709645665e47b54d78d26b9908b, type: 2}
+    specialFeature: Improved sight and no tactical forest movement penalty.
   uniqueUnits: []
   uniqueBuildings: []
   startingBandData: {fileID: 11400000, guid: 5fd4aba38d6f41c6a17cadb0cfb90dea, type: 2}

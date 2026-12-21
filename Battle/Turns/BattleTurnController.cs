@@ -16,6 +16,7 @@ public sealed class BattleTurnController
     {
         session.StartSide(ruleset.firstActiveSide);
         RefreshRoundActions(session);
+        BattleUniqueAbilityRules.OnSideTurnStarted(session, session.ActiveSide);
     }
 
     public void EndCurrentSide(BattleSession session)
@@ -48,9 +49,11 @@ public sealed class BattleTurnController
 
     private static void AdvanceToNextSide(BattleSession session)
     {
+        BattleUniqueAbilityRules.OnSideTurnEnded(session, session.ActiveSide);
         if (session.ActiveSide == BattleSide.Attacker)
         {
             session.StartSide(BattleSide.Defender);
+            BattleUniqueAbilityRules.OnSideTurnStarted(session, BattleSide.Defender);
             return;
         }
 

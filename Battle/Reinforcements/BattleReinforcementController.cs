@@ -19,10 +19,13 @@ public sealed class BattleReinforcementController
                 int entry = FindEntry(session, occupancy, reserve, g);
                 if (entry < 0) continue;
                 reserve.IsReserve = false;
+                if (!reserve.HasEnteredBattle)
+                {
+                    reserve.CurrentMovePoints = reserve.Snapshot.TacticalMovePoints;
+                    reserve.CurrentActionPoints = reserve.Snapshot.TacticalActionPoints;
+                }
                 reserve.HasEnteredBattle = true;
-                reserve.CurrentMovePoints = reserve.Snapshot.TacticalMovePoints;
-                reserve.CurrentActionPoints = reserve.Snapshot.TacticalActionPoints;
-                reserve.HasActed = reserve.Side != session.ActiveSide;
+                reserve.HasActed |= reserve.Side != session.ActiveSide;
                 occupancy.TryMove(reserve, entry, session.Map);
                 enteredAny = true;
             }

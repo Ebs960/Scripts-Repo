@@ -11,7 +11,7 @@ public sealed class BattleAIEvaluator
     public List<BattleAICandidate> BuildCandidates(BattleSession session, BattleUnitState unit, BattleOccupancy occupancy, BattleDetectionService detection = null)
         => BuildCandidates(session, unit, occupancy, detection, null);
 
-    public List<BattleAICandidate> BuildCandidates(BattleSession session, BattleUnitState unit, BattleOccupancy occupancy, BattleDetectionService detection, BattleTacticalPlan plan)
+    public List<BattleAICandidate> BuildCandidates(BattleSession session, BattleUnitState unit, BattleOccupancy occupancy, BattleDetectionService detection, BattleTacticalPlan plan, BattleCommandExecutor executor = null)
     {
         bool embarkedActivation = unit != null && unit.Side == session?.ActiveSide && unit.IsEmbarked
             && !unit.IsDead && unit.CurrentActionPoints > 0;
@@ -125,6 +125,15 @@ public sealed class BattleAIEvaluator
             if (weaponIndex < 0)
                 continue;
             var weapon = BattleTargetingService.GetWeapon(unit, weaponIndex);
+            int expectedDamage = unit.Snapshot.MeleeAttack;
+            bool useAbilityPreview = executor != null &&
+                (unit.CanUseFollowUpMelee || unit.UsesStationaryVolley(weapon.usesRangedAttack, false));
+            if (useAbilityPreview)
+            {
+                var preview = executor.PreviewAttack(session, unit, enemy, weaponIndex);
+                if (!preview.CanAttack) continue;
+                expectedDamage = preview.PredictedDamage;
+            }
             if (!weapon.usesRangedAttack)
             {
                 var attack = new BattleAttackCommand
@@ -136,7 +145,7 @@ public sealed class BattleAIEvaluator
                     IsRanged = false,
                     WeaponIndex = weaponIndex,
                 };
-                float score = 20f + (enemy.CurrentHealth <= unit.Snapshot.MeleeAttack ? 10f : 0f)
+                float score = 20f + (enemy.CurrentHealth <= expectedDamage ? 10f : 0f)
                     + (plan != null && enemy.UnitId == plan.FocusTargetUnitId ? 15f : 0f);
                 candidates.Add(new BattleAICandidate(attack, score));
                 continue;
@@ -153,7 +162,8 @@ public sealed class BattleAIEvaluator
                     IsRanged = true,
                     WeaponIndex = weaponIndex,
                 };
-                float score = 15f + (plan != null && enemy.UnitId == plan.FocusTargetUnitId ? 15f : 0f);
+                float score = 15f + (useAbilityPreview && enemy.CurrentHealth <= expectedDamage ? 10f : 0f)
+                    + (plan != null && enemy.UnitId == plan.FocusTargetUnitId ? 15f : 0f);
                 candidates.Add(new BattleAICandidate(attack, score));
             }
         }

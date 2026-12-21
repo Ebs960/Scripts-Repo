@@ -81,6 +81,7 @@ public enum BattleCommandType
     ChangeDepth,
     ActiveDetection,
     AttackFortification,
+    Sprint,
 }
 
 /// <summary>Independent occupancy/movement domains used by every tactical battle.</summary>

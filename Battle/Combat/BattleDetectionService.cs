@@ -24,7 +24,11 @@ public sealed class BattleDetectionService
     {
         if (target == null) return BattleDetectionLevel.Undetected;
         if (target.Side == side || target.RevealedByAttack) return BattleDetectionLevel.Identified;
-        if (levels.TryGetValue((side, target.UnitId), out var level)) return level;
+        bool hasStored = levels.TryGetValue((side, target.UnitId), out var level);
+        // Forest concealment hides the unit unless a sensor has actually detected it.
+        if (target.IsConcealed && (!hasStored || level < BattleDetectionLevel.Detected))
+            return hasStored ? level : BattleDetectionLevel.Undetected;
+        if (hasStored) return level;
         return target.Domain == BattleDomain.Underwater ? BattleDetectionLevel.Undetected : BattleDetectionLevel.Detected;
     }
 
@@ -52,6 +56,7 @@ public sealed class BattleDetectionService
 
     public void Update(BattleSession session, BattleSide observingSide)
     {
+        BattleUniqueAbilityRules.RefreshConcealment(session);
         foreach (var target in session.Units)
         {
             if (target.Side == observingSide || !target.IsAliveAndActive) continue;

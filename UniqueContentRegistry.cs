@@ -32,19 +32,25 @@ public static class UniqueContentRegistry
         {
             if (civ == null) continue;
             AddAll(civ.uniqueUnits);
+            AddUnitReplacements(civ.uniqueUnitReplacements);
             AddAll(civ.uniqueBuildings);
         }
 
         foreach (var leader in ResourceCache.GetAllLeaderData())
         {
             if (leader == null) continue;
-            if (leader.uniqueUnits != null)
-                foreach (var def in leader.uniqueUnits)
-                    if (def?.uniqueUnit != null) uniqueContent.Add(def.uniqueUnit);
+            AddUnitReplacements(leader.uniqueUnits);
             if (leader.uniqueBuildings != null)
                 foreach (var def in leader.uniqueBuildings)
                     if (def?.uniqueBuilding != null) uniqueContent.Add(def.uniqueBuilding);
         }
+    }
+
+    private static void AddUnitReplacements(UniqueUnitDefinition[] definitions)
+    {
+        if (definitions == null) return;
+        foreach (var definition in definitions)
+            if (definition?.uniqueUnit != null) uniqueContent.Add(definition.uniqueUnit);
     }
 
     private static void AddAll<T>(T[] assets) where T : ScriptableObject

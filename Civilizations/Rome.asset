@@ -37,6 +37,13 @@ MonoBehaviour:
   startingTechs: []
   startingCultures: []
   startingPolicies: []
+  uniqueUnitReplacements:
+  - uniqueUnit: {fileID: 11400000, guid: bdbd61b042a240ed8ba220a3a6f7969f, type: 2}
+    replacesUnit: {fileID: 11400000, guid: e6cb4930b102fe345b2898e3ed940ca0, type: 2}
+    specialFeature: Roman heavy infantry who take less ranged damage while defending.
+  - uniqueUnit: {fileID: 11400000, guid: de28059b851a472ea8402ebf2e0ee1f6, type: 2}
+    replacesUnit: {fileID: 11400000, guid: d1d0ef27ee8dc1145966d24fffde83bd, type: 2}
+    specialFeature: Mobile Roman javelin troops.
   uniqueUnits: []
   uniqueBuildings: []
   startingBandData: {fileID: 11400000, guid: 5fd4aba38d6f41c6a17cadb0cfb90dea, type: 2}

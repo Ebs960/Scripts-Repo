@@ -56,13 +56,14 @@ MonoBehaviour:
     - {fileID: 11400000, guid: 348c5e80737e73a4ca97de7cdf274abc, type: 2}
     tools: []
     miscellaneous: []
+  minimumRecruitmentAge: 5
   unitName: Companion Cavalry
-  description: Alexander's elite Macedonian cavalry, with stronger charges and flanking attacks than the Armored Horseman.
+  description: Alexander's elite Macedonian cavalry, with stronger charges and flanking attacks than the Armored Horseman. Destroying a unit grants +1 movement and a move after attacking (once per turn).
   unitType: 22
   selectSound: {fileID: 0}
   selectPitchVariation: 0.08
   _iconDirect: {fileID: 21300000, guid: c1cde95223590f348bffad4577fd530d, type: 3}
-  addressableAddress: Cataphract
+  addressableAddress: Assets/Units/Western Models/Western (Hellenic) Horseman.prefab
   requiresAirport: 0
   requiresSpaceport: 0
   nativeLayer: 0
@@ -154,7 +155,7 @@ MonoBehaviour:
   attackPointsPerTurn: 1
   chargeBonusPercent: 0.25
   flankingBonusPercent: 0.1
-  productionCost: 130
+  productionCost: 145
   goldCost: 300
   canPurchaseWithPolicyPoints: 0
   policyPointPurchaseCost: 0
@@ -219,3 +220,42 @@ MonoBehaviour:
   soldierVariants: []
   formationSpacing: 0.5
   civVisualOverrides: []
+  uniqueAbilities:
+    isElephant: 0
+    firstInitiatedMeleeAttackBonus: 0
+    attackFromForestBonus: 0
+    attackVsForestTargetBonus: 0
+    attackVsMountedBonus: 0
+    attackVsElephantBonus: 0
+    attackVsAnimalBonus: 0
+    attackVsNonSpearInfantryBonus: 0
+    attackVsRetreatingBonus: 0
+    downhillAttackBonus: 0
+    attackFromFarmlandBonus: 0
+    rangedAttackVsInfantryBonus: 0
+    rangedAttackVsLowerTargetBonus: 0
+    rangedAttackBesideAlliedArcherBonus: 0
+    ignoredTargetDefensePercent: 0
+    ignoredShieldDefensePercent: 0
+    lowHealthThreshold: 0
+    lowHealthAttackPenalty: 0
+    shieldWallDefenseBonus: 0
+    hillDefenseBonus: 0
+    nearFriendlyCityDefenseBonus: 0
+    terrainDefenseBonusCap: 0
+    openGroundDefenseBonus: 0
+    defenseVsRiverAttackerBonus: 0
+    negatesMountedChargeWhenDefending: 0
+    incomingFlankingDamageMultiplier: 1
+    adjacentHeavyInfantryRangedDamageReduction: 0
+    stationaryRangeBonus: 0
+    rangeBonusVsLowerTarget: 0
+    aimedReadinessRangeBonus: 0
+    canMoveAfterRangedAttack: 0
+    breakthroughOnKill: 1
+    forestConcealment: 0
+    rangedHitSlowsTarget: 0
+    sprintCooldownTurns: 0
+    ignoresSwampMovementCost: 0
+    ignoresJungleMovementCost: 0
+    immuneToDesertAttrition: 0

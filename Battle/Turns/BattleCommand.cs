@@ -69,3 +69,5 @@ public sealed class BattleChangeDepthCommand : BattleCommand
 }
 
 public sealed class BattleActiveDetectionCommand : BattleCommand { }
+
+public sealed class BattleSprintCommand : BattleCommand { }

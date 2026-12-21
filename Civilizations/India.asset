@@ -44,6 +44,13 @@ MonoBehaviour:
   startingTechs: []
   startingCultures: []
   startingPolicies: []
+  uniqueUnitReplacements:
+  - uniqueUnit: {fileID: 11400000, guid: 5998adb4ab254276a44fc4a6f2745a2d, type: 2}
+    replacesUnit: {fileID: 11400000, guid: 75d4d1d9ff36a744e8d196643ad7f944, type: 2}
+    specialFeature: Mauryan elephant cavalry.
+  - uniqueUnit: {fileID: 11400000, guid: e9d0962ec5cd4573bbd2825ce24828d7, type: 2}
+    replacesUnit: {fileID: 11400000, guid: 1d81c8a8bc20b714bb824fc5e808054b, type: 2}
+    specialFeature: Indian longbow troops.
   uniqueUnits: []
   uniqueBuildings: []
   startingBandData: {fileID: 11400000, guid: 5fd4aba38d6f41c6a17cadb0cfb90dea, type: 2}

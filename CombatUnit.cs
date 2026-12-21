@@ -470,7 +470,7 @@ public class CombatUnit : BaseUnit
             // Only recalculate stats if data is valid (properties access data)
             RecalculateStats();
             // Configure attack points from data asset
-            try { attackPointsPerTurn = data.attackPointsPerTurn; ResetAttackPointsForNewTurn(); } catch { }
+            try { attackPointsPerTurn = data.followUpMeleeDamageMultiplier > 0f ? 1 : data.attackPointsPerTurn; ResetAttackPointsForNewTurn(); } catch { }
         }
         else
         {
@@ -2119,7 +2119,7 @@ public class CombatUnit : BaseUnit
         owner.gold -= goldCost;
         data = target;
 
-        try { attackPointsPerTurn = data.attackPointsPerTurn; currentAttackPoints = Mathf.Min(currentAttackPoints, MaxAttackPoints); } catch { }
+        try { attackPointsPerTurn = data.followUpMeleeDamageMultiplier > 0f ? 1 : data.attackPointsPerTurn; currentAttackPoints = Mathf.Min(currentAttackPoints, MaxAttackPoints); } catch { }
         takesWeatherDamage = data.takesWeatherDamage;
         currentHealth = Mathf.Min(previousHealth, MaxHealth);
         RecalculateStats();

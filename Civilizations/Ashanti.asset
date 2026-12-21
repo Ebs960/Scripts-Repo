@@ -37,6 +37,10 @@ MonoBehaviour:
   startingTechs: []
   startingCultures: []
   startingPolicies: []
+  uniqueUnitReplacements:
+  - uniqueUnit: {fileID: 11400000, guid: ac8d605d5f094b7398d8ae166d33a3f4, type: 2}
+    replacesUnit: {fileID: 11400000, guid: 364e57d6305d2294eb302fdde5a22396, type: 2}
+    specialFeature: No tactical forest movement penalty.
   uniqueUnits: []
   uniqueBuildings: []
   startingBandData: {fileID: 11400000, guid: 5fd4aba38d6f41c6a17cadb0cfb90dea, type: 2}

@@ -51,6 +51,7 @@ public class CivData : ScriptableObject
     public CultureData[] startingCultures;   // Cultures known at game start
     public PolicyData[] startingPolicies;    // Initial policies or governments
     public CombatUnitData[] uniqueUnits;     // Civilizational unique units
+    public UniqueUnitDefinition[] uniqueUnitReplacements;
     public BuildingData[] uniqueBuildings;   // Unique city or tile improvements
     [Tooltip("Optional Band rules/content override for this civilization. Falls back to CivilizationManager.startingBandData.")]
     public BandData startingBandData;

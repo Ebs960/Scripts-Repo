@@ -20,6 +20,8 @@ public static class BattleProjectileVisualResolver
     {
         TacticalWeaponProfile weapon = snapshot != null && weaponIndex >= 0 && weaponIndex < snapshot.Weapons.Count ? snapshot.Weapons[weaponIndex] : null;
         ProjectileData snapshottedProjectile=snapshot!=null&&weaponIndex>=0&&weaponIndex<snapshot.WeaponProjectiles.Count?snapshot.WeaponProjectiles[weaponIndex]:null;
+        if (specialProfile == null && snapshot?.UnitData?.tacticalProjectileVisual != null)
+            snapshottedProjectile = snapshot.UnitData.tacticalProjectileVisual;
         return ResolveForWeapon(weapon,specialProfile!=null,snapshottedProjectile,specialProfile);
     }
 
@@ -37,6 +39,8 @@ public static class BattleProjectileVisualResolver
         float arc = specialProfile!=null&&specialProfile.projectileArcHeight>0f?specialProfile.projectileArcHeight:weapon != null && weapon.tacticalArcHeight > 0f ? weapon.tacticalArcHeight : Mathf.Max(.2f, projectile?.flightArcHeight ?? .8f);
         Vector3 scale = specialProfile!=null?specialProfile.projectileScale:weapon != null ? weapon.tacticalProjectileScale : Vector3.one;
         if (scale == Vector3.zero) scale = Vector3.one;
+        if (prefab == null && category == ProjectileCategory.Bolt)
+            scale = Vector3.Scale(scale, new Vector3(.45f, .45f, 3.5f));
         if (special) scale *= 1.6f;
         return new BattleProjectileVisual(prefab, impact, travel, speed, arc, scale);
     }

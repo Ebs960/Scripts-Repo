@@ -208,3 +208,42 @@ MonoBehaviour:
   soldierVariants: []
   formationSpacing: 0.5
   civVisualOverrides: []
+  uniqueAbilities:
+    isElephant: 1
+    firstInitiatedMeleeAttackBonus: 0
+    attackFromForestBonus: 0
+    attackVsForestTargetBonus: 0
+    attackVsMountedBonus: 0
+    attackVsElephantBonus: 0
+    attackVsAnimalBonus: 0
+    attackVsNonSpearInfantryBonus: 0
+    attackVsRetreatingBonus: 0
+    downhillAttackBonus: 0
+    attackFromFarmlandBonus: 0
+    rangedAttackVsInfantryBonus: 0
+    rangedAttackVsLowerTargetBonus: 0
+    rangedAttackBesideAlliedArcherBonus: 0
+    ignoredTargetDefensePercent: 0
+    ignoredShieldDefensePercent: 0
+    lowHealthThreshold: 0
+    lowHealthAttackPenalty: 0
+    shieldWallDefenseBonus: 0
+    hillDefenseBonus: 0
+    nearFriendlyCityDefenseBonus: 0
+    terrainDefenseBonusCap: 0
+    openGroundDefenseBonus: 0
+    defenseVsRiverAttackerBonus: 0
+    negatesMountedChargeWhenDefending: 0
+    incomingFlankingDamageMultiplier: 1
+    adjacentHeavyInfantryRangedDamageReduction: 0
+    stationaryRangeBonus: 0
+    rangeBonusVsLowerTarget: 0
+    aimedReadinessRangeBonus: 0
+    canMoveAfterRangedAttack: 0
+    breakthroughOnKill: 0
+    forestConcealment: 0
+    rangedHitSlowsTarget: 0
+    sprintCooldownTurns: 0
+    ignoresSwampMovementCost: 0
+    ignoresJungleMovementCost: 0
+    immuneToDesertAttrition: 0

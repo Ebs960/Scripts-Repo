@@ -28,7 +28,7 @@ public sealed class BattleCombatResolver
         int attackStrength = ctx.IsRanged ? ctx.Attacker.Snapshot.RangedAttack : ctx.Attacker.Snapshot.MeleeAttack;
         attackStrength = Mathf.Max(0, Mathf.RoundToInt((attackStrength + GetDomainWeaponBonus(ctx.Weapon, ctx.Defender.Domain))
             * (ctx.Weapon != null ? Mathf.Max(0.01f, ctx.Weapon.attackMultiplier) : 1f)));
-        int defenseStrength = ctx.Defender.Snapshot.Defense;
+        float defenseStrength = BattleUniqueAbilityRules.GetEffectiveBaseDefense(ctx, ctx.Defender.Snapshot.Defense);
 
         float highGroundAttack = ctx.AttackerElevation > ctx.DefenderElevation ? ruleset.highGroundAttackMultiplier : 1f;
         float highGroundDefense = ctx.DefenderElevation > ctx.AttackerElevation ? ruleset.highGroundDefenseMultiplier : 1f;
@@ -46,10 +46,13 @@ public sealed class BattleCombatResolver
         float extraFlankingBonus = attackerData != null ? attackerData.flankingBonusPercent : 0f;
         float flankMul = 1f + ((0.05f + extraFlankingBonus) * Mathf.Max(0, ctx.FlankingCount));
         float chargeMul = ctx.IsMelee && !ctx.IsCounterAttack && ctx.Attacker.HasMoved && attackerData != null
+            && !BattleUniqueAbilityRules.SuppressesCharge(ctx)
             ? 1f + Mathf.Max(0f, attackerData.chargeBonusPercent) : 1f;
 
-        float effectiveAttack = attackStrength * highGroundAttack * flankMul * chargeMul * ctx.Attacker.CommanderAttackMultiplier;
-        float effectiveDefense = defenseStrength * highGroundDefense * coverMul * defendMul * exposedMul * ctx.Defender.CommanderDefenseMultiplier;
+        float effectiveAttack = attackStrength * highGroundAttack * flankMul * chargeMul * ctx.Attacker.CommanderAttackMultiplier
+            * BattleUniqueAbilityRules.GetAttackMultiplier(ctx);
+        float effectiveDefense = defenseStrength * highGroundDefense * coverMul * defendMul * exposedMul * ctx.Defender.CommanderDefenseMultiplier
+            * BattleUniqueAbilityRules.GetDefenseMultiplier(ctx);
 
         float scale = Mathf.Max(1f, Mathf.Max(effectiveAttack, effectiveDefense));
         float normalizedAdvantage = (effectiveAttack - effectiveDefense) / scale;
@@ -57,8 +60,25 @@ public sealed class BattleCombatResolver
         float t = Mathf.InverseLerp(ruleset.minAdvantage, ruleset.maxAdvantage, normalizedAdvantage);
         float damagePct = Mathf.Lerp(ruleset.minDamagePercent, ruleset.maxDamagePercent, t);
         float profileMultiplier = ctx.AttackProfile != null ? Mathf.Max(0f, ctx.AttackProfile.damageMultiplier) : 1f;
-        int damage = Mathf.RoundToInt(ctx.Defender.Snapshot.MaximumHealth * damagePct * profileMultiplier);
-        damage = Mathf.Max(1, Mathf.RoundToInt(damage * jitter));
+        float rawDamage = ctx.Defender.Snapshot.MaximumHealth * damagePct * profileMultiplier;
+        float finalMultiplier = 1f;
+        if (!ctx.IsCounterAttack)
+        {
+            if (ctx.Attacker.UsesStationaryVolley(ctx.IsRanged, ctx.AttackProfile != null))
+                finalMultiplier *= attackerData.stationaryVolleyDamageMultiplier;
+            if (ctx.IsMelee && ctx.Attacker.CanUseFollowUpMelee)
+                finalMultiplier *= attackerData.followUpMeleeDamageMultiplier;
+        }
+        var defenderData = ctx.Defender.Snapshot.UnitData;
+        if (ctx.IsRanged && defenderData != null)
+        {
+            finalMultiplier *= defenderData.incomingRangedDamageMultiplier;
+            if (ctx.DefenderIsDefending) finalMultiplier *= defenderData.defendingRangedDamageMultiplier;
+        }
+        finalMultiplier *= BattleUniqueAbilityRules.GetFinalDamageMultiplier(ctx);
+        int damage = finalMultiplier == 1f
+            ? Mathf.Max(1, Mathf.RoundToInt(Mathf.RoundToInt(rawDamage) * jitter))
+            : Mathf.Max(1, Mathf.RoundToInt(rawDamage * jitter * finalMultiplier));
 
         bool dead = ctx.Defender.CurrentHealth - damage <= 0;
         return new BattleCombatResult(damage, dead, effectiveAttack, effectiveDefense);

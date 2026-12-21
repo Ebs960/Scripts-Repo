@@ -44,6 +44,10 @@ MonoBehaviour:
   startingTechs: []
   startingCultures: []
   startingPolicies: []
+  uniqueUnitReplacements:
+  - uniqueUnit: {fileID: 11400000, guid: 69d14a26c0f64c298b0fd30865e36482, type: 2}
+    replacesUnit: {fileID: 11400000, guid: 4cd7dd6f244296447b4fb90ba191f482, type: 2}
+    specialFeature: No tactical uphill movement penalty.
   uniqueUnits: []
   uniqueBuildings: []
   startingBandData: {fileID: 11400000, guid: 5fd4aba38d6f41c6a17cadb0cfb90dea, type: 2}

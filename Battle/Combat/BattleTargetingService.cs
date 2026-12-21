@@ -53,7 +53,8 @@ public sealed class BattleTargetingService
         int weaponMinRange = weapon.minimumRange;
         float weaponMaxRange = weapon.maximumRange;
         if (ranged)
-            weaponMaxRange = Mathf.Max(weaponMaxRange, attacker.Snapshot?.Range ?? 1f);
+            weaponMaxRange = Mathf.Max(weaponMaxRange, attacker.Snapshot?.Range ?? 1f)
+                + BattleUniqueAbilityRules.GetRangeBonus(attacker, defender, session);
         if (weaponDistance < weaponMinRange || weaponDistance > weaponMaxRange)
             return new TargetingResult(false, "target out of range");
         return new TargetingResult(true);

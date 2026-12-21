@@ -596,6 +596,11 @@ public static class BiomeHelper {
             }
             else if (unit is CombatUnit combatUnit)
             {
+                var abilities = combatUnit.data != null ? combatUnit.data.uniqueAbilities : null;
+                if (abilities != null && tile.isLand
+                    && ((tile.biome == Biome.Tropical && abilities.ignoresJungleMovementCost)
+                        || (tile.biome == Biome.Swamp && abilities.ignoresSwampMovementCost)))
+                    baseCost = 1;
                 if (combatUnit.currentLayer != TileLayer.Orbit && !tile.isLand)
                 {
                     if (!canTraverseLava)

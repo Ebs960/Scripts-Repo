@@ -24,6 +24,13 @@ public sealed class BattleCommandExecutor
 
     public bool Execute(BattleSession session, BattleOccupancy occupancy, BattleCommand command, out string reason)
     {
+        bool ok = ExecuteCommand(session, occupancy, command, out reason);
+        if (ok) BattleUniqueAbilityRules.RefreshConcealment(session);
+        return ok;
+    }
+
+    private bool ExecuteCommand(BattleSession session, BattleOccupancy occupancy, BattleCommand command, out string reason)
+    {
         reason = string.Empty;
         if (session == null || occupancy == null || command == null)
         {
@@ -90,6 +97,10 @@ public sealed class BattleCommandExecutor
                 detection.ActiveScan(session, unit);
                 unit.HasActed = true; unit.CurrentActionPoints = 0;
                 return true;
+            case BattleSprintCommand:
+                if (!BattleUniqueAbilityRules.CanSprint(unit, session.ActiveSide, out reason)) return false;
+                BattleUniqueAbilityRules.Sprint(unit);
+                return true;
             default:
                 reason = "unsupported command";
                 return false;
@@ -131,15 +142,15 @@ public sealed class BattleCommandExecutor
         string name=special?profile.attackName:weapon?.equipment?.equipmentName??"Built-in weapon";BattleLosBlockReason losReason=BattleLosBlockReason.None;
         TargetingResult check=targeting.CanTarget(session,attacker,defender,ranged,weaponIndex,profile);string reason=check.Reason;
         if(check.Allowed&&(attacker==null||!attacker.CanAct(session.ActiveSide))){reason="unit cannot act";check=new TargetingResult(false,reason);}
-        if(check.Allowed&&attacker.HasAttackedThisTurn){reason="already attacked";check=new TargetingResult(false,reason);}
+        if(check.Allowed&&attacker.HasAttackedThisTurn&&(!attacker.CanUseFollowUpMelee||ranged||special)){reason="only a follow-up melee strike is available";check=new TargetingResult(false,reason);}
         if(check.Allowed&&attacker.HasMoved&&!(attacker.Snapshot?.TacticalProfile?.canAttackAfterMoving??true)){reason="cannot attack after moving";check=new TargetingResult(false,reason);}
         if(check.Allowed&&special&&attacker.SpecialAttackCooldownRemaining>0){reason="special attack is cooling down";check=new TargetingResult(false,reason);}
         if(check.Allowed&&special&&attacker.SpecialAttackUsesRemaining==0){reason="special attack is out of uses";check=new TargetingResult(false,reason);}
         if(check.Allowed&&!special&&!IsWeaponReady(attacker,weaponIndex,out reason))check=new TargetingResult(false,reason);
         if(check.Allowed&&ranged&&!(weapon?.usesIndirectFire??false)&&!los.HasLineOfSight(session,attacker,defender,out losReason)){reason=losReason.ToString();check=new TargetingResult(false,reason);}
         var ac=session?.Map.GetCell(attacker?.CellIndex??-1);var dc=session?.Map.GetCell(defender?.CellIndex??-1);BattleCoverResolver.GetCover(dc,out bool soft,out bool hard);int damage=0;
-        if(check.Allowed){var ctx=new BattleCombatContext(attacker,defender,!ranged,ranged,false,ac?.ElevationLevel??1,dc?.ElevationLevel??1,soft,hard,defender.IsDefending,HasExposed(defender),BattleFlankingResolver.CountSupportingDirections(session,attacker,defender),0,weapon,profile);damage=combatResolver.Estimate(ctx).Damage;}
-        int counterDamage=0;bool counter=false;int counterIndex=BattleTargetingService.FindWeaponIndex(defender,attacker,distance);var counterWeapon=BattleTargetingService.GetWeapon(defender,counterIndex);if(check.Allowed&&counterWeapon!=null&&CanCounterAttack(defender)&&targeting.CanTarget(session,defender,attacker,counterWeapon.usesRangedAttack,counterIndex).Allowed&&HasRequiredLineOfSight(session,defender,attacker,counterWeapon)){counter=true;var cc=new BattleCombatContext(defender,attacker,!counterWeapon.usesRangedAttack,counterWeapon.usesRangedAttack,true,dc?.ElevationLevel??1,ac?.ElevationLevel??1,false,false,attacker.IsDefending,HasExposed(attacker),BattleFlankingResolver.CountSupportingDirections(session,defender,attacker),0,counterWeapon);counterDamage=combatResolver.Estimate(cc).Damage;}
+        if(check.Allowed){var ctx=new BattleCombatContext(attacker,defender,!ranged,ranged,false,ac?.ElevationLevel??1,dc?.ElevationLevel??1,soft,hard,defender.IsDefending,HasExposed(defender),BattleFlankingResolver.CountSupportingDirections(session,attacker,defender),0,weapon,profile,session);damage=combatResolver.Estimate(ctx).Damage;}
+        int counterDamage=0;bool counter=false;int counterIndex=BattleTargetingService.FindWeaponIndex(defender,attacker,distance);var counterWeapon=BattleTargetingService.GetWeapon(defender,counterIndex);if(check.Allowed&&damage<defender.CurrentHealth&&counterWeapon!=null&&CanCounterAttack(defender,counterIndex,attacker.CanUseFollowUpMelee)&&targeting.CanTarget(session,defender,attacker,counterWeapon.usesRangedAttack,counterIndex).Allowed&&HasRequiredLineOfSight(session,defender,attacker,counterWeapon)){counter=true;var cc=new BattleCombatContext(defender,attacker,!counterWeapon.usesRangedAttack,counterWeapon.usesRangedAttack,true,dc?.ElevationLevel??1,ac?.ElevationLevel??1,false,false,attacker.IsDefending,HasExposed(attacker),BattleFlankingResolver.CountSupportingDirections(session,defender,attacker),0,counterWeapon,null,session);counterDamage=combatResolver.Estimate(cc).Damage;}
         return new BattleDamagePreview(name,check.Allowed,reason,damage,losReason,ranged,special,distance,min,max,ammo,cooldown,soft,hard,(ac?.ElevationLevel??1)-(dc?.ElevationLevel??1),counter,counterDamage);
     }
 
@@ -152,19 +163,11 @@ public sealed class BattleCommandExecutor
             return false;
         }
 
-        if (unit.HasAttackedThisTurn)
+        if (unit.HasAttackedThisTurn && !BattleUniqueAbilityRules.AllowsPostAttackMove(unit))
         {
-            if (!(unit.Snapshot?.TacticalProfile?.canMoveAfterAttacking ?? false))
-            {
-                reason = "cannot move after attacking";
-                return false;
-            }
-
-            if (unit.HasMoved)
-            {
-                reason = "already moved";
-                return false;
-            }
+            reason = unit.CanUseFollowUpMelee || !(unit.Snapshot?.TacticalProfile?.canMoveAfterAttacking ?? false)
+                ? "cannot move after attacking" : "already moved";
+            return false;
         }
 
         if (unit.CurrentMovePoints <= 0)
@@ -180,6 +183,7 @@ public sealed class BattleCommandExecutor
             return false;
         }
 
+        BattleUniqueAbilityRules.OnMoved(unit);
         return true;
     }
 
@@ -199,7 +203,8 @@ public sealed class BattleCommandExecutor
             return false;
         }
 
-        if (attacker.HasAttackedThisTurn)
+        bool followUp = attacker.CanUseFollowUpMelee && !attack.IsRanged && !attack.IsSpecialAttack;
+        if (attacker.HasAttackedThisTurn && !followUp)
         {
             reason = "already attacked";
             return false;
@@ -262,16 +267,21 @@ public sealed class BattleCommandExecutor
             BattleFlankingResolver.CountSupportingDirections(session, attacker, defender),
             session.RandomSeed + session.CurrentRound + attacker.UnitId + defender.UnitId,
             selectedWeapon,
-            attack.IsSpecialAttack ? attack.AttackProfile : null);
+            attack.IsSpecialAttack ? attack.AttackProfile : null,
+            session);
 
         var result = combatResolver.Resolve(context, session.Random);
         ApplyDamage(session, occupancy, defender, result.Damage);
         if (attack.IsSpecialAttack && attack.AttackProfile != null && attack.AttackProfile.hasSplashDamage)
             ApplySplashDamage(session, occupancy, attacker, defender, attack.AttackProfile, result.Damage);
 
-        attacker.HasActed = true;
+        bool hasFollowUpRemaining = !attacker.HasAttackedThisTurn && !attack.IsRanged && !attack.IsSpecialAttack
+            && attacker.CurrentActionPoints == 2 && attacker.Snapshot.UnitData != null
+            && attacker.Snapshot.UnitData.followUpMeleeDamageMultiplier > 0f;
+        attacker.HasActed = !hasFollowUpRemaining;
         attacker.HasAttackedThisTurn = true;
-        attacker.CurrentActionPoints = 0;
+        attacker.CurrentActionPoints = hasFollowUpRemaining ? 1 : 0;
+        if (hasFollowUpRemaining) attacker.CurrentMovePoints = 0;
         attacker.IsDefending = false;
         attacker.RevealedByAttack = true;
         if (attack.IsSpecialAttack)
@@ -284,6 +294,7 @@ public sealed class BattleCommandExecutor
         {
             ConsumeWeapon(attacker, attack.WeaponIndex, selectedWeapon);
         }
+        BattleUniqueAbilityRules.OnAttackResolved(session, attacker, defender, attack.IsRanged, attack.IsSpecialAttack, result.Damage);
 
         int counterDistance = session.MapDistance(defender.CellIndex, attacker.CellIndex);
         int counterWeaponIndex = BattleTargetingService.FindWeaponIndex(defender, attacker, counterDistance);
@@ -291,7 +302,7 @@ public sealed class BattleCommandExecutor
         var counterTargetCheck = counterWeaponIndex >= 0
             ? targeting.CanTarget(session, defender, attacker, counterWeapon.usesRangedAttack, counterWeaponIndex)
             : new TargetingResult(false, "no compatible counterattack weapon");
-        if (!defender.IsDead && CanCounterAttack(defender) && counterTargetCheck.Allowed
+        if (!defender.IsDead && CanCounterAttack(defender, counterWeaponIndex, followUp) && counterTargetCheck.Allowed
             && HasRequiredLineOfSight(session, defender, attacker, counterWeapon))
         {
             var counterContext = new BattleCombatContext(
@@ -308,10 +319,15 @@ public sealed class BattleCommandExecutor
                 HasExposed(attacker),
                 BattleFlankingResolver.CountSupportingDirections(session, defender, attacker),
                 session.RandomSeed + session.CurrentRound + defender.UnitId + attacker.UnitId + 31,
-                counterWeapon);
+                counterWeapon,
+                null,
+                session);
 
             var counter = combatResolver.Resolve(counterContext, session.Random);
             ApplyDamage(session, occupancy, attacker, counter.Damage);
+            if (counterWeapon.usesRangedAttack && counter.Damage > 0 && !attacker.IsDead
+                && defender.Abilities != null && defender.Abilities.rangedHitSlowsTarget)
+                BattleUniqueAbilityRules.ApplySlow(session, attacker);
             defender.CounterAttackedThisActivation = true;
             ConsumeWeapon(defender, counterWeaponIndex, counterWeapon);
         }
@@ -615,14 +631,8 @@ public sealed class BattleCommandExecutor
         return false;
     }
 
-    private static bool CanCounterAttack(BattleUnitState unit)
-    {
-        if (unit.CounterAttackedThisActivation || unit.Snapshot.Weapons.Count == 0)
-            return false;
-        for (int i = 0; i < unit.Snapshot.Weapons.Count; i++)
-            if (IsWeaponReady(unit, i, out _)) return true;
-        return false;
-    }
+    private static bool CanCounterAttack(BattleUnitState unit, int weaponIndex, bool followUp)
+        => (!unit.CounterAttackedThisActivation || followUp) && IsWeaponReady(unit, weaponIndex, out _);
 
     private static bool IsWeaponReady(BattleUnitState unit, int index, out string reason)
     {
@@ -665,10 +675,8 @@ public sealed class BattleCommandExecutor
 
         return unit.Side == activeSide
             && unit.IsAliveAndActive
-            && unit.HasAttackedThisTurn
-            && !unit.HasMoved
             && unit.CurrentMovePoints > 0
-            && (unit.Snapshot?.TacticalProfile?.canMoveAfterAttacking ?? false);
+            && BattleUniqueAbilityRules.AllowsPostAttackMove(unit);
     }
 
     private static void ApplyDamage(BattleSession session, BattleOccupancy occupancy, BattleUnitState target, int damage)

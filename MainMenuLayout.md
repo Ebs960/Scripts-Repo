@@ -41,9 +41,10 @@ then crossfades to the next image over 1 second. Artwork stays cover-fit and is
 slightly zoomed when needed to allow horizontal travel without exposing the
 backdrop. The title and controls stay fixed. Hiding the menu pauses the
 animation; returning resumes it without drawing another image. A single
-background or fallback remains static. The loading screen still chooses once
-per loading session (first show through hide), never on progress or status
-updates. Null and duplicate sprite entries are ignored. A shuffled bag is
+background or fallback remains static. The regular loading screen uses the same
+pan and crossfade, starting a fresh image when a loading session begins and
+stopping when it ends. Progress and status updates do not restart the animation.
+Null and duplicate sprite entries are ignored. A shuffled bag is
 stored immediately in PlayerPrefs under `MainMenu.HistoricalBackgrounds.v1`,
 including the remaining order, last index, and a catalog signature. Each valid
 image appears once per cycle; when multiple images exist, a new cycle does not
@@ -58,11 +59,11 @@ visit continues the same cycle).
 
 ## Regular Loading Screen
 
-`UI/Loading UI Manager.prefab` mirrors the menu split: a navy information panel
-(35% width, minimum 320 canvas units) with the title, status text, thin gold
-progress bar and percentage, and a `RectMask2D` viewport on the right showing one
-historical background with the same cover-fit sizing. The canvas uses Scale With
-Screen Size, 1920x1080, 0.5 match. The space-travel loading prefab is unchanged.
+`UI/Loading UI Manager.prefab` uses the menu's shell artwork and title font, with
+status text, a thin gold progress bar and percentage. A full-screen clipped
+historical background pans and crossfades behind the shell. The shell occupies
+35% width, with a minimum of 320 canvas units. The canvas uses Scale With Screen
+Size, 1920x1080, 0.5 match. The space-travel loading prefab is unchanged.
 
 Clear the configured PlayerPrefs key to reset the order; use a different key
 only for a separate independent catalog.

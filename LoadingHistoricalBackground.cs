@@ -2,22 +2,20 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Companion to <see cref="LoadingPanelController"/> for the regular loading screen. Draws one historical
-/// background per loading session from the shared <see cref="HistoricalBackgroundSelector"/> (same
-/// PlayerPrefs history as the Main Menu), keeps it covering the right-hand viewport without stretching,
-/// and keeps the left information panel at the Main Menu's 35% / minimum-width split.
+/// Coordinates the regular loading screen's shared background animation and responsive menu shell.
 /// </summary>
 [DisallowMultipleComponent]
 public class LoadingHistoricalBackground : MonoBehaviour
 {
     [Tooltip("Shared artwork catalog. Must be the same asset the Main Menu rotator uses so both share one shuffle history.")]
     [SerializeField] private HistoricalBackgroundCatalog catalog;
-    [Tooltip("Image inside the clipped right-hand viewport that displays the artwork.")]
+    [Tooltip("Image inside the clipped viewport that displays the artwork.")]
     [SerializeField] private Image artworkImage;
-    [Tooltip("Clipped viewport (RectMask2D) on the right side of the loading panel.")]
+    [Tooltip("Clipped viewport (RectMask2D) behind the loading panel.")]
     [SerializeField] private RectTransform artworkViewport;
-    [Tooltip("Navy information panel on the left (title, status, progress).")]
+    [Tooltip("Menu artwork panel on the left (title, status, progress).")]
     [SerializeField] private RectTransform infoPanel;
+    [SerializeField] private MainMenuBackgroundRotator backgroundRotator;
     [SerializeField, Range(.2f, .6f)] private float infoPanelWidthFraction = .35f;
     [Tooltip("Minimum information panel width in canvas units so text stays readable on narrow screens.")]
     [SerializeField] private float infoPanelMinWidth = 320f;
@@ -31,8 +29,7 @@ public class LoadingHistoricalBackground : MonoBehaviour
     public Sprite CurrentSprite => artworkImage != null ? artworkImage.sprite : null;
 
     /// <summary>
-    /// Starts a loading session: draws exactly one background and keeps it until <see cref="EndSession"/>.
-    /// Repeated calls during the same session do not consume further shuffle-bag entries.
+    /// Starts the background animation once per loading session.
     /// </summary>
     public void BeginSession()
     {
@@ -50,16 +47,27 @@ public class LoadingHistoricalBackground : MonoBehaviour
             Debug.LogWarning("[LoadingHistoricalBackground] No HistoricalBackgroundCatalog assigned. Assign the same catalog asset used by the Main Menu to show shared historical artwork.", this);
         }
 
-        var sprites = HistoricalBackgroundSelector.BuildCatalog(catalog, null);
-        Sprite fallback = HistoricalBackgroundSelector.ResolveFallback(catalog, null);
-        Sprite selected = HistoricalBackgroundSelector.Draw(sprites, fallback, persistenceKey);
-        HistoricalBackgroundSelector.ApplyBackground(artworkImage, selected);
         ApplyLayout();
+        if (backgroundRotator != null)
+        {
+            backgroundRotator.Restart(artworkImage, catalog, persistenceKey);
+            backgroundRotator.enabled = true;
+        }
+        else
+        {
+            Debug.LogWarning("[LoadingHistoricalBackground] No background rotator assigned; artwork will remain static.", this);
+            var sprites = HistoricalBackgroundSelector.BuildCatalog(catalog, null);
+            Sprite fallback = HistoricalBackgroundSelector.ResolveFallback(catalog, null);
+            HistoricalBackgroundSelector.ApplyBackground(artworkImage,
+                HistoricalBackgroundSelector.Draw(sprites, fallback, persistenceKey));
+            ApplyLayout();
+        }
     }
 
     public void EndSession()
     {
         sessionActive = false;
+        if (backgroundRotator != null) backgroundRotator.enabled = false;
     }
 
     private void OnEnable()
@@ -77,7 +85,9 @@ public class LoadingHistoricalBackground : MonoBehaviour
         if (fitting) return;
         fitting = true;
         ApplyResponsiveSplit();
-        if (artworkImage != null && artworkImage.sprite != null)
+        if (backgroundRotator != null)
+            backgroundRotator.RefreshLayout();
+        else if (artworkImage != null && artworkImage.sprite != null)
             HistoricalBackgroundSelector.FitCover(artworkImage, artworkViewport != null ? artworkViewport : artworkImage.rectTransform.parent as RectTransform);
         fitting = false;
     }
@@ -100,7 +110,7 @@ public class LoadingHistoricalBackground : MonoBehaviour
         }
         if (artworkViewport != null)
         {
-            artworkViewport.anchorMin = new Vector2(split, 0f);
+            artworkViewport.anchorMin = Vector2.zero;
             artworkViewport.anchorMax = Vector2.one;
             artworkViewport.offsetMin = Vector2.zero;
             artworkViewport.offsetMax = Vector2.zero;

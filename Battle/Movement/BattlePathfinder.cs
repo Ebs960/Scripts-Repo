@@ -112,13 +112,15 @@ public sealed class BattlePathfinder
         if (delta >= ruleset.cliffDeltaThreshold && !(unit.Snapshot?.TacticalProfile?.canCrossCliffs ?? false))
             return 999;
 
-        if (delta > 0)
+        var unitData = unit.Snapshot?.UnitData;
+        if (delta > 0 && unitData?.ignoresTacticalUphillMovementPenalty != true)
             cost += ruleset.uphillCost;
 
         if (to.HasRiver && !(unit.Snapshot?.TacticalProfile?.ignoresRiverPenalty ?? false))
             cost += ruleset.riverEnterCost;
 
-        if (to.IsForest && !(unit.Snapshot?.TacticalProfile?.ignoresForestMovementPenalty ?? false))
+        if (to.IsForest && !(unit.Snapshot?.TacticalProfile?.ignoresForestMovementPenalty ?? false)
+            && unitData?.ignoresTacticalForestMovementPenalty != true)
         {
             var role = unit.Snapshot?.TacticalProfile != null ? unit.Snapshot.TacticalProfile.role : BattleRole.LineInfantry;
             cost += role == BattleRole.HeavyInfantry || role == BattleRole.Cavalry ? ruleset.forestMoveCostHeavy : ruleset.forestMoveCostDefault;

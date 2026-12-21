@@ -32,7 +32,7 @@ public sealed class BattleAIController
                 // Candidates are ordered by tactical value. If the preferred
                 // action becomes illegal (LOS, occupancy, ammo, detection), try
                 // the next legal command instead of abandoning the activation.
-                var candidates = evaluator.BuildCandidates(session, unit, occupancy, detection, CurrentPlan);
+                var candidates = evaluator.BuildCandidates(session, unit, occupancy, detection, CurrentPlan, executor);
                 for (int c = 0; c < candidates.Count; c++)
                 {
                     var command = candidates[c].Command;

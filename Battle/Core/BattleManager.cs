@@ -40,6 +40,8 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         public int startingTile, startingLayer, startingSlot;
         public string formation;
         public bool moved, acted, defending, waiting, waited, reserve, retreated, dead, attacked, entered, embarked, countered, revealed;
+        public bool firstMelee, breakthrough, postMove, concealed, concealBroken, aimReady;
+        public int sprintCooldown;
         public float commanderAttack, commanderDefense;
         public List<int> cargo = new(), ammo = new(), cooldowns = new();
         public List<int> retreatPath = new();
@@ -850,6 +852,9 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
     public bool TryActiveDetection(int unitId, out string reason) => TrySubmitPlayerCommand(new BattleActiveDetectionCommand
     { UnitId = unitId, CommandType = BattleCommandType.ActiveDetection }, out reason);
 
+    public bool TrySprint(int unitId, out string reason) => TrySubmitPlayerCommand(new BattleSprintCommand
+    { UnitId = unitId, CommandType = BattleCommandType.Sprint }, out reason);
+
     public bool EndUnitActivation(int unitId, out string reason)
     {
         reason = string.Empty;
@@ -916,14 +921,14 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         var unit=FindUnit(command.UnitId);var e=new BattlePresentationEvent{UnitId=command.UnitId,SourceCell=unit?.CellIndex??-1,HealthBefore=unit?.CurrentHealth??0};
         if(command is BattleMoveCommand move){e.Type=BattlePresentationEventType.Move;if(move.Path!=null)e.Path.AddRange(move.Path);}
         else if(command is BattleRetreatCommand retreat){e.Type=BattlePresentationEventType.Retreat;if(retreat.Route!=null)e.Path.AddRange(retreat.Route);e.TargetCell=retreat.ExitCell;}
-        else if(command is BattleAttackCommand attack){var target=FindUnit(attack.TargetUnitId);e.Type=BattlePresentationEventType.Attack;e.TargetUnitId=attack.TargetUnitId;e.TargetCell=target?.CellIndex??-1;e.HealthBefore=target?.CurrentHealth??0;e.WeaponIndex=attack.WeaponIndex;e.IsRanged=attack.IsRanged;e.IsSpecial=attack.IsSpecialAttack;e.AttackProfile=attack.AttackProfile;e.CounterAttackedBefore=target?.CounterAttackedThisActivation??false;foreach(var candidate in ActiveBattle.Units)if(candidate!=null)e.HealthBeforeByUnit[candidate.UnitId]=candidate.CurrentHealth;e.PrimaryAttack=new BattleAttackPresentation{AttackerUnitId=attack.UnitId,TargetUnitId=attack.TargetUnitId,WeaponIndex=attack.WeaponIndex,IsRanged=attack.IsRanged,IsSpecial=attack.IsSpecialAttack};}
+        else if(command is BattleAttackCommand attack){var target=FindUnit(attack.TargetUnitId);e.Type=BattlePresentationEventType.Attack;e.TargetUnitId=attack.TargetUnitId;e.TargetCell=target?.CellIndex??-1;e.HealthBefore=target?.CurrentHealth??0;e.WeaponIndex=attack.WeaponIndex;e.IsRanged=attack.IsRanged;e.IsSpecial=attack.IsSpecialAttack;e.AttackProfile=attack.AttackProfile;e.ProjectileCount=unit?.UsesStationaryVolley(attack.IsRanged,attack.IsSpecialAttack)==true?2:1;foreach(var candidate in ActiveBattle.Units)if(candidate!=null)e.HealthBeforeByUnit[candidate.UnitId]=candidate.CurrentHealth;e.PrimaryAttack=new BattleAttackPresentation{AttackerUnitId=attack.UnitId,TargetUnitId=attack.TargetUnitId,WeaponIndex=attack.WeaponIndex,IsRanged=attack.IsRanged,IsSpecial=attack.IsSpecialAttack};}
         else if(command is BattleDefendCommand)e.Type=BattlePresentationEventType.Defend;else if(command is BattleEmbarkCommand embark){e.Type=BattlePresentationEventType.Embark;e.TargetUnitId=embark.TransportUnitId;}else if(command is BattleDisembarkCommand disembark){e.Type=BattlePresentationEventType.Disembark;e.TargetCell=disembark.DestinationCell;}else if(command is BattleLaunchAircraftCommand launch){e.Type=BattlePresentationEventType.Launch;e.TargetCell=launch.LaunchCell;}else if(command is BattleRecoverAircraftCommand recover){e.Type=BattlePresentationEventType.Recover;e.TargetUnitId=recover.CarrierUnitId;}else if(command is BattleChangeDepthCommand)e.Type=BattlePresentationEventType.DepthChange;else if(command is BattleActiveDetectionCommand)e.Type=BattlePresentationEventType.DetectionChange;
         return e;
     }
     private void CompletePresentation(BattlePresentationEvent e,BattleCommand command)
     {
         var unit=FindUnit(e.UnitId);if(e.Path.Count>0)e.TargetCell=e.Path[e.Path.Count-1];
-        if(command is BattleAttackCommand){var target=FindUnit(e.TargetUnitId);e.HealthAfter=target?.CurrentHealth??0;e.Damage=Mathf.Max(0,e.HealthBefore-e.HealthAfter);e.Died=target==null||target.IsDead;e.PrimaryAttack.Damage=new BattleDamagePresentation{TargetUnitId=e.TargetUnitId,HealthBefore=e.HealthBefore,HealthAfter=e.HealthAfter,Damage=e.Damage,Died=e.Died};foreach(var candidate in ActiveBattle.Units){if(candidate==null||candidate.UnitId==e.TargetUnitId||candidate.UnitId==e.UnitId)continue;if(e.HealthBeforeByUnit.TryGetValue(candidate.UnitId,out int before)&&candidate.CurrentHealth<before)e.SplashDamage.Add(new BattleDamagePresentation{TargetUnitId=candidate.UnitId,HealthBefore=before,HealthAfter=candidate.CurrentHealth,Damage=before-candidate.CurrentHealth,Died=candidate.IsDead});}var attacker=FindUnit(e.UnitId);if(target!=null&&!e.CounterAttackedBefore&&target.CounterAttackedThisActivation&&attacker!=null&&e.HealthBeforeByUnit.TryGetValue(attacker.UnitId,out int attackerBefore)){int counterWeapon=BattleTargetingService.FindWeaponIndex(target,attacker,ActiveBattle.MapDistance(e.TargetCell,e.SourceCell));var weapon=BattleTargetingService.GetWeapon(target,counterWeapon);e.CounterDamage=Mathf.Max(0,attackerBefore-attacker.CurrentHealth);e.CounterAttack=new BattleAttackPresentation{AttackerUnitId=target.UnitId,TargetUnitId=attacker.UnitId,WeaponIndex=counterWeapon,IsRanged=weapon?.usesRangedAttack??false,Damage=new BattleDamagePresentation{TargetUnitId=attacker.UnitId,HealthBefore=attackerBefore,HealthAfter=attacker.CurrentHealth,Damage=e.CounterDamage,Died=attacker.IsDead}};}}
+        if(command is BattleAttackCommand){var target=FindUnit(e.TargetUnitId);e.HealthAfter=target?.CurrentHealth??0;e.Damage=Mathf.Max(0,e.HealthBefore-e.HealthAfter);e.Died=target==null||target.IsDead;e.PrimaryAttack.Damage=new BattleDamagePresentation{TargetUnitId=e.TargetUnitId,HealthBefore=e.HealthBefore,HealthAfter=e.HealthAfter,Damage=e.Damage,Died=e.Died};foreach(var candidate in ActiveBattle.Units){if(candidate==null||candidate.UnitId==e.TargetUnitId||candidate.UnitId==e.UnitId)continue;if(e.HealthBeforeByUnit.TryGetValue(candidate.UnitId,out int before)&&candidate.CurrentHealth<before)e.SplashDamage.Add(new BattleDamagePresentation{TargetUnitId=candidate.UnitId,HealthBefore=before,HealthAfter=candidate.CurrentHealth,Damage=before-candidate.CurrentHealth,Died=candidate.IsDead});}var attacker=FindUnit(e.UnitId);if(target!=null&&target.CounterAttackedThisActivation&&attacker!=null&&e.HealthBeforeByUnit.TryGetValue(attacker.UnitId,out int attackerBefore)&&attacker.CurrentHealth<attackerBefore){int counterWeapon=BattleTargetingService.FindWeaponIndex(target,attacker,ActiveBattle.MapDistance(e.TargetCell,e.SourceCell));var weapon=BattleTargetingService.GetWeapon(target,counterWeapon);e.CounterDamage=attackerBefore-attacker.CurrentHealth;e.CounterAttack=new BattleAttackPresentation{AttackerUnitId=target.UnitId,TargetUnitId=attacker.UnitId,WeaponIndex=counterWeapon,IsRanged=weapon?.usesRangedAttack??false,Damage=new BattleDamagePresentation{TargetUnitId=attacker.UnitId,HealthBefore=attackerBefore,HealthAfter=attacker.CurrentHealth,Damage=e.CounterDamage,Died=attacker.IsDead}};}}
         else e.HealthAfter=unit?.CurrentHealth??0;
     }
 
@@ -1556,7 +1561,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
                     occupancyBand=u.OccupancyBand, depth=(int)u.DepthBand, carrier=u.CarrierOrTransportBattleUnitId,
                     withdrawal=u.WithdrawalCampaignTile, tacticalExit=u.WithdrawalTacticalExit, moved=u.HasMoved, acted=u.HasActed, defending=u.IsDefending, waiting=u.IsWaiting,
                     waited=u.HasWaitedThisTurn, reserve=u.IsReserve, retreated=u.HasRetreated, dead=u.IsDead, attacked=u.HasAttackedThisTurn,
-                    entered=u.HasEnteredBattle, embarked=u.IsEmbarked, countered=u.CounterAttackedThisActivation, revealed=u.RevealedByAttack,
+                    entered=u.HasEnteredBattle, embarked=u.IsEmbarked, countered=u.CounterAttackedThisActivation, revealed=u.RevealedByAttack, firstMelee=u.FirstMeleeBonusUsed, breakthrough=u.BreakthroughUsedThisTurn, postMove=u.PostAttackMoveGranted, concealed=u.IsConcealed, concealBroken=u.ConcealmentBroken, aimReady=u.IsAimReady, sprintCooldown=u.SprintCooldownRemaining,
                     commanderAttack=u.CommanderAttackMultiplier, commanderDefense=u.CommanderDefenseMultiplier };
                 d.cargo.AddRange(u.EmbarkedBattleUnitIds); d.ammo.AddRange(u.WeaponAmmo); d.cooldowns.AddRange(u.WeaponCooldowns);
                 d.retreatPath.AddRange(u.RetreatPath); d.retreatFailure = u.RetreatFailureReason;
@@ -1645,7 +1650,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
             u.OccupancyBand=d.occupancyBand; u.DepthBand=(BattleDepthBand)d.depth; u.CarrierOrTransportBattleUnitId=d.carrier;
             u.WithdrawalCampaignTile=d.withdrawal; u.WithdrawalTacticalExit=d.tacticalExit; u.HasMoved=d.moved; u.HasActed=d.acted; u.IsDefending=d.defending; u.IsWaiting=d.waiting;
             u.HasWaitedThisTurn=d.waited; u.IsReserve=d.reserve; u.HasRetreated=d.retreated; u.IsDead=d.dead; u.HasAttackedThisTurn=d.attacked;
-            u.HasEnteredBattle=d.entered; u.IsEmbarked=d.embarked; u.CounterAttackedThisActivation=d.countered; u.RevealedByAttack=d.revealed;
+            u.HasEnteredBattle=d.entered; u.IsEmbarked=d.embarked; u.CounterAttackedThisActivation=d.countered; u.RevealedByAttack=d.revealed; u.FirstMeleeBonusUsed=d.firstMelee; u.BreakthroughUsedThisTurn=d.breakthrough; u.PostAttackMoveGranted=d.postMove; u.IsConcealed=d.concealed; u.ConcealmentBroken=d.concealBroken; u.IsAimReady=d.aimReady; u.SprintCooldownRemaining=d.sprintCooldown;
             u.CommanderAttackMultiplier=d.commanderAttack; u.CommanderDefenseMultiplier=d.commanderDefense;
             u.EmbarkedBattleUnitIds.Clear(); if (d.cargo != null) u.EmbarkedBattleUnitIds.AddRange(d.cargo);
             u.WeaponAmmo.Clear(); if (d.ammo != null) u.WeaponAmmo.AddRange(d.ammo);

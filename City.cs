@@ -291,13 +291,11 @@ public class City : MonoBehaviour
         if (unitData == null)
             return null;
 
-        var heritageOwner = GetProductionHeritageOwner();
-        if (heritageOwner == null)
+        if (owner == null)
             return unitData;
 
-        var baseUnit = heritageOwner.GetBaseUnitData(unitData);
-        var heritageUnit = heritageOwner.GetUnitData(baseUnit);
-        return heritageUnit != null ? heritageUnit.GetLatestUnlockedUpgrade(owner) : null;
+        var baseUnit = GetProductionHeritageOwner().GetBaseUnitData(unitData);
+        return baseUnit.GetLatestUnlockedUpgrade(owner);
     }
 
     public BuildingData ResolveBuildingForProduction(BuildingData buildingData)

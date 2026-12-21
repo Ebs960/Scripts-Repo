@@ -13,6 +13,27 @@ MonoBehaviour:
   m_Name: BaseGameContentDatabase
   m_EditorClassIdentifier:
   combatUnits:
+  - {fileID: 11400000, guid: 3a5f9d86c47f40f1a02146abba39fd61, type: 2}
+  - {fileID: 11400000, guid: cdd57e8c79dc4f05ad4128fd88b00b2c, type: 2}
+  - {fileID: 11400000, guid: 3eba229c9f844615ad0e2e3d10e2e275, type: 2}
+  - {fileID: 11400000, guid: 7c49b1ac01de482c8582f47797dcf720, type: 2}
+  - {fileID: 11400000, guid: bdbd61b042a240ed8ba220a3a6f7969f, type: 2}
+  - {fileID: 11400000, guid: de28059b851a472ea8402ebf2e0ee1f6, type: 2}
+  - {fileID: 11400000, guid: eea2d6a4b9a248fe80b851976f4b61a1, type: 2}
+  - {fileID: 11400000, guid: 4a720b4279d84373ac09f2f9019445e9, type: 2}
+  - {fileID: 11400000, guid: ac8d605d5f094b7398d8ae166d33a3f4, type: 2}
+  - {fileID: 11400000, guid: 81eaae0c28e84119af1cdb6aece33c7c, type: 2}
+  - {fileID: 11400000, guid: 0e789015bd7147feb1ddc68215b65824, type: 2}
+  - {fileID: 11400000, guid: b006a0aff43744c6bc3c862023ee5f29, type: 2}
+  - {fileID: 11400000, guid: c610ec7484ee4180a5ef9f565a998224, type: 2}
+  - {fileID: 11400000, guid: 2b9214ca9360449aad36ee4a8f6bea4f, type: 2}
+  - {fileID: 11400000, guid: 78bc45feb18c4f08bf4414a962d73997, type: 2}
+  - {fileID: 11400000, guid: 5998adb4ab254276a44fc4a6f2745a2d, type: 2}
+  - {fileID: 11400000, guid: e9d0962ec5cd4573bbd2825ce24828d7, type: 2}
+  - {fileID: 11400000, guid: 32f34bbb5c3840039cb9402d83a711f5, type: 2}
+  - {fileID: 11400000, guid: 07943e6a1d3c4daa8139e959fffb03eb, type: 2}
+  - {fileID: 11400000, guid: 69d14a26c0f64c298b0fd30865e36482, type: 2}
+  - {fileID: 11400000, guid: 723b0c4551e64b6d9e8302310b62bcba, type: 2}
   - {fileID: 11400000, guid: c0b6561c079c4614ae164019c023b27d, type: 2}
   - {fileID: 11400000, guid: 6bbe6277947f4af7840926b137eb068f, type: 2}
   - {fileID: 11400000, guid: 3e359971cffe5ff428b67f7b28bcc51f, type: 2}

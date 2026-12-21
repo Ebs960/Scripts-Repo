@@ -3572,6 +3572,11 @@ public abstract class BaseUnit : MonoBehaviour
         if (tileData.biome == Biome.Lava && IsImmuneToLava())
             return false;
 
+        if (tileData.biome == Biome.Desert && this is CombatUnit desertUnit
+            && desertUnit.data != null && desertUnit.data.uniqueAbilities != null
+            && desertUnit.data.uniqueAbilities.immuneToDesertAttrition)
+            return false;
+
         damagePercent = BiomeHelper.GetBiomeDamage(tileData.biome);
         if (damagePercent <= 0f)
             return false;

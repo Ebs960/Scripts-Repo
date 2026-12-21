@@ -61,6 +61,26 @@ public class MainMenuBackgroundRotator : MonoBehaviour
         UpdateCover();
     }
 
+    public void Restart(Image target, HistoricalBackgroundCatalog sharedCatalog, string sharedPersistenceKey)
+    {
+        if (!initialized)
+        {
+            catalog = sharedCatalog;
+            persistenceKey = sharedPersistenceKey;
+            Initialize(target);
+            return;
+        }
+
+        panElapsed = 0f;
+        fadeElapsed = 0f;
+        if (incomingImage != null) HistoricalBackgroundSelector.ApplyBackground(incomingImage, null);
+        HistoricalBackgroundSelector.ApplyBackground(backgroundImage,
+            HistoricalBackgroundSelector.Draw(sprites, fallback, persistenceKey));
+        UpdateCover();
+    }
+
+    public void RefreshLayout() => UpdateCover();
+
     private void Update() => Advance(Time.unscaledDeltaTime);
 
     private void Advance(float deltaTime)
