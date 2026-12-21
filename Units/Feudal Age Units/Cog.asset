@@ -15,26 +15,19 @@ MonoBehaviour:
   allowedEquipment:
     weapons: []
     armor:
-    - {fileID: 11400000, guid: 6ff5dc37f4100ee07a3987d81668d995, type: 2}
     - {fileID: 11400000, guid: cb1fdcc6da71e0843ad34ef0898a5d67, type: 2}
     - {fileID: 11400000, guid: 910d93f2c26e2899de7b67fc50f52ba1, type: 2}
     - {fileID: 11400000, guid: 56ba0f9369de2d64cd479ee7a663fb3e, type: 2}
-    - {fileID: 11400000, guid: 29de445e6e4b3fcb43be7a582ec03e62, type: 2}
     - {fileID: 11400000, guid: a8dfeffc6841146f62ce24b3d7b37494, type: 2}
-    - {fileID: 11400000, guid: 6f6e0397231221a386a55ec4bf24fd39, type: 2}
     - {fileID: 11400000, guid: b049ed9f969f2c15002bc5193c169a70, type: 2}
-    - {fileID: 11400000, guid: c5b798767c4cc19024725e3e379b6607, type: 2}
     - {fileID: 11400000, guid: 37b53b0a0f51874e96db0e8e0a67fd8f, type: 2}
     - {fileID: 11400000, guid: 088e347cd55e8b682d9d16211ec66f33, type: 2}
-    - {fileID: 11400000, guid: 7decd0339497cc59ba9157420617a258, type: 2}
     - {fileID: 11400000, guid: b8c38c5b888136ea24e1121816e9fe58, type: 2}
     - {fileID: 11400000, guid: f52cdf8f26d2274027bd6ac6dc4fae12, type: 2}
     - {fileID: 11400000, guid: 74a31ed25147be304544a031044958ae, type: 2}
-    - {fileID: 11400000, guid: 776a6db89adcc06faa37e39901605d9d, type: 2}
     - {fileID: 11400000, guid: 9a7fb46c38d37a9994d022d730347e1c, type: 2}
     - {fileID: 11400000, guid: 9f06308b810228f40ab421710b501a17, type: 2}
     - {fileID: 11400000, guid: 6e7260ed903dfa714348a46273cae6a1, type: 2}
-    - {fileID: 11400000, guid: 99bfff7b3de6f831333afb0523784f60, type: 2}
     - {fileID: 11400000, guid: 30c268b887398f790ba463e35444bca3, type: 2}
     shields:
     - {fileID: 11400000, guid: 913192bf21f467d4f8d99e244b14a629, type: 2}
@@ -48,7 +41,14 @@ MonoBehaviour:
     - {fileID: 11400000, guid: 9c3c615d9887fa3d4b07f4b3ddd19f05, type: 2}
     - {fileID: 11400000, guid: 348c5e80737e73a4ca97de7cdf274abc, type: 2}
     tools: []
-    miscellaneous: []
+    miscellaneous:
+    - {fileID: 11400000, guid: 6ff5dc37f4100ee07a3987d81668d995, type: 2}
+    - {fileID: 11400000, guid: 29de445e6e4b3fcb43be7a582ec03e62, type: 2}
+    - {fileID: 11400000, guid: 6f6e0397231221a386a55ec4bf24fd39, type: 2}
+    - {fileID: 11400000, guid: c5b798767c4cc19024725e3e379b6607, type: 2}
+    - {fileID: 11400000, guid: 7decd0339497cc59ba9157420617a258, type: 2}
+    - {fileID: 11400000, guid: 776a6db89adcc06faa37e39901605d9d, type: 2}
+    - {fileID: 11400000, guid: 99bfff7b3de6f831333afb0523784f60, type: 2}
   unitName: Cog
   description: Round-bellied cogs carry troops across rough seas, supplying sieges and landing forces where roads fail.
   unitType: 11

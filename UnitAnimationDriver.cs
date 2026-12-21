@@ -9,6 +9,7 @@ public sealed class UnitAnimationDriver
     public static readonly int Idle = Animator.StringToHash("IsIdle");
     public static readonly int Fortified = Animator.StringToHash("IsFortified");
     private static readonly int LegacyRouting = Animator.StringToHash("IsRouting");
+    private static readonly int LegacyIdle = Animator.StringToHash("IdleYoung");
     private static readonly int[] ActionHashes = Array.ConvertAll(
         (UnitAnimationAction[])Enum.GetValues(typeof(UnitAnimationAction)), value => Animator.StringToHash(value.ToString()));
 
@@ -196,6 +197,13 @@ public sealed class UnitAnimationDriver
     public void SetBool(int hash, bool value)
     {
         Tick();
+        WriteBool(hash, value);
+        // Default Unit.controller only returns to Idle on its older "IdleYoung" bool.
+        if (hash == Idle) WriteBool(LegacyIdle, value);
+    }
+
+    private void WriteBool(int hash, bool value)
+    {
         boolValues[hash] = value;
         foreach (var entry in entries)
         {

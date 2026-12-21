@@ -65,12 +65,17 @@ public readonly struct BattleCombatResult
     public readonly bool DefenderDied;
     public readonly float EffectiveAttack;
     public readonly float EffectiveDefense;
+    /// <summary>The exact inputs and intermediate values that produced <see cref="Damage"/>.</summary>
+    public readonly CombatDamageInput Input;
+    public readonly CombatDamageBreakdown Breakdown;
 
-    public BattleCombatResult(int damage, bool defenderDied, float effectiveAttack, float effectiveDefense)
+    public BattleCombatResult(bool defenderDied, in CombatDamageInput input, in CombatDamageBreakdown breakdown)
     {
-        Damage = damage;
+        Damage = breakdown.FinalDamage;
         DefenderDied = defenderDied;
-        EffectiveAttack = effectiveAttack;
-        EffectiveDefense = effectiveDefense;
+        EffectiveAttack = breakdown.EffectiveAttack;
+        EffectiveDefense = breakdown.EffectiveDefense;
+        Input = input;
+        Breakdown = breakdown;
     }
 }

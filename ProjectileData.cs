@@ -42,8 +42,11 @@ namespace GameCombat
     public CultureData[] requiredCultures;
     
     [Header("Damage & Effects")]
-    [Tooltip("Flat ammunition damage added after the unit and weapon ranged-damage calculation.")]
+    [Tooltip("Flat ammunition damage added to the attack of a ranged weapon that fires this ammunition.")]
     public float damage = 10f;
+    [Tooltip("Flat points of the target's body armor defense ignored by this ammunition. Added to the firing weapon's own armor penetration.")]
+    [Min(0f)]
+    public float armorPenetration = 0f;
 
     [Tooltip("Status effect applied on hit (replaces legacy string-based statusEffectName)")]
     public StatusEffectData statusEffect;

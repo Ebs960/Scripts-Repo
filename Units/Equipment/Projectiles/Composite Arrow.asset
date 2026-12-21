@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameCombat.ProjectileData
   stableId: legacy.projectile.composite.arrow
   projectileName: Composite Arrow
-  projectileAge: 0
+  projectileAge: 4
   icon: {fileID: 0}
   category: 0
   productionCost: 14
@@ -22,7 +22,8 @@ MonoBehaviour:
   requiredTechs:
   - {fileID: 11400000, guid: 2163442045cc28047bc4793bfe76c04c, type: 2}
   requiredCultures: []
-  damage: 3.5
+  damage: 3
+  armorPenetration: 1
   statusEffect: {fileID: 0}
   statusEffectDuration: 0
   statusEffectName:

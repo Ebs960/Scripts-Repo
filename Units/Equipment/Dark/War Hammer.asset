@@ -47,11 +47,12 @@ MonoBehaviour:
   upkeepPerTurn: []
   substituteResourceGroups: []
   requiredManufacturingCapabilities: []
-  attackBonus: 5
+  attackBonus: 4
   meleeAttackBonus: 0
   rangedAttackBonus: 0
   cityAttackBonus: 0
   defenseBonus: 0
+  armorPenetration: 4.5
   healthBonus: 0
   movementBonus: 0
   rangeBonus: 0

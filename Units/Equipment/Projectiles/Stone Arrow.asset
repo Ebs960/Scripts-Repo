@@ -14,13 +14,15 @@ MonoBehaviour:
   stableId: legacy.projectile.stone.arrow
   m_EditorClassIdentifier:
   projectileName: Stone Arrow
+  projectileAge: 1
   icon: {fileID: 0}
   category: 0
   productionCost: 10
   goldCost: 50
   requiredTechs: []
   requiredCultures: []
-  damage: 1
+  damage: 1.5
+  armorPenetration: 0
   statusEffect: {fileID: 0}
   statusEffectDuration: 0
   statusEffectName:

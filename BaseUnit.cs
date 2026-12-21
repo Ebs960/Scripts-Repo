@@ -1504,6 +1504,43 @@ public abstract class BaseUnit : MonoBehaviour
         return valF;
     }
 
+    /// <summary>
+    /// The same defense as <see cref="CurrentDefense"/>, split by source so armor penetration can
+    /// target body armor alone. Must mirror <see cref="GetCurrentDefenseValueFloat"/>.
+    /// </summary>
+    public virtual UnitDefenseBreakdown GetDefenseBreakdown()
+    {
+        var breakdown = UnitDefenseBreakdown.Empty;
+        breakdown.Innate = BaseDefense;
+        breakdown.BodyArmor = _equippedArmor != null ? _equippedArmor.ProtectiveArmorDefense : 0f;
+        breakdown.Shield = _equippedShield != null ? Mathf.Max(0f, _equippedShield.defenseBonus) : 0f;
+        breakdown.OtherEquipment = EquipmentDefenseBonus - breakdown.BodyArmor - breakdown.Shield;
+        breakdown.Ability = GetAbilityDefenseModifier() + GetStatusEffectDefenseModifier();
+
+        float running = FatigueMultiplier;
+        breakdown.StrategicMultiplier = running;
+        AbsorbDefenseStage(ApplyOwnerDefenseBonuses, ref running,
+            ref breakdown.TechnologyAndCivilization, ref breakdown.StrategicMultiplier);
+        AbsorbDefenseStage(ApplyTileDefenseBonuses, ref running,
+            ref breakdown.Terrain, ref breakdown.TerrainMultiplier);
+        breakdown.FortificationMultiplier = ApplyFortifyDefenseBonus(1f);
+        breakdown.StrategicMultiplier *= ApplyResourceUpkeepToStat(1f);
+        return breakdown;
+    }
+
+    // Each defense stage is "add, then multiply", so two samples recover both parts. The flat part is
+    // converted to its value before any multiplier so it can sit beside the other flat sources.
+    private static void AbsorbDefenseStage(System.Func<float, float> stage, ref float running,
+        ref float flatEquivalent, ref float stageMultiplier)
+    {
+        float offset = stage(0f);
+        float multiplier = stage(1f) - offset;
+        if (running * multiplier > 0.0001f)
+            flatEquivalent += offset / (running * multiplier);
+        running *= multiplier;
+        stageMultiplier *= multiplier;
+    }
+
     protected virtual float ApplyOwnerDefenseBonuses(float defenseValue)
     {
         return defenseValue;

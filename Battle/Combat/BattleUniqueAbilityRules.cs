@@ -317,6 +317,11 @@ public static class BattleUniqueAbilityRules
             for (int s = 0; s < unit.StatusEffects.Count; s++)
             {
                 var status = unit.StatusEffects[s];
+                if (status != null && status.Type == BattleStatusEffectType.EquipmentSlow)
+                {
+                    unit.CurrentMovePoints = Mathf.Max(0, unit.CurrentMovePoints - Mathf.RoundToInt(status.Magnitude));
+                    continue;
+                }
                 if (status == null || status.Type != BattleStatusEffectType.Slowed || status.Magnitude <= 0f) continue;
                 unit.CurrentMovePoints = Mathf.Max(0, unit.CurrentMovePoints - Mathf.RoundToInt(status.Magnitude));
                 status.Magnitude = 0f;

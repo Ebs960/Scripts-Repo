@@ -281,10 +281,7 @@ public class AIPlanner
         var movement = UnitMovementController.Instance;
         var path = movement?.FindPathForBand(band, destination);
         if (path == null || path.Count == 0) return false;
-        var ts = TileSystem.GetForPlanet(band.PlanetIndex) ?? TileSystem.Instance;
-        var tile = ts?.GetTileData(path[0]);
-        int cost = tile != null ? BiomeHelper.GetMovementCost(tile, null) : 99;
-        return cost < 99 && band.CurrentMovePoints >= cost && band.TryMove(path[0], cost);
+        return band.TryMove(path[0]);
     }
 
     private static bool IsAvailableBandTile(int tile, TileSystem ts, TileOccupancyManager occupancy)

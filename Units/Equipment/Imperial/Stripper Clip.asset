@@ -21,7 +21,7 @@ MonoBehaviour:
   gameplayTags:
   - miscellaneous
   - battlefield
-  equipmentType: 2
+  equipmentType: 3
   category: 5
   projectileData: {fileID: 0}
   projectileCategory: 0

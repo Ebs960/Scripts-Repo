@@ -86,7 +86,7 @@ public class SpaceCombatManager : MonoBehaviour
         return attacker.TryRequestBattle(primaryTarget, out reason);
     }
 
-    public static int CalculateSpaceCombatDamage(int attack, int defense) => Mathf.Max(0, attack - Mathf.Max(0, defense));
+    public static int CalculateSpaceCombatDamage(int attack, int defense) => CombatDamageFormula.Calculate(attack, Mathf.Max(0, defense));
 
     public static int CalculateAbilityModifiedSpaceDamage(CombatUnit attacker, CombatUnit defender)
     {
@@ -96,7 +96,7 @@ public class SpaceCombatManager : MonoBehaviour
         if (attacker != null)
             damage *= attacker.GetAbilityDamageMultiplier() + attacker.GetAbilityAccuracyModifier();
         damage *= GetAdmiralAttackMultiplier(attacker);
-        return Mathf.Max(0, Mathf.RoundToInt(damage));
+        return Mathf.Max(CombatDamageFormula.MinimumDamage, Mathf.RoundToInt(damage));
     }
 
     private static float GetAdmiralAttackMultiplier(CombatUnit attacker)
@@ -108,7 +108,7 @@ public class SpaceCombatManager : MonoBehaviour
 
     private void AddAffected(SpaceCombatPreview preview, CombatUnit attacker, CombatUnit primaryTarget, CombatUnit victim, float multiplier, bool primary)
     {
-        int damage = Mathf.RoundToInt(CalculateAbilityModifiedSpaceDamage(attacker, victim) * multiplier);
+        int damage = Mathf.Max(CombatDamageFormula.MinimumDamage, Mathf.RoundToInt(CalculateAbilityModifiedSpaceDamage(attacker, victim) * multiplier));
         int tile = GetSpaceTile(victim);
         if (!preview.affectedTileIndices.Contains(tile)) preview.affectedTileIndices.Add(tile);
         preview.affectedUnits.Add(new SpaceCombatAffectedUnit { unitId = victim.gameObject.GetRuntimeId(), spaceTileIndex = tile, predictedDamage = damage, isPrimaryTarget = primary, isFriendlyFire = !AircraftMissionManager.IsHostile(attacker.owner, victim.owner) });

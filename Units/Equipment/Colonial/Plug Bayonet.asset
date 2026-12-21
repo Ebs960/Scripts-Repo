@@ -53,7 +53,8 @@ MonoBehaviour:
   underwaterAttackBonus: 0
   airAttackBonus: 0
   spaceAttackBonus: 0
-  defenseBonus: 1
+  defenseBonus: 0.5
+  armorPenetration: 1.5
   healthBonus: 0
   movementBonus: 0
   rangeBonus: 0

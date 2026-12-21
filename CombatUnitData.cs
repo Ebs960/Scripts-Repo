@@ -779,6 +779,14 @@ public class CombatUnitData : ScriptableObject
     public int baseHealth;
     public float baseRange;
 
+    [Header("Innate Armor Penetration")]
+    [Tooltip("Flat body armor defense ignored by this unit's melee attacks, for weapons that are part of the unit itself. Do not repeat the penetration of an equipped weapon here.")]
+    [Min(0f)]
+    public float baseMeleeArmorPenetration = 0f;
+    [Tooltip("Flat body armor defense ignored by this unit's ranged attacks, for built-in weapons such as artillery and vehicle guns. Do not repeat the penetration of an equipped weapon here.")]
+    [Min(0f)]
+    public float baseRangedArmorPenetration = 0f;
+
     [Header("Intrinsic Conditional Bonuses")]
     [Tooltip("Bonuses supplied directly by this unit type. Use location filters for terrain/layer bonuses such as hills, mountains, underwater, or orbit.")]
     public UnitStatBonus[] intrinsicStatBonuses;

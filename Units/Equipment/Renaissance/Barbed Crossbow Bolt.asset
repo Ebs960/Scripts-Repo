@@ -23,7 +23,8 @@ MonoBehaviour:
   requiredTechs:
   - {fileID: 11400000, guid: 4c18a6d43fcd0ff45ae3562945a26b4a, type: 2}
   requiredCultures: []
-  damage: 4
+  damage: 3.5
+  armorPenetration: 0.5
   statusEffect: {fileID: 0}
   onHitEffects:
   - effect: {fileID: 11400000, guid: a92b00e7d0c94faca68989119a2907af, type: 2}

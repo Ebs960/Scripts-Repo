@@ -24,6 +24,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 5d596df946ae51b46be365ee8474367d, type: 2}
   requiredCultures: []
   damage: 5
+  armorPenetration: 0
   statusEffect: {fileID: 0}
   onHitEffects:
   - effect: {fileID: 11400000, guid: 04443ada7aca04441ea6644db5d447e1, type: 2}

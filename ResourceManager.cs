@@ -309,6 +309,7 @@ public class ResourceManager : MonoBehaviour
 
         bool isFlatLand = tileData.isLand && !tileData.isHill && !tileData.isMountain;
         if (!MatchesRequirement(resource.hillRequirement, tileData.isHill)) return false;
+        if (tileData.isMountain && !resource.allowMountainSpawn) return false;
         if (!MatchesRequirement(resource.mountainRequirement, tileData.isMountain)) return false;
         if (!MatchesRequirement(resource.flatLandRequirement, isFlatLand)) return false;
 

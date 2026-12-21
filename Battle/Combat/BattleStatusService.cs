@@ -1,6 +1,8 @@
+using UnityEngine;
+
 public sealed class BattleStatusService
 {
-    public void ProcessRoundEnd(BattleSession session)
+    public void ProcessRoundEnd(BattleSession session, BattleOccupancy occupancy)
     {
         if (session == null)
             return;
@@ -8,7 +10,7 @@ public sealed class BattleStatusService
         for (int unitIndex = 0; unitIndex < session.Units.Count; unitIndex++)
         {
             var unit = session.Units[unitIndex];
-            if (unit == null)
+            if (unit == null || unit.IsDead || unit.HasRetreated)
                 continue;
 
             for (int statusIndex = unit.StatusEffects.Count - 1; statusIndex >= 0; statusIndex--)
@@ -18,6 +20,21 @@ public sealed class BattleStatusService
                 {
                     unit.StatusEffects.RemoveAt(statusIndex);
                     continue;
+                }
+
+                if (status.SkipNextRoundEnd)
+                {
+                    status.SkipNextRoundEnd = false;
+                    continue;
+                }
+
+                if (status.TicksPerTurn && (status.Type == BattleStatusEffectType.Poisoned || status.Type == BattleStatusEffectType.Burning))
+                {
+                    int damage = Mathf.Max(0, Mathf.RoundToInt(status.Magnitude));
+                    if (damage > 0)
+                        BattleCommandExecutor.ApplyDamage(session, occupancy, unit, damage);
+                    if (unit.IsDead)
+                        break;
                 }
 
                 status.RemainingRounds--;

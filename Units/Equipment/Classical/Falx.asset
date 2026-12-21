@@ -54,7 +54,7 @@ MonoBehaviour:
   substituteResourceGroups: []
   requiredManufacturingCapabilities: []
   attackBonus: 0
-  meleeAttackBonus: 5
+  meleeAttackBonus: 4.5
   rangedAttackBonus: 0
   cityAttackBonus: 0
   groundAttackBonus: 0
@@ -62,6 +62,7 @@ MonoBehaviour:
   airAttackBonus: 0
   spaceAttackBonus: 0
   defenseBonus: 0
+  armorPenetration: 2
   healthBonus: 0
   movementBonus: 0
   rangeBonus: 0

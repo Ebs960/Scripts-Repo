@@ -218,9 +218,7 @@ public class EquipmentManagerPanel : MonoBehaviour
     }
     private static string Modifier(EquipmentData x)
     {
-        if (x == null) return "Explicitly clear this slot"; var parts = new List<string>();
-        if (x.attackBonus != 0) parts.Add($"Attack {x.attackBonus:+0.##;-0.##}"); if (x.defenseBonus != 0) parts.Add($"Defense {x.defenseBonus:+0.##;-0.##}");
-        if (x.healthBonus != 0) parts.Add($"Health {x.healthBonus:+0.##;-0.##}"); if (x.movementBonus != 0) parts.Add($"Move {x.movementBonus:+0.##;-0.##}"); if (x.workPointsBonus != 0) parts.Add($"Work {x.workPointsBonus:+0.##;-0.##}"); return string.Join(", ", parts);
+        return x == null ? "Explicitly clear this slot" : string.Join(", ", x.GetStatLines());
     }
     private void ChooseEquipment(EquipmentData item) { if (loadout == null) return; loadout.Set(selectedSlot, item); RefreshSlots(); RefreshEquipmentList(); RefreshSummary(); RefreshStats(); }
     private List<BaseUnit> MatchingUnits()
@@ -253,7 +251,7 @@ public class EquipmentManagerPanel : MonoBehaviour
         var empty = new UnitLoadoutTemplate();
         if (selectedArchetype is CombatUnitData c) { before = EquipmentStatPreviewService.Calculate(c, empty); after = EquipmentStatPreviewService.Calculate(c, loadout); }
         else { var w = (WorkerUnitData)selectedArchetype; before = EquipmentStatPreviewService.Calculate(w, empty); after = EquipmentStatPreviewService.Calculate(w, loadout); }
-        statPreviewText.text = $"Attack {before.attack:0.#} → {after.attack:0.#}\nDefense {before.defense:0.#} → {after.defense:0.#}\nHealth {before.health:0.#} → {after.health:0.#}\nMovement {before.movement:0.#} → {after.movement:0.#}\nRange {before.range:0.#} → {after.range:0.#}" + (selectedArchetype is WorkerUnitData ? $"\nWork {before.workPoints:0.#} → {after.workPoints:0.#}" : "");
+        statPreviewText.text = EquipmentStatPreviewService.Describe(before, after, selectedArchetype is WorkerUnitData);
     }
     private void ApplyToAll()
     {
@@ -269,8 +267,8 @@ public class EquipmentManagerPanel : MonoBehaviour
     {
         if (projectileDropdown == null || loadout == null) return; projectileDropdown.onValueChanged.RemoveAllListeners(); projectileDropdown.ClearOptions();
         var weapon = loadout.weapon; bool active = weapon != null && weapon.usesProjectiles; projectileDropdown.gameObject.SetActive(active); if (!active) return;
-        var choices = currentCiv.GetAvailableProjectiles(weapon.projectileCategory); var options = new List<string> { "Use Weapon Default" }; options.AddRange(choices.Select(x => $"{x.projectileName} x{currentCiv.GetProjectileCount(x)}")); projectileDropdown.AddOptions(options);
-        int index = loadout.projectile == null ? 0 : choices.IndexOf(loadout.projectile) + 1; projectileDropdown.value = Mathf.Max(0, index); projectileDropdown.onValueChanged.AddListener(i => loadout.projectile = i > 0 && i <= choices.Count ? choices[i - 1] : null);
+        var choices = currentCiv.GetAvailableProjectiles(weapon.projectileCategory); var options = new List<string> { "Use Weapon Default" }; options.AddRange(choices.Select(x => $"{x.projectileName} x{currentCiv.GetProjectileCount(x)} (Damage {x.damage:+0.#;-0.#}, Armor Penetration {x.armorPenetration:+0.#;-0.#})")); projectileDropdown.AddOptions(options);
+        int index = loadout.projectile == null ? 0 : choices.IndexOf(loadout.projectile) + 1; projectileDropdown.value = Mathf.Max(0, index); projectileDropdown.onValueChanged.AddListener(i => { loadout.projectile = i > 0 && i <= choices.Count ? choices[i - 1] : null; RefreshStats(); });
     }
     private void SetActions(bool active) { if (applyToAllButton != null) applyToAllButton.interactable = active; if (equipAvailableButton != null) equipAvailableButton.interactable = active; }
     private static void Clear(List<GameObject> list)

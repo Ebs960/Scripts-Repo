@@ -229,7 +229,8 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         return band == null ? null : FindPathOnPlanet(band.CurrentTileIndex, destination, band.PlanetIndex, null, true);
     }
 
-    private List<int> FindPathOnPlanet(int startIndex, int endIndex, int pIndex, BaseUnit unit, bool requirePassableTile)
+    // requireWalkableLand: bands have no unit-type rules, so they must be kept to passable land explicitly.
+    private List<int> FindPathOnPlanet(int startIndex, int endIndex, int pIndex, BaseUnit unit, bool requireWalkableLand)
     {
         PathQueries++;
         var ts = TileSystem.GetForPlanet(pIndex) ?? TileSystem.Instance;
@@ -254,7 +255,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         // ── Path cache lookup ──
         int unitId = unit != null ? unit.GetRuntimeId() : 0;
         int currentTurn = GameManager.Instance != null ? GameManager.Instance.currentTurn : 0;
-        var cacheKey = (pIndex, startIndex, endIndex, unitId, requirePassableTile);
+        var cacheKey = (pIndex, startIndex, endIndex, unitId, requireWalkableLand);
         if (pathCache.TryGetValue(cacheKey, out var cached) && cached.turn == currentTurn)
         {
             PathCacheHits++;
@@ -326,8 +327,6 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
             {
                 var neighborTile = ts.GetTileData(neighbor);
                 if (neighborTile == null) continue;
-                if (requirePassableTile && !neighborTile.isPassable) continue;
-
                 int moveCost;
                 if (isOrbit)
                 {
@@ -335,7 +334,9 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
                 }
                 else
                 {
-                    moveCost = BiomeHelper.GetMovementCost(neighborTile, unit);
+                    moveCost = requireWalkableLand
+                        ? Band.GetMovementCost(neighborTile)
+                        : BiomeHelper.GetMovementCost(neighborTile, unit);
                     if (moveCost >= 99) continue;
 
                     // Zone of Control: entering tiles adjacent to enemy units costs extra MP
@@ -1025,12 +1026,12 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
                 int next = band.MoveOrderPath[band.MoveOrderNextStep];
                 var ts = TileSystem.GetForPlanet(band.PlanetIndex) ?? TileSystem.Instance;
                 var tile = ts != null ? ts.GetTileData(next) : null;
-                int cost = tile != null ? BiomeHelper.GetMovementCost(tile, null) : int.MaxValue;
+                int cost = Band.GetMovementCost(tile);
                 if (cost >= 99) { band.ClearMoveOrder(); break; }
-                if (band.CurrentMovePoints < cost) break;
+                if (band.CurrentMovePoints <= 0) break;
 
                 // TryMove revalidates adjacency, terrain, occupancy and MP at the instant of entry.
-                if (!band.TryMove(next, cost)) { band.ClearMoveOrder(); break; }
+                if (!band.TryMove(next)) { band.ClearMoveOrder(); break; }
                 band.AdvanceMoveOrder();
                 while (band != null && band.IsVisualStepMoving) yield return null;
             }
@@ -1073,15 +1074,17 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         foreach (int index in path)
         {
             var tile = ts != null ? ts.GetTileData(index) : null;
-            int cost = tile != null ? BiomeHelper.GetMovementCost(tile, null) : 99;
-            if (cost >= 99 || full <= 0) break;
-            if (remaining < cost)
+            int cost = Band.GetMovementCost(tile);
+            if (cost >= 99) break;
+            if (remaining <= 0)
             {
-                if (segment.Count > 0) { result.Add(segment); segment = new List<int>(); }
-                while (remaining < cost) remaining += full;
+                if (full <= 0) break;
+                result.Add(segment);
+                segment = new List<int>();
+                remaining = full;
             }
             segment.Add(index);
-            remaining -= cost;
+            remaining = Mathf.Max(0, remaining - cost);
         }
         if (segment.Count > 0) result.Add(segment);
         return result;

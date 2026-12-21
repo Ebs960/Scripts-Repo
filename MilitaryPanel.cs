@@ -294,6 +294,13 @@ public class MilitaryPanel : MonoBehaviour
         return admiral != null ? admiral.admiralName : "Unknown Admiral";
     }
 
+    public void ShowCommanderManagement(string formationId)
+    {
+        if (string.IsNullOrEmpty(formationId)) return;
+        ShowArmiesTab();
+        OpenCommanderManagement(formationId);
+    }
+
     private void OpenCommanderManagement(string formationId)
     {
         managingFormationId = formationId;

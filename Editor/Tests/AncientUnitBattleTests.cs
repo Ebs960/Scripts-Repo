@@ -15,7 +15,6 @@ public sealed class AncientUnitBattleTests
     {
         rules = ScriptableObject.CreateInstance<BattleRuleset>();
         objects.Add(rules);
-        rules.minDamagePercent = rules.maxDamagePercent = .2f;
         resolver = new BattleCombatResolver(rules);
     }
 
@@ -45,11 +44,12 @@ public sealed class AncientUnitBattleTests
         var target = switchTarget ? second : first;
         var preview = executor.PreviewAttack(session, attacker, target, 0);
         Assert.That(preview.CanAttack, Is.True, preview.RejectionReason);
-        Assert.That(preview.PredictedDamage, Is.EqualTo(5));
+        // (14 attack - 4 defense) x 0.65 follow-up multiplier.
+        Assert.That(preview.PredictedDamage, Is.EqualTo(6));
         Assert.That(preview.CounterattackPossible, Is.True);
         int healthBefore = target.CurrentHealth;
         Assert.That(executor.Execute(session, occupancy, Attack(attacker, target), out reason), Is.True, reason);
-        Assert.That(healthBefore - target.CurrentHealth, Is.EqualTo(5).Within(1));
+        Assert.That(healthBefore - target.CurrentHealth, Is.EqualTo(6));
         Assert.That(executor.Execute(session, occupancy, Attack(attacker, target), out _), Is.False);
 
         new BattleTurnController(rules).BeginRound(session);
@@ -69,8 +69,9 @@ public sealed class AncientUnitBattleTests
         Assert.That(executor.Execute(session, occupancy, Attack(attacker, defender), out _), Is.False);
     }
 
-    [TestCase(false, 11)]
-    [TestCase(true, 8)]
+    // (8 ranged - 4 defense) x 1.3 while stationary.
+    [TestCase(false, 5)]
+    [TestCase(true, 4)]
     public void ChuKoNuUsesOneActionAndRoundsTheAggregateDamage(bool moved, int expectedDamage)
     {
         var attacker = CreateUnit("Iron Age Units/Chu Ko Nu", BattleSide.Attacker, 1, 100);
@@ -83,7 +84,7 @@ public sealed class AncientUnitBattleTests
         Assert.That(preview.CanAttack, Is.True, preview.RejectionReason);
         Assert.That(preview.PredictedDamage, Is.EqualTo(expectedDamage));
         Assert.That(executor.Execute(session, occupancy, Attack(attacker, defender, true), out var reason), Is.True, reason);
-        Assert.That(100 - defender.CurrentHealth, Is.EqualTo(expectedDamage).Within(1));
+        Assert.That(100 - defender.CurrentHealth, Is.EqualTo(expectedDamage));
         Assert.That(attacker.WeaponAmmo[0], Is.EqualTo(1));
         Assert.That(attacker.CurrentActionPoints, Is.Zero);
     }

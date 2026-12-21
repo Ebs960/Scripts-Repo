@@ -591,7 +591,8 @@ public sealed class BattleHUD : MonoBehaviour
         for (int i = 0; i < unit.StatusEffects.Count; i++)
         {
             var effect = unit.StatusEffects[i];
-            parts.Add($"<color=#f27369>{BattleUIUtil.Humanize(effect.Type.ToString())} ({effect.RemainingRounds})</color>");
+            string name = effect.Type == BattleStatusEffectType.EquipmentSlow ? "Slowed" : BattleUIUtil.Humanize(effect.Type.ToString());
+            parts.Add($"<color=#f27369>{name} ({effect.RemainingRounds})</color>");
         }
         return string.Join("  |  ", parts);
     }
@@ -1103,7 +1104,9 @@ public sealed class BattleHUD : MonoBehaviour
         string result;
         if (p.CanAttack)
         {
-            result = $"Damage: <b>{p.PredictedDamage}</b>";
+            result = detection == BattleDetectionLevel.Identified
+                ? DescribeCombat(p)
+                : $"Damage: <b>{p.PredictedDamage}</b>";
             if (p.CounterattackPossible) result += $"\nCounterattack: <b>{p.PredictedCounterDamage}</b>";
         }
         else
@@ -1122,6 +1125,48 @@ public sealed class BattleHUD : MonoBehaviour
     }
 
     private void OnCellPointerExited(int cellIndex) => combatPreview.Hide();
+
+    // Lists the same inputs the resolver used, so the numbers always add up to the predicted damage.
+    private static string DescribeCombat(BattleDamagePreview p)
+    {
+        CombatDamageInput input = p.Combat.Input;
+        CombatDamageBreakdown b = p.Combat.Breakdown;
+        var text = new System.Text.StringBuilder();
+        void Line(string label, float value, bool signed, bool always = false)
+        {
+            if (!always && Mathf.Abs(value) < 0.05f) return;
+            text.Append(label).Append("  ").Append(value.ToString(signed ? "+0.#;-0.#" : "0.#")).Append('\n');
+        }
+
+        text.Append("<b>Attacker</b>\n");
+        Line(p.IsRanged ? "Base ranged attack" : "Base melee attack", input.BaseAttack, false, true);
+        Line("Weapon bonus", input.WeaponAttack, true);
+        Line("Ammunition damage", input.AmmunitionDamage, true);
+        Line("Other bonuses", input.FlatAttackModifiers, true);
+        if (Mathf.Abs(input.AttackMultiplier - 1f) > 0.005f) text.Append($"Modifiers  x{input.AttackMultiplier:0.##}\n");
+        Line("Effective attack", b.EffectiveAttack, false, true);
+        if (input.AmmunitionArmorPenetration > 0f)
+        {
+            Line("Weapon penetration", input.WeaponArmorPenetration + input.BonusArmorPenetration, false);
+            Line("Ammunition penetration", input.AmmunitionArmorPenetration, false);
+        }
+        Line("Armor penetration", b.TotalArmorPenetration, false);
+
+        text.Append("<b>Defender</b>\n");
+        Line("Base defense", input.InnateDefense, false, true);
+        Line("Body armor", input.BodyArmorDefense, true);
+        Line("Shield", input.ShieldDefense, true);
+        Line("Other bonuses", input.OtherFlatDefense, true);
+        Line("Armor ignored", -b.ArmorDefenseIgnored, true);
+        Line("Shield ignored", -b.ShieldDefenseIgnored, true);
+        if (Mathf.Abs(input.DefenseMultiplier - 1f) > 0.005f) text.Append($"Modifiers  x{input.DefenseMultiplier:0.##}\n");
+        Line("Effective defense", b.EffectiveDefense, false, true);
+
+        if (Mathf.Abs(input.FinalDamageMultiplier - 1f) > 0.005f) text.Append($"Damage modifiers  x{input.FinalDamageMultiplier:0.##}\n");
+        text.Append($"Predicted damage: <b>{p.PredictedDamage}</b>");
+        if (b.MinimumDamageApplied) text.Append("\n<color=#f2c069>Reduced to minimum damage</color>");
+        return text.ToString();
+    }
 
     private Vector2 ScreenPointForCell(int cellIndex, BattleUnitState target)
     {

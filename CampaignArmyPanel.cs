@@ -19,6 +19,8 @@ public sealed class CampaignArmyPanel : MonoBehaviour
     [SerializeField] private TMP_Text combatCapacityText;
     [SerializeField] private TMP_Text workerCountText;
     [SerializeField] private Transform commanderArea;
+    [SerializeField] private TMP_Text commanderText;
+    [SerializeField] private Button commanderButton;
     [SerializeField] private Transform rosterContent;
     [SerializeField] private ArmyRosterCardView combatUnitCardPrefab;
     [SerializeField] private ArmyRosterCardView workerUnitCardPrefab;
@@ -52,6 +54,7 @@ public sealed class CampaignArmyPanel : MonoBehaviour
         renameInput?.onSubmit.AddListener(_ => CommitRename());
         defenseModeButton?.onClick.AddListener(ToggleDefenseMode);
         buildButton?.onClick.AddListener(OpenArmyBuildMenu);
+        commanderButton?.onClick.AddListener(OpenCommanderManagement);
         SetRenameMode(false);
     }
 
@@ -62,6 +65,9 @@ public sealed class CampaignArmyPanel : MonoBehaviour
 
     private void Update()
     {
+        // Commanders are assigned from the Military panel while this HUD stays open.
+        if (commanderText != null && selectedArmy != null && rootPanel != null && rootPanel.activeSelf && Time.frameCount % 30 == 0)
+            commanderText.text = GetCommanderLabel(selectedArmy);
         if (renameInput == null || !isEditingName || Keyboard.current == null) return;
         if (Keyboard.current.escapeKey.wasPressedThisFrame)
         {
@@ -141,10 +147,14 @@ public sealed class CampaignArmyPanel : MonoBehaviour
                 (workers.Count > 0 ? $"  |  W {workers.Count}" : string.Empty) +
                 (selectedCount > 0 ? $"  |  {selectedCount} selected" : string.Empty);
         }
+        if (commanderText != null) commanderText.text = GetCommanderLabel(selectedArmy);
+        bool playerOwned = selectedArmy.owner != null && selectedArmy.owner.isPlayerControlled;
+        if (commanderButton != null) commanderButton.interactable = playerOwned;
+        if (renamePenButton != null) renamePenButton.interactable = playerOwned;
         if (workerCountText != null) workerCountText.text = $"Workers: {workers.Count} support units";
         if (buildButton != null) buildButton.gameObject.SetActive(false);
         bool defended = CampaignArmyService.IsInDefenseMode(selectedArmy);
-        if (defenseModeButton != null) defenseModeButton.interactable = combat.Count > 0;
+        if (defenseModeButton != null) defenseModeButton.interactable = playerOwned && combat.Count > 0;
         if (defenseModeActiveIndicator != null) defenseModeActiveIndicator.SetActive(defended);
         if (selectedCountText != null)
         {
@@ -152,6 +162,30 @@ public sealed class CampaignArmyPanel : MonoBehaviour
             selectedCountText.gameObject.SetActive(selectedCount > 0);
         }
         RebuildCards(combat, workers);
+    }
+
+    private void OpenCommanderManagement()
+    {
+        if (selectedArmy == null || UIManager.Instance == null) return;
+        UIManager.Instance.ShowMilitaryPanel(selectedArmy.owner);
+        var panel = UIManager.Instance.militaryPanel;
+        if (panel != null && panel.activeInHierarchy)
+            panel.GetComponent<MilitaryPanel>()?.ShowCommanderManagement(CampaignArmyService.EnsureArmyIdentity(selectedArmy));
+    }
+
+    private static string GetCommanderLabel(CombatUnit army)
+    {
+        var assignment = MilitaryCommanderAssignmentService.Instance != null
+            ? MilitaryCommanderAssignmentService.Instance.GetAssignment(army.MilitaryFormationId) : null;
+        if (assignment == null) return "No general";
+        if (assignment.CharacterKind == CommanderCharacterKind.Governor)
+        {
+            var governor = army.owner != null && army.owner.governors != null
+                ? army.owner.governors.Find(g => g != null && g.Id == assignment.CharacterId) : null;
+            return governor != null ? $"General: {governor.Name}" : "No general";
+        }
+        var admiral = AdmiralManager.Instance != null ? AdmiralManager.Instance.GetAdmiral(assignment.CharacterId) : null;
+        return admiral != null ? $"Admiral: {admiral.admiralName}" : "No general";
     }
 
     private void RebuildCards(IReadOnlyList<CombatUnit> combat, IReadOnlyList<WorkerUnit> workers)
@@ -202,7 +236,16 @@ public sealed class CampaignArmyPanel : MonoBehaviour
 
     private static bool ShiftHeld => Keyboard.current != null
         && (Keyboard.current.leftShiftKey.isPressed || Keyboard.current.rightShiftKey.isPressed);
-    private void OnCombatCardClicked(CombatUnit unit) { if (ShiftHeld) rosterSelection.Toggle(unit); else rosterSelection.SelectExclusive(unit); Inspect(unit); Refresh(); }
+    private void OnCombatCardClicked(CombatUnit unit)
+    {
+        // Clicking the only selected card again clears it, so the whole army moves once more.
+        bool onlySelection = rosterSelection.IsSelected(unit)
+            && rosterSelection.SelectedCombatUnits.Count + rosterSelection.SelectedWorkers.Count == 1;
+        if (ShiftHeld) rosterSelection.Toggle(unit);
+        else if (onlySelection) rosterSelection.Clear();
+        else rosterSelection.SelectExclusive(unit);
+        Inspect(unit); Refresh();
+    }
     private void OnWorkerCardClicked(WorkerUnit unit) { if (ShiftHeld) rosterSelection.Toggle(unit); else rosterSelection.SelectExclusive(unit); Inspect(unit); Refresh(); }
 
     private void ToggleDefenseMode()

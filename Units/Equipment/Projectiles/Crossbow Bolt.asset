@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameCombat.ProjectileData
   stableId: legacy.projectile.crossbow.bolt
   projectileName: Crossbow Bolt
-  projectileAge: 0
+  projectileAge: 7
   icon: {fileID: 0}
   category: 1
   productionCost: 16
@@ -22,7 +22,8 @@ MonoBehaviour:
   requiredTechs:
   - {fileID: 11400000, guid: 2776d4919ae2c3641b4903f7e03f0c0e, type: 2}
   requiredCultures: []
-  damage: 4.5
+  damage: 3
+  armorPenetration: 1
   statusEffect: {fileID: 0}
   statusEffectDuration: 0
   statusEffectName:

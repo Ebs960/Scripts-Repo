@@ -284,3 +284,54 @@ MonoBehaviour:
   - unitData: {fileID: 11400000, guid: 6e1a9cc848fbe124c8f0b6d8c798f7f1, type: 2}
     civ: {fileID: 11400000, guid: 3bbd49bd0f67c124ba85fee23e0ba118, type: 2}
     modelPrefab: {fileID: 1100110011001100111, guid: 67a2005b6c9248afa53e63309573dcd7, type: 3}
+  projectileData: {fileID: 0}
+  projectileCategory: 0
+  usesProjectiles: 0
+  projectileSpawnName: ProjectileSpawn
+  projectileNockName: ProjectileNock
+  useEquipmentProjectileSpawn: 1
+  isTwoHanded: 0
+  attackBonusAgainst: []
+  defenseBonusAgainst: []
+  combatModifiersAgainst: []
+  workPointsBonus: 0
+  minimumLevel: 1
+  requiredTechs:
+  - {fileID: 11400000, guid: 2023476bbb8e50e419dff323215dacb2, type: 2}
+  requiredCultures: []
+  requiredBuildings: []
+  productionCost: 43
+  goldCost: 76
+  requiredResourceCosts: []
+  upkeepPerTurn: []
+  substituteResourceGroups: []
+  requiredManufacturingCapabilities: []
+  attackBonus: 0
+  meleeAttackBonus: 0
+  rangedAttackBonus: 0
+  cityAttackBonus: 0
+  groundAttackBonus: 0
+  underwaterAttackBonus: 0
+  airAttackBonus: 0
+  spaceAttackBonus: 0
+  defenseBonus: 2.5
+  isProtectiveArmor: 1
+  healthBonus: 2
+  movementBonus: 0
+  rangeBonus: 0
+  sightRangeBonus: 0
+  conditionalStatBonuses: []
+  auraBonuses: []
+  grantedAbilities: []
+  onHitEffects: []
+  foodPerTurn: 0
+  goldPerTurn: 0
+  sciencePerTurn: 0
+  culturePerTurn: 0
+  faithPerTurn: 0
+  policyPointsPerTurn: 0
+  reducesWeatherDamage: 0
+  weatherDamageReduction: 0
+  earthquakeDamageReductionPct: 0
+  floodDamageReductionPct: 0
+  stormDamageReductionPct: 0

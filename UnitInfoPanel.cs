@@ -700,7 +700,11 @@ public class UnitInfoPanel : MonoBehaviour
             unitIconImage.enabled = unitIconImage.sprite != null;
         }
         levelText.text = $"{currentCombatUnit.level}";
-        experienceText.text = $"XP: {currentCombatUnit.experience}/{currentCombatUnit.data.xpToNextLevel[currentCombatUnit.level - 1]}";
+        int[] xpTable = currentCombatUnit.data.xpToNextLevel;
+        int xpIndex = currentCombatUnit.level - 1;
+        experienceText.text = xpTable != null && xpIndex >= 0 && xpIndex < xpTable.Length
+            ? $"XP: {currentCombatUnit.experience}/{xpTable[xpIndex]}"
+            : $"XP: {currentCombatUnit.experience}";
         
         attackText.text = $"{currentCombatUnit.CurrentAttack}";
         defenseText.text = $"{currentCombatUnit.CurrentDefense}";

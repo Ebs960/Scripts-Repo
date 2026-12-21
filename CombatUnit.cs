@@ -554,6 +554,7 @@ public class CombatUnit : BaseUnit
         isStored = false;
         planetIndex = targetPlanetIndex;
         currentTileIndex = tileIndex;
+        RegisterToRegistry();
         gameObject.SetActive(true);
         var ts = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
         if (ts != null) transform.position = ts.GetTileSurfacePosition(tileIndex);
@@ -1671,6 +1672,77 @@ public class CombatUnit : BaseUnit
         }
     }
 
+    public override UnitDefenseBreakdown GetDefenseBreakdown()
+    {
+        var breakdown = base.GetDefenseBreakdown();
+        breakdown.StrategicMultiplier *= ApplyGoldMaintenanceToCombatStat(1f);
+
+        // Technology that improves the worn armor counts as armor, so penetration can remove it too.
+        if (owner != null && equippedArmor != null && equippedArmor.isProtectiveArmor)
+        {
+            float armorAdd = AggregateEquipBonusesLocal(owner, equippedArmor).defenseAdd;
+            float before = FatigueMultiplier * (data != null ? 1f + AggregateUnitBonusesLocal(owner, data).defensePct : 1f);
+            if (armorAdd > 0f && before > 0.0001f)
+            {
+                float share = Mathf.Min(armorAdd / before, Mathf.Max(0f, breakdown.TechnologyAndCivilization));
+                breakdown.BodyArmor += share;
+                breakdown.TechnologyAndCivilization -= share;
+            }
+        }
+        return breakdown;
+    }
+
+    /// <summary>
+    /// Melee or ranged attack without the held weapons, which the combat calculation adds once for
+    /// whichever weapon actually makes the attack.
+    /// </summary>
+    public UnitAttackBreakdown GetAttackBreakdown(bool ranged)
+    {
+        AttackType type = ranged ? AttackType.Ranged : AttackType.Melee;
+        float heldWeapons = GetHeldWeaponAttack(equippedWeapon, type);
+        if (equippedProjectileWeapon != equippedWeapon)
+            heldWeapons += GetHeldWeaponAttack(equippedProjectileWeapon, type);
+
+        float baseAttack = GetAttackTypeBaseValue(type);
+        float offset = EvaluateTypedAttack(0f, type);
+        float multiplier = EvaluateTypedAttack(1f, type) - offset;
+        return new UnitAttackBreakdown
+        {
+            BaseAttack = baseAttack,
+            FlatModifiers = GetBaseAttackFloat(type) - heldWeapons - baseAttack
+                + (multiplier > 0.0001f ? offset / multiplier : 0f),
+            Multiplier = multiplier,
+        };
+    }
+
+    private static float GetHeldWeaponAttack(EquipmentData weapon, AttackType type) =>
+        weapon != null ? weapon.attackBonus + GetTypedWeaponAttackBonus(weapon, type) : 0f;
+
+    private float EvaluateTypedAttack(float value, AttackType type)
+    {
+        value = ApplyTypeSpecificAttackBonuses(value, type);
+        value = ApplyOwnerAttackBonuses(value, type);
+        value *= FatigueMultiplier;
+        value = ApplyResourceUpkeepToStat(value);
+        return ApplyGoldMaintenanceToCombatStat(value);
+    }
+
+    /// <summary>Bonuses that apply only against <paramref name="target"/>, for the weapon making the attack.</summary>
+    public void GetTargetedAttackModifiers(CombatUnit target, EquipmentData activeWeapon, bool ranged,
+        CombatTargetDomain targetDomain, out float attackAdd, out float attackPct)
+    {
+        attackAdd = 0f;
+        attackPct = 0f;
+        if (target == null) return;
+        AttackType type = ranged ? AttackType.Ranged : AttackType.Melee;
+        attackAdd = GetSituationalAttackAddAgainst(target, type);
+        attackPct = GetSituationalAttackPctAgainst(target, type);
+        GetWeaponTargetedAttackBonusesAgainst(activeWeapon, target, targetDomain, type, true,
+            out float weaponAdd, out float weaponPct);
+        // A weapon's percentage only scales the weapon's own contribution, never the whole unit.
+        attackAdd += weaponAdd + (GetHeldWeaponAttack(activeWeapon, type) + weaponAdd) * weaponPct;
+    }
+
     protected override float ApplyOwnerDefenseBonuses(float defenseValue)
     {
         float valF = defenseValue;
@@ -2136,7 +2208,7 @@ public class CombatUnit : BaseUnit
     public void GainExperience(int xp)
     {
         experience += xp;
-        while (data != null && level <= data.xpToNextLevel.Length && experience >= data.xpToNextLevel[level - 1])
+        while (data != null && data.xpToNextLevel != null && level <= data.xpToNextLevel.Length && experience >= data.xpToNextLevel[level - 1])
             LevelUp();
     }
 

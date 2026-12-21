@@ -47,13 +47,14 @@ MonoBehaviour:
   requiredManufacturingCapabilities: []
   attackBonus: 0
   meleeAttackBonus: 0
-  rangedAttackBonus: 7
+  rangedAttackBonus: 6
   cityAttackBonus: 0
   groundAttackBonus: 0
   underwaterAttackBonus: 0
   airAttackBonus: 0
   spaceAttackBonus: 0
   defenseBonus: 0
+  armorPenetration: 4
   healthBonus: 0
   movementBonus: 0
   rangeBonus: 0

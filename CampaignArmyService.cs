@@ -77,6 +77,10 @@ public static class CampaignArmyService
             return;
 
         var members = GetMembers(unit);
+        // Hidden members do not follow the representative, so a newly shown one starts where it stood.
+        Transform shown = null;
+        for (int i = 0; i < members.Count; i++)
+            if (members[i] != null && members[i].gameObject.activeSelf) { shown = members[i].transform; break; }
         for (int i = 0; i < members.Count; i++)
         {
             var member = members[i];
@@ -89,9 +93,27 @@ public static class CampaignArmyService
                 continue;
             }
             bool shouldBeVisible = i == 0;
+            if (shouldBeVisible && !member.gameObject.activeSelf && shown != null && shown != member.transform)
+                member.transform.SetPositionAndRotation(shown.position, shown.rotation);
             if (member.gameObject.activeSelf != shouldBeVisible)
                 member.gameObject.SetActive(shouldBeVisible);
         }
+    }
+
+    /// <summary>
+    /// Folds a detachment that never left its source tile back into the army it came from.
+    /// A detachment only claims a tile by moving, so one left behind would be unreachable.
+    /// </summary>
+    public static bool ReturnDetachment(CombatUnit sourceArmy, CombatUnit detachment)
+    {
+        var receiving = GetRepresentative(sourceArmy);
+        if (receiving == null || detachment == null) return false;
+        foreach (var member in GetMembers(detachment))
+        {
+            member.moveOrderPath = null;
+            member.moveOrderNextStep = 0;
+        }
+        return TryMerge(receiving, detachment, out _);
     }
 
     public static bool TryMerge(CombatUnit receivingArmy, CombatUnit joiningArmy, out string reason)
@@ -232,6 +254,8 @@ public static class CampaignArmyService
         {
             selectedCombat[i].AssignMilitaryFormation(newId, type, sourceName);
             selectedCombat[i].stackSlot = i;
+            if (selectedCombat[i] != source)
+                selectedCombat[i].transform.SetPositionAndRotation(source.transform.position, source.transform.rotation);
         }
         var remaining = members.Where(x => !selectedCombat.Contains(x)).ToList();
         NormalizeSlots(remaining);
@@ -242,7 +266,7 @@ public static class CampaignArmyService
         // its first destination through UnitMovementController rather than co-occupying here.
         var occupancy = TileOccupancyManager.GetForPlanet(source.planetIndex) ?? TileOccupancyManager.Instance;
         occupancy?.ClearOccupantById(source.currentTileIndex, source.currentLayer, source.gameObject.GetRuntimeId());
-        occupancy?.TryAddToStack(remaining[0].currentTileIndex, remaining[0].currentLayer, remaining[0].gameObject, 1);
+        occupancy?.TryAddAlongsideCamp(remaining[0].currentTileIndex, remaining[0].currentLayer, remaining[0].gameObject);
         RefreshPresentation(remaining[0]);
         RefreshPresentation(resultingRepresentative);
         return true;
@@ -313,7 +337,7 @@ public static class CampaignArmyService
                 occupancy.ClearOccupantById(member.currentTileIndex, member.currentLayer,
                     member.gameObject.GetRuntimeId());
             }
-            if (occupancy.TryAddToStack(unit.currentTileIndex, unit.currentLayer, unit.gameObject, 1) < 0)
+            if (occupancy.TryAddAlongsideCamp(unit.currentTileIndex, unit.currentLayer, unit.gameObject) < 0)
                 return false;
         }
 

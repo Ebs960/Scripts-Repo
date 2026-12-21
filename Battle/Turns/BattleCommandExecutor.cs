@@ -148,10 +148,10 @@ public sealed class BattleCommandExecutor
         if(check.Allowed&&special&&attacker.SpecialAttackUsesRemaining==0){reason="special attack is out of uses";check=new TargetingResult(false,reason);}
         if(check.Allowed&&!special&&!IsWeaponReady(attacker,weaponIndex,out reason))check=new TargetingResult(false,reason);
         if(check.Allowed&&ranged&&!(weapon?.usesIndirectFire??false)&&!los.HasLineOfSight(session,attacker,defender,out losReason)){reason=losReason.ToString();check=new TargetingResult(false,reason);}
-        var ac=session?.Map.GetCell(attacker?.CellIndex??-1);var dc=session?.Map.GetCell(defender?.CellIndex??-1);BattleCoverResolver.GetCover(dc,out bool soft,out bool hard);int damage=0;
-        if(check.Allowed){var ctx=new BattleCombatContext(attacker,defender,!ranged,ranged,false,ac?.ElevationLevel??1,dc?.ElevationLevel??1,soft,hard,defender.IsDefending,HasExposed(defender),BattleFlankingResolver.CountSupportingDirections(session,attacker,defender),0,weapon,profile,session);damage=combatResolver.Estimate(ctx).Damage;}
+        var ac=session?.Map.GetCell(attacker?.CellIndex??-1);var dc=session?.Map.GetCell(defender?.CellIndex??-1);BattleCoverResolver.GetCover(dc,out bool soft,out bool hard);int damage=0;BattleCombatResult combat=default;
+        if(check.Allowed){var ctx=new BattleCombatContext(attacker,defender,!ranged,ranged,false,ac?.ElevationLevel??1,dc?.ElevationLevel??1,soft,hard,defender.IsDefending,HasExposed(defender),BattleFlankingResolver.CountSupportingDirections(session,attacker,defender),0,weapon,profile,session);combat=combatResolver.Estimate(ctx);damage=combat.Damage;}
         int counterDamage=0;bool counter=false;int counterIndex=BattleTargetingService.FindWeaponIndex(defender,attacker,distance);var counterWeapon=BattleTargetingService.GetWeapon(defender,counterIndex);if(check.Allowed&&damage<defender.CurrentHealth&&counterWeapon!=null&&CanCounterAttack(defender,counterIndex,attacker.CanUseFollowUpMelee)&&targeting.CanTarget(session,defender,attacker,counterWeapon.usesRangedAttack,counterIndex).Allowed&&HasRequiredLineOfSight(session,defender,attacker,counterWeapon)){counter=true;var cc=new BattleCombatContext(defender,attacker,!counterWeapon.usesRangedAttack,counterWeapon.usesRangedAttack,true,dc?.ElevationLevel??1,ac?.ElevationLevel??1,false,false,attacker.IsDefending,HasExposed(attacker),BattleFlankingResolver.CountSupportingDirections(session,defender,attacker),0,counterWeapon,null,session);counterDamage=combatResolver.Estimate(cc).Damage;}
-        return new BattleDamagePreview(name,check.Allowed,reason,damage,losReason,ranged,special,distance,min,max,ammo,cooldown,soft,hard,(ac?.ElevationLevel??1)-(dc?.ElevationLevel??1),counter,counterDamage);
+        return new BattleDamagePreview(name,check.Allowed,reason,damage,losReason,ranged,special,distance,min,max,ammo,cooldown,soft,hard,(ac?.ElevationLevel??1)-(dc?.ElevationLevel??1),counter,counterDamage,combat);
     }
 
     private bool ExecuteMove(BattleSession session, BattleOccupancy occupancy, BattleUnitState unit, BattleMoveCommand move, out string reason)
@@ -272,6 +272,8 @@ public sealed class BattleCommandExecutor
 
         var result = combatResolver.Resolve(context, session.Random);
         ApplyDamage(session, occupancy, defender, result.Damage);
+        if (!attack.IsSpecialAttack)
+            BattleOnHitEffects.Apply(session, attacker, defender, selectedWeapon, attack.IsRanged, result);
         if (attack.IsSpecialAttack && attack.AttackProfile != null && attack.AttackProfile.hasSplashDamage)
             ApplySplashDamage(session, occupancy, attacker, defender, attack.AttackProfile, result.Damage);
 
@@ -325,6 +327,7 @@ public sealed class BattleCommandExecutor
 
             var counter = combatResolver.Resolve(counterContext, session.Random);
             ApplyDamage(session, occupancy, attacker, counter.Damage);
+            BattleOnHitEffects.Apply(session, defender, attacker, counterWeapon, counterWeapon.usesRangedAttack, counter);
             if (counterWeapon.usesRangedAttack && counter.Damage > 0 && !attacker.IsDead
                 && defender.Abilities != null && defender.Abilities.rangedHitSlowsTarget)
                 BattleUniqueAbilityRules.ApplySlow(session, attacker);
@@ -663,7 +666,7 @@ public sealed class BattleCommandExecutor
                 continue;
             if (session.MapDistance(primaryTarget.CellIndex, candidate.CellIndex) > attackProfile.splashRadius)
                 continue;
-            int splashDamage = Mathf.Max(1, Mathf.RoundToInt(primaryDamage * attackProfile.splashDamageMultiplier));
+            int splashDamage = Mathf.Max(CombatDamageFormula.MinimumDamage, Mathf.RoundToInt(primaryDamage * attackProfile.splashDamageMultiplier));
             ApplyDamage(session, occupancy, candidate, splashDamage);
         }
     }
@@ -679,7 +682,7 @@ public sealed class BattleCommandExecutor
             && BattleUniqueAbilityRules.AllowsPostAttackMove(unit);
     }
 
-    private static void ApplyDamage(BattleSession session, BattleOccupancy occupancy, BattleUnitState target, int damage)
+    internal static void ApplyDamage(BattleSession session, BattleOccupancy occupancy, BattleUnitState target, int damage)
     {
         target.CurrentHealth -= damage;
         if (target.CurrentHealth <= 0)

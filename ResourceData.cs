@@ -58,7 +58,9 @@ public class ResourceData : ScriptableObject
     public UnitLayerMask allowedSpawnLayers = UnitLayerMask.All;
     [Tooltip("Controls whether this resource may spawn on hill tiles.")]
     public BoolRequirement hillRequirement = BoolRequirement.Any;
-    [Tooltip("Controls whether this resource may spawn on mountain tiles.")]
+    [Tooltip("Allows this resource to spawn on mountain tiles if its other spawn rules also match.")]
+    public bool allowMountainSpawn;
+    [Tooltip("Additional mountain filter. To require mountains, also enable Allow Mountain Spawn.")]
     public BoolRequirement mountainRequirement = BoolRequirement.Any;
     [Tooltip("Controls whether this resource may spawn on flat land tiles (land that is not a hill or mountain).")]
     public BoolRequirement flatLandRequirement = BoolRequirement.Any;

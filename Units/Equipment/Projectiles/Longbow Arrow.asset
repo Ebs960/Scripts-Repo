@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameCombat.ProjectileData
   stableId: legacy.projectile.longbow.arrow
   projectileName: Longbow Arrow
-  projectileAge: 0
+  projectileAge: 8
   icon: {fileID: 0}
   category: 0
   productionCost: 18
@@ -22,7 +22,8 @@ MonoBehaviour:
   requiredTechs:
   - {fileID: 11400000, guid: ffb1f3acce4797b429034ce29c30dff0, type: 2}
   requiredCultures: []
-  damage: 5
+  damage: 4
+  armorPenetration: 1.5
   statusEffect: {fileID: 0}
   statusEffectDuration: 0
   statusEffectName:

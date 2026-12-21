@@ -207,12 +207,20 @@ public sealed class Band : MonoBehaviour
         currentMovePoints -= data.encampMovementCost; state = BandState.Encamped; RefreshVisual(); BandEncamped?.Invoke(this); owner?.RecalculateCachedYieldRates(); NotifyChanged(); return true;
     }
 
-    public bool TryMove(int tileIndex, int cost = 1)
+    public static int GetMovementCost(HexTileData tile)
     {
-        if (state != BandState.Packed || tileIndex < 0 || cost < 0 || currentMovePoints < cost) return false;
+        return tile != null && tile.isLand && tile.isPassable
+            ? BiomeHelper.GetMovementCost(tile)
+            : 99;
+    }
+
+    public bool TryMove(int tileIndex)
+    {
+        if (state != BandState.Packed || tileIndex < 0 || currentMovePoints <= 0) return false;
         var ts = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
         var tile = ts != null ? ts.GetTileData(tileIndex) : null;
-        if (tile == null || !tile.isPassable) return false;
+        int cost = GetMovementCost(tile);
+        if (cost >= 99) return false;
         if (currentTileIndex < 0 || ts.GetWrappedHexDistance(currentTileIndex, tileIndex) != 1) return false;
         var occ = TileOccupancyManager.GetForPlanet(planetIndex) ?? TileOccupancyManager.Instance;
         if (occ != null && occ.GetOccupantObject(tileIndex, TileLayer.Surface) != null) return false;
@@ -220,7 +228,7 @@ public sealed class Band : MonoBehaviour
         Vector3 destinationWorldPosition = ts.GetTileSurfacePosition(tileIndex);
         FacePackedVisualTowards(destinationWorldPosition - visualStartWorldPosition);
         if (occ != null && currentTileIndex >= 0) occ.ClearOccupantById(currentTileIndex, TileLayer.Surface, gameObject.GetRuntimeId());
-        currentTileIndex = tileIndex; currentMovePoints -= cost; PositionVisual();
+        currentTileIndex = tileIndex; currentMovePoints = Mathf.Max(0, currentMovePoints - cost); PositionVisual();
         BeginPackedVisualMovement(visualStartWorldPosition);
         occ?.SetOccupant(tileIndex, gameObject, TileLayer.Surface); BandMoved?.Invoke(this); RefreshOwnerVision(owner); NotifyChanged(); return true;
     }
@@ -439,7 +447,7 @@ public sealed class Band : MonoBehaviour
         if (!CanSplinterNewBand(out reason)) return false;
         var ts = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
         var tile = ts != null ? ts.GetTileData(targetTileIndex) : null;
-        if (tile == null || !tile.isPassable) { reason = "Target tile is not passable."; return false; }
+        if (tile == null || !tile.isPassable || !tile.isLand) { reason = "Target tile is not passable land."; return false; }
         if (currentTileIndex < 0 || ts.GetWrappedHexDistance(currentTileIndex, targetTileIndex) != 1) { reason = "Target tile must be adjacent."; return false; }
         var occ = TileOccupancyManager.GetForPlanet(planetIndex) ?? TileOccupancyManager.Instance;
         if (occ != null && occ.GetOccupantObject(targetTileIndex, TileLayer.Surface) != null) { reason = "Target tile is occupied."; return false; }
@@ -568,6 +576,7 @@ public sealed class Band : MonoBehaviour
         var go = Instantiate(prefab, transform.position, Quaternion.identity, transform.parent); var unit = go.GetComponent<CombatUnit>();
         if (unit == null) { Destroy(go); return false; }
         unit.Initialize(unitData, owner); unit.planetIndex = planetIndex; unit.currentTileIndex = currentTileIndex;
+        unit.RegisterToRegistry();
         if (owner != null && !owner.combatUnits.Contains(unit)) owner.combatUnits.Add(unit);
         return TryAddToGarrison(unit);
     }

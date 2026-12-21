@@ -303,11 +303,7 @@ public class UnitSelectionManager : MonoBehaviour
                 TrySplinterSelectedBandToTile(tileIndex);
                 return true;
             }
-            if (selectedBand != null)
-            {
-                MoveSelectedBandToTile(tileIndex);
-                return true;
-            }
+            // Bands move only via right-click (path preview); a left-click on an empty tile deselects.
             // Guard: if a unit was selected this very frame (e.g. via OnMouseDown on the
             // unit's collider), do NOT deselect it here. Let that click be authoritative.
             // Try herd selection: if a Herd is occupying this tile, open the Herd panel
@@ -686,7 +682,7 @@ public class UnitSelectionManager : MonoBehaviour
         else if (selectedBand != null)
         {
             previewPath = umc.FindPathForBand(selectedBand, previewTargetTile);
-            segments = umc.GetPathSegmentsForBand(selectedBand, previewPath);
+            segments = previewPath != null ? umc.GetPathSegmentsForBand(selectedBand, previewPath) : null;
         }
         else
         {
@@ -844,7 +840,11 @@ public class UnitSelectionManager : MonoBehaviour
         for (int m = 0; m < segments.Count; m++)
         {
             var seg = segments[m];
-            if (seg == null || seg.Count == 0) continue;
+            if (seg == null || seg.Count == 0)
+            {
+                if (m < previewMarkers.Count && previewMarkers[m] != null) previewMarkers[m].SetActive(false);
+                continue;
+            }
             int markerTile = seg[seg.Count - 1];
             Vector3 mpos = ts.GetTileSurfacePosition(markerTile) + Vector3.up * 0.25f;
             GameObject marker = GetOrCreateMarker(m);
@@ -1178,7 +1178,11 @@ public class UnitSelectionManager : MonoBehaviour
         for (int mi = 0; mi < segments.Count; mi++)
         {
             var seg = segments[mi];
-            if (seg == null || seg.Count == 0) continue;
+            if (seg == null || seg.Count == 0)
+            {
+                if (mi < previewMarkers.Count && previewMarkers[mi] != null) previewMarkers[mi].SetActive(false);
+                continue;
+            }
             int markerTile = seg[seg.Count - 1];
             Vector3 mpos = ts.GetTileSurfacePosition(markerTile) + Vector3.up * 0.25f;
             GameObject marker = GetOrCreateMarker(mi);
@@ -1753,6 +1757,9 @@ public class UnitSelectionManager : MonoBehaviour
             {
                 var selectedCombatUnits = roster.SelectedCombatUnits;
                 var selectedWorkers = roster.SelectedWorkers;
+                string sourceFormationId = combatUnit.MilitaryFormationId;
+                int sourceTile = combatUnit.currentTileIndex;
+                var owner = combatUnit.owner;
                 if (!CampaignArmyService.TryCreateMovingDetachment(combatUnit, selectedCombatUnits,
                     selectedWorkers, out var movingArmy, out string splitReason))
                 {
@@ -1765,6 +1772,13 @@ public class UnitSelectionManager : MonoBehaviour
                     canMove = movingArmy.CanMoveTo(targetTileIndex);
                     unitName = movingArmy.UnitName;
                     if (canMove) movingArmy.MoveTo(targetTileIndex);
+                    // A detachment owns no tile until it moves: one that stayed put rejoins its army.
+                    if (movingArmy.MilitaryFormationId != sourceFormationId && movingArmy.currentTileIndex == sourceTile)
+                    {
+                        var stayed = owner != null ? owner.combatUnits.Find(x => x != null && x.MilitaryFormationId == sourceFormationId) : null;
+                        if (stayed != null) CampaignArmyService.ReturnDetachment(stayed, movingArmy);
+                        canMove = false;
+                    }
                 }
                 else
                 {
@@ -1773,8 +1787,14 @@ public class UnitSelectionManager : MonoBehaviour
                     foreach (var worker in selectedWorkers)
                         if (worker != null && worker.CanMoveTo(targetTileIndex)) worker.MoveTo(targetTileIndex);
                 }
-                CampaignArmyPanel.Active?.Show(combatUnit);
-                CampaignArmyPanel.Active?.Inspect(combatUnit);
+                // The selected unit may now be a hidden member; keep the selection on a visible army.
+                var selectedArmy = CampaignArmyService.GetRepresentative(combatUnit);
+                if (selectedArmy != null && selectedArmy != selectedUnit) SelectUnit(selectedArmy);
+                else
+                {
+                    CampaignArmyPanel.Active?.Show(combatUnit);
+                    CampaignArmyPanel.Active?.Inspect(combatUnit);
+                }
                 if (!canMove) UIManager.Instance?.ShowNotification($"{unitName} cannot move there!");
                 return;
             }

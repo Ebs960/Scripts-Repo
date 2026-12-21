@@ -14,6 +14,7 @@ MonoBehaviour:
   stableId: legacy.projectile.flint.arrow
   m_EditorClassIdentifier:
   projectileName: Flint Arrow
+  projectileAge: 1
   icon: {fileID: 0}
   category: 0
   productionCost: 10
@@ -21,6 +22,7 @@ MonoBehaviour:
   requiredTechs: []
   requiredCultures: []
   damage: 2
+  armorPenetration: 0.5
   statusEffect: {fileID: 0}
   statusEffectDuration: 0
   statusEffectName:

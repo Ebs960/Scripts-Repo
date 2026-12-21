@@ -125,10 +125,10 @@ public sealed class BattleAIEvaluator
             if (weaponIndex < 0)
                 continue;
             var weapon = BattleTargetingService.GetWeapon(unit, weaponIndex);
-            int expectedDamage = unit.Snapshot.MeleeAttack;
-            bool useAbilityPreview = executor != null &&
-                (unit.CanUseFollowUpMelee || unit.UsesStationaryVolley(weapon.usesRangedAttack, false));
-            if (useAbilityPreview)
+            // Scoring uses the same preview the player sees, so AI and real damage never disagree.
+            int expectedDamage = CombatDamageFormula.Calculate(
+                weapon.usesRangedAttack ? unit.Snapshot.RangedAttack : unit.Snapshot.MeleeAttack, enemy.Snapshot.Defense);
+            if (executor != null)
             {
                 var preview = executor.PreviewAttack(session, unit, enemy, weaponIndex);
                 if (!preview.CanAttack) continue;
@@ -162,7 +162,7 @@ public sealed class BattleAIEvaluator
                     IsRanged = true,
                     WeaponIndex = weaponIndex,
                 };
-                float score = 15f + (useAbilityPreview && enemy.CurrentHealth <= expectedDamage ? 10f : 0f)
+                float score = 15f + (enemy.CurrentHealth <= expectedDamage ? 10f : 0f)
                     + (plan != null && enemy.UnitId == plan.FocusTargetUnitId ? 15f : 0f);
                 candidates.Add(new BattleAICandidate(attack, score));
             }

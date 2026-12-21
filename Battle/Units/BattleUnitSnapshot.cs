@@ -21,6 +21,13 @@ public sealed class BattleUnitSnapshot
     public readonly int Defense;
     public readonly float Range;
 
+    /// <summary>Attack without held weapons; the resolver adds the weapon that makes each attack.</summary>
+    public readonly UnitAttackBreakdown MeleeAttackBreakdown;
+    public readonly UnitAttackBreakdown RangedAttackBreakdown;
+    public readonly UnitDefenseBreakdown DefenseBreakdown;
+    /// <summary>Ammunition loaded for each entry of <see cref="Weapons"/>; null when the weapon fires none.</summary>
+    public readonly List<GameCombat.ProjectileData> WeaponAmmunition = new();
+
     public readonly int TacticalMovePoints;
     public readonly int TacticalActionPoints;
 
@@ -67,6 +74,9 @@ public sealed class BattleUnitSnapshot
         RangedAttack = source != null ? source.CurrentRangedAttack : 0;
         Defense = source != null ? source.CurrentDefense : 0;
         Range = source != null ? source.CurrentRange : 1f;
+        MeleeAttackBreakdown = source != null ? source.GetAttackBreakdown(false) : UnitAttackBreakdown.Empty;
+        RangedAttackBreakdown = source != null ? source.GetAttackBreakdown(true) : UnitAttackBreakdown.Empty;
+        DefenseBreakdown = source != null ? source.GetDefenseBreakdown() : UnitDefenseBreakdown.Empty;
 
         TacticalProfile = tacticalProfile;
         Domain = BattleDomainResolver.Resolve(source);
@@ -92,6 +102,7 @@ public sealed class BattleUnitSnapshot
         foreach (var weapon in Weapons)
             WeaponAnimations.Add(source != null ? source.ResolveWeaponAnimation(weapon.equipment) : null);
         SnapshotProjectileVisuals(source);
+        SnapshotAmmunition(source);
 
         Experience = source != null ? source.experience : 0;
         Level = source != null ? source.level : 1;
@@ -126,6 +137,38 @@ public sealed class BattleUnitSnapshot
             if(projectile==null&&source?.ActiveProjectile!=null&&(equipment==null||!equipment.usesProjectiles||equipment.projectileCategory==source.ActiveProjectile.category))projectile=source.ActiveProjectile;
             WeaponProjectiles.Add(projectile);
         }
+    }
+
+    // Only weapons that consume ammunition gain its damage and penetration. A thrown weapon whose
+    // projectile is purely visual keeps its penetration on the weapon so it is never counted twice.
+    private void SnapshotAmmunition(CombatUnit source)
+    {
+        for (int i = 0; i < Weapons.Count; i++)
+        {
+            var equipment = Weapons[i]?.equipment;
+            GameCombat.ProjectileData ammunition = null;
+            if (equipment != null && Weapons[i].usesRangedAttack && equipment.usesProjectiles)
+            {
+                var active = source != null ? source.ActiveProjectile : null;
+                ammunition = equipment.AcceptsAmmunition(active) ? active
+                    : equipment.AcceptsAmmunition(equipment.projectileData) ? equipment.projectileData : null;
+            }
+            WeaponAmmunition.Add(ammunition);
+        }
+    }
+
+    public GameCombat.ProjectileData GetAmmunition(TacticalWeaponProfile weapon)
+    {
+        int index = weapon != null ? Weapons.IndexOf(weapon) : -1;
+        return index >= 0 && index < WeaponAmmunition.Count ? WeaponAmmunition[index] : null;
+    }
+
+    /// <summary>The weapon a special attack of the given mode is delivered with.</summary>
+    public TacticalWeaponProfile FindWeapon(bool ranged)
+    {
+        for (int i = 0; i < Weapons.Count; i++)
+            if (Weapons[i] != null && Weapons[i].usesRangedAttack == ranged) return Weapons[i];
+        return null;
     }
 
     private void AddWeaponProfiles(CombatUnit source, TacticalUnitProfile profile)

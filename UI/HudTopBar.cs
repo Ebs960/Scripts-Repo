@@ -412,7 +412,10 @@ public class HudTopBar : MonoBehaviour
         {
             turnChangeText.text = "Your turn";
             if (turnChangeIcon != null)
-                turnChangeIcon.sprite = null;
+            {
+                var playerCiv = activeCiv != null ? activeCiv : currentCiv;
+                turnChangeIcon.sprite = playerCiv != null && playerCiv.civData != null ? playerCiv.civData.icon : null;
+            }
             return;
         }
 

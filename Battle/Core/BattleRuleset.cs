@@ -35,10 +35,7 @@ public sealed class BattleRuleset : ScriptableObject
     public int forestMoveCostDefault = 1;
 
     [Header("Combat")]
-    public float minDamagePercent = 0.08f;
-    public float maxDamagePercent = 0.40f;
-    public float minAdvantage = -0.75f;
-    public float maxAdvantage = 0.75f;
+    [Tooltip("Damage is attack minus defense with a minimum of 1 (see CombatDamageFormula). These multipliers scale attack or defense before the subtraction.")]
     public float highGroundAttackMultiplier = 1.10f;
     public float highGroundDefenseMultiplier = 1.10f;
     public float defendMultiplier = 1.20f;

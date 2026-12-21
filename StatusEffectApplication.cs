@@ -11,6 +11,8 @@ public class StatusEffectApplication
     public bool rangedOnly;
     public bool applyToSelf;
     public bool applyToTarget = true;
+    [Tooltip("Only applies when the attack beat the target's defense. Attacks reduced to minimum damage do not trigger it.")]
+    public bool requiresDefensePenetration;
     public bool useTargetCategoryFilter;
     public CombatCategory targetCategory;
     public bool useTargetDomainFilter;

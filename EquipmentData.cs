@@ -167,6 +167,15 @@ public class EquipmentData : ScriptableObject
     public float spaceAttackBonus;
     [Tooltip("Flat defense bonus provided by this equipment (can be fractional)")]
     public float defenseBonus;
+    [Tooltip("Marks this item as protective body armor. Only the defense of protective armor can be ignored by armor penetration; banners, charms and siege kits in the Body slot must leave this off.")]
+    public bool isProtectiveArmor;
+
+    [Header("Armor Penetration")]
+    [Tooltip("Flat points of the target's body armor defense ignored when attacking with this weapon. Never reduces innate, shield, terrain or fortification defense, and gives no benefit against unarmored targets.")]
+    [Min(0f)]
+    public float armorPenetration = 0f;
+
+    [Header("Other Stat Bonuses")]
     [Tooltip("Flat health bonus provided by this equipment (can be fractional)")]
     public float healthBonus;
     [Tooltip("Flat movement bonus provided by this equipment (can be fractional)")]
@@ -219,6 +228,37 @@ public class EquipmentData : ScriptableObject
         NaturalDisasterType.Storm => stormDamageReductionPct,
         _ => 0f
     };
+
+    /// <summary>Defense this item contributes as penetrable body armor.</summary>
+    public float ProtectiveArmorDefense =>
+        equipmentType == EquipmentType.Body && isProtectiveArmor ? Mathf.Max(0f, defenseBonus) : 0f;
+
+    /// <summary>True when ammunition of the weapon's category is consumed and adds its damage and penetration.</summary>
+    public bool AcceptsAmmunition(ProjectileData projectile) =>
+        usesProjectiles && projectile != null && projectile.category == projectileCategory;
+
+    /// <summary>One line per non-zero combat stat, shared by every equipment tooltip.</summary>
+    public System.Collections.Generic.List<string> GetStatLines()
+    {
+        var lines = new System.Collections.Generic.List<string>();
+        void Add(string label, float value) { if (value != 0f) lines.Add($"{label} {value:+0.##;-0.##}"); }
+        Add("Attack", attackBonus);
+        Add("Melee Attack", meleeAttackBonus);
+        Add("Ranged Attack", rangedAttackBonus);
+        Add("City Attack", cityAttackBonus);
+        Add(usesProjectiles ? "Weapon Armor Penetration" : "Armor Penetration", armorPenetration);
+        if (usesProjectiles && projectileData != null && projectileData.category == projectileCategory)
+        {
+            Add("Ammunition Damage", projectileData.damage);
+            Add("Ammunition Armor Penetration", projectileData.armorPenetration);
+        }
+        Add(isProtectiveArmor ? "Armor Defense" : "Defense", defenseBonus);
+        Add("Health", healthBonus);
+        Add("Move", movementBonus);
+        Add("Range", rangeBonus);
+        Add("Work", workPointsBonus);
+        return lines;
+    }
 
     public bool IsAllowedForArchetype(ScriptableObject archetype)
     {

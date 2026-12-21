@@ -51,7 +51,8 @@ MonoBehaviour:
   meleeAttackBonus: 0
   rangedAttackBonus: 0
   cityAttackBonus: 0
-  defenseBonus: 3
+  defenseBonus: 4
+  isProtectiveArmor: 1
   healthBonus: 5
   movementBonus: 0
   rangeBonus: 0

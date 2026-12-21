@@ -275,7 +275,8 @@ MonoBehaviour:
   requiredManufacturingCapabilities: []
   attackBonus: 0
   defenseBonus: 1.5
-  healthBonus: 0
+  isProtectiveArmor: 1
+  healthBonus: 2
   movementBonus: 0
   rangeBonus: 0
   foodPerTurn: 0

@@ -125,7 +125,7 @@ public static class StrategicMissionResolver
 
     public static int CalculateDamage(int attack, int defense)
     {
-        return Mathf.Max(0, attack - Mathf.Max(0, defense));
+        return CombatDamageFormula.Calculate(attack, Mathf.Max(0, defense));
     }
 }
 

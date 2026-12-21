@@ -39,6 +39,18 @@ public sealed class VictoryManager : MonoBehaviour, ISaveGameParticipant
         return new GameObject("VictoryManager").AddComponent<VictoryManager>();
     }
 
+    private static bool applicationQuitting;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetQuitFlag()
+    {
+        applicationQuitting = false;
+        Application.quitting -= MarkQuitting;
+        Application.quitting += MarkQuitting;
+    }
+
+    private static void MarkQuitting() => applicationQuitting = true;
+
     private void Awake()
     {
         if (Instance != null && Instance != this)
@@ -96,6 +108,9 @@ public sealed class VictoryManager : MonoBehaviour, ISaveGameParticipant
     public void NotifyCivilizationRemoved(Civilization civ)
     {
         if (!initialized || !CanEvaluate())
+            return;
+        // Scene unload / app quit destroys every civ; that is teardown, not elimination.
+        if (applicationQuitting || (civ != null && !civ.gameObject.scene.isLoaded))
             return;
         string name = CivName(civ);
         if (string.IsNullOrEmpty(name) || !majorRoster.Contains(name))
