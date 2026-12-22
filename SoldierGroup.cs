@@ -136,6 +136,7 @@ public class SoldierGroup : MonoBehaviour
             var staging = new GameObject("Inactive formation staging");
             staging.SetActive(false);
             fallbackTemplate = Instantiate(gameObject, staging.transform);
+            fallbackTemplate.transform.localScale = Vector3.one;
             SanitizeFallbackClone(fallbackTemplate);
         }
 

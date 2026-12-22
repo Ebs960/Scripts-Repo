@@ -12,6 +12,212 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f8957b9e497dbe64993629f150a21ecf, type: 3}
   m_Name: Bowman
   m_EditorClassIdentifier: 
+  stableId:
+  buildableByBand: 0
+  bandProductionCost: 10
+  unitName: Bowman
+  description: A bowman ranged troop who weakens enemies with missiles before the
+    melee begins.
+  unitType: 5
+  tacticalUnitProfile: {fileID: 0}
+  selectSound: {fileID: 0}
+  selectPitchVariation: 0.08
+  _iconDirect: {fileID: 21300000, guid: 74bba4e8ff80b5a488454837b42977de, type: 3}
+  addressableAddress: Assets/Units/Neolithic Units/Bowman.prefab
+  requiresAirport: 0
+  requiresSpaceport: 0
+  nativeLayer: 0
+  allowedLayers: 0
+  spawnLayers: 0
+  canTransitionSurfaceUnderwater: 0
+  canTransitionSurfaceAtmosphere: 0
+  canAirJump: 0
+  airJumpRange: 0
+  airJumpConsumesAction: 1
+  airJumpDropHeight: 12
+  airJumpAnimationDuration: 0.8
+  airJumpLaunchVFX: {fileID: 0}
+  airJumpLandingVFX: {fileID: 0}
+  guaranteedRegenPercentPerTurn: 0
+  animalBehavior: 0
+  animalMovePoints: 1
+  canSpawnInOldWorld: 1
+  canSpawnInNewWorld: 1
+  canSpawnInNewWorldSecondary: 1
+  canSpawnOnStandardMaps: 1
+  canSpawnOnFrozenMaps: 1
+  canSpawnOnDemonicMaps: 1
+  canSpawnOnInfernalMaps: 1
+  travelCapability: 1
+  spaceAUPerTurn: 0
+  spaceSpeedMultiplier: 1
+  orbitEntryCost: 2
+  spaceMovementPointsPerTurn: 3
+  spaceVisionRange: 2
+  spaceReconRange: 5
+  canPerformSpaceRecon: 0
+  reconActionCost: 1
+  hazardResistance: 0
+  hasJumpGateAccess: 0
+  canEnterOrbit: 0
+  orbitExitCost: 1
+  orbitMovementCost: 1
+  requiresSpaceportToLand: 0
+  canBombardSurface: 0
+  orbitVisionBonus: 3
+  isTransport: 0
+  transportCapacity: 3
+  canTransportCombatUnits: 1
+  canBaseAircraft: 0
+  canBaseSpaceships: 0
+  canTravelToMoon: 0
+  canStoreMissiles: 0
+  maxMissileStorage: 0
+  allowedMissileTypes: []
+  canLaunchAirMissions: 0
+  canAirStrike: 0
+  canBombardCitiesFromAir: 0
+  canReconAirMission: 0
+  canInterceptAirMissions: 0
+  canProvideAntiAir: 0
+  airMissionRange: 0
+  interceptionRange: 3
+  antiAirRange: 2
+  interceptionChance: 0.45
+  antiAirInterceptionChance: 0.25
+  interceptionEvasion: 0
+  antiAirDamage: 0
+  canLaunchSpaceMissions: 0
+  canSpaceStrike: 0
+  canBombardCitiesFromSpace: 0
+  canReconSpaceMission: 0
+  canInterceptSpaceMissions: 0
+  canProvideAntiSpace: 0
+  spaceMissionRange: 0
+  spaceInterceptionRange: 3
+  antiSpaceRange: 2
+  spaceInterceptionChance: 0.45
+  antiSpaceInterceptionChance: 0.25
+  spaceInterceptionEvasion: 0
+  antiSpaceDamage: 0
+  requiresCoastalCity: 0
+  requiresHarbor: 0
+  canAttackAir: 0
+  canAttackSpace: 0
+  canAttackUnderwater: 0
+  canCounterAttack: 0
+  directSpaceAttackRange: 1
+  canDirectlyAttackSpacecraft: 1
+  canCounterAttackInSpace: 0
+  spaceCounterAttackRange: 1
+  spaceAttackPattern: 0
+  spaceBlastRadius: 0
+  spaceBlastDamageMultiplier: 0.5
+  spaceBlastCanDamageFriendlies: 0
+  bonusesAgainstCategories: []
+  bonusesAgainstUnits: []
+  takesWeatherDamage: 1
+  immuneToMosquitoes: 0
+  immuneToLava: 0
+  attackPointsPerTurn: 1
+  chargeBonusPercent: 0
+  flankingBonusPercent: 0
+  productionCost: 20
+  goldCost: 20
+  canPurchaseWithPolicyPoints: 0
+  policyPointPurchaseCost: 0
+  requiresPolicyPoints: 0
+  requiredPolicyPoints: 0
+  canPurchaseWithFaith: 0
+  faithPurchaseCost: 0
+  requiresFaith: 0
+  requiredFaith: 0
+  requiredResourceCosts: []
+  hasSubstituteResourceCosts: 0
+  requiredTerrains: 
+  upgradesTo: {fileID: 0}
+  upgradeGoldCost: 0
+  obsoleteWithTechs: []
+  obsoleteWithCultures: []
+  buildableByWorker: 0
+  workerWorkCost: 40
+  minimumRecruitmentAge: 0
+  followUpMeleeDamageMultiplier: 0
+  stationaryVolleyDamageMultiplier: 1
+  incomingRangedDamageMultiplier: 1
+  defendingRangedDamageMultiplier: 1
+  tacticalProjectileVisual: {fileID: 0}
+  ignoresTacticalForestMovementPenalty: 0
+  ignoresTacticalUphillMovementPenalty: 0
+  uniqueAbilities:
+    isElephant: 0
+    firstInitiatedMeleeAttackBonus: 0
+    attackFromForestBonus: 0
+    attackVsForestTargetBonus: 0
+    attackVsMountedBonus: 0
+    attackVsElephantBonus: 0
+    attackVsAnimalBonus: 0
+    attackVsNonSpearInfantryBonus: 0
+    attackVsRetreatingBonus: 0
+    downhillAttackBonus: 0
+    attackFromFarmlandBonus: 0
+    rangedAttackVsInfantryBonus: 0
+    rangedAttackVsLowerTargetBonus: 0
+    rangedAttackBesideAlliedArcherBonus: 0
+    ignoredTargetDefensePercent: 0
+    ignoredShieldDefensePercent: 0
+    lowHealthThreshold: 0
+    lowHealthAttackPenalty: 0
+    shieldWallDefenseBonus: 0
+    hillDefenseBonus: 0
+    nearFriendlyCityDefenseBonus: 0
+    terrainDefenseBonusCap: 0
+    openGroundDefenseBonus: 0
+    defenseVsRiverAttackerBonus: 0
+    negatesMountedChargeWhenDefending: 0
+    incomingFlankingDamageMultiplier: 1
+    adjacentHeavyInfantryRangedDamageReduction: 0
+    stationaryRangeBonus: 0
+    rangeBonusVsLowerTarget: 0
+    aimedReadinessRangeBonus: 0
+    canMoveAfterRangedAttack: 0
+    breakthroughOnKill: 0
+    forestConcealment: 0
+    rangedHitSlowsTarget: 0
+    sprintCooldownTurns: 0
+    ignoresSwampMovementCost: 0
+    ignoresJungleMovementCost: 0
+    immuneToDesertAttrition: 0
+  baseAttack: 6
+  baseMeleeAttack: 3
+  baseRangedAttack: 7
+  baseCityAttack: 0
+  baseGroundAttack: 0
+  baseNavalAttack: 0
+  baseUnderwaterAttack: 0
+  baseAirAttack: 0
+  baseSpaceAttack: 0
+  baseMovePoints: 2
+  baseDefense: 1
+  baseHealth: 22
+  baseRange: 2
+  baseMeleeArmorPenetration: 0
+  baseRangedArmorPenetration: 0
+  intrinsicStatBonuses: []
+  auraBonuses: []
+  sightRange: 2
+  xpToNextLevel: 
+  abilitiesByLevel: []
+  requiredTechs:
+  - {fileID: 11400000, guid: 711c0dbb390171a4ba77a2c273be5190, type: 2}
+  requiredCultures: []
+  requiredPantheons: []
+  requiredGovernments: []
+  requiredPolicies: []
+  alternativeUnlockRequirements: []
+  requiredCityBuildings: []
+  unitLimit: -1
+  limitCategory: 
   allowedEquipment:
     weapons:
     - {fileID: 11400000, guid: 9086ecf02afd84a290b40cb9436d886e, type: 2}
@@ -57,125 +263,8 @@ MonoBehaviour:
     - {fileID: 11400000, guid: 7decd0339497cc59ba9157420617a258, type: 2}
     - {fileID: 11400000, guid: 776a6db89adcc06faa37e39901605d9d, type: 2}
     - {fileID: 11400000, guid: 99bfff7b3de6f831333afb0523784f60, type: 2}
-  unitName: Bowman
-  description: A bowman ranged troop who weakens enemies with missiles before the melee begins.
-  unitType: 5
-  selectSound: {fileID: 0}
-  selectPitchVariation: 0.08
-  _iconDirect: {fileID: 21300000, guid: 74bba4e8ff80b5a488454837b42977de, type: 3}
-  addressableAddress: Assets/Units/Neolithic Units/Bowman.prefab
-  requiresAirport: 0
-  requiresSpaceport: 0
-  nativeLayer: 0
-  allowedLayers: 0
-  spawnLayers: 0
-  canTransitionSurfaceUnderwater: 0
-  canTransitionSurfaceAtmosphere: 0
-  canAirJump: 0
-  airJumpRange: 0
-  airJumpConsumesAction: 1
-  airJumpDropHeight: 12
-  airJumpAnimationDuration: 0.8
-  airJumpLaunchVFX: {fileID: 0}
-  airJumpLandingVFX: {fileID: 0}
-  guaranteedRegenPercentPerTurn: 0
-  animalBehavior: 0
-  animalMovePoints: 1
-  canSpawnInOldWorld: 1
-  canSpawnInNewWorld: 1
-  canSpawnInNewWorldSecondary: 1
-  canSpawnOnStandardMaps: 1
-  canSpawnOnFrozenMaps: 1
-  canSpawnOnDemonicMaps: 1
-  canSpawnOnInfernalMaps: 1
-  travelCapability: 1
-  spaceAUPerTurn: 0
-  spaceSpeedMultiplier: 1
-  orbitEntryCost: 2
-  canEnterOrbit: 0
-  orbitExitCost: 1
-  orbitMovementCost: 1
-  requiresSpaceportToLand: 0
-  canBombardSurface: 0
-  orbitVisionBonus: 3
-  isTransport: 0
-  transportCapacity: 3
-  canTransportCombatUnits: 1
-  canBaseAircraft: 0
-  canBaseSpaceships: 0
-  canTravelToMoon: 0
-  canStoreMissiles: 0
-  maxMissileStorage: 0
-  allowedMissileTypes: []
-  canLaunchAirMissions: 0
-  canAirStrike: 0
-  canBombardCitiesFromAir: 0
-  canReconAirMission: 0
-  canInterceptAirMissions: 0
-  canProvideAntiAir: 0
-  airMissionRange: 0
-  interceptionRange: 3
-  antiAirRange: 2
-  interceptionChance: 0.45
-  antiAirInterceptionChance: 0.25
-  antiAirDamage: 0
-  canLaunchSpaceMissions: 0
-  canSpaceStrike: 0
-  canBombardCitiesFromSpace: 0
-  canReconSpaceMission: 0
-  canInterceptSpaceMissions: 0
-  canProvideAntiSpace: 0
-  spaceMissionRange: 0
-  spaceInterceptionRange: 3
-  antiSpaceRange: 2
-  spaceInterceptionChance: 0.45
-  antiSpaceInterceptionChance: 0.25
-  antiSpaceDamage: 0
-  requiresCoastalCity: 0
-  requiresHarbor: 0
-  canAttackAir: 0
-  canAttackSpace: 0
-  canAttackUnderwater: 0
-  canCounterAttack: 0
-  bonusesAgainstCategories: []
-  bonusesAgainstUnits: []
-  takesWeatherDamage: 1
-  immuneToMosquitoes: 0
-  immuneToLava: 0
-  attackPointsPerTurn: 1
-  chargeBonusPercent: 0
-  productionCost: 20
-  goldCost: 20
-  requiredTerrains: 
-  buildableByWorker: 0
-  workerWorkCost: 40
-  baseAttack: 6
-  baseMeleeAttack: 3
-  baseRangedAttack: 7
-  baseCityAttack: 0
-  baseGroundAttack: 0
-  baseNavalAttack: 0
-  baseUnderwaterAttack: 0
-  baseAirAttack: 0
-  baseSpaceAttack: 0
-  baseMovePoints: 2
-  baseDefense: 1
-  baseHealth: 22
-  baseRange: 2
-  sightRange: 2
-  xpToNextLevel: 
-  abilitiesByLevel: []
-  requiredTechs:
-  - {fileID: 11400000, guid: 711c0dbb390171a4ba77a2c273be5190, type: 2}
-  requiredCultures: []
-  requiredPantheons: []
-  requiredGovernments: []
-  requiredPolicies: []
-  alternativeUnlockRequirements: []
-  requiredCityBuildings: []
-  unitLimit: -1
-  limitCategory: 
   defaultWeapon: {fileID: 0}
+  defaultSpecialAttackProfile: {fileID: 0}
   defaultShield: {fileID: 0}
   defaultArmor: {fileID: 0}
   defaultMiscellaneous: {fileID: 0}
@@ -211,7 +300,7 @@ MonoBehaviour:
     soldierVariants: []
   - cultureGroup: 1
     icon: {fileID: 0}
-    addressableAddress: Assets/Units/Western Models/Bowman Western.prefab
+    addressableAddress: Assets/Scripts Repo/Units/Western Models/Bowman Western (Celtic).prefab
     overrideSoldierDisplay: 1
     soldierCount: 4
     formationType: 0
@@ -251,7 +340,8 @@ MonoBehaviour:
     soldierVariants: []
   - cultureGroup: 10
     icon: {fileID: 0}
-    addressableAddress: Assets/Units/North American Native Models/North American Native Bowman.prefab
+    addressableAddress: Assets/Units/North American Native Models/North American
+      Native Bowman.prefab
     overrideSoldierDisplay: 1
     soldierCount: 4
     formationType: 0
