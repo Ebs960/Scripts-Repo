@@ -107,7 +107,7 @@ public class Civilization : MonoBehaviour
     /// <summary>A mobile Band sustains a pre-city civilization.</summary>
     public bool HasSurvivingSettlement => cities.Any(city => city != null) || bands.Any(band => band != null);
     [Header("Attrition Settings")]
-    [Tooltip("Base HP damage applied to units each turn while the civilization is in famine (food <= 0).")]
+    [Tooltip("Base HP damage applied to units each turn when civilization food cannot cover upkeep.")]
     public int famineAttritionDamage = 1;
 
     /// <summary>
@@ -719,6 +719,7 @@ public class Civilization : MonoBehaviour
     public event System.Action<ResourceData, int> OnResourceChanged;
     // Yield change events for immediate UI updates
     public event System.Action<int,int> OnFoodChanged; // (newAmount, delta)
+    public event System.Action OnYieldRatesChanged;
     public event System.Action<int,int> OnGoldChanged;
     public event System.Action<int,int> OnFaithChanged;
     public event System.Action<int,int> OnPolicyPointsChanged;
@@ -3066,6 +3067,7 @@ public class Civilization : MonoBehaviour
     /// </summary>
     public void BeginTurn(int round)
     {
+        int foodAtTurnStart = food;
         var resourceDemandThisTurn = CalculateResourceUpkeepDemandPerTurn();
         try
         {
@@ -3141,23 +3143,25 @@ public class Civilization : MonoBehaviour
         var buildingResourcesThisTurn = new Dictionary<ResourceData, int>();
         var globalBonuses = CalculateTotalBonuses(researchedTechs, researchedCultures);
 
-        // Band food is local and was already deposited into FoodReserve by ResetForNewTurn.
-        // All other authored Band yields enter the ordinary empire turn totals here.
+        // Band population and garrison upkeep are charged once with all other food consumption.
         if (bands != null)
         {
             foreach (var band in bands.ToArray())
             {
                 if (band == null) continue;
                 var yield = band.GetCurrentYields();
+                int bandFood = band.FoodPerTurn;
                 int bandGold = Mathf.RoundToInt(yield.gold * (1 + goldModifier));
                 int bandScience = Mathf.RoundToInt(yield.science * (1 + scienceModifier));
                 int bandCulture = Mathf.RoundToInt(yield.culture * (1 + cultureModifier));
                 int bandFaith = Mathf.RoundToInt(yield.faith * (1 + faithModifier));
                 int bandPolicy = Mathf.RoundToInt(yield.policyPoints * (1 + globalBonuses.policyPointsModifier + policyPointGenerationModifier));
                 gold += bandGold;
+                food += bandFood;
                 faith += bandFaith;
                 policyPoints += bandPolicy;
                 totalGoldThisTurn += bandGold;
+                totalFoodThisTurn += bandFood;
                 totalScienceThisTurn += bandScience;
                 totalCultureThisTurn += bandCulture;
                 totalFaithThisTurn += bandFaith;
@@ -3378,44 +3382,11 @@ public class Civilization : MonoBehaviour
         culture = totalCultureThisTurn;
 
         // 3.8) FOOD CONSUMPTION - Units and cities must eat!
-        int totalFoodConsumption = 0;
-        
-        // Combat units consume food based on their data
-        if (combatUnits != null)
-        {
-            foreach (var u in combatUnits)
-            {
-                if (u != null && u.data != null)
-                    totalFoodConsumption += u.data.foodConsumptionPerTurn;
-                else
-                    totalFoodConsumption += defaultFoodPerCombatUnit; // Fallback
-            }
-        }
-        
-        // Worker units consume food based on their data
-        if (workerUnits != null)
-        {
-            foreach (var w in workerUnits.ToArray())
-            {
-                if (w != null && w.data != null)
-                    totalFoodConsumption += w.data.foodConsumptionPerTurn;
-                else
-                    totalFoodConsumption += defaultFoodPerWorkerUnit; // Fallback
-            }
-        }
-        
-        // Cities consume food based on population size
-        if (cities != null)
-        {
-            foreach (var city in cities.ToArray())
-            {
-                if (city != null)
-                    totalFoodConsumption += city.GetFoodConsumptionPerTurn();
-            }
-        }
+        int totalFoodConsumption = GetFoodConsumptionPerTurn();
         
         // Consume food from stockpile
         food -= totalFoodConsumption;
+        bool foodShortage = food < 0;
         
         // Clamp to minimum (allows small negative buffer before critical famine)
         if (food < minimumFoodStockpile)
@@ -3461,14 +3432,14 @@ public class Civilization : MonoBehaviour
         // Clamp 0–1
         warWeariness = Mathf.Clamp01(warWeariness);
 
-        // Check famine: true if food stockpile <= 0 (AFTER consumption)
+        // An empty but fully paid stockpile is not an unpaid food requirement.
         // Famine applies loyalty penalties (via City.UpdateLoyalty) and unit attrition when active.
-        famineActive = (food <= 0);
+        famineActive = foodShortage;
         if (famineActive)
         {
             if (isPlayerControlled && UIManager.Instance != null)
             {
-                UIManager.Instance.ShowNotification($"FAMINE! {civData.civName} has no food. Cities are losing loyalty!");
+                UIManager.Instance.ShowNotification($"FAMINE! {civData.civName} cannot cover food upkeep. Units suffer attrition and populations are at risk!");
             }
 
             if (cities != null)
@@ -3529,6 +3500,12 @@ public class Civilization : MonoBehaviour
             // Warning: food running low (less than 2 turns worth)
             UIManager.Instance.ShowNotification($"Warning: {civData.civName} food reserves are low ({food} remaining)");
         }
+
+        if (bands != null)
+            foreach (var band in bands.ToArray())
+                if (band != null) band.ProcessFoodUpkeep(famineActive);
+
+        OnFoodChanged?.Invoke(food, food - foodAtTurnStart);
 
         // 6) Fire turn‐started event
         OnTurnStarted?.Invoke(this, round);
@@ -4953,13 +4930,14 @@ return true;
         int totalFaithThisTurn = 0;
         var globalBonuses = CalculateTotalBonuses(researchedTechs, researchedCultures);
 
-        // Mirrors the Band pass in BeginTurn; Band food stays in the Band's own reserve.
+        // Mirror the Band food income collected by BeginTurn.
         if (bands != null)
         {
             foreach (var band in bands)
             {
                 if (band == null || band.Data == null) continue;
                 var yield = band.GetCurrentYields();
+                totalFoodThisTurn += band.FoodPerTurn;
                 totalGoldThisTurn += Mathf.RoundToInt(yield.gold * (1 + goldModifier));
                 totalScienceThisTurn += Mathf.RoundToInt(yield.science * (1 + scienceModifier));
                 totalCultureThisTurn += Mathf.RoundToInt(yield.culture * (1 + cultureModifier));
@@ -5067,22 +5045,7 @@ return true;
         totalFaithThisTurn += globalBonuses.flatFaithBonus;
         totalPolicyThisTurn += globalBonuses.flatPolicyPointsBonus;
 
-        int totalFoodConsumption = 0;
-        if (combatUnits != null)
-        {
-            foreach (var u in combatUnits)
-                totalFoodConsumption += (u != null && u.data != null) ? u.data.foodConsumptionPerTurn : defaultFoodPerCombatUnit;
-        }
-        if (workerUnits != null)
-        {
-            foreach (var w in workerUnits)
-                totalFoodConsumption += (w != null && w.data != null) ? w.data.foodConsumptionPerTurn : defaultFoodPerWorkerUnit;
-        }
-        if (cities != null)
-        {
-            foreach (var city in cities)
-                if (city != null) totalFoodConsumption += city.GetFoodConsumptionPerTurn();
-        }
+        int totalFoodConsumption = GetFoodConsumptionPerTurn();
 
         cachedGoldPerTurn = totalGoldThisTurn;
         cachedFoodPerTurn = totalFoodThisTurn;
@@ -5091,6 +5054,7 @@ return true;
         cachedPolicyPerTurn = totalPolicyThisTurn;
         cachedFaithPerTurn = totalFaithThisTurn;
         cachedFoodConsumption = totalFoodConsumption;
+        OnYieldRatesChanged?.Invoke();
     }
 
     public void HandleTechResearched(TechData tech)  // Renamed from OnTechResearched
@@ -5967,47 +5931,11 @@ return true;
 
     /// <summary>
     /// Calculate total food consumption per turn (for UI display)
-    /// Includes units AND city populations!
+    /// Includes units, city populations and Band populations.
     /// </summary>
     public int GetFoodConsumptionPerTurn()
     {
-        int totalConsumption = 0;
-        
-        // Combat units
-        if (combatUnits != null)
-        {
-            foreach (var u in combatUnits)
-            {
-                if (u != null && u.data != null)
-                    totalConsumption += u.data.foodConsumptionPerTurn;
-                else
-                    totalConsumption += defaultFoodPerCombatUnit;
-            }
-        }
-        
-        // Worker units
-        if (workerUnits != null)
-        {
-            foreach (var w in workerUnits)
-            {
-                if (w != null && w.data != null)
-                    totalConsumption += w.data.foodConsumptionPerTurn;
-                else
-                    totalConsumption += defaultFoodPerWorkerUnit;
-            }
-        }
-        
-        // City populations
-        if (cities != null)
-        {
-            foreach (var city in cities)
-            {
-                if (city != null)
-                    totalConsumption += city.GetFoodConsumptionPerTurn();
-            }
-        }
-        
-        return totalConsumption;
+        return GetFoodConsumptionBreakdown().total;
     }
     
     /// <summary>
@@ -6015,22 +5943,20 @@ return true;
     /// </summary>
     public int GetNetFoodPerTurn()
     {
-        int production = 0;
-        if (cities != null)
-        {
-            foreach (var city in cities)
-            {
-                production += Mathf.RoundToInt(city.GetFoodPerTurn() * (1 + foodModifier));
-            }
-        }
-        return production - GetFoodConsumptionPerTurn();
+        return cachedFoodPerTurn - GetFoodConsumptionPerTurn();
     }
 
     // Centralized yield modification helpers that raise events for UI to subscribe to.
     public void AddFood(int amount)
     {
-        int old = food;
         food += amount;
+        if (food > 0 && famineActive)
+        {
+            famineActive = false;
+            if (bands != null)
+                foreach (var band in bands.ToArray())
+                    if (band != null) band.ProcessFoodUpkeep(false);
+        }
         OnFoodChanged?.Invoke(food, amount);
     }
 
@@ -6058,10 +5984,11 @@ return true;
     /// <summary>
     /// Get detailed food consumption breakdown (for UI tooltips)
     /// </summary>
-    public (int units, int cities, int total) GetFoodConsumptionBreakdown()
+    public (int units, int cities, int bands, int total) GetFoodConsumptionBreakdown()
     {
         int unitConsumption = 0;
         int cityConsumption = 0;
+        int bandConsumption = 0;
         
         // Units
         if (combatUnits != null)
@@ -6095,7 +6022,11 @@ return true;
             }
         }
         
-        return (unitConsumption, cityConsumption, unitConsumption + cityConsumption);
+        if (bands != null)
+            foreach (var band in bands)
+                if (band != null) bandConsumption += band.FoodRequiredPerTurn;
+
+        return (unitConsumption, cityConsumption, bandConsumption, unitConsumption + cityConsumption + bandConsumption);
     }
 
     public void Initialize(CivData data, LeaderData leaderData, bool isPlayer, HexGrid grid = null, PlanetGenerator planet = null)

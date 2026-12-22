@@ -19,7 +19,7 @@ public sealed class BandSaveData
     public List<int> moveOrderPath = new List<int>();
     public int moveOrderNextStep;
     public int population;
-    public int foodReserve;
+    public int foodReserve; // Legacy saves only; transferred to civilization food on load.
     public int consecutiveStarvationTurns;
     public List<string> builtStructureIds = new List<string>();
     public string queuedStructureId;

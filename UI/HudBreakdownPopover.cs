@@ -58,6 +58,11 @@ public class HudBreakdownPopover : MonoBehaviour, IPointerEnterHandler, IPointer
         PositionRelativeToSource(sourceRect, offset);
     }
 
+    public void RefreshContent(string yieldName)
+    {
+        PopulateBreakdown(yieldName, null);
+    }
+
     public void PositionRelativeToSource(RectTransform sourceRect, Vector2 offset)
     {
         if (sourceRect == null)

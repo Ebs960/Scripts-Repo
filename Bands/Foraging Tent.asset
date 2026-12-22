@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Foraging Tent
   m_EditorClassIdentifier: Assembly-CSharp::BandStructureData
   structureName: Foraging Tent
-  description: A sheltered gathering place for sorting and storing wild plants, roots,
+  description: A sheltered gathering place for sorting and gathering wild plants, roots,
     and berries.
   icon: {fileID: 21300000, guid: 179b78632273ee04aace980881b76822, type: 3}
   productionCost: 10
@@ -29,7 +29,6 @@ MonoBehaviour:
     culture: 0
     faith: 0
     policyPoints: 0
-  foodStorageBonus: 10
   garrisonCapacityBonus: 1
   populationGrowthBonus: 2
   movementBonus: 0

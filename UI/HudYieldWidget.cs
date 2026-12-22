@@ -90,6 +90,8 @@ public class HudYieldWidget : MonoBehaviour
             deltaText.text = (deltaPerTurn >= 0 ? "+" : "") + deltaPerTurn.ToString("N0") + "/turn";
             deltaText.color = deltaPerTurn >= 0 ? positiveDeltaColor : negativeDeltaColor;
         }
+        if (popoverInstance != null && yieldName == "Food")
+            popoverInstance.RefreshContent(yieldName);
     }
 
     private void ShowBreakdownPopover()

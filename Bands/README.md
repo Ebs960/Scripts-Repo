@@ -74,6 +74,32 @@ to Band population or garrison lists, or create gameplay units for them.
 
 The migration command now creates/updates the five current Paleolithic structure choices (Foraging Tent, Story Circle, Stone Pile, Tool Maker, and Fishing Tent), copying Camp unlocks, gold/resource costs, and yields where matching source content exists. It also opts Hunter, Clubman, Spear Thrower, and Raft into Band recruitment. Burial Pit remains available only for legacy saved references and visual compatibility.
 
+## Civilization food
+
+Bands have no personal food reserve or storage limit. Their packed/encamped food yields,
+including active structures and the civilization food modifier, enter civilization food
+income once per turn. Population upkeep is `baseFoodConsumptionPerTurn +
+ceil(population / populationPerFoodUnit)` and is charged to that same stockpile. Garrisoned
+CombatUnits retain their ordinary individual upkeep; it is not included again in population
+upkeep.
+
+Forage immediately deposits its food into civilization storage, spends at least one movement
+point, and applies the same legacy foraging multiplier as worker resource foraging. It is a
+one-off gain, not recurring income. New and splintered Bands do not create starting food.
+When loading old saves, any remaining local Band food is transferred to its owner's stockpile;
+new saves write no local food balance.
+
+Famine resolves after civilization income and all food upkeep. Paying the full requirement
+and ending at exactly zero is not famine. An unpaid requirement causes normal civilization
+attrition and advances each Band's famine counter; its authored grace period, population-loss
+percentage and collapse threshold still apply. Restoring a positive civilization stockpile
+ends the active famine and resets Band famine counters, without undoing damage already taken.
+
+The Band panel displays civilization food, Band income and population upkeep. The top-bar
+food hover breakdown lists Band food production and Band population upkeep separately;
+garrison upkeep remains under unit consumption. Local food-storage authoring fields and
+structure storage bonuses are retired.
+
 ## Band management UI authoring
 
 The [Band Panel prefab](../UI/Bands/Band%20Panel.prefab) is the production Band management UI. It contains a fixed header and one vertical `ScrollRect`, followed by compact overview, current production, camp structures, military recruitment, collapsible garrison, and action sections. Its five structure buttons and four recruitment buttons are persistent prefab children with direct serialized asset references; runtime code never creates or positions those nine choices. Only variable garrison member rows are created at runtime. Assign `UIManager.bandPanel` to this prefab (or its scene instance). Persistent Inspector OnClick entries should remain empty because `BandPanel.Awake` wires each authored control exactly once.

@@ -154,19 +154,19 @@ public class AIPlanner
             if (ts == null || band.CurrentTileIndex < 0) continue;
             var occupancy = TileOccupancyManager.GetForPlanet(band.PlanetIndex) ?? TileOccupancyManager.Instance;
             var dangerMap = currentContext?.GetDangerMap(band.PlanetIndex);
-            int need = band.FoodRequiredPerTurn;
-            int turnsOfFood = need > 0 ? band.FoodReserve / need : int.MaxValue;
-            bool foodDanger = band.IsStarving || turnsOfFood < 2;
-            bool storageHasRoom = band.FoodReserve < band.FoodCapacity;
+            int netFood = civ.GetNetFoodPerTurn();
+            int foodDeficit = Mathf.Max(0, -netFood);
+            bool foodDanger = civ.food <= 0 || (foodDeficit > 0 && civ.food < foodDeficit * 2);
             bool nearbyThreat = IsBandThreatened(civ, band, ts, occupancy, dangerMap);
 
-            // Foraging is an emergency action, not a reflex: do it only if it can store food and
-            // still has the movement required by the authored Band rules.
-            if (foodDanger && storageHasRoom && band.Data.baseForageFood > 0 &&
-                band.CurrentMovePoints >= band.Data.forageMovementCost && band.Forage() > 0)
+            // Cover the empire's shortfall without consuming movement when reserves are healthy.
+            bool foraged = false;
+            while (foodDanger && band.CanForage(out _) && band.Forage() > 0)
             {
-                continue;
+                foraged = true;
+                foodDanger = civ.food <= 0 || (foodDeficit > 0 && civ.food < foodDeficit * 2);
             }
+            if (foraged) continue;
 
             if (band.State == BandState.Packed)
             {
@@ -333,9 +333,9 @@ public class AIPlanner
     private static float ScoreBandStructure(BandStructureData structure, bool foodDanger, Band band)
     {
         float score = structure.yields.production * 5f + structure.populationGrowthBonus * 4f +
-                      structure.foodStorageBonus * 1.5f + structure.forageBonus * 3f +
+                      structure.forageBonus * 3f +
                       structure.garrisonCapacityBonus;
-        if (foodDanger) score += structure.yields.food * 10f + structure.forageBonus * 8f + structure.foodStorageBonus * 2f;
+        if (foodDanger) score += structure.yields.food * 10f + structure.forageBonus * 8f;
         if (band.Garrison.Count >= band.GarrisonCapacity) score += structure.garrisonCapacityBonus * 5f;
         score -= Mathf.Max(0, structure.productionCost - band.ProductionProgress) * .05f;
         return score;

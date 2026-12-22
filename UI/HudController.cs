@@ -180,6 +180,8 @@ public class HudController : MonoBehaviour
 
         observedCiv.OnTechStarted += HandleProgressSelectionChanged;
         observedCiv.OnCultureStarted += HandleCultureSelectionChanged;
+        observedCiv.OnFoodChanged += HandleFoodChanged;
+        observedCiv.OnYieldRatesChanged += RefreshAll;
     }
 
     private void UnsubscribeFromCivEvents()
@@ -189,12 +191,20 @@ public class HudController : MonoBehaviour
 
         observedCiv.OnTechStarted -= HandleProgressSelectionChanged;
         observedCiv.OnCultureStarted -= HandleCultureSelectionChanged;
+        observedCiv.OnFoodChanged -= HandleFoodChanged;
+        observedCiv.OnYieldRatesChanged -= RefreshAll;
         observedCiv = null;
     }
 
     private void HandleProgressSelectionChanged(TechData _)
     {
         RefreshAll();
+    }
+
+    private void HandleFoodChanged(int amount, int delta)
+    {
+        if (topBar != null)
+            topBar.Bind(currentCiv);
     }
 
     private void HandleCultureSelectionChanged(CultureData _)

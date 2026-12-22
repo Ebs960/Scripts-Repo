@@ -33,7 +33,6 @@ MonoBehaviour:
     culture: 0
     faith: 0
     policyPoints: 0
-  foodStorageBonus: 0
   garrisonCapacityBonus: 0
   populationGrowthBonus: 0
   movementBonus: 0

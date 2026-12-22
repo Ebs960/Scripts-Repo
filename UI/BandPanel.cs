@@ -46,6 +46,7 @@ public sealed class BandPanel : MonoBehaviour
     private readonly HashSet<CombatUnit> selectedGarrison = new HashSet<CombatUnit>();
     private readonly List<CombatUnit> nearbyArmies = new List<CombatUnit>();
     private Band band;
+    private Civilization observedOwner;
     private bool garrisonExpanded;
 
     private ProductionButtonBinding[] StructureBindings => new[] { foragingTentButton, storyCircleButton, stonePileButton, toolMakerButton, fishingTentButton };
@@ -63,7 +64,12 @@ public sealed class BandPanel : MonoBehaviour
     }
 
     private void OnEnable() { Band.BandChanged += OnBandChanged; Band.BandDestroyed += OnBandDestroyed; }
-    private void OnDisable() { Band.BandChanged -= OnBandChanged; Band.BandDestroyed -= OnBandDestroyed; }
+    private void OnDisable()
+    {
+        Band.BandChanged -= OnBandChanged; Band.BandDestroyed -= OnBandDestroyed;
+        if (observedOwner != null) observedOwner.OnFoodChanged -= OnFoodChanged;
+        observedOwner = null;
+    }
 
     public void Show(Band value)
     {
@@ -77,12 +83,28 @@ public sealed class BandPanel : MonoBehaviour
     public void Refresh()
     {
         if (band == null) return;
+        if (observedOwner != band.Owner)
+        {
+            if (observedOwner != null) observedOwner.OnFoodChanged -= OnFoodChanged;
+            observedOwner = band.Owner;
+            if (observedOwner != null) observedOwner.OnFoodChanged += OnFoodChanged;
+        }
         var data = band.Data; var yields = band.GetCurrentYields();
         Set(titleText, data?.displayName ?? "Band"); Set(ownerText, $"Owner  {band.Owner?.civData?.civName ?? "None"}");
-        Set(populationText, $"Population  {band.Population}"); Set(foodText, $"Food  {band.FoodReserve}/{band.FoodCapacity}  •  {band.FoodRequiredPerTurn}/turn");
-        if (starvationText != null) { starvationText.gameObject.SetActive(band.IsStarving); if (band.IsStarving) { int loss = Mathf.Max(1, Mathf.CeilToInt(band.Population * (data?.populationLossPctPerStarvingTurn ?? .1f))); starvationText.text = $"STARVING {band.ConsecutiveStarvationTurns}/{data?.collapseAfterStarvationTurns ?? 0} • next loss {loss}"; } }
+        Set(populationText, $"Population  {band.Population}");
+        Set(foodText, $"Civ Food  {band.Owner?.food ?? 0}  •  Band +{band.FoodPerTurn}/turn  •  Upkeep -{band.FoodRequiredPerTurn}/turn");
+        if (starvationText != null)
+        {
+            starvationText.gameObject.SetActive(band.IsStarving);
+            if (band.IsStarving)
+            {
+                int loss = band.ConsecutiveStarvationTurns + 1 > (data?.starvationGraceTurns ?? 0)
+                    ? Mathf.Max(1, Mathf.CeilToInt(band.Population * (data?.populationLossPctPerStarvingTurn ?? .1f))) : 0;
+                starvationText.text = $"CIV FAMINE {band.ConsecutiveStarvationTurns}/{data?.collapseAfterStarvationTurns ?? 0} • next loss {loss} if famine continues";
+            }
+        }
         Set(stateText, band.State.ToString()); Set(movementText, $"Movement  {band.CurrentMovePoints}/{data?.movementPoints ?? 0}");
-        Set(yieldsText, $"Yields  F {yields.food}  P {yields.production}  G {yields.gold}  S {yields.science}  C {yields.culture}  Faith {yields.faith}  PP {yields.policyPoints}");
+        Set(yieldsText, $"Yields  F {band.FoodPerTurn}  P {yields.production}  G {yields.gold}  S {yields.science}  C {yields.culture}  Faith {yields.faith}  PP {yields.policyPoints}");
         Set(structuresText, "Built  " + (band.BuiltStructures.Count == 0 ? "None" : string.Join(", ", band.BuiltStructures.Where(x => x != null).Select(x => x.structureName))));
         RefreshProduction(yields.production); RefreshProductionButtons(); RefreshActions(); RefreshGarrison();
     }
@@ -147,14 +169,19 @@ public sealed class BandPanel : MonoBehaviour
         var data = band.Data; bool packed = band.State == BandState.Packed;
         Set(packEncampButtonText, packed ? "Encamp" : "Pack Camp");
         SetAction(packEncampButton, data != null && band.CurrentMovePoints >= (packed ? data.encampMovementCost : data.packMovementCost));
-        SetAction(forageButton, data != null && band.CurrentMovePoints >= data.forageMovementCost && band.FoodReserve < band.FoodCapacity);
+        bool canForage = band.CanForage(out string forageReason);
+        SetAction(forageButton, canForage);
+        var forageTooltip = forageButton != null ? forageButton.GetComponent<SimpleTooltipTarget>() : null;
+        if (forageTooltip != null)
+            forageTooltip.Bind("Forage", canForage
+                ? $"Add {band.ForageFood} food to civilization storage. Costs {band.ForageMovementCost} movement."
+                : forageReason);
         bool canFound = band.CanFoundSettlement(out string foundReason); SetAction(foundSettlementButton, canFound);
         bool canSplinter = band.CanSplinterNewBand(out string splinterReason); SetAction(splinterButton, canSplinter);
         string reason = string.Empty;
         int stateCost = packed ? data?.encampMovementCost ?? int.MaxValue : data?.packMovementCost ?? int.MaxValue;
         if (band.CurrentMovePoints < stateCost) reason = $"{(packed ? "Encamp" : "Pack")}: not enough movement.";
-        else if (data != null && band.CurrentMovePoints < data.forageMovementCost) reason = "Forage: not enough movement.";
-        else if (band.FoodReserve >= band.FoodCapacity) reason = "Forage: food reserve full.";
+        else if (!canForage) reason = "Forage: " + forageReason;
         else if (!canFound) reason = "Settlement: " + foundReason;
         else if (!canSplinter) reason = "Splinter: " + splinterReason;
         Set(actionReasonText, reason);
@@ -185,7 +212,7 @@ public sealed class BandPanel : MonoBehaviour
     private void Bind(ProductionButtonBinding binding, CombatUnitData data) { if (binding == null) return; binding.unit = data; binding.structure = null; Wire(binding.button, () => Queue(binding)); }
     private void Queue(ProductionButtonBinding binding) { if (band == null) return; bool ok = binding.structure != null ? band.QueueStructure(binding.structure) : band.QueueMilitaryUnit(binding.unit); if (!ok) ShowMessage("Production could not be started."); Refresh(); }
     private void TogglePackedState() { if (band == null) return; bool ok = band.State == BandState.Packed ? band.Encamp() : band.Pack(); if (!ok) ShowMessage("Not enough movement."); Refresh(); }
-    private void Forage() { if (band == null) return; if (band.Data == null || band.CurrentMovePoints < band.Data.forageMovementCost) ShowMessage("Not enough movement to forage."); else if (band.FoodReserve >= band.FoodCapacity) ShowMessage("Food reserve full."); else band.Forage(); Refresh(); }
+    private void Forage() { if (band == null) return; if (!band.CanForage(out string reason)) ShowMessage(reason); else band.Forage(); Refresh(); }
     private void ToggleGarrison() { garrisonExpanded = !garrisonExpanded; RefreshGarrison(); }
     private void SelectAll() { selectedGarrison.Clear(); foreach (var unit in band.Garrison.Where(x => x != null)) selectedGarrison.Add(unit); RefreshGarrison(); }
     private void DeselectAll() { selectedGarrison.Clear(); RefreshGarrison(); }
@@ -194,6 +221,7 @@ public sealed class BandPanel : MonoBehaviour
     private void FoundSettlement() { City city = band.FoundSettlement(out string reason); if (city == null) { ShowMessage(reason); return; } Hide(); if (UIManager.Instance != null && UIManager.Instance.TryShowPanel("CityPanel")) UIManager.Instance.GetPanel("CityPanel")?.GetComponent<CityUI>()?.ShowForCity(city); }
     private void Splinter() { if (!band.CanSplinterNewBand(out string reason)) { ShowMessage(reason); return; } UnitSelectionManager.Instance?.BeginSplinterTargeting(); }
     private void OnBandChanged(Band changed) { if (changed == band) Refresh(); }
+    private void OnFoodChanged(int amount, int delta) { Refresh(); }
     private void OnBandDestroyed(Band destroyed, BandLossReason reason) { if (destroyed != band) return; UnitSelectionManager.Instance?.DeselectBand(); Hide(); }
     private void ShowMessage(string message) { Set(garrisonMessageText, message); if (!string.IsNullOrEmpty(message)) UIManager.Instance?.ShowNotification(message); }
     private static void ClearChildren(Transform root) { if (root == null) return; for (int i=root.childCount-1;i>=0;i--) Destroy(root.GetChild(i).gameObject); }

@@ -33,7 +33,6 @@ public sealed class Band : MonoBehaviour
     [SerializeField] private int currentTileIndex = -1;
     [SerializeField] private BandState state = BandState.Packed;
     [SerializeField] private int population;
-    [SerializeField] private int foodReserve;
     [SerializeField] private int consecutiveStarvationTurns;
     [SerializeField] private int currentMovePoints;
     [SerializeField] private int moveOrderDestination = -1;
@@ -71,7 +70,6 @@ public sealed class Band : MonoBehaviour
     public int CurrentTileIndex => currentTileIndex;
     public BandState State => state;
     public int Population => population;
-    public int FoodReserve => foodReserve;
     public int ConsecutiveStarvationTurns => consecutiveStarvationTurns;
     public int CurrentMovePoints => currentMovePoints;
     public int StartingMovePoints => data == null ? 0 : Mathf.Max(0, data.movementPoints + builtStructures.Where(x => x != null).Sum(x => x.movementBonus));
@@ -85,9 +83,13 @@ public sealed class Band : MonoBehaviour
     public BandStructureData QueuedStructure => queuedStructure;
     public CombatUnitData QueuedUnit => queuedUnit;
     public int ProductionProgress => productionProgress;
-    public bool IsStarving => consecutiveStarvationTurns > 0;
+    public bool IsStarving => owner != null && owner.famineActive && consecutiveStarvationTurns > 0;
     public int FoodRequiredPerTurn => data == null ? 0 : Mathf.Max(0, data.baseFoodConsumptionPerTurn) + Mathf.CeilToInt(population / (float)Mathf.Max(1, data.populationPerFoodUnit));
-    public int FoodCapacity => Mathf.Max(0, data != null ? data.foodStorageCapacity : 0) + builtStructures.Where(x => x != null).Sum(x => x.foodStorageBonus);
+    public int FoodPerTurn => data == null || owner == null ? 0 : Mathf.RoundToInt(GetCurrentYields().food * (1f + owner.foodModifier));
+    public int ForageMovementCost => data == null ? 1 : Mathf.Max(1, data.forageMovementCost);
+    public int ForageFood => data == null ? 0 : Mathf.Max(0, Mathf.RoundToInt(
+        (data.baseForageFood + builtStructures.Where(x => x != null).Sum(x => x.forageBonus)) *
+        (1f + (owner != null ? owner.ActiveLegacyHuntingForagingYieldModifier : 0f))));
     public int GarrisonCapacity => Mathf.Max(0, data != null ? data.baseGarrisonCapacity : 0) + builtStructures.Where(x => x != null).Sum(x => x.garrisonCapacityBonus);
 
     public void Initialize(BandData bandData, Civilization bandOwner, int startPlanet, int startTile,
@@ -97,13 +99,13 @@ public sealed class Band : MonoBehaviour
         if (bandData == null) throw new ArgumentNullException(nameof(bandData));
         data = bandData; owner = bandOwner; planetIndex = startPlanet; currentTileIndex = startTile;
         state = BandState.Packed; population = Mathf.Max(1, startingPopulationOverride ?? data.startingPopulation);
-        foodReserve = Mathf.Clamp(data.startingFoodReserve, 0, FoodCapacity);
         consecutiveStarvationTurns = 0; currentMovePoints = Mathf.Max(0, data.movementPoints);
         owner?.RegisterBand(this);
         UnitRegistry.Register(gameObject);
         PositionVisual(); RegisterOccupancy(); RefreshVisual();
         EnsureWorldUI();
         if (spawnStartingGarrison) SpawnStartingGarrison(startingGarrisonOverride);
+        owner?.RecalculateCachedYieldRates();
         BandCreated?.Invoke(this);
         RefreshOwnerVision(owner);
     }
@@ -117,7 +119,8 @@ public sealed class Band : MonoBehaviour
         state = savedState;
         population = Mathf.Max(0, savedPopulation);
         builtStructures = structures != null ? structures.Where(x => x != null).Distinct().ToList() : new List<BandStructureData>();
-        foodReserve = Mathf.Clamp(savedFood, 0, FoodCapacity);
+        // Old saves held food locally. New saves leave that legacy field at zero.
+        if (savedFood > 0) owner?.AddFood(savedFood);
         consecutiveStarvationTurns = Mathf.Max(0, savedStarvationTurns);
         currentMovePoints = Mathf.Max(0, savedMovePoints);
         queuedStructure = savedQueuedStructure;
@@ -144,9 +147,6 @@ public sealed class Band : MonoBehaviour
     public void ResetForNewTurn()
     {
         currentMovePoints = Mathf.Max(0, data.movementPoints + builtStructures.Where(x => x != null).Sum(x => x.movementBonus));
-        var yields = GetCurrentYields();
-        foodReserve = Mathf.Clamp(foodReserve + Mathf.Max(0, yields.food), 0, FoodCapacity);
-        ProcessFoodUpkeep();
         if (this != null && state == BandState.Encamped) ProcessProduction(GetProductionYield());
         if (this != null) NotifyChanged();
     }
@@ -169,18 +169,16 @@ public sealed class Band : MonoBehaviour
         return result;
     }
 
-    public void ProcessFoodUpkeep()
+    public void ProcessFoodUpkeep(bool famine)
     {
-        int required = FoodRequiredPerTurn;
-        if (foodReserve >= required)
+        if (!famine || FoodRequiredPerTurn == 0)
         {
-            foodReserve -= required;
             bool wasStarving = consecutiveStarvationTurns > 0;
             consecutiveStarvationTurns = 0;
             if (wasStarving) BandStarvationEnded?.Invoke(this);
+            if (wasStarving) NotifyChanged();
             return;
         }
-        foodReserve = 0;
         if (consecutiveStarvationTurns == 0) BandStarvationStarted?.Invoke(this);
         consecutiveStarvationTurns++;
         if (consecutiveStarvationTurns > data.starvationGraceTurns)
@@ -188,9 +186,12 @@ public sealed class Band : MonoBehaviour
             int old = population;
             population -= Mathf.Max(1, Mathf.CeilToInt(population * data.populationLossPctPerStarvingTurn));
             BandPopulationChanged?.Invoke(this, old, population);
+            owner?.RecalculateCachedYieldRates();
         }
         if (population <= 0 || consecutiveStarvationTurns >= data.collapseAfterStarvationTurns)
             DestroyBand(BandLossReason.Starvation);
+        else
+            NotifyChanged();
     }
 
     public bool Pack()
@@ -267,12 +268,28 @@ public sealed class Band : MonoBehaviour
         SetPackedAnimatorsMoving(false);
     }
 
+    public bool CanForage(out string reason)
+    {
+        reason = string.Empty;
+        if (data == null || owner == null) { reason = "This Band has no food-producing owner or data."; return false; }
+        if (currentMovePoints < ForageMovementCost) { reason = "Not enough movement to forage."; return false; }
+        if (ForageFood <= 0) { reason = "This Band cannot gather food."; return false; }
+        return true;
+    }
+
     public int Forage(int amount = -1)
     {
-        if (currentMovePoints < data.forageMovementCost) return 0;
-        int gathered = amount >= 0 ? amount : data.baseForageFood + builtStructures.Where(x => x != null).Sum(x => x.forageBonus);
-        int accepted = Mathf.Clamp(gathered, 0, Mathf.Max(0, FoodCapacity - foodReserve));
-        foodReserve += accepted; currentMovePoints -= data.forageMovementCost; NotifyChanged(); return accepted;
+        if (!CanForage(out string reason))
+        {
+            Debug.LogWarning($"[Band] Cannot forage: {reason}", this);
+            return 0;
+        }
+        int gathered = amount >= 0 ? amount : ForageFood;
+        if (gathered == 0) return 0;
+        currentMovePoints -= ForageMovementCost;
+        owner.AddFood(gathered);
+        NotifyChanged();
+        return gathered;
     }
 
     public bool QueueStructure(BandStructureData structure)
@@ -330,10 +347,12 @@ public sealed class Band : MonoBehaviour
         {
             var completed = queuedStructure; builtStructures.Add(completed); queuedStructure = null; productionProgress = 0;
             RefreshStructureVisuals(); BandStructureCompleted?.Invoke(this, completed);
+            owner?.RecalculateCachedYieldRates();
         }
         else if (queuedUnit != null && productionProgress >= Mathf.Max(1, queuedUnit.bandProductionCost))
         {
             var completed = queuedUnit; queuedUnit = null; productionProgress = 0; SpawnAndGarrison(completed);
+            owner?.RecalculateCachedYieldRates();
         }
         NotifyChanged();
     }

@@ -3127,7 +3127,6 @@ public class GameManager : MonoBehaviour
                             moveOrderPath = new List<int>(band.MoveOrderPath),
                             moveOrderNextStep = band.MoveOrderNextStep,
                             population = band.Population,
-                            foodReserve = band.FoodReserve,
                             consecutiveStarvationTurns = band.ConsecutiveStarvationTurns,
                             queuedStructureId = band.QueuedStructure != null ? band.QueuedStructure.name : null,
                             queuedCombatUnitDataId = band.QueuedUnit != null ? band.QueuedUnit.unitName : null,

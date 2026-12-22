@@ -28,10 +28,8 @@ public sealed class BandData : ScriptableObject
     public Sprite icon;
     public GameObject prefab;
 
-    [Header("Population and local food")]
+    [Header("Population and civilization food upkeep")]
     [Min(1)] public int startingPopulation = 30;
-    [Min(0)] public int startingFoodReserve = 12;
-    [Min(1)] public int foodStorageCapacity = 30;
     [Min(0)] public int baseFoodConsumptionPerTurn = 1;
     [Min(1)] public int populationPerFoodUnit = 10;
     [Min(0)] public int starvationGraceTurns = 2;
@@ -42,7 +40,7 @@ public sealed class BandData : ScriptableObject
     [Min(0)] public int movementPoints = 2;
     [Min(0)] public int packMovementCost = 1;
     [Min(0)] public int encampMovementCost = 1;
-    [Min(0)] public int forageMovementCost = 1;
+    [Min(1)] public int forageMovementCost = 1;
     [Min(0)] public int baseForageFood = 4;
     [Min(0)] public int visionRange = 2;
 
@@ -52,7 +50,7 @@ public sealed class BandData : ScriptableObject
     public List<BandStructureData> allowedStructures = new List<BandStructureData>();
     public List<CombatUnitData> allowedMilitaryRecruitment = new List<CombatUnitData>();
 
-    [Header("Empire yields (food remains local)")]
+    [Header("Empire yields")]
     public BandYieldSet packedYields;
     public BandYieldSet encampedYields;
 

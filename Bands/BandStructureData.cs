@@ -29,7 +29,6 @@ public sealed class BandStructureData : ScriptableObject
     public TechData requiredTech;
     public CultureData requiredCulture;
     public BandYieldSet yields;
-    public int foodStorageBonus;
     public int garrisonCapacityBonus;
     public int populationGrowthBonus;
     public int movementBonus;

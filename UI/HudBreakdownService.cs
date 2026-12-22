@@ -55,7 +55,8 @@ public class HudBreakdownService : MonoBehaviour
 
     private void HandleTurnChanged(Civilization civ, int turn)
     {
-        SetCurrentCivilization(civ, turn);
+        if (civ != null && civ.isPlayerControlled)
+            SetCurrentCivilization(civ, turn);
     }
 
     private void OnDestroy()
@@ -73,6 +74,7 @@ public class HudBreakdownService : MonoBehaviour
     {
         // Food
         foodProviders.Add(new CityFoodProvider());
+        foodProviders.Add(new BandFoodProvider());
         foodProviders.Add(new UnitFoodYieldProvider());
         foodProviders.Add(new WorkerFoodYieldProvider());
         foodProviders.Add(new HerdFoodYieldProvider());
@@ -242,6 +244,25 @@ public class CityFoodProvider : IYieldProvider
                 amount = foodProduction,
                 category = "City Yields"
             });
+        }
+
+        return items;
+    }
+}
+
+public class BandFoodProvider : IYieldProvider
+{
+    public List<HudBreakdownService.BreakdownItem> GetBreakdown(Civilization civ)
+    {
+        var items = new List<HudBreakdownService.BreakdownItem>();
+        if (civ?.bands == null) return items;
+
+        foreach (var band in civ.bands)
+        {
+            if (band == null) continue;
+            string name = $"{band.Data?.displayName ?? band.name} (planet {band.PlanetIndex + 1}, tile {band.CurrentTileIndex + 1})";
+            BreakdownProviderHelpers.AddItem(items, $"Band food: {name}", band.FoodPerTurn, "Band Yields");
+            BreakdownProviderHelpers.AddItem(items, $"Band population upkeep: {name}", -band.FoodRequiredPerTurn, "Consumption");
         }
 
         return items;

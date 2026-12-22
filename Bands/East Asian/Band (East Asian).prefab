@@ -96,7 +96,6 @@ MonoBehaviour:
   currentTileIndex: -1
   state: 0
   population: 0
-  foodReserve: 0
   consecutiveStarvationTurns: 0
   currentMovePoints: 0
   garrison: []
