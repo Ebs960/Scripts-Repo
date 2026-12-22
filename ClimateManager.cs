@@ -67,9 +67,8 @@ public class ClimateManager : MonoBehaviour
 
     private Dictionary<(Biome, Season), BiomeSeasonResponse> seasonResponseLookup = new();
 
-    // Per-tile precomputed season responses (cached for performance).
-    // Index: tileIndex -> array of 4 BiomeSeasonResponse (indexed by (int)season)
-    private Dictionary<int, BiomeSeasonResponse[]> tileSeasonCache = new();
+    // Per-planet biome caches avoid collisions between planets with overlapping tile indices.
+    private readonly Dictionary<int, Dictionary<int, Biome>> tileBiomeCacheByPlanet = new();
 
     [Header("Multi-Planet Support")]
     [Tooltip("This global ClimateManager handles climate for all planets in the solar system")]
@@ -90,6 +89,7 @@ public class ClimateManager : MonoBehaviour
     public int winterAttritionDamage = 1;
     [Tooltip("If true, apply winter attrition to units that are not sheltered")]
     public bool enableWinterAttrition = true;
+    private readonly Dictionary<Civilization, float> winterAttritionReductionByCiv = new();
 
     [Header("Drought Settings")]
     [Tooltip("Chance (0-1) that a planet experiences a drought when Summer starts")]
@@ -131,10 +131,15 @@ public class ClimateManager : MonoBehaviour
     // Reusable scratch buffer for Update()'s key snapshot - avoids a per-frame List<int> allocation.
     private readonly List<int> _freezeAnimKeysBuffer = new List<int>();
 
-    // Per-planet precomputed freeze targets: tileIndex -> target freeze amount (0..1).
-    // Only tiles that CAN freeze (water, below temp threshold) are stored here.
-    private readonly Dictionary<int, Dictionary<int, float>> _tileFreezeTargets =
-        new Dictionary<int, Dictionary<int, float>>();
+    private struct FreezeTileTarget
+    {
+        public HexTileData tile;
+        public float target;
+    }
+
+    // Only tiles that can freeze are stored, with direct references for per-frame animation.
+    private readonly Dictionary<int, List<FreezeTileTarget>> _tileFreezeTargets =
+        new Dictionary<int, List<FreezeTileTarget>>();
 
     // Mission-driven season duration override (-1 = no override)
     private int winterDurationOverride = -1;
@@ -652,6 +657,8 @@ public class ClimateManager : MonoBehaviour
     private void ApplyWinterAttrition(int planetIndex = 0)
     {
         if (winterAttritionDamage <= 0) return;
+        var ts = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
+        winterAttritionReductionByCiv.Clear();
 
         // Combat units
         foreach (var unit in UnitRegistry.GetCombatUnits())
@@ -667,7 +674,6 @@ public class ClimateManager : MonoBehaviour
                 int idx = unit.currentTileIndex;
                 if (idx < 0) continue;
 
-                var ts = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
                 var tileData = ts != null ? ts.GetTileData(idx) : null;
                 if (tileData == null) continue;
 
@@ -675,14 +681,10 @@ public class ClimateManager : MonoBehaviour
                 if (!sheltered)
                 {
                     // Sum weather damage reduction from all equipped items (capped at 100%).
-                    float equipReduction = 0f;
-                    foreach (var eq in unit.EnumerateEquippedItemsForVision())
-                        if (eq != null && eq.reducesWeatherDamage) equipReduction += eq.weatherDamageReduction;
-                    equipReduction = Mathf.Clamp01(equipReduction);
+                    float equipReduction = unit.GetEquipmentWeatherDamageReduction();
 
                     // Civilization / belief / building attrition reductions (added bonuses)
-                    float civReduction = 0f;
-                    try { civReduction = unit.owner != null ? unit.owner.GetAttritionModifierTotals(null, null).winterDamageReductionPct : 0f; } catch { civReduction = 0f; }
+                    float civReduction = GetWinterAttritionReduction(unit.owner);
 
                     float totalReduction = Mathf.Clamp01(equipReduction + civReduction);
                     int damage = Mathf.CeilToInt(winterAttritionDamage * (1f - totalReduction));
@@ -709,7 +711,6 @@ public class ClimateManager : MonoBehaviour
                 int idx = worker.currentTileIndex;
                 if (idx < 0) continue;
 
-                var ts = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
                 var tileData = ts != null ? ts.GetTileData(idx) : null;
                 if (tileData == null) continue;
 
@@ -717,13 +718,9 @@ public class ClimateManager : MonoBehaviour
                 if (!sheltered)
                 {
                     // Sum weather damage reduction from all equipped items (capped at 100%).
-                    float equipReductionW = 0f;
-                    foreach (var eq in worker.EnumerateEquippedItemsForVision())
-                        if (eq != null && eq.reducesWeatherDamage) equipReductionW += eq.weatherDamageReduction;
-                    equipReductionW = Mathf.Clamp01(equipReductionW);
+                    float equipReductionW = worker.GetEquipmentWeatherDamageReduction();
 
-                    float civReductionW = 0f;
-                    try { civReductionW = worker.owner != null ? worker.owner.GetAttritionModifierTotals(null, null).winterDamageReductionPct : 0f; } catch { civReductionW = 0f; }
+                    float civReductionW = GetWinterAttritionReduction(worker.owner);
 
                     float totalReductionW = Mathf.Clamp01(equipReductionW + civReductionW);
                     int damage = Mathf.CeilToInt(winterAttritionDamage * (1f - totalReductionW));
@@ -735,6 +732,26 @@ public class ClimateManager : MonoBehaviour
                 Debug.LogWarning($"[ClimateManager] Winter attrition (worker) failed: {ex.Message}");
             }
         }
+    }
+
+    private float GetWinterAttritionReduction(Civilization civilization)
+    {
+        if (civilization == null) return 0f;
+        if (winterAttritionReductionByCiv.TryGetValue(civilization, out float reduction))
+            return reduction;
+
+        try
+        {
+            reduction = civilization.GetAttritionModifierTotals(null, null).winterDamageReductionPct;
+        }
+        catch (Exception ex)
+        {
+            Debug.LogWarning($"[ClimateManager] Could not calculate winter attrition modifiers for {civilization.name}: {ex.Message}");
+            reduction = 0f;
+        }
+
+        winterAttritionReductionByCiv[civilization] = reduction;
+        return reduction;
     }
 
     public (Texture2D albedo, Texture2D normal) GetSeasonalTexturesForBiome(Biome biome, int planetIndex = 0)
@@ -770,14 +787,7 @@ public class ClimateManager : MonoBehaviour
     /// </summary>
     public BiomeSeasonResponse GetSeasonResponse(Biome biome, Season season, int planetIndex)
     {
-        var resp = GetSeasonResponse(biome, season);
-        if (season == Season.Summer && IsDroughtActive(planetIndex))
-        {
-            float drought = GetDroughtSeverity(planetIndex);
-            // Reduce food yields by drought severity via the yieldMultiplier
-            resp.yieldMultiplier = resp.yieldMultiplier * (1f - drought);
-        }
-        return resp;
+        return ApplyDrought(GetSeasonResponse(biome, season), season, planetIndex);
     }
 
     /// <summary>
@@ -786,14 +796,35 @@ public class ClimateManager : MonoBehaviour
     /// </summary>
     public BiomeSeasonResponse GetSeasonResponseForTile(int tileIndex, Season season)
     {
-        if (tileSeasonCache != null && tileSeasonCache.TryGetValue(tileIndex, out var arr) && arr != null)
-        {
-            int idx = (int)season;
-            if (idx >= 0 && idx < arr.Length && arr[idx] != null) return arr[idx];
-        }
+        int planetIndex = planet != null
+            ? planet.planetIndex
+            : GameManager.Instance != null ? GameManager.Instance.currentPlanetIndex : 0;
+        return GetSeasonResponseForTile(planetIndex, tileIndex, season);
+    }
+
+    public BiomeSeasonResponse GetSeasonResponseForTile(int planetIndex, int tileIndex, Season season)
+    {
+        return ApplyDrought(GetBaseSeasonResponseForTile(planetIndex, tileIndex, season), season, planetIndex);
+    }
+
+    public float GetYieldMultiplierForTile(int planetIndex, int tileIndex, Season season)
+    {
+        var response = GetBaseSeasonResponseForTile(planetIndex, tileIndex, season);
+        if (response == null) return 1f;
+        float multiplier = response.yieldMultiplier;
+        if (season == Season.Summer && IsDroughtActive(planetIndex))
+            multiplier *= 1f - GetDroughtSeverity(planetIndex);
+        return multiplier;
+    }
+
+    private BiomeSeasonResponse GetBaseSeasonResponseForTile(int planetIndex, int tileIndex, Season season)
+    {
+        if (tileBiomeCacheByPlanet.TryGetValue(planetIndex, out var planetCache)
+            && planetCache.TryGetValue(tileIndex, out var biome))
+            return GetSeasonResponse(biome, season);
 
         // Fallback: try to find tile biome and return biome-based response
-        var gen = planet ?? GameManager.Instance?.GetCurrentPlanetGenerator();
+        var gen = GetGeneratorForPlanet(planetIndex);
         if (gen != null && gen.data != null && gen.data.TryGetValue(tileIndex, out var tile))
         {
             return GetSeasonResponse(tile.biome, season);
@@ -804,48 +835,40 @@ public class ClimateManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Precompute per-tile BiomeSeasonResponse arrays for the given planet generator.
-    /// Stores results in `tileSeasonCache` to accelerate chunk mask generation.
+    /// Cache per-tile biome IDs for the given planet to accelerate season lookups.
     /// </summary>
     public void PrecomputeTileSeasonCacheForPlanet(PlanetGenerator generator)
     {
         if (generator == null || generator.data == null) return;
-        tileSeasonCache.Clear();
+        if (!tileBiomeCacheByPlanet.TryGetValue(generator.planetIndex, out var planetCache))
+            tileBiomeCacheByPlanet[generator.planetIndex] = planetCache = new Dictionary<int, Biome>();
+        else
+            planetCache.Clear();
 
-        var seasons = System.Enum.GetValues(typeof(Season));
         foreach (var kv in generator.data)
         {
-            int tileIndex = kv.Key;
-            var tile = kv.Value;
-            try
-            {
-                BiomeSeasonResponse[] arr = new BiomeSeasonResponse[System.Enum.GetValues(typeof(Season)).Length];
-                foreach (Season s in seasons)
-                {
-                    if (seasonResponseLookup.TryGetValue((tile.biome, s), out var resp) && resp != null)
-                    {
-                        // Clone to avoid shared mutation
-                        var clone = new BiomeSeasonResponse();
-                        clone.biome = resp.biome;
-                        clone.season = resp.season;
-                        clone.yieldMultiplier = resp.yieldMultiplier;
-                        clone.snow = resp.snow;
-                        clone.dry = resp.dry;
-                        clone.tint = resp.tint;
-                        arr[(int)s] = clone;
-                    }
-                    else
-                    {
-                        arr[(int)s] = new BiomeSeasonResponse { biome = tile.biome, season = s };
-                    }
-                }
-                tileSeasonCache[tileIndex] = arr;
-            }
-            catch { /* ignore per-tile failures */ }
+            if (kv.Value != null)
+                planetCache[kv.Key] = kv.Value.biome;
         }
 
         if (GameManager.Instance == null || !GameManager.Instance.restrictDiagnosticsToFirstPlanet || GameManager.Instance.currentPlanetIndex == generator.planetIndex)
-            Debug.Log($"[ClimateManager] Precomputed season responses for {tileSeasonCache.Count} tiles.");
+            Debug.Log($"[ClimateManager] Cached biomes for {planetCache.Count} tiles on planet {generator.planetIndex}.");
+    }
+
+    private BiomeSeasonResponse ApplyDrought(BiomeSeasonResponse response, Season season, int planetIndex)
+    {
+        if (response == null || season != Season.Summer || !IsDroughtActive(planetIndex))
+            return response;
+
+        return new BiomeSeasonResponse
+        {
+            biome = response.biome,
+            season = response.season,
+            yieldMultiplier = response.yieldMultiplier * (1f - GetDroughtSeverity(planetIndex)),
+            snow = response.snow,
+            dry = response.dry,
+            tint = response.tint
+        };
     }
 
     /// <summary>
@@ -946,12 +969,14 @@ public class ClimateManager : MonoBehaviour
     }
 
     // Helper method to check if a unit is on a specific planet
-    private bool IsUnitOnPlanet(object unit, int planetIndex)
+    private bool IsUnitOnPlanet(BaseUnit unit, int planetIndex)
     {
-        if (GameManager.Instance == null) return true;
-        // For now, assume units without explicit planet tracking are on the currently active planet
-        if (planetIndex == 0) return true;
-        return GameManager.Instance.currentPlanetIndex == planetIndex;
+        if (unit == null) return false;
+        if (unit.planetIndex >= 0)
+            return unit.planetIndex == planetIndex;
+
+        var gameManager = GameManager.Instance;
+        return gameManager == null || gameManager.currentPlanetIndex == planetIndex;
     }
 
     public enum ClimateChangeType { TemperatureOnly, MoistureOnly, Warm, Cold, Dry, Wet, Mixed }
@@ -1187,14 +1212,14 @@ public class ClimateManager : MonoBehaviour
     /// </summary>
     private void ComputeTileFreezeTargets(int pi, PlanetGenerator gen)
     {
-        if (!_tileFreezeTargets.ContainsKey(pi))
-            _tileFreezeTargets[pi] = new Dictionary<int, float>();
+        if (!_tileFreezeTargets.TryGetValue(pi, out var targets))
+            _tileFreezeTargets[pi] = targets = new List<FreezeTileTarget>();
         else
-            _tileFreezeTargets[pi].Clear();
+            targets.Clear();
 
-        var targets = _tileFreezeTargets[pi];
         var grid    = gen.Grid;
         var data    = gen.data;
+        int waterCount = 0, frozenCount = 0, tooWarmCount = 0;
 
         foreach (var kvp in data)
         {
@@ -1207,10 +1232,20 @@ public class ClimateManager : MonoBehaviour
             // Only water tiles can freeze
             if (tile.waterType == TileWaterType.None) continue;
             if (tile.waterType == TileWaterType.Ocean) continue;
-            if (tile.biome == Biome.Lava) continue;
+
+            waterCount++;
+            if (tile.biome == Biome.Lava)
+            {
+                if (tile.temperature >= iceTemperatureThreshold) tooWarmCount++;
+                continue;
+            }
 
             // Temperature threshold — warm tiles stay liquid
-            if (tile.temperature >= iceTemperatureThreshold) continue;
+            if (tile.temperature >= iceTemperatureThreshold)
+            {
+                tooWarmCount++;
+                continue;
+            }
 
             float tgt;
             if (tile.waterType == TileWaterType.River)
@@ -1241,19 +1276,8 @@ public class ClimateManager : MonoBehaviour
             }
 
             tile.freezeTarget = tgt;
-            targets[idx]      = tgt;
-        }
-
-        // Debug summary
-        int waterCount = 0, frozenCount = 0, tooWarmCount = 0;
-        foreach (var kvp in data)
-        {
-            if (kvp.Value.waterType != TileWaterType.None && kvp.Value.waterType != TileWaterType.Ocean)
-            {
-                waterCount++;
-                if (kvp.Value.freezeTarget > 0f) frozenCount++;
-                else if (kvp.Value.temperature >= iceTemperatureThreshold) tooWarmCount++;
-            }
+            targets.Add(new FreezeTileTarget { tile = tile, target = tgt });
+            if (tgt > 0f) frozenCount++;
         }
         Debug.Log($"[ClimateManager] ComputeTileFreezeTargets planet={pi}: {waterCount} inland water tiles, {frozenCount} will freeze, {tooWarmCount} too warm (threshold={iceTemperatureThreshold:F2})");
     }
@@ -1273,7 +1297,7 @@ public class ClimateManager : MonoBehaviour
             return;
         }
 
-        int targetCount = _tileFreezeTargets.ContainsKey(pi) ? _tileFreezeTargets[pi].Count : 0;
+        int targetCount = _tileFreezeTargets.TryGetValue(pi, out var targets) ? targets.Count : 0;
         Debug.Log($"[ClimateManager] BeginFreezeTransition planet={pi}: {targetCount} tiles have freeze targets. OnPlanetFreezeTargetsReady subscribers={OnPlanetFreezeTargetsReady?.GetInvocationList()?.Length ?? 0}");
 
         // Notify rendering layer to bake the per-chunk freeze target mask textures ONCE
@@ -1341,15 +1365,11 @@ public class ClimateManager : MonoBehaviour
     private void WriteFreezeAmountsToPlanet(int pi, float progress)
     {
         if (!_tileFreezeTargets.TryGetValue(pi, out var targets)) return;
-
-        var gen = GetGeneratorForPlanet(pi);
-        if (gen == null) return;
-        var data = gen.data;
-
-        foreach (var kvp in targets)
+        for (int i = 0; i < targets.Count; i++)
         {
-            if (data.TryGetValue(kvp.Key, out var tile))
-                tile.freezeAmount = kvp.Value * progress;
+            var target = targets[i];
+            if (target.tile != null)
+                target.tile.freezeAmount = target.target * progress;
         }
     }
 

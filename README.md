@@ -44,6 +44,12 @@ Aura aggregation reads the civilization registry and a per-planet improvement
 registry instead of allocating scene-wide search results.
 Border edges are cached and unchanged updates skip mesh uploads; a real boundary
 change still rebuilds the combined border mesh.
+Winter processing filters units by their own planet index, reuses one tile
+system lookup per planet, and caches civilization attrition reductions for the
+duration of that planet's attrition pass. Freeze animation stores direct tile
+references, and herd grazing walks the center tile and neighbors without a
+temporary list; per-planet biome caches avoid duplicating season-response
+objects for every tile.
 Save capture and JSON serialization still run on Unity's main thread, while
 atomic file writes run in the background so storage latency does not block the
 frame.

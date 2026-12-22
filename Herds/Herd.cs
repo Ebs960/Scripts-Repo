@@ -156,41 +156,16 @@ public class Herd : MonoBehaviour
         var ts = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
         if (ts == null || !ts.IsReady()) return;
 
-        // Build list of considered tiles: current tile + neighbors
-        var tiles = new List<int>();
-        if (currentTileIndex >= 0) tiles.Add(currentTileIndex);
+        var herdManager = HerdManager.Instance;
+        var climate = ClimateManager.Instance;
+        Season season = climate != null ? climate.GetSeasonForPlanet(planetIndex) : Season.Spring;
+        if (currentTileIndex >= 0)
+            ProcessGrazingTile(ts, currentTileIndex, round, herdManager, climate, season);
         if (currentTileIndex >= 0)
         {
-            var neigh = ts.GetNeighbors(currentTileIndex);
-            foreach (var n in neigh) tiles.Add(n);
-        }
-
-        // For each tile, decide whether it triggers grazing this turn based on biome interval
-        foreach (var t in tiles)
-        {
-            var td = ts.GetTileData(t);
-            if (td == null) continue;
-            int interval = HerdManager.Instance != null ? HerdManager.Instance.GetConsumptionIntervalForBiome(td.biome) : 1;
-
-            // Simple deterministic schedule: use round modulo interval to decide when to graze
-            if (interval <= 1 || (round % interval) == 0)
-            {
-                int baseFood = HerdManager.Instance != null ? HerdManager.Instance.ComputeHerdForageShare(planetIndex, t, this) : Mathf.Max(0, td.food);
-                float multiplier = 1f;
-                try
-                {
-                    if (ClimateManager.Instance != null)
-                    {
-                        var season = ClimateManager.Instance.GetSeasonForPlanet(planetIndex);
-                        var resp = ClimateManager.Instance.GetSeasonResponseForTile(t, season);
-                        multiplier = resp != null ? resp.yieldMultiplier : 1f;
-                    }
-                }
-                catch { }
-
-                int share = Mathf.FloorToInt(baseFood * multiplier);
-                lastGrazedAmount += Mathf.Max(0, share);
-            }
+            var neighbors = ts.GetNeighbors(currentTileIndex);
+            foreach (int neighbor in neighbors)
+                ProcessGrazingTile(ts, neighbor, round, herdManager, climate, season);
         }
 
         // Apply disease forage penalty
@@ -213,6 +188,24 @@ public class Herd : MonoBehaviour
             try { foodReserve = Mathf.Min(storageCapacity, foodReserve + lastGrazedAmount); } catch { foodReserve += lastGrazedAmount; }
         }
         if (worldUI != null) worldUI.MarkDirty();
+    }
+
+    private void ProcessGrazingTile(TileSystem tiles, int tileIndex, int round, HerdManager herdManager,
+        ClimateManager climate, Season season)
+    {
+        var tile = tiles.GetTileData(tileIndex);
+        if (tile == null) return;
+        int interval = herdManager != null ? herdManager.GetConsumptionIntervalForBiome(tile.biome) : 1;
+        if (interval > 1 && round % interval != 0) return;
+
+        int baseFood = herdManager != null
+            ? herdManager.ComputeHerdForageShare(planetIndex, tileIndex, this)
+            : Mathf.Max(0, tile.food);
+        float multiplier = climate != null
+            ? climate.GetYieldMultiplierForTile(planetIndex, tileIndex, season)
+            : 1f;
+        int share = Mathf.FloorToInt(baseFood * multiplier);
+        lastGrazedAmount += Mathf.Max(0, share);
     }
 
     /// <summary>

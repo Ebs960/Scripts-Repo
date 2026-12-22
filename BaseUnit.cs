@@ -1042,6 +1042,24 @@ public abstract class BaseUnit : MonoBehaviour
         return EnumerateEquippedItems();
     }
 
+    public float GetEquipmentWeatherDamageReduction()
+    {
+        float reduction = 0f;
+        if (_equippedWeapon != null && _equippedWeapon.reducesWeatherDamage)
+            reduction += _equippedWeapon.weatherDamageReduction;
+        if (_equippedProjectileWeapon != null && _equippedProjectileWeapon.reducesWeatherDamage)
+            reduction += _equippedProjectileWeapon.weatherDamageReduction;
+        if (_equippedShield != null && _equippedShield.reducesWeatherDamage)
+            reduction += _equippedShield.weatherDamageReduction;
+        if (_equippedArmor != null && _equippedArmor.reducesWeatherDamage)
+            reduction += _equippedArmor.weatherDamageReduction;
+        if (_equippedMiscellaneous != null && _equippedMiscellaneous.reducesWeatherDamage)
+            reduction += _equippedMiscellaneous.weatherDamageReduction;
+        if (_equippedTool != null && _equippedTool.reducesWeatherDamage)
+            reduction += _equippedTool.weatherDamageReduction;
+        return Mathf.Clamp01(reduction);
+    }
+
     protected static bool AbilityHasCombatTargetFilter(Ability ability)
     {
         return ability != null
@@ -3534,7 +3552,7 @@ public abstract class BaseUnit : MonoBehaviour
     {
         if (IsTrapped) return 0;
         int move = GetStartingMovePoints() + GetStatusEffectMovementModifier();
-        if (hasWinterPenalty && ClimateManager.Instance != null && ClimateManager.Instance.currentSeason == Season.Winter)
+        if (hasWinterPenalty && IsWinterOnUnitPlanet())
             move = Mathf.Max(1, move - 1);
         return ApplyResourceUpkeepToTurnPoints(Mathf.Max(0, move));
     }
@@ -3567,7 +3585,7 @@ public abstract class BaseUnit : MonoBehaviour
         // Status effect movement modifiers
         move += GetStatusEffectMovementModifier();
 
-        if (hasWinterPenalty && ClimateManager.Instance != null && ClimateManager.Instance.currentSeason == Season.Winter)
+        if (hasWinterPenalty && IsWinterOnUnitPlanet())
         {
             move = Mathf.Max(1, move - 1);
         }
@@ -3576,6 +3594,16 @@ public abstract class BaseUnit : MonoBehaviour
         int old = currentMovePoints;
         currentMovePoints = move;
         try { GameEventManager.Instance?.RaiseMovePointsChanged(this, old, currentMovePoints); } catch { }
+    }
+
+    private bool IsWinterOnUnitPlanet()
+    {
+        var climate = ClimateManager.Instance;
+        if (climate == null) return false;
+        int climatePlanetIndex = planetIndex >= 0
+            ? planetIndex
+            : GameManager.Instance != null ? GameManager.Instance.currentPlanetIndex : 0;
+        return climate.GetSeasonForPlanet(climatePlanetIndex) == Season.Winter;
     }
 
     protected bool IsImmuneToMosquitoes()
