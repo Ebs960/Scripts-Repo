@@ -3228,6 +3228,7 @@ Destroy(oldTuple.instance);
         void AccumulateFrom(BaseUnit source)
         {
             if (source == null || source.planetIndex != planetIndex || source.currentTileIndex < 0) return;
+            int distance = -2;
             foreach (var aura in source.EnumerateOwnedAuraBonuses())
             {
                 if (aura == null || aura.radius < 0) continue;
@@ -3241,8 +3242,7 @@ Destroy(oldTuple.instance);
                     if (state == DiplomaticState.War) continue;
                 }
 
-                var tiles = MissileManager.GetTilesInRadius(ts, source.currentTileIndex, aura.radius);
-                if (tiles == null || !tiles.Contains(centerTileIndex)) continue;
+                if (!BaseUnit.IsWithinAuraRange(ts, source.currentTileIndex, centerTileIndex, aura.radius, ref distance)) continue;
 
                 agg.foodAdd += aura.cityFoodAdd; agg.productionAdd += aura.cityProductionAdd; agg.goldAdd += aura.cityGoldAdd;
                 agg.scienceAdd += aura.cityScienceAdd; agg.cultureAdd += aura.cityCultureAdd; agg.faithAdd += aura.cityFaithAdd; agg.policyPointsAdd += aura.cityPolicyPointsAdd;
@@ -3253,21 +3253,32 @@ Destroy(oldTuple.instance);
             }
         }
 
-        foreach (var civ in FindObjectsByType<Civilization>())
+        var civManager = CivilizationManager.Instance;
+        if (civManager != null)
         {
-            if (civ == null) continue;
+            var civs = civManager.GetAllCivs();
+            for (int i = 0; i < civs.Count; i++)
+                AccumulateFromCivilization(civs[i]);
+        }
+        else
+            foreach (var civ in FindObjectsByType<Civilization>())
+                AccumulateFromCivilization(civ);
+
+        void AccumulateFromCivilization(Civilization civ)
+        {
+            if (civ == null || !civ.gameObject.activeInHierarchy) return;
             if (civ.combatUnits != null) foreach (var unit in civ.combatUnits) AccumulateFrom(unit);
             if (civ.workerUnits != null) foreach (var unit in civ.workerUnits) AccumulateFrom(unit);
         }
 
-        foreach (var improvement in FindObjectsByType<ImprovementInstance>())
+        foreach (var improvement in ImprovementInstance.GetActiveAuraSources(planetIndex))
         {
             if (improvement == null || improvement.PlanetIndex != planetIndex || improvement.tileIndex < 0 || improvement.owner == null || improvement.owner != owner) continue;
+            int distance = -2;
             foreach (var aura in improvement.EnumerateOwnedAuraBonuses())
             {
                 if (aura == null || aura.radius < 0) continue;
-                var tiles = MissileManager.GetTilesInRadius(ts, improvement.tileIndex, aura.radius);
-                if (tiles == null || !tiles.Contains(centerTileIndex)) continue;
+                if (!BaseUnit.IsWithinAuraRange(ts, improvement.tileIndex, centerTileIndex, aura.radius, ref distance)) continue;
                 agg.foodAdd += aura.cityFoodAdd; agg.productionAdd += aura.cityProductionAdd; agg.goldAdd += aura.cityGoldAdd;
                 agg.scienceAdd += aura.cityScienceAdd; agg.cultureAdd += aura.cityCultureAdd; agg.faithAdd += aura.cityFaithAdd; agg.policyPointsAdd += aura.cityPolicyPointsAdd;
                 agg.foodPct += aura.cityFoodPct; agg.productionPct += aura.cityProductionPct; agg.goldPct += aura.cityGoldPct;

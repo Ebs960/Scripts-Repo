@@ -51,6 +51,23 @@ public sealed class PerformanceBenchmarkRunner : MonoBehaviour
     }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+    private static long terrainLutUploads, terrainPartialDispatches, terrainFullDispatches;
+    private static long borderPartialEdgeUpdates, borderFullEdgeUpdates, visionRebuilds, forecastSamples;
+
+    internal static void RecordTerrainOverlayLutUpload() => terrainLutUploads++;
+    internal static void RecordTerrainOverlayDispatch(bool partial)
+    {
+        if (partial) terrainPartialDispatches++;
+        else terrainFullDispatches++;
+    }
+    internal static void RecordBorderEdgeUpdates(bool full, int edges)
+    {
+        if (full) borderFullEdgeUpdates += edges;
+        else borderPartialEdgeUpdates += edges;
+    }
+    internal static void RecordVisionRebuild() => visionRebuilds++;
+    internal static void RecordForecastSample() => forecastSamples++;
+
     [Tooltip("If > 0, automatically logs a report every N seconds. 0 disables auto-logging.")]
     [SerializeField] private float autoLogIntervalSeconds = 0f;
 
@@ -143,6 +160,9 @@ public sealed class PerformanceBenchmarkRunner : MonoBehaviour
             sb.AppendLine($"Managed memory used: {totalUsedMemoryRecorder.LastValue / (1024.0 * 1024.0):F1} MB");
         if (totalReservedMemoryRecorder.Valid)
             sb.AppendLine($"Managed memory reserved: {totalReservedMemoryRecorder.LastValue / (1024.0 * 1024.0):F1} MB");
+        sb.AppendLine($"Presentation: LUT uploads={terrainLutUploads} overlay partial={terrainPartialDispatches} full={terrainFullDispatches}");
+        sb.AppendLine($"Map borders: partial edge updates={borderPartialEdgeUpdates} full edge updates={borderFullEdgeUpdates}");
+        sb.AppendLine($"Simulation: vision rebuilds={visionRebuilds} forecast samples={forecastSamples}");
 #else
         sb.AppendLine("Frame time / memory: unavailable outside editor/development builds.");
 #endif

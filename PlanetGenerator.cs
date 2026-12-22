@@ -455,6 +455,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
     [Range(0f, 3f)]
     [Tooltip("Penalty against abrupt river turns. Higher values produce smoother sweeping bends instead of zig-zags.")]
     public float riverTurnResistance = 0.8f;
+    [SerializeField, Min(1f)] private float riverGenerationBudgetMs = 6f;
     [Header("Floodplains")]
     [Tooltip("When enabled, low river-adjacent land is flattened and enriched into fertile floodplain belts.")]
     public bool enableFloodplains = true;
@@ -3484,14 +3485,16 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
         // --------------------------- River Generation ----------------------------
         IEnumerator GenerateRivers(bool[] isLandTile, Dictionary<int, HexTileData> tileData, List<Vector2Int> lakeCenters)
         {
-            int targetRiverCount = 0; // will be set based on discovered lakes (one river per lake)
+            int targetRiverCount;
             System.Random riverRand = new System.Random(unchecked((int)(seed ^ 0xBADF00D)));
             HashSet<int> riverTiles = new HashSet<int>();
             // Timing counters for diagnostics
             int aStarCalls = 0;
-            double aStarMs = 0.0;
-            int bfsCalls = 0;
-            double bfsMs = 0.0;
+            int maxRouteExpansions = 0;
+            int failedRoutes = 0;
+            long sliceStart = System.Diagnostics.Stopwatch.GetTimestamp();
+            double sliceBudget = System.Diagnostics.Stopwatch.Frequency * (Mathf.Max(1f, riverGenerationBudgetMs) / 1000.0);
+            bool SliceExpired() => System.Diagnostics.Stopwatch.GetTimestamp() - sliceStart >= sliceBudget;
             float riverGenerationStart = Time.realtimeSinceStartup;
 
             HashSet<int> lakeEdgeSources = new HashSet<int>();
@@ -3516,6 +3519,11 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
 
                     while (queue.Count > 0)
                     {
+                        if (SliceExpired())
+                        {
+                            yield return null;
+                            sliceStart = System.Diagnostics.Stopwatch.GetTimestamp();
+                        }
                         int idx = queue.Dequeue();
                         if (lakeSet.Contains(idx)) continue;
                         if (!tileData.ContainsKey(idx) || !tileData[idx].isLake) continue;
@@ -3539,7 +3547,6 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
             }
 
             List<int> riverSources = lakeEdgeSources.ToList();
-            HashSet<int> usedLakeIds = new HashSet<int>();
             if (riverSources.Count == 0)
             {
                 foreach (var kvp in tileData)
@@ -3571,13 +3578,8 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                 yield break;
             }
 
-            // NOTE: previously we clamped targetRiverCount to lake count (one river per lake).
-            // For stricter coast-reaching behavior we do NOT clamp here; targetRiverCount stays as requested.
-
             int riversGenerated = 0;
             int attempts = 0;
-
-            // Determine target river count strictly from lakes (one river per lake maximum)
 
             // Group lake-edge sources by lake id to enforce one river per lake
             Dictionary<int, List<int>> lakeSourcesDict = new Dictionary<int, List<int>>();
@@ -3587,10 +3589,6 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                 list.Add(kvp.Key);
             }
             List<int> unusedLakeIds = lakeSourcesDict.Keys.ToList();
-
-            // Caches for performance (declared before use)
-            int[] tileContinent = null;
-            bool[] reachesCoast = null;
 
             // Coast tiles cache used for reachability + continent coast targeting.
             // NOTE: This is local to GenerateRivers (the earlier coastline pass has its own local coastTiles).
@@ -3602,8 +3600,16 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
             }
 
             // Precompute caches: continent index per tile, coast lists per continent, and reachability to any coast
-            tileContinent = new int[tileCount];
-            for (int ti = 0; ti < tileCount; ti++) tileContinent[ti] = GetContinentIndexForTile(ti);
+            var tileContinent = new int[tileCount];
+            for (int ti = 0; ti < tileCount; ti++)
+            {
+                if ((ti & 127) == 0 && SliceExpired())
+                {
+                    yield return null;
+                    sliceStart = System.Diagnostics.Stopwatch.GetTimestamp();
+                }
+                tileContinent[ti] = GetContinentIndexForTile(ti);
+            }
 
             var coastByContinent = new Dictionary<int, List<int>>();
             foreach (int ct in coastTiles)
@@ -3614,74 +3620,37 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
             }
 
             // Multi-source BFS from all coast tiles to mark tiles that can reach a coast via land (not through lakes)
-            reachesCoast = new bool[tileCount];
+            var reachesCoast = new bool[tileCount];
             var q2 = new Queue<int>();
-            var seen2 = new bool[tileCount];
             foreach (int ct in coastTiles)
             {
                 if (ct < 0 || ct >= tileCount) continue;
                 if (!tileData.TryGetValue(ct, out var ctTile)) continue;
                 q2.Enqueue(ct);
-                seen2[ct] = true;
                 reachesCoast[ct] = true;
             }
             while (q2.Count > 0)
             {
+                if (SliceExpired())
+                {
+                    yield return null;
+                    sliceStart = System.Diagnostics.Stopwatch.GetTimestamp();
+                }
                 int idx = q2.Dequeue();
-                if (!tileData.TryGetValue(idx, out var t)) continue;
                 foreach (int n in grid.neighbors[idx])
                 {
                     if (n < 0 || n >= tileCount) continue;
-                    if (seen2[n]) continue;
+                    if (reachesCoast[n]) continue;
                     if (!tileData.TryGetValue(n, out var nt)) continue;
                     if (!nt.isLand) continue;
                     if (nt.isLake) continue;
-                    seen2[n] = true;
                     reachesCoast[n] = true;
                     q2.Enqueue(n);
                 }
             }
 
-            // Determine target river count: one river per lake-group when lakes exist, otherwise fall back to preset
+            // Eligible lake groups override the preset count, with one outlet per group.
             targetRiverCount = (lakeSourcesDict.Count > 0) ? lakeSourcesDict.Count : Mathf.Clamp(GameSetupData.riverCount, 0, 200);
-
-            // Helper: quick reachability check. If `reachesCoast` is precomputed, use it; otherwise fallback to BFS.
-
-            // Helper: quick reachability check. If `reachesCoast` is precomputed, use it; otherwise fallback to BFS.
-            bool HasCoastPath(int startIdx)
-            {
-                if (reachesCoast != null)
-                {
-                    if (startIdx >= 0 && startIdx < reachesCoast.Length) return reachesCoast[startIdx];
-                    return false;
-                }
-
-                var swb = System.Diagnostics.Stopwatch.StartNew();
-                try {
-                var q = new Queue<int>();
-                var seen = new HashSet<int>();
-                q.Enqueue(startIdx);
-                seen.Add(startIdx);
-                while (q.Count > 0)
-                {
-                    int idx = q.Dequeue();
-                    if (!tileData.TryGetValue(idx, out var t)) continue;
-                    foreach (int n in grid.neighbors[idx])
-                    {
-                        if (n < 0 || n >= tileCount) continue;
-                        if (!tileData.TryGetValue(n, out var nt)) continue;
-                        if (nt.biome == Biome.Coast) return true;
-                        if (seen.Contains(n)) continue;
-                        // Walkable for reachability: any land tile that is not a lake
-                        if (!nt.isLand) continue;
-                        if (nt.isLake) continue;
-                        seen.Add(n);
-                        q.Enqueue(n);
-                    }
-                }
-                return false;
-                } finally { swb.Stop(); bfsCalls++; bfsMs += swb.Elapsed.TotalMilliseconds; }
-            }
 
             // Helper: determine which continent a tile belongs to (returns -1 when none)
             int GetContinentIndexForTile(int idx)
@@ -3689,7 +3658,6 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                 if (continents == null) return -1;
                 Vector2Int coord = tileCoords[idx];
                 int width = tilesX;
-                int height = tilesZ;
                 for (int ci = 0; ci < continents.Count; ci++)
                 {
                     var c = continents[ci];
@@ -3702,17 +3670,21 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                 return -1;
             }
 
-            // A* pathfinder between land tiles (allows Coast as goal). Returns null on failure.
-            List<int> FindPathAStar(int startIdx, int goalIdx, System.Random rand, int maxSteps = 2000)
+            var openSet = new UnitMovementController.MinHeap();
+            var gScore = new Dictionary<int, float>();
+            var openPriorities = new Dictionary<int, float>();
+            var cameFrom = new Dictionary<int, int>();
+            List<int> pathFound = null;
+            IEnumerator FindPathAStar(int startIdx, int goalIdx, System.Random rand, int maxSteps = 2000)
             {
-                var sw = System.Diagnostics.Stopwatch.StartNew();
-                try {
-                if (!tileData.ContainsKey(startIdx) || !tileData.ContainsKey(goalIdx)) return null;
+                pathFound = null;
+                aStarCalls++;
+                if (!tileData.ContainsKey(startIdx) || !tileData.ContainsKey(goalIdx)) yield break;
 
-                var openSet = new HashSet<int>();
-                var gScore = new Dictionary<int, float>();
-                var fScore = new Dictionary<int, float>();
-                var cameFrom = new Dictionary<int, int>();
+                openSet.Clear();
+                gScore.Clear();
+                openPriorities.Clear();
+                cameFrom.Clear();
 
                 float Heuristic(int a, int b)
                 {
@@ -3731,39 +3703,44 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                 float meanderCycles = Mathf.Max(0.4f, Mathf.Lerp(0.8f, 2.4f, Mathf.Clamp01(pathLength / 60f)) * riverMeanderFrequency);
                 float corridorStrength = 0.18f + riverMeanderAmplitude * 1.8f;
 
-                openSet.Add(startIdx);
                 gScore[startIdx] = 0f;
-                fScore[startIdx] = Heuristic(startIdx, goalIdx);
+                float startPriority = Heuristic(startIdx, goalIdx);
+                openPriorities[startIdx] = startPriority;
+                openSet.Enqueue(startIdx, startPriority);
 
                 int steps = 0;
-                while (openSet.Count > 0 && steps++ < maxSteps)
+                while (openSet.Count > 0 && steps < maxSteps)
                 {
-                    // pick node with lowest fScore
-                    int current = -1; float bestF = float.MaxValue;
-                    foreach (var n in openSet)
+                    if (SliceExpired())
                     {
-                        float v = fScore.ContainsKey(n) ? fScore[n] : float.MaxValue;
-                        if (v < bestF) { bestF = v; current = n; }
+                        yield return null;
+                        sliceStart = System.Diagnostics.Stopwatch.GetTimestamp();
                     }
-                    if (current == -1) break;
+
+                    int current = openSet.Dequeue(out float priority);
+                    if (!openPriorities.TryGetValue(current, out float bestPriority) || priority != bestPriority)
+                        continue;
+                    openPriorities.Remove(current);
+                    steps++;
+                    if (steps > maxRouteExpansions) maxRouteExpansions = steps;
 
                     if (current == goalIdx)
                     {
                         var path = new List<int>();
                         int cur = current;
-                        while (cameFrom.ContainsKey(cur))
+                        while (cameFrom.TryGetValue(cur, out int parent))
                         {
                             path.Add(cur);
-                            cur = cameFrom[cur];
+                            cur = parent;
                         }
                         path.Add(startIdx);
                         path.Reverse();
-                        return path;
+                        pathFound = path;
+                        yield break;
                     }
 
-                    openSet.Remove(current);
-
                     if (!tileData.TryGetValue(current, out var curTile)) continue;
+                    float currentCost = gScore[current];
                     foreach (int n in grid.neighbors[current])
                     {
                         if (n < 0 || n >= tileCount) continue;
@@ -3776,7 +3753,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                             if (nt.biome == Biome.Ocean || nt.biome == Biome.Seas) continue;
                         }
 
-                        float tentativeG = gScore.ContainsKey(current) ? gScore[current] + 1f : float.MaxValue;
+                        float tentativeG = currentCost + 1f;
                         float elevCur = curTile.elevation;
                         float elevN = nt.elevation;
                         float uphill = Mathf.Clamp((elevN - elevCur) * 6f, 0f, 5f);
@@ -3808,29 +3785,32 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
 
                         tentativeG += (float)(rand.NextDouble() * 0.05);
 
-                        if (!gScore.ContainsKey(n) || tentativeG < gScore[n])
+                        if (!gScore.TryGetValue(n, out float previousCost) || tentativeG < previousCost)
                         {
                             cameFrom[n] = current;
                             gScore[n] = tentativeG;
                             float f = tentativeG + Heuristic(n, goalIdx);
-                            fScore[n] = f;
-                            if (!openSet.Contains(n)) openSet.Add(n);
+                            if (!openPriorities.TryGetValue(n, out float previousPriority) || previousPriority != f)
+                            {
+                                openPriorities[n] = f;
+                                openSet.Enqueue(n, f);
+                            }
                         }
                     }
                 }
 
-                return null;
-                } finally {
-                    sw.Stop(); aStarCalls++; aStarMs += sw.Elapsed.TotalMilliseconds;
-                }
             }
 
-            while (riversGenerated < targetRiverCount)
+            var distanceCandidates = new List<(int idx, int dist)>();
+            var weights = new List<float>();
+            while (riversGenerated < targetRiverCount && (unusedLakeIds.Count > 0 || riverSources.Count > 0))
             {
-                if (attempts++ > 70000)
+                if (SliceExpired())
                 {
-                    break;
+                    yield return null;
+                    sliceStart = System.Diagnostics.Stopwatch.GetTimestamp();
                 }
+                attempts++;
 
                 int sourceIndex = -1;
                 bool sourceFromLake = false;
@@ -3841,6 +3821,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                     // Pick a random unused lake
                     int pickLakeIdx = riverRand.Next(unusedLakeIds.Count);
                     int lakeId = unusedLakeIds[pickLakeIdx];
+                    unusedLakeIds.RemoveAt(pickLakeIdx);
                     var sourcesForLake = lakeSourcesDict[lakeId];
 
                     // Try a few random sources from this lake before giving up on the lake
@@ -3860,8 +3841,6 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
 
                     if (!foundValidSource)
                     {
-                        // Give up on this lake for now
-                        unusedLakeIds.RemoveAt(pickLakeIdx);
                         continue;
                     }
                 }
@@ -3881,93 +3860,56 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                 if (sourceIndex == -1) continue;
 
                 // Skip sources that cannot reach a coast tile to reduce dead-ends
-                if (!HasCoastPath(sourceIndex))
-                {
-                    // If this was a lake-sourced attempt, mark this lake as unusable to avoid repeated attempts
-                    if (sourceFromLake && sourceToLakeId.TryGetValue(sourceIndex, out var badLake))
-                    {
-                        unusedLakeIds.Remove(badLake);
-                    }
+                if (!reachesCoast[sourceIndex])
                     continue;
-                }
                 // STEP 2: choose a coast target on the same continent (exclude closest ~30%)
                 List<int> chosenPath = null;
-                int targetAttempts = 0; // record how many A* target attempts were made for diagnostics
-                int sourceContinent = (tileContinent != null && sourceIndex >= 0 && sourceIndex < tileContinent.Length) ? tileContinent[sourceIndex] : GetContinentIndexForTile(sourceIndex);
-                List<int> coastCandidates;
-                if (tileContinent != null && coastByContinent != null)
-                {
-                    if (!coastByContinent.TryGetValue(sourceContinent, out coastCandidates)) coastCandidates = new List<int>();
-                    else coastCandidates = new List<int>(coastCandidates);
-                }
-                else
-                {
-                    coastCandidates = new List<int>();
-                    foreach (int ct in coastTiles)
-                    {
-                        if (sourceContinent >= 0)
-                        {
-                            int cidx = GetContinentIndexForTile(ct);
-                            if (cidx != sourceContinent) continue;
-                        }
-                        coastCandidates.Add(ct);
-                    }
-                }
-
-                if (coastCandidates.Count == 0)
-                {
-                    // No coast on same continent — mark lake unusable and skip
-                    if (sourceFromLake && sourceToLakeId.TryGetValue(sourceIndex, out var badLake)) unusedLakeIds.Remove(badLake);
+                int sourceContinent = tileContinent[sourceIndex];
+                if (!coastByContinent.TryGetValue(sourceContinent, out var coastCandidates))
                     continue;
-                }
-                else
+
                 {
-                    var dlist = new List<(int idx, int dist)>();
-                    foreach (int ct in coastCandidates) dlist.Add((ct, HexDistanceWrapped(tileCoords[sourceIndex], tileCoords[ct], tilesX)));
-                    dlist.Sort((a,b) => a.dist.CompareTo(b.dist));
-                    int discard = Mathf.FloorToInt(dlist.Count * 0.30f);
-                    int startIdx = Mathf.Clamp(discard, 0, dlist.Count - 1);
-                    var selectable = dlist.Skip(startIdx).ToList();
+                    distanceCandidates.Clear();
+                    foreach (int ct in coastCandidates) distanceCandidates.Add((ct, HexDistanceWrapped(tileCoords[sourceIndex], tileCoords[ct], tilesX)));
+                    distanceCandidates.Sort((a,b) => a.dist.CompareTo(b.dist));
+                    int discard = Mathf.FloorToInt(distanceCandidates.Count * 0.30f);
+                    distanceCandidates.RemoveRange(0, discard);
 
                     float totalW = 0f;
-                    var weights = new List<float>();
-                    foreach (var p in selectable)
+                    weights.Clear();
+                    foreach (var p in distanceCandidates)
                     {
                         float w = Mathf.Pow(Mathf.Max(1, p.dist), 1.5f);
                         weights.Add(w); totalW += w;
                     }
 
                     int triesTarget = 0;
-                    int maxTargetTries = Mathf.Max(3, selectable.Count);
+                    int maxTargetTries = distanceCandidates.Count;
                     while (triesTarget++ < maxTargetTries && chosenPath == null && weights.Count > 0)
                     {
                         float roll = (float)(riverRand.NextDouble() * totalW);
                         int pickIdx = 0;
                         for (int i = 0; i < weights.Count; i++) { roll -= weights[i]; if (roll <= 0f) { pickIdx = i; break; } }
-                        int targetIdx = selectable[pickIdx].idx;
+                        int targetIdx = distanceCandidates[pickIdx].idx;
 
-                        var pathFound = FindPathAStar(sourceIndex, targetIdx, riverRand);
+                        var search = FindPathAStar(sourceIndex, targetIdx, riverRand);
+                        while (search.MoveNext()) yield return search.Current;
                         if (pathFound != null && pathFound.Count >= 3)
                         {
                             chosenPath = pathFound;
-                            targetAttempts = triesTarget;
                             break;
                         }
                         else
                         {
+                            failedRoutes++;
                             totalW -= weights[pickIdx];
                             weights.RemoveAt(pickIdx);
-                            selectable.RemoveAt(pickIdx);
+                            distanceCandidates.RemoveAt(pickIdx);
                             if (weights.Count == 0) break;
                         }
                     }
 
-                    if (chosenPath == null)
-                    {
-                        // A* failed for all targets — give up on this source (do not fallback to greedy)
-                        if (sourceFromLake && sourceToLakeId.TryGetValue(sourceIndex, out var badLake)) unusedLakeIds.Remove(badLake);
-                        continue;
-                    }
+                    if (chosenPath == null) continue;
                 }
 
                 List<int> path = chosenPath;
@@ -4079,7 +4021,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                     // Step 1: Determine anchor elevations
                     // Source anchor: if from a lake, match the lake bed elevation; otherwise use terrain
                     float sourceAnchor = tileData[stampedPath[0]].elevation;
-                    if (sourceFromLake && sourceToLakeId.TryGetValue(sourceIndex, out int srcLakeId))
+                    if (sourceFromLake && sourceToLakeId.ContainsKey(sourceIndex))
                     {
                         // Find the lowest adjacent lake tile elevation to pin the river start
                         float lowestLakeBed = float.MaxValue;
@@ -4116,13 +4058,18 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                     // downstream neighbor. Multiple passes converge to a smooth channel.
                     int erosionPasses = 30;
                     float erosionRate = 0.5f; // how quickly tiles erode toward target (0-1)
+                    float idealDropPerTile = Mathf.Max(0.001f, (sourceAnchor - mouthAnchor) / stampedPath.Count);
                     for (int ep = 0; ep < erosionPasses; ep++)
                     {
+                        if (SliceExpired())
+                        {
+                            yield return null;
+                            sliceStart = System.Diagnostics.Stopwatch.GetTimestamp();
+                        }
                         bool anyChange = false;
 
                         // Forward pass (source → mouth): enforce downhill flow
                         // Each tile should be at most slightly higher than the next
-                        float idealDropPerTile = Mathf.Max(0.001f, (sourceAnchor - mouthAnchor) / stampedPath.Count);
                         for (int si = 1; si < stampedPath.Count; si++)
                         {
                             float targetElev = bedElev[si - 1] - idealDropPerTile;
@@ -4207,19 +4154,13 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                     }
                 }
 
-                if (sourceFromLake && sourceToLakeId.TryGetValue(sourceIndex, out var usedLake))
-                {
-                    // Mark lake used and remove from unused list
-                    usedLakeIds.Add(usedLake);
-                    unusedLakeIds.Remove(usedLake);
-                }
-
                 if (loadingPanelController != null && riversGenerated % 5 == 0)
                 {
                     loadingPanelController.SetProgress(0.75f + (float)riversGenerated / Mathf.Max(1, targetRiverCount) * 0.2f);
                     loadingPanelController.SetStatus($"Carving rivers... ({riversGenerated}/{targetRiverCount})");
                 }
-                yield return null;
+                if (ShouldLogDiagnostics())
+                    Debug.Log($"[PlanetGenerator] Rivers: requested={targetRiverCount}, generated={riversGenerated}, failedSources={attempts - riversGenerated}, failedRoutes={failedRoutes}/{aStarCalls}, maxExpansions={maxRouteExpansions}, elapsed={Time.realtimeSinceStartup - riverGenerationStart:F2}s");
             }
         }
 

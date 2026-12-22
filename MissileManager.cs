@@ -321,24 +321,26 @@ public class MissileManager : MonoBehaviour, ISaveGameParticipant
     /// <summary>Returns all tile indices within <paramref name="radius"/> tiles of <paramref name="center"/> (BFS).</summary>
     public static List<int> GetTilesInRadius(TileSystem ts, int center, int radius)
     {
-        var result = new HashSet<int> { center };
-        if (radius <= 0) return new List<int>(result);
+        var result = new List<int>();
+        GetTilesInRadius(ts, center, radius, result);
+        return result;
+    }
 
-        var frontier = new List<int> { center };
-        for (int r = 0; r < radius; r++)
+    public static void GetTilesInRadius(TileSystem ts, int center, int radius, List<int> results)
+    {
+        if (results == null)
+            return;
+
+        results.Clear();
+        if (radius <= 0)
         {
-            var next = new List<int>();
-            foreach (int tile in frontier)
-            {
-                var neighbors = ts.GetNeighbors(tile);
-                if (neighbors == null) continue;
-                foreach (int n in neighbors)
-                    if (result.Add(n)) next.Add(n);
-            }
-            frontier = next;
-            if (frontier.Count == 0) break;
+            results.Add(center);
+            return;
         }
-        return new List<int>(result);
+        if (ts == null)
+            throw new ArgumentNullException(nameof(ts));
+
+        ts.GetTilesWithinSteps(center, radius, results, includeStart: true);
     }
 
     private static void DamageUnitsOnTile(int tileIndex, int planetIndex, int damage)

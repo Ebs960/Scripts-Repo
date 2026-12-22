@@ -50,8 +50,25 @@ public class UnitAssignment
 public class OperationalPlanner
 {
     private readonly Dictionary<int, UnitAssignment> assignments = new(32);
+    private readonly List<UnitDistanceSortEntry> distanceSortBuffer = new(32);
 
     public IReadOnlyDictionary<int, UnitAssignment> Assignments => assignments;
+
+    private struct UnitDistanceSortEntry : System.IComparable<UnitDistanceSortEntry>
+    {
+        public CombatUnit Unit;
+        public int Distance;
+        public int OriginalOrder;
+        public bool MatchesTargetPlanet;
+
+        public int CompareTo(UnitDistanceSortEntry other)
+        {
+            int planetOrder = other.MatchesTargetPlanet.CompareTo(MatchesTargetPlanet);
+            if (planetOrder != 0) return planetOrder;
+            int distanceOrder = Distance.CompareTo(other.Distance);
+            return distanceOrder != 0 ? distanceOrder : OriginalOrder.CompareTo(other.OriginalOrder);
+        }
+    }
 
     /// <summary>
     /// Get the current assignment for a unit, or null if unassigned.
@@ -224,19 +241,48 @@ public class OperationalPlanner
         foreach (var wt in intent.WarTargets)
         {
             if (pool.Count == 0) break;
-            int assignCount = Mathf.Max(1, pool.Count / Mathf.Max(1, intent.WarTargets.Count));
+            int targetPlanet = wt.PlanetIndex;
+            TileSystem targetTileSystem = targetPlanet >= 0 ? TileSystem.GetForPlanet(targetPlanet) : null;
+            if (targetPlanet >= 0 && targetTileSystem == null)
+                continue;
+
+            int eligibleCount = 0;
+            foreach (var unit in pool)
+                if (targetPlanet < 0 || unit.planetIndex == targetPlanet)
+                    eligibleCount++;
+            if (eligibleCount == 0)
+                continue;
+
+            int assignCount = Mathf.Max(1, eligibleCount / Mathf.Max(1, intent.WarTargets.Count));
 
             // Sort pool by distance to target city (closest first)
-            if (wt.PreferredCityTile >= 0)
+            if (wt.PreferredCityTile >= 0 && targetPlanet >= 0)
             {
-                pool.Sort((a, b) =>
+                distanceSortBuffer.Clear();
+                for (int i = 0; i < pool.Count; i++)
                 {
-                    var ts = TileSystem.GetForPlanet(a.planetIndex) ?? TileSystem.Instance;
-                    if (ts == null) return 0;
-                    int da = ts.GetTileDistance(a.currentTileIndex, wt.PreferredCityTile);
-                    int db = ts.GetTileDistance(b.currentTileIndex, wt.PreferredCityTile);
-                    return da.CompareTo(db);
-                });
+                    CombatUnit unit = pool[i];
+                    bool matchesTargetPlanet = unit.planetIndex == targetPlanet;
+                    int distance = int.MaxValue;
+                    if (matchesTargetPlanet)
+                    {
+                        distance = targetTileSystem.GetTileDistance(unit.currentTileIndex, wt.PreferredCityTile);
+                        if (distance < 0) distance = int.MaxValue;
+                    }
+
+                    distanceSortBuffer.Add(new UnitDistanceSortEntry
+                    {
+                        Unit = unit,
+                        Distance = distance,
+                        OriginalOrder = i,
+                        MatchesTargetPlanet = matchesTargetPlanet
+                    });
+                }
+
+                distanceSortBuffer.Sort();
+                pool.Clear();
+                for (int i = 0; i < distanceSortBuffer.Count; i++)
+                    pool.Add(distanceSortBuffer[i].Unit);
             }
 
             for (int i = 0; i < assignCount && pool.Count > 0; i++)

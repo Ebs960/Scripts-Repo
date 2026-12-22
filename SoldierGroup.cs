@@ -443,7 +443,12 @@ public class SoldierGroup : MonoBehaviour
             var old = si.currentEquipment;
             if (old != null && old[0] == weapon && old[1] == projectileWeapon && old[2] == shield &&
                 old[3] == armor && old[4] == misc && si.armorModelPrefab == armorModelPrefab) continue;
-            si.currentEquipment = new[] { weapon, projectileWeapon, shield, armor, misc };
+            var equipment = si.currentEquipment ??= new EquipmentData[5];
+            equipment[0] = weapon;
+            equipment[1] = projectileWeapon;
+            equipment[2] = shield;
+            equipment[3] = armor;
+            equipment[4] = misc;
             si.armorModelPrefab = armorModelPrefab;
             si.lifeRevision++;
             si.animation.Configure(projectileWeapon ?? weapon, shield != null);

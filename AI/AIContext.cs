@@ -369,11 +369,13 @@ public class AIContext
     // Scans explored land tiles for settlement quality. Expensive, so capped.
 
     private int MaxCitySiteScan => _budget?.CitySiteScanLimit ?? 300;
+    private readonly HashSet<int> settlementExclusionTiles = new();
+    private readonly List<int> settlementRadiusBuffer = new();
 
     private void BuildCitySites(Civilization civ, int planetIndex)
     {
         if (!civ.CanFoundMoreCities()) return;
-        var ts = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
+        var ts = TileSystem.GetForPlanet(planetIndex);
         if (ts == null) return;
         int civId = UnitVisionManager.GetCivIndex(civ);
         if (civId < 0) return;
@@ -383,6 +385,20 @@ public class AIContext
         DangerMaps.TryGetValue(planetIndex, out var dm);
         var safetyDm = dm ?? new DangerMap();
         var allCivs = CivilizationManager.Instance?.GetAllCivs();
+        settlementExclusionTiles.Clear();
+        if (allCivs != null)
+        {
+            foreach (var other in allCivs)
+            {
+                if (other == null || other.cities == null) continue;
+                foreach (var city in other.cities)
+                {
+                    if (city == null || city.planetIndex != planetIndex) continue;
+                    ts.GetTilesWithinSteps(city.centerTileIndex, 3, settlementRadiusBuffer, includeStart: true);
+                    settlementExclusionTiles.UnionWith(settlementRadiusBuffer);
+                }
+            }
+        }
 
         var candidates = new List<CityCandidate>();
         int scanned = 0;
@@ -396,19 +412,7 @@ public class AIContext
             scanned++;
 
             // City spacing check (hard minimum)
-            bool tooClose = false;
-            if (allCivs != null)
-                foreach (var c in allCivs)
-                {
-                    if (c.cities == null) continue;
-                    foreach (var city in c.cities)
-                    {
-                        if (city == null || city.planetIndex != planetIndex) continue;
-                        if (ts.GetTileDistance(i, city.centerTileIndex) < 4) { tooClose = true; break; }
-                    }
-                    if (tooClose) break;
-                }
-            if (tooClose) continue;
+            if (settlementExclusionTiles.Contains(i)) continue;
 
             float score = ScoreCitySiteLightweight(ts, civ, i, safetyDm, planetIndex);
             if (score > 10f)
@@ -433,13 +437,14 @@ public class AIContext
         float food = 0, prod = 0;
         int hills = 0;
         bool river = false;
+        bool sensitiveToMosquitoes = civ != null && civ.civData != null && !civ.IsImmuneToMosquitoDamage();
         var td0 = ts.GetTileData(tileIndex);
         if (td0 != null)
         {
             var y0 = td0.GetTotalYield();
             food += y0.Food; prod += y0.Production;
             if (td0.waterType == TileWaterType.River) river = true;
-            if (td0.hasMosquitoes && civ != null && civ.civData != null && !civ.IsImmuneToMosquitoDamage())
+            if (td0.hasMosquitoes && sensitiveToMosquitoes)
                 score -= 18f;
         }
         foreach (int n in neighbors)
@@ -455,7 +460,7 @@ public class AIContext
                 if (ntd.isHill) hills++;
             }
             if (ntd.waterType == TileWaterType.River) river = true;
-            if (ntd.hasMosquitoes && civ != null && civ.civData != null && !civ.IsImmuneToMosquitoDamage())
+            if (ntd.hasMosquitoes && sensitiveToMosquitoes)
                 score -= 10f;
         }
 

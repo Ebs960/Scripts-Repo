@@ -26,6 +26,9 @@ public class CampaignMapModeController : MonoBehaviour
     private int[] categoryByTile;
     private readonly List<CampaignMapLegendEntry> legend = new List<CampaignMapLegendEntry>();
     private readonly Dictionary<int, int> legendIndex = new Dictionary<int, int>();
+    private readonly HashSet<int> pendingTiles = new HashSet<int>();
+    private readonly List<int> changedColorTiles = new List<int>();
+    private readonly List<int> changedBorderTiles = new List<int>();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void EnsureRuntimeController()
@@ -77,11 +80,13 @@ public class CampaignMapModeController : MonoBehaviour
     public void SwitchPlanet(int planetIndex)
     {
         HoverInfoChanged?.Invoke(string.Empty);
+        pendingTiles.Clear();
         Unbind(); ActivePlanetIndex = planetIndex;
         tileSystem = TileSystem.GetForPlanet(planetIndex);
         if (tileSystem == null) { mapColorByTile = null; categoryByTile = null; return; }
         tileSystem.OnTileOwnerChanged += OnOwnerChanged;
         tileSystem.OnFogChanged += OnFogChanged;
+        tileSystem.OnMergedFogRebuilt += RefreshAll;
         tileSystem.OnReligionPressureChanged += OnReligionPressureChanged;
         tileSystem.OnAdministrationChanged += OnAdministrationChanged;
         tileSystem.OnTileHovered += OnTileHovered;
@@ -103,10 +108,19 @@ public class CampaignMapModeController : MonoBehaviour
     public void RefreshAll()
     {
         if (tileSystem == null || !tileSystem.IsReady()) return;
+        pendingTiles.Clear();
+        legend.Clear(); legendIndex.Clear();
+        if (currentMode == CampaignMapMode.Normal)
+        {
+            terrainOverlay?.SetMapModeData(tileSystem, null, false);
+            borderRenderer?.Rebuild(tileSystem, currentMode, null, null, presentation);
+            LegendChanged?.Invoke();
+            return;
+        }
+
         int count = tileSystem.GetOwnerArray()?.Length ?? 0;
         if (mapColorByTile == null || mapColorByTile.Length != count) mapColorByTile = new Color[count];
         if (categoryByTile == null || categoryByTile.Length != count) categoryByTile = new int[count];
-        legend.Clear(); legendIndex.Clear();
         for (int i = 0; i < count; i++) EvaluateTile(i, true);
         terrainOverlay?.SetMapModeData(tileSystem, mapColorByTile, currentMode != CampaignMapMode.Normal);
         borderRenderer?.Rebuild(tileSystem, currentMode, categoryByTile, mapColorByTile, presentation);
@@ -115,17 +129,43 @@ public class CampaignMapModeController : MonoBehaviour
 
     private void RefreshTiles(IEnumerable<int> indices)
     {
-        if (indices == null || mapColorByTile == null) return;
-        var changed = new List<int>();
+        if (currentMode == CampaignMapMode.Normal || indices == null || mapColorByTile == null) return;
         foreach (int tile in indices)
         {
-            if (tile < 0 || tile >= mapColorByTile.Length) continue;
-            EvaluateTile(tile, false); changed.Add(tile);
+            if (tile >= 0 && tile < mapColorByTile.Length) pendingTiles.Add(tile);
         }
-        terrainOverlay?.SetMapModeData(tileSystem, mapColorByTile, currentMode != CampaignMapMode.Normal, changed);
-        // Borders and aggregate legend counts depend on neighbours; event-driven rebuild, never per frame.
-        RebuildLegend();
-        borderRenderer?.Rebuild(tileSystem, currentMode, categoryByTile, mapColorByTile, presentation);
+    }
+
+    private void LateUpdate()
+    {
+        if (pendingTiles.Count == 0) return;
+        bool legendChanged = false;
+        changedColorTiles.Clear();
+        changedBorderTiles.Clear();
+        foreach (int tile in pendingTiles)
+        {
+            changedBorderTiles.Add(tile);
+            var visual = GetTileVisual(tile);
+            Color color = visual.Color;
+            color.a = visual.Strength;
+            Color previous = mapColorByTile[tile];
+            int previousCategory = categoryByTile[tile];
+            bool categoryChanged = previousCategory != visual.CategoryId;
+            if (categoryChanged || (previous.a > 0f) != (color.a > 0f))
+            {
+                if (previous.a > 0f) RemoveLegendTile(previousCategory);
+                if (color.a > 0f) AddLegend(visual);
+                legendChanged = true;
+            }
+
+            mapColorByTile[tile] = color;
+            categoryByTile[tile] = visual.CategoryId;
+            if (!previous.Equals(color)) changedColorTiles.Add(tile);
+        }
+        pendingTiles.Clear();
+        if (changedColorTiles.Count > 0) terrainOverlay?.SetMapModeData(tileSystem, mapColorByTile, true, changedColorTiles);
+        borderRenderer?.Rebuild(tileSystem, currentMode, categoryByTile, mapColorByTile, presentation, changedBorderTiles);
+        if (legendChanged) LegendChanged?.Invoke();
     }
 
     private void EvaluateTile(int tile, bool addLegend)
@@ -145,17 +185,33 @@ public class CampaignMapModeController : MonoBehaviour
             color = visual.Color, tileCount = 1 });
     }
 
-    private void RebuildLegend()
+    private void RemoveLegendTile(int category)
     {
-        legend.Clear(); legendIndex.Clear();
-        for (int i = 0; i < categoryByTile.Length; i++)
-        { var visual = GetTileVisual(i); if (visual.Strength > 0f) AddLegend(visual); }
-        LegendChanged?.Invoke();
+        int index = legendIndex[category];
+        var entry = legend[index];
+        if (--entry.tileCount > 0)
+        {
+            legend[index] = entry;
+            return;
+        }
+        legend.RemoveAt(index);
+        legendIndex.Remove(category);
+        for (int i = index; i < legend.Count; i++)
+            legendIndex[legend[i].categoryId] = i;
     }
 
     private void OnOwnerChanged(int tile, int oldOwner, int newOwner)
-    { if (currentMode == CampaignMapMode.PoliticalOwnership || currentMode == CampaignMapMode.GovernmentType || currentMode == CampaignMapMode.Administration || currentMode == CampaignMapMode.Diplomacy) RefreshTiles(new[] { tile }); }
-    private void OnFogChanged(int civ, List<int> tiles) { RefreshTiles(tiles); }
+    {
+        if ((currentMode == CampaignMapMode.PoliticalOwnership || currentMode == CampaignMapMode.GovernmentType ||
+             currentMode == CampaignMapMode.Administration || currentMode == CampaignMapMode.Diplomacy) &&
+            mapColorByTile != null && tile >= 0 && tile < mapColorByTile.Length)
+            pendingTiles.Add(tile);
+    }
+    private void OnFogChanged(int civ, List<int> tiles)
+    {
+        if (tileSystem.enableFogOfWar && (civ == tileSystem.localPlayerCivId || tileSystem.alliedCivs.Contains(civ)))
+            RefreshTiles(tiles);
+    }
     private void OnReligionPressureChanged(int planet, IReadOnlyList<int> tiles) { if (planet == ActivePlanetIndex && currentMode == CampaignMapMode.Religion) RefreshTiles(tiles); }
     private void OnAdministrationChanged(int planet, IReadOnlyList<int> tiles) { if (planet == ActivePlanetIndex && currentMode == CampaignMapMode.Administration) RefreshTiles(tiles); }
     private void OnGovernorAssignmentChanged(Civilization civ, City city) { if (currentMode == CampaignMapMode.Administration && city?.planetIndex == ActivePlanetIndex) RefreshTiles(city.GetTerritoryTiles(city.TerritoryRadius)); }
@@ -182,6 +238,7 @@ public class CampaignMapModeController : MonoBehaviour
         if (tileSystem != null)
         {
             tileSystem.OnTileOwnerChanged -= OnOwnerChanged; tileSystem.OnFogChanged -= OnFogChanged;
+            tileSystem.OnMergedFogRebuilt -= RefreshAll;
             tileSystem.OnReligionPressureChanged -= OnReligionPressureChanged; tileSystem.OnAdministrationChanged -= OnAdministrationChanged;
             tileSystem.OnTileHovered -= OnTileHovered; tileSystem.OnTileHoverExited -= OnTileHoverExited;
         }

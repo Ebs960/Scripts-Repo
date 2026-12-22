@@ -118,6 +118,7 @@ public struct WarTarget
 {
     public int CivInstanceId;
     public int PreferredCityTile;   // -1 if none
+    public int PlanetIndex;
     public float Priority;          // higher = more urgent
     public int AssignedTurn;
 }
@@ -551,11 +552,12 @@ public class EmpireAI
             float warScore = AIScorer.ScoreWarDecision(civ, other);
             if (warScore >= WAR_DESIRE_THRESHOLD)
             {
-                int cityTile = FindBestCityTarget(other, civ);
+                int cityTile = FindBestCityTarget(other, civ, out int targetPlanetIndex);
                 intent.WarTargets.Add(new WarTarget
                 {
                     CivInstanceId = otherId,
                     PreferredCityTile = cityTile,
+                    PlanetIndex = targetPlanetIndex,
                     Priority = warScore,
                     AssignedTurn = ctx.TurnNumber
                 });
@@ -566,8 +568,9 @@ public class EmpireAI
         intent.WarTargets.Sort((a, b) => b.Priority.CompareTo(a.Priority));
     }
 
-    private static int FindBestCityTarget(Civilization defender, Civilization attacker)
+    private static int FindBestCityTarget(Civilization defender, Civilization attacker, out int planetIndex)
     {
+        planetIndex = -1;
         if (defender.cities == null || defender.cities.Count == 0) return -1;
         City best = null;
         int bestDist = int.MaxValue;
@@ -586,7 +589,16 @@ public class EmpireAI
                 }
             }
         }
-        return best != null ? best.centerTileIndex : defender.cities[0].centerTileIndex;
+        if (best != null)
+        {
+            planetIndex = best.planetIndex;
+            return best.centerTileIndex;
+        }
+
+        City fallback = defender.cities[0];
+        if (fallback == null) return -1;
+        planetIndex = fallback.planetIndex;
+        return fallback.centerTileIndex;
     }
 
     // ════════════════════════════════════════════════════════
@@ -1029,7 +1041,7 @@ public class EmpireAI
                         objectives.Add(new OperationalObjective
                         {
                             Type = ObjectiveType.AttackTarget,
-                            TargetTile = wt.PreferredCityTile, TargetCivId = wt.CivInstanceId,
+                            TargetTile = wt.PreferredCityTile, TargetCivId = wt.CivInstanceId, PlanetIndex = wt.PlanetIndex,
                             Priority = wt.Priority * 0.5f, AssignedTurn = turn
                         });
                     }
@@ -1112,7 +1124,7 @@ public class EmpireAI
                 objectives.Add(new OperationalObjective
                 {
                     Type = ObjectiveType.InvasionStaging,
-                    TargetTile = wt.PreferredCityTile, TargetCivId = wt.CivInstanceId,
+                    TargetTile = wt.PreferredCityTile, TargetCivId = wt.CivInstanceId, PlanetIndex = wt.PlanetIndex,
                     Priority = 8f, AssignedTurn = turn
                 });
             }

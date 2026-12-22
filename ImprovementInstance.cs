@@ -8,6 +8,11 @@ using UnityEngine;
 /// </summary>
 public class ImprovementInstance : MonoBehaviour
 {
+    private static readonly Dictionary<int, HashSet<ImprovementInstance>> activeInstancesByPlanet =
+        new Dictionary<int, HashSet<ImprovementInstance>>();
+    private static readonly HashSet<ImprovementInstance> noActiveInstances = new HashSet<ImprovementInstance>();
+    private bool registeredAsAuraSource;
+
     public int tileIndex = -1;
     [Tooltip("Authoritative space-hex location for orbital/deep-space trade improvements; -1 resolves through the planet anchor for legacy orbital improvements.")]
     public int spaceTileIndex = -1;
@@ -29,6 +34,38 @@ public class ImprovementInstance : MonoBehaviour
     // Runtime list of units stored inside this improvement (shelter)
     public List<BaseUnit> storedUnits = new List<BaseUnit>();
     public int PlanetIndex => planetIndex;
+
+    internal static HashSet<ImprovementInstance> GetActiveAuraSources(int planetIndex) =>
+        activeInstancesByPlanet.TryGetValue(planetIndex, out var instances) ? instances : noActiveInstances;
+
+    private void SetPlanetIndex(int value)
+    {
+        if (planetIndex == value) return;
+        bool shouldRegister = registeredAsAuraSource || isActiveAndEnabled;
+        if (registeredAsAuraSource) UnregisterAuraSource();
+        planetIndex = value;
+        if (shouldRegister) RegisterAuraSource();
+    }
+
+    private void RegisterAuraSource()
+    {
+        if (registeredAsAuraSource) return;
+        if (!activeInstancesByPlanet.TryGetValue(planetIndex, out var instances))
+            activeInstancesByPlanet.Add(planetIndex, instances = new HashSet<ImprovementInstance>());
+        instances.Add(this);
+        registeredAsAuraSource = true;
+    }
+
+    private void UnregisterAuraSource()
+    {
+        if (!registeredAsAuraSource) return;
+        if (activeInstancesByPlanet.TryGetValue(planetIndex, out var instances))
+        {
+            instances.Remove(this);
+            if (instances.Count == 0) activeInstancesByPlanet.Remove(planetIndex);
+        }
+        registeredAsAuraSource = false;
+    }
 
     [Header("Fort Runtime")]
     [SerializeField] private int currentFortHitPoints = -1;
@@ -347,7 +384,7 @@ public class ImprovementInstance : MonoBehaviour
     {
         this.tileIndex = tileIndex;
         this.data = data;
-        this.planetIndex = planetIndex;
+        SetPlanetIndex(planetIndex);
         EnsureFortRuntimeInitialized();
         if (currentLaborType == null && data != null && data.usesLaborTypes)
             currentLaborType = ImprovementManager.Instance != null ? ImprovementManager.Instance.GetDefaultLaborType() : null;
@@ -485,13 +522,14 @@ public class ImprovementInstance : MonoBehaviour
         {
             if (owner != null && owner.ownedTilesByPlanet != null && owner.ownedTilesByPlanet.Count > 0)
             {
-                planetIndex = owner.ownedTilesByPlanet.Keys.First();
+                SetPlanetIndex(owner.ownedTilesByPlanet.Keys.First());
             }
             else
             {
-                planetIndex = GameManager.Instance != null ? GameManager.Instance.currentPlanetIndex : 0;
+                SetPlanetIndex(GameManager.Instance != null ? GameManager.Instance.currentPlanetIndex : 0);
             }
         }
+        RegisterAuraSource();
         eventTileSystem = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
         if (eventTileSystem != null)
         {
@@ -502,6 +540,8 @@ public class ImprovementInstance : MonoBehaviour
 
     private void OnDisable()
     {
+        if (!gameObject.activeInHierarchy)
+            UnregisterAuraSource();
         if (eventTileSystem != null)
         {
             eventTileSystem.OnTileClicked -= HandleTileClicked;
@@ -509,6 +549,8 @@ public class ImprovementInstance : MonoBehaviour
         TradeNetworkManager.Instance?.RebuildRegistry();
         eventTileSystem = null;
     }
+
+    private void OnDestroy() => UnregisterAuraSource();
 
     private bool HandleTileClicked(int clickedTileIndex, Vector3 worldPos)
     {

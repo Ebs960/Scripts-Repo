@@ -433,58 +433,23 @@ public class AnimalManager : MonoBehaviour
         return Mathf.Clamp(movePoints * 3, minimumRange, maximumRange);
     }
 
-    // Reusable BFS collections to avoid per-call allocations
-    private readonly HashSet<int> _bfsVisited = new HashSet<int>();
-    private readonly Queue<(int tile, int dist)> _bfsQueue = new Queue<(int, int)>();
+    private readonly List<int> movementCandidates = new List<int>();
+    private readonly List<int> reachableMovementCandidates = new List<int>();
 
-    private List<int> GetTilesWithinRange(CombatUnit unit, int maxRange)
+    private bool HasReachablePathThisTurn(CombatUnit unit, int targetTileIndex)
     {
-        var result = new List<int>();
-        if (unit == null || maxRange <= 0) return result;
-
-        var ts = TileSystem.GetForPlanet(unit.planetIndex) ?? TileSystem.Instance;
-        if (ts == null) return result;
-
-        _bfsVisited.Clear();
-        _bfsQueue.Clear();
-        _bfsVisited.Add(unit.currentTileIndex);
-        _bfsQueue.Enqueue((unit.currentTileIndex, 0));
-
-        while (_bfsQueue.Count > 0)
-        {
-            var (tile, dist) = _bfsQueue.Dequeue();
-            if (dist >= maxRange) continue;
-
-            var neighbors = ts.GetNeighbors(tile);
-            if (neighbors == null) continue;
-
-            foreach (int neighbor in neighbors)
-            {
-                if (!_bfsVisited.Add(neighbor)) continue;
-                result.Add(neighbor);
-                _bfsQueue.Enqueue((neighbor, dist + 1));
-            }
-        }
-
-        return result;
-    }
-
-    private bool TryGetReachablePathThisTurn(CombatUnit unit, int targetTileIndex, out List<int> reachablePath)
-    {
-        reachablePath = null;
         if (unit == null || targetTileIndex < 0) return false;
         if (targetTileIndex == unit.currentTileIndex) return false;
-        if (UnitMovementController.Instance == null) return false;
+        var movement = UnitMovementController.Instance;
+        if (movement == null) return false;
 
         var ts = TileSystem.GetForPlanet(unit.planetIndex) ?? TileSystem.Instance;
         if (ts == null) return false;
 
-        var fullPath = UnitMovementController.Instance.FindPath(unit.currentTileIndex, targetTileIndex, unit);
+        var fullPath = movement.FindPath(unit.currentTileIndex, targetTileIndex, unit);
         if (fullPath == null || fullPath.Count == 0) return false;
 
         int remainingMovePoints = unit.currentMovePoints;
-        var validatedPath = new List<int>(fullPath.Count);
-
         foreach (int tileIndex in fullPath)
         {
             var tileData = ts.GetTileData(tileIndex);
@@ -492,24 +457,27 @@ public class AnimalManager : MonoBehaviour
             if (movementCost >= 99 || remainingMovePoints < movementCost) return false;
             if (!unit.CanMoveTo(tileIndex)) return false;
 
-            validatedPath.Add(tileIndex);
             remainingMovePoints -= movementCost;
         }
 
-        reachablePath = validatedPath;
-        return validatedPath.Count > 0;
+        return true;
     }
 
     private List<int> GetReachableAnimalDestinations(CombatUnit unit, int maxRange)
     {
-        var reachable = new List<int>();
-        if (unit == null || unit.currentMovePoints <= 0) return reachable;
+        var reachable = reachableMovementCandidates;
+        reachable.Clear();
+        if (unit == null || unit.currentMovePoints <= 0 || maxRange <= 0) return reachable;
+        var tiles = TileSystem.GetForPlanet(unit.planetIndex) ?? TileSystem.Instance;
+        if (tiles == null) return reachable;
+        // Every traversable step costs at least one movement point.
+        tiles.GetTilesWithinSteps(unit.currentTileIndex, Mathf.Min(maxRange, unit.currentMovePoints), movementCandidates);
 
         // Cap candidates to avoid pathfinding hundreds of tiles
         const int MAX_CANDIDATES = 12;
-        foreach (int candidate in GetTilesWithinRange(unit, maxRange))
+        foreach (int candidate in movementCandidates)
         {
-            if (TryGetReachablePathThisTurn(unit, candidate, out _))
+            if (HasReachablePathThisTurn(unit, candidate))
             {
                 reachable.Add(candidate);
                 if (reachable.Count >= MAX_CANDIDATES) break;
@@ -783,12 +751,14 @@ public class AnimalManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Coroutine version of MoveAllAnimals that yields every N animals to prevent freezing.
+    /// Coroutine version that yields between animals when the frame budget is used.
     /// </summary>
     private IEnumerator MoveAllAnimalsCoroutine()
     {
         CleanupOldAttackRecords();
         const int BATCH_SIZE = 8; // Process this many animals per frame
+        const double SLICE_SECONDS = 0.006;
+        double sliceStart = Time.realtimeSinceStartupAsDouble;
         int processed = 0;
         int currentTurnNumber = GameManager.Instance != null ? GameManager.Instance.currentTurn : 0;
         var tierByPlanet = new Dictionary<int, bool>();
@@ -798,10 +768,11 @@ public class AnimalManager : MonoBehaviour
             if (!ShouldSimulateAnimalThisTurn(unit, currentTurnNumber, tierByPlanet)) continue;
             ProcessSingleAnimalTurn(unit);
             processed++;
-            if (processed >= BATCH_SIZE)
+            if (processed >= BATCH_SIZE || Time.realtimeSinceStartupAsDouble - sliceStart >= SLICE_SECONDS)
             {
                 processed = 0;
                 yield return null;
+                sliceStart = Time.realtimeSinceStartupAsDouble;
             }
         }
     }
@@ -1008,7 +979,7 @@ public class AnimalManager : MonoBehaviour
             if (trapTile.HasValue)
             {
                 ts = TileSystem.GetForPlanet(prey.planetIndex) ?? TileSystem.Instance;
-                if (TryGetReachablePathThisTurn(prey, trapTile.Value, out _))
+                if (HasReachablePathThisTurn(prey, trapTile.Value))
                 {
                     return TryMoveAnimalTo(prey, trapTile.Value);
                 }
@@ -1059,7 +1030,7 @@ public class AnimalManager : MonoBehaviour
             int? trapTile = ImprovementManager.Instance.GetNearestTrapForAnimals(unit.planetIndex, unit.currentTileIndex, 6);
             if (trapTile.HasValue)
             {
-                if (TryGetReachablePathThisTurn(unit, trapTile.Value, out _))
+                if (HasReachablePathThisTurn(unit, trapTile.Value))
                 {
                     return TryMoveAnimalTo(unit, trapTile.Value);
                 }

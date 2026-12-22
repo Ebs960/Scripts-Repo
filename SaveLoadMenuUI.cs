@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using TMPro;
@@ -261,8 +262,15 @@ public sealed class SaveLoadMenuUI : MonoBehaviour
     private void WriteSelected(SaveGameRepository.SaveEntry entry)
     {
         if (busy || entry == null || entry.IsAutosave || OwnerWasDestroyed()) return;
+        StartCoroutine(WriteSelectedRoutine(entry));
+    }
+
+    private IEnumerator WriteSelectedRoutine(SaveGameRepository.SaveEntry entry)
+    {
         busy = true;
         UpdateButtons();
+        status.text = "Saving...";
+        System.Threading.Tasks.Task writeTask = null;
         try
         {
             if (captureSave == null)
@@ -272,7 +280,27 @@ public sealed class SaveLoadMenuUI : MonoBehaviour
                 throw new InvalidOperationException("No campaign data was produced.");
             if (string.IsNullOrWhiteSpace(data.saveName))
                 data.saveName = $"Campaign - Turn {data.currentTurn}";
-            SaveGameRepository.WriteManualSlot(entry.SlotIndex, data);
+            writeTask = SaveGameRepository.WriteManualSlotAsync(entry.SlotIndex, data);
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"[SaveLoadMenuUI] Save failed: {ex}");
+            status.text = "Save failed: " + ex.Message;
+        }
+
+        if (writeTask == null)
+        {
+            busy = false;
+            UpdateButtons();
+            yield break;
+        }
+
+        while (!writeTask.IsCompleted)
+            yield return null;
+
+        try
+        {
+            writeTask.GetAwaiter().GetResult();
             Refresh($"Saved successfully to slot {entry.SlotIndex + 1}.");
         }
         catch (Exception ex)
@@ -280,11 +308,8 @@ public sealed class SaveLoadMenuUI : MonoBehaviour
             Debug.LogError($"[SaveLoadMenuUI] Save failed: {ex}");
             status.text = "Save failed: " + ex.Message;
         }
-        finally
-        {
-            busy = false;
-            UpdateButtons();
-        }
+        busy = false;
+        UpdateButtons();
     }
 
     private void DeleteSelected()

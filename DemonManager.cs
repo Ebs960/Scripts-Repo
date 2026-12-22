@@ -34,6 +34,7 @@ public class DemonManager : MonoBehaviour
     // Track individual demon units
     private List<CombatUnit> activeDemonUnits = new List<CombatUnit>();
     private Dictionary<CombatUnit, int> remainingMovePoints = new Dictionary<CombatUnit, int>();
+    private readonly List<int> validNeighborTiles = new List<int>(6);
     private int turnsSinceLastSpawn;
 
     void Awake()
@@ -188,6 +189,7 @@ public class DemonManager : MonoBehaviour
         {
             if (unit == null || unit.owner == null) continue;
             if (!unit.gameObject.activeSelf) continue;
+            if (unit.planetIndex != demon.planetIndex) continue;
             if (unit.currentTileIndex == demon.currentTileIndex) continue;
 
             float dist = ts.GetTileDistance(demon.currentTileIndex, unit.currentTileIndex);
@@ -208,6 +210,7 @@ public class DemonManager : MonoBehaviour
                 foreach (var city in civ.cities)
                 {
                     if (city == null) continue;
+                    if (city.planetIndex != demon.planetIndex) continue;
 
                     float dist = ts.GetTileDistance(demon.currentTileIndex, city.centerTileIndex);
                     if (dist < nearestDist && dist <= targetSearchRange)
@@ -223,6 +226,7 @@ public class DemonManager : MonoBehaviour
         foreach (var worker in UnitRegistry.GetWorkerUnits())
         {
             if (worker == null) continue;
+            if (worker.planetIndex != demon.planetIndex) continue;
 
             float dist = ts.GetTileDistance(demon.currentTileIndex, worker.currentTileIndex);
             if (dist < nearestDist && dist <= targetSearchRange)
@@ -246,19 +250,19 @@ public class DemonManager : MonoBehaviour
         var neighbors = ts.GetNeighbors(demon.currentTileIndex);
         if (neighbors == null || neighbors.Length == 0) return false;
 
-        var validNeighbors = new List<int>();
+        validNeighborTiles.Clear();
         foreach (int neighbor in neighbors)
         {
             var tileData = ts.GetTileData(neighbor);
             if (tileData != null && CanDemonEnterTile(tileData, neighbor, demon.planetIndex))
             {
-                validNeighbors.Add(neighbor);
+                validNeighborTiles.Add(neighbor);
             }
         }
 
-        if (validNeighbors.Count > 0)
+        if (validNeighborTiles.Count > 0)
         {
-            int targetTile = validNeighbors[Random.Range(0, validNeighbors.Count)];
+            int targetTile = validNeighborTiles[Random.Range(0, validNeighborTiles.Count)];
             MoveDemon(demon, targetTile);
             return true;
         }
@@ -323,6 +327,7 @@ public class DemonManager : MonoBehaviour
         foreach (var unit in UnitRegistry.GetCombatUnits())
         {
             if (unit != null && unit.owner != null && unit.gameObject.activeSelf
+                && unit.planetIndex == demon.planetIndex
                 && unit.currentTileIndex == demon.currentTileIndex && unit != demon)
             {
                 // TODO: Implement Civ5-style tile combat with demon units
@@ -333,7 +338,8 @@ public class DemonManager : MonoBehaviour
         // Check for workers at this tile
         foreach (var worker in UnitRegistry.GetWorkerUnits())
         {
-            if (worker != null && worker.currentTileIndex == demon.currentTileIndex)
+            if (worker != null && worker.planetIndex == demon.planetIndex
+                && worker.currentTileIndex == demon.currentTileIndex)
             {
                 AttackWorker(demon, worker);
             }

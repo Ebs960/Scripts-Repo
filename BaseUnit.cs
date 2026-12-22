@@ -962,7 +962,17 @@ public abstract class BaseUnit : MonoBehaviour
 
     #region Equipment Stat Bonuses
 
-    private float SumEquipment(System.Func<EquipmentData, float> selector) => EnumerateEquippedItems().Sum(selector);
+    private float SumEquipment(System.Func<EquipmentData, float> selector)
+    {
+        float sum = 0f;
+        if (_equippedWeapon != null) sum += selector(_equippedWeapon);
+        if (_equippedProjectileWeapon != null) sum += selector(_equippedProjectileWeapon);
+        if (_equippedShield != null) sum += selector(_equippedShield);
+        if (_equippedArmor != null) sum += selector(_equippedArmor);
+        if (_equippedMiscellaneous != null) sum += selector(_equippedMiscellaneous);
+        if (_equippedTool != null) sum += selector(_equippedTool);
+        return sum;
+    }
 
     public float EquipmentAttackBonus => SumEquipment(item => item.attackBonus);
 
@@ -1223,11 +1233,11 @@ public abstract class BaseUnit : MonoBehaviour
         void AccumulateFrom(BaseUnit source)
         {
             if (source == null || source.planetIndex != planetIndex || source.currentTileIndex < 0) return;
+            int distance = -2;
             foreach (var aura in source.EnumerateOwnedAuraBonuses())
             {
                 if (aura == null || aura.radius < 0 || !source.AuraCanAffect(this, aura)) continue;
-                var tiles = MissileManager.GetTilesInRadius(ts, source.currentTileIndex, aura.radius);
-                if (tiles == null || !tiles.Contains(currentTileIndex)) continue;
+                if (!IsWithinAuraRange(ts, source.currentTileIndex, currentTileIndex, aura.radius, ref distance)) continue;
                 total.attackAdd += aura.attackAdd;
                 total.meleeAttackAdd += aura.meleeAttackAdd; total.rangedAttackAdd += aura.rangedAttackAdd; total.cityAttackAdd += aura.cityAttackAdd;
                 total.groundAttackAdd += aura.groundAttackAdd; total.underwaterAttackAdd += aura.underwaterAttackAdd; total.airAttackAdd += aura.airAttackAdd; total.spaceAttackAdd += aura.spaceAttackAdd;
@@ -1240,9 +1250,20 @@ public abstract class BaseUnit : MonoBehaviour
             }
         }
 
-        foreach (var civ in FindObjectsByType<Civilization>())
+        var civManager = CivilizationManager.Instance;
+        if (civManager != null)
         {
-            if (civ == null) continue;
+            var civs = civManager.GetAllCivs();
+            for (int i = 0; i < civs.Count; i++)
+                AccumulateFromCivilization(civs[i]);
+        }
+        else
+            foreach (var civ in FindObjectsByType<Civilization>())
+                AccumulateFromCivilization(civ);
+
+        void AccumulateFromCivilization(Civilization civ)
+        {
+            if (civ == null || !civ.gameObject.activeInHierarchy) return;
             if (civ.combatUnits != null)
                 foreach (var unit in civ.combatUnits)
                     AccumulateFrom(unit);
@@ -1251,14 +1272,14 @@ public abstract class BaseUnit : MonoBehaviour
                     AccumulateFrom(unit);
         }
 
-        foreach (var improvement in FindObjectsByType<ImprovementInstance>())
+        foreach (var improvement in ImprovementInstance.GetActiveAuraSources(planetIndex))
         {
             if (improvement == null || improvement.PlanetIndex != planetIndex || improvement.tileIndex < 0) continue;
+            int distance = -2;
             foreach (var aura in improvement.EnumerateOwnedAuraBonuses())
             {
                 if (aura == null || aura.radius < 0 || !improvement.AuraCanAffect(this, aura)) continue;
-                var tiles = MissileManager.GetTilesInRadius(ts, improvement.tileIndex, aura.radius);
-                if (tiles == null || !tiles.Contains(currentTileIndex)) continue;
+                if (!IsWithinAuraRange(ts, improvement.tileIndex, currentTileIndex, aura.radius, ref distance)) continue;
                 total.attackAdd += aura.attackAdd;
                 total.meleeAttackAdd += aura.meleeAttackAdd; total.rangedAttackAdd += aura.rangedAttackAdd; total.cityAttackAdd += aura.cityAttackAdd;
                 total.groundAttackAdd += aura.groundAttackAdd; total.underwaterAttackAdd += aura.underwaterAttackAdd; total.airAttackAdd += aura.airAttackAdd; total.spaceAttackAdd += aura.spaceAttackAdd;
@@ -1272,6 +1293,14 @@ public abstract class BaseUnit : MonoBehaviour
         }
 
         return total;
+    }
+
+    internal static bool IsWithinAuraRange(TileSystem tiles, int source, int target, int radius, ref int distance)
+    {
+        if (source == target) return true;
+        if (radius == 0) return false;
+        if (distance == -2) distance = tiles.GetTileDistance(source, target);
+        return distance >= 0 && distance <= radius;
     }
 
     protected int GetTargetedAbilityAttackModifierAgainst(BaseUnit target)
@@ -1705,6 +1734,7 @@ public abstract class BaseUnit : MonoBehaviour
         equippedItemObjects.Clear();
 
         // Unregister
+        SpaceWorldManager.Instance?.Entities.RemoveShip(gameObject.GetRuntimeId());
         UnitRegistry.Unregister(gameObject);
     }
 

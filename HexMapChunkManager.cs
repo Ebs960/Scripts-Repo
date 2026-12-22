@@ -571,6 +571,8 @@ public class HexMapChunkManager : MonoBehaviour
 
     // Coroutine tracking for async chunk building
     private Coroutine _buildCoroutine;
+    private NativeArray<int> pendingLut;
+    private JobHandle pendingLutJob;
 
     // Public accessors (API compatible with FlatMapTextureRenderer)
         public float MapWidth => mapWidth;
@@ -1233,6 +1235,11 @@ public class HexMapChunkManager : MonoBehaviour
 
     private void OnDisable()
     {
+        if (!gameObject.activeInHierarchy)
+        {
+            CancelPendingLutBuild();
+            _buildCoroutine = null;
+        }
 #if UNITY_EDITOR
         CampaignTerrainStyleProfile.EditedInInspector -= HandleStyleProfileEdited;
 #endif
@@ -1561,6 +1568,7 @@ public class HexMapChunkManager : MonoBehaviour
             StopCoroutine(_buildCoroutine);
             _buildCoroutine = null;
         }
+        CancelPendingLutBuild();
 
         _buildCoroutine = StartCoroutine(BuildChunksCoroutine(planetGen));
     }
@@ -1569,6 +1577,15 @@ public class HexMapChunkManager : MonoBehaviour
     /// Coroutine version of BuildChunks that spreads heavy work (LUT building, biome index map)
     /// across multiple frames to avoid blocking the main thread during planet generation.
     /// </summary>
+    private void CancelPendingLutBuild()
+    {
+        if (!pendingLut.IsCreated) return;
+        pendingLutJob.Complete();
+        pendingLut.Dispose();
+        pendingLut = default;
+        pendingLutJob = default;
+    }
+
     private System.Collections.IEnumerator BuildChunksCoroutine(PlanetGenerator planetGen)
     {
         // Clean up existing chunks
@@ -1593,6 +1610,7 @@ public class HexMapChunkManager : MonoBehaviour
             mapWidth = gridW;
             mapHeight = gridH;
         }
+
         else if (GameManager.Instance != null)
         {
             // Fallback to GameManager if grid dimensions aren't set yet
@@ -1620,14 +1638,25 @@ public class HexMapChunkManager : MonoBehaviour
         // --- BURST: Build LUT using Burst-compiled parallel job (all CPU cores) ---
         float buildStartTime = enableBuildProfiling ? Time.realtimeSinceStartup : 0f;
         float lastPhaseTime = buildStartTime;
-        int[] preBuiltLUT = EquirectLUTBuilder.BuildLUTBurst(grid, textureWidth, textureHeight);
-        yield return null;
-
-        if (preBuiltLUT == null)
+        if (!EquirectLUTBuilder.TryScheduleLUT(grid, textureWidth, textureHeight, Allocator.Persistent,
+            out pendingLut, out pendingLutJob))
         {
             Debug.LogError("[HexMapChunkManager] Failed to build LUT via Burst!");
             _buildCoroutine = null;
             yield break;
+        }
+
+        JobHandle.ScheduleBatchedJobs();
+        int[] preBuiltLUT;
+        try
+        {
+            while (!pendingLutJob.IsCompleted) yield return null;
+            pendingLutJob.Complete();
+            preBuiltLUT = pendingLut.ToArray();
+        }
+        finally
+        {
+            CancelPendingLutBuild();
         }
 
         if (enableBuildProfiling)
@@ -3483,15 +3512,18 @@ public class HexMapChunkManager : MonoBehaviour
         {
             terrainOverlayGPU.OnMapModeOverlayChanged -= ApplyOverlayTexturesToMaterial;
             terrainOverlayGPU.OnMapModeOverlayChanged += ApplyOverlayTexturesToMaterial;
-            terrainOverlayGPU.Initialize(bakeResult.lut, bakeResult.width, bakeResult.height, textureWidth, textureHeight);
-
-            // Subscribe to TileSystem events
-            int pIndex = planetGenerator != null ? planetGenerator.planetIndex : (GameManager.Instance != null ? GameManager.Instance.currentPlanetIndex : 0);
-            overlayTileSystem = TileSystem.GetForPlanet(pIndex) ?? TileSystem.Instance;
             if (overlayTileSystem != null)
             {
-                overlayTileSystem.OnTileOwnerChanged += HandleTileOwnerChanged;
+                overlayTileSystem.OnFogChanged -= HandleFogChanged;
+                overlayTileSystem.OnMergedFogRebuilt -= HandleMergedFogRebuilt;
+            }
+            int pIndex = planetGenerator != null ? planetGenerator.planetIndex : (GameManager.Instance != null ? GameManager.Instance.currentPlanetIndex : 0);
+            overlayTileSystem = TileSystem.GetForPlanet(pIndex);
+            terrainOverlayGPU.Initialize(bakeResult.lut, bakeResult.width, bakeResult.height, textureWidth, textureHeight, overlayTileSystem);
+            if (overlayTileSystem != null)
+            {
                 overlayTileSystem.OnFogChanged += HandleFogChanged;
+                overlayTileSystem.OnMergedFogRebuilt += HandleMergedFogRebuilt;
             }
 
             // Apply overlay textures to material
@@ -3523,24 +3555,15 @@ public class HexMapChunkManager : MonoBehaviour
         }
     }
 
-    private void HandleTileOwnerChanged(int tile, int oldOwner, int newOwner)
-    {
-        if (terrainOverlayGPU != null)
-        {
-            terrainOverlayGPU.MarkTilesDirty(new[] { tile });
-            terrainOverlayGPU.UpdateOverlays();
-        }
-    }
-
     private void HandleFogChanged(int civId, List<int> changedTiles)
     {
         mountainVisualRenderer?.RefreshMaterialParameters(changedTiles);
-        if (terrainOverlayGPU != null)
-        {
-            terrainOverlayGPU.MarkTilesDirty(changedTiles);
-            terrainOverlayGPU.UpdateOverlays();
-        }
+        if (overlayTileSystem.enableFogOfWar &&
+            (civId == overlayTileSystem.localPlayerCivId || overlayTileSystem.alliedCivs.Contains(civId)))
+            terrainOverlayGPU?.MarkFogDirty(overlayTileSystem, changedTiles);
     }
+
+    private void HandleMergedFogRebuilt() => terrainOverlayGPU?.MarkFogDirty(overlayTileSystem);
 
 
     /// <summary>
@@ -5982,8 +6005,11 @@ public class HexMapChunkManager : MonoBehaviour
             {
                 if (entry.ghost == null) continue;
                 Vector3 offset = entry.isRightGhost ? rightOffset : leftOffset;
-                entry.ghost.transform.position = source.transform.position + offset;
-                entry.ghost.transform.rotation = source.transform.rotation;
+                Transform ghost = entry.ghost.transform;
+                Vector3 position = source.transform.position + offset;
+                Quaternion rotation = source.transform.rotation;
+                if (!ghost.position.Equals(position) || !ghost.rotation.Equals(rotation))
+                    ghost.SetPositionAndRotation(position, rotation);
             }
         }
 
@@ -6938,11 +6964,12 @@ public class HexMapChunkManager : MonoBehaviour
 
     private void OnDestroy()
     {
+        CancelPendingLutBuild();
         // OnDisable handles event unsubscription; clean up overlay and chunks here
         if (overlayTileSystem != null)
         {
-            overlayTileSystem.OnTileOwnerChanged -= HandleTileOwnerChanged;
             overlayTileSystem.OnFogChanged -= HandleFogChanged;
+            overlayTileSystem.OnMergedFogRebuilt -= HandleMergedFogRebuilt;
             overlayTileSystem = null;
         }
 

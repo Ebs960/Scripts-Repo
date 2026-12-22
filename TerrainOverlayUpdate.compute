@@ -7,6 +7,7 @@ StructuredBuffer<int> _PixelToTileLUT;      // Pixel index -> tile index
 // We store fog values as uint (0=hidden, 1=explored, 2=visible) in a stride-4 ComputeBuffer.
 StructuredBuffer<uint> _FogByTile;          // Tile index -> fog value (0=hidden, 1=explored, 2=visible)
 StructuredBuffer<float4> _MapColorByTile;   // active category color/strength by tile
+StructuredBuffer<int2> _DirtyBlocks;       // pixel origins of dirty 16x16 blocks
 
 // Output textures
 RWTexture2D<float> _FogMask;                // R8 fog mask (0=hidden, 0.5=explored, 1=visible)
@@ -17,10 +18,12 @@ int _Width;
 int _Height;
 int _TileCount;
 int _MapModeActive;
+int _UseDirtyBlocks;
 
 [numthreads(8,8,1)]
 void UpdateFogMask (uint3 id : SV_DispatchThreadID)
 {
+    if (_UseDirtyBlocks != 0) id.xy += (uint2)_DirtyBlocks[id.z];
     // Bounds check
     if (id.x >= (uint)_Width || id.y >= (uint)_Height) return;
     
@@ -52,6 +55,7 @@ void UpdateFogMask (uint3 id : SV_DispatchThreadID)
 [numthreads(8,8,1)]
 void UpdateMapModeOverlay (uint3 id : SV_DispatchThreadID)
 {
+    if (_UseDirtyBlocks != 0) id.xy += (uint2)_DirtyBlocks[id.z];
     // Bounds check
     if (id.x >= (uint)_Width || id.y >= (uint)_Height) return;
     

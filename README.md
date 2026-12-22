@@ -30,6 +30,29 @@ Run them through Unity's EditMode Test Runner. They cover viewport clipping,
 panorama aspect/continuity, stable tree bounds, rejected transitions and
 repeated wrapped picking for all presets and the legacy save dimensions.
 
+## Performance diagnostics
+
+The existing `PerformanceBenchmarkRunner` report includes cumulative counts
+of terrain LUT uploads, partial and full overlay dispatches, vision rebuilds,
+partial and full border-edge updates, and completed forecast samples in the
+Editor and development builds. Stable vision sources skip redundant fog
+rebuilds; source/fog events invalidate the cache, with a 0.5-second fallback
+refresh for terrain-only changes. A first overlay update, planet switch,
+graphics texture restoration, or widespread change can legitimately require a
+full dispatch. A partial dispatch counts work submitted, not elapsed GPU time.
+Aura aggregation reads the civilization registry and a per-planet improvement
+registry instead of allocating scene-wide search results.
+Border edges are cached and unchanged updates skip mesh uploads; a real boundary
+change still rebuilds the combined border mesh.
+Save capture and JSON serialization still run on Unity's main thread, while
+atomic file writes run in the background so storage latency does not block the
+frame.
+
+Battle previews label the first eight valid samples as provisional when more
+samples are still pending. `BattleRuleset` controls the final sample count and
+the forecast's per-frame time budget. Forecast timing does not control actual
+battle resolution.
+
 ## Faction-selection illustrations
 
 On each playable `CivData`, assign the optional `factionSelectionArtwork` Sprite.

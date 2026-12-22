@@ -90,8 +90,9 @@ public sealed class BattlePreviewUI : MonoBehaviour
     private void ShowForecast(BattleAutoResolveForecast f)
     {
         if(f==null||preview==null||panel==null)return;int a=Mathf.RoundToInt(f.AttackerWinProbability*100),d=100-a;
-        panel.SetForecast($"{a}%  |  {d}%",f.AdvantageLabel,$"Projected losses (estimate): Attacker ~{f.EstimatedAttackerSoldierLosses:N0}  •  Defender ~{f.EstimatedDefenderSoldierLosses:N0}",JoinFactors(f.AttackerFactors,f.DefenderFactors));
-        forecastRoutine=null;
+        string advantage = f.IsProvisional ? $"Provisional ({f.SimulationCount} samples): {f.AdvantageLabel}" : f.AdvantageLabel;
+        panel.SetForecast($"{a}%  |  {d}%",advantage,$"Projected losses (estimate): Attacker ~{f.EstimatedAttackerSoldierLosses:N0}  •  Defender ~{f.EstimatedDefenderSoldierLosses:N0}",JoinFactors(f.AttackerFactors,f.DefenderFactors));
+        if (!f.IsProvisional) forecastRoutine=null;
     }
     private static string JoinFactors(List<string>a,List<string>d){var s=new StringBuilder();foreach(var x in a)s.Append("Attacker: + ").Append(x).Append('\n');foreach(var x in d)s.Append("Defender: + ").Append(x).Append('\n');return s.ToString().TrimEnd();}
 

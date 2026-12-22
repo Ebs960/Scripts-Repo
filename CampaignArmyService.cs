@@ -62,8 +62,30 @@ public static class CampaignArmyService
 
     public static CombatUnit GetRepresentative(CombatUnit unit)
     {
-        var members = GetMembers(unit);
-        return members.Count > 0 ? members[0] : unit;
+        GetSummary(unit, out var representative);
+        return representative;
+    }
+
+    public static int GetSummary(CombatUnit unit, out CombatUnit representative)
+    {
+        representative = unit;
+        if (unit == null) return 0;
+
+        string armyId = EnsureArmyIdentity(unit);
+        var candidates = unit.owner != null ? unit.owner.combatUnits : null;
+        if (candidates == null) return 1;
+
+        int count = 0;
+        bool includesUnit = false;
+        for (int i = 0; i < candidates.Count; i++)
+        {
+            CombatUnit candidate = candidates[i];
+            if (candidate == null || candidate.MilitaryFormationId != armyId) continue;
+            count++;
+            includesUnit |= candidate == unit;
+            if (CompareArmyOrder(candidate, representative) < 0) representative = candidate;
+        }
+        return includesUnit ? count : count + 1;
     }
 
     public static bool IsRepresentative(CombatUnit unit)

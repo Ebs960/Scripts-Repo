@@ -81,6 +81,8 @@ public class SpaceMapWorldController : MonoBehaviour
     private readonly Dictionary<Camera, int> hiddenGameplayCameraMasks = new Dictionary<Camera, int>();
     private readonly Dictionary<int, MapMarker> shipMarkers = new Dictionary<int, MapMarker>();
     private readonly Dictionary<int, MapMarker> fleetMarkers = new Dictionary<int, MapMarker>();
+    private readonly HashSet<int> visibleMarkerIds = new HashSet<int>();
+    private readonly List<int> staleMarkerIds = new List<int>();
     private readonly Dictionary<int, MapMarker> improvementMarkers = new Dictionary<int, MapMarker>();
     private int lastImprovementSignature = int.MinValue;
     private int lastEntitySignature = int.MinValue;
@@ -115,12 +117,13 @@ public class SpaceMapWorldController : MonoBehaviour
     private void Update()
     {
         if (!isVisible) return;
-        var structures = SpaceWorldManager.Instance?.CurrentSystem?.improvements;
-        if (structures != null && lastImprovementSignature != GetImprovementSignature(structures)) RefreshImprovementMarkers(structures);
         // Ships and fleets move, pack, deploy, and die outside this controller, so their markers are re-checked here.
         if (Time.unscaledTime >= nextEntityCheck)
         {
             nextEntityCheck = Time.unscaledTime + EntityCheckInterval;
+            var structures = SpaceWorldManager.Instance?.CurrentSystem?.improvements;
+            if (structures != null && lastImprovementSignature != GetImprovementSignature(structures))
+                RefreshImprovementMarkers(structures);
             if (GetEntitySignature() != lastEntitySignature) RefreshTravelVisuals();
         }
         if (pendingPath != null && !IsPendingRouteValid()) CancelPendingRoute();
@@ -154,8 +157,14 @@ public class SpaceMapWorldController : MonoBehaviour
         SpaceOccupancyManager.Instance.spaceGrid = Grid;
         if (SpaceCombatManager.Instance != null) SpaceCombatManager.Instance.spaceGrid = Grid;
         if (SpaceFleetManager.Instance == null) new GameObject("SpaceFleetManager").AddComponent<SpaceFleetManager>();
+        var spaceEntities = SpaceWorldManager.Instance.Entities;
         foreach (var unit in UnitRegistry.GetCombatUnits().ToArray())
+        {
+            if (unit != null && unit.currentSpaceTileIndex >= 0) spaceEntities.Register(unit);
             SpaceShipMovementController.Instance.EnsureSingletonFleet(unit);
+        }
+        foreach (var unit in FindObjectsByType<BaseUnit>(FindObjectsSortMode.None))
+            if (unit.currentSpaceTileIndex >= 0) spaceEntities.Register(unit);
         bool rebuildHexes = previousGrid != Grid || hexObjects.Count != Grid.tiles.Count;
         if (rebuildHexes)
         {
@@ -165,6 +174,8 @@ public class SpaceMapWorldController : MonoBehaviour
             BuildHexVisuals();
         }
         ClearChildren(planetRoot); ClearChildren(unitRoot); ClearChildren(routeRoot); markersByPlanet.Clear();
+        shipMarkers.Clear();
+        fleetMarkers.Clear();
         RebuildPlanets();
         RefreshTravelVisuals();
         RefreshImprovementMarkers(SpaceWorldManager.Instance.CurrentSystem.improvements);
@@ -623,41 +634,83 @@ public class SpaceMapWorldController : MonoBehaviour
 
     private void RefreshShipVisuals()
     {
-        ClearChildren(unitRoot);
-        shipMarkers.Clear();
-        fleetMarkers.Clear();
-        if (Grid == null) return;
+        var entities = SpaceWorldManager.Instance?.Entities;
+        if (Grid == null || entities == null) return;
         var player = SpaceMapSelectionInfo.PlayerCivilization;
-        var deployedUnits = FindObjectsByType<BaseUnit>(FindObjectsInactive.Exclude)
-            .Concat(UnitRegistry.GetCombatUnits()).Distinct();
-        foreach (var unit in deployedUnits)
+        visibleMarkerIds.Clear();
+        foreach (var pair in entities.Ships)
         {
+            var unit = pair.Value;
             if (!SpaceMapSelectionInfo.IsAlive(unit) || Grid.GetTile(unit.currentSpaceTileIndex) == null || unit.isPackedInSpaceFleet) continue;
-            int unitId = unit.gameObject.GetRuntimeId();
-            var marker = CreateMarker($"SpaceShipView_{unitId}", unitRoot, shipMarkerSprite, shipMarkerArtArea,
-                Grid.GetWorldPosition(unit.currentSpaceTileIndex), Vector3.zero, 1.2f, hexSize * shipMarkerSize, ShipSortingOrder);
+            int unitId = pair.Key;
+            visibleMarkerIds.Add(unitId);
+            Vector3 position = Grid.GetWorldPosition(unit.currentSpaceTileIndex);
+            if (!shipMarkers.TryGetValue(unitId, out var marker) || marker.root == null)
+            {
+                marker = CreateMarker($"SpaceShipView_{unitId}", unitRoot, shipMarkerSprite, shipMarkerArtArea,
+                    position, Vector3.zero, 1.2f, hexSize * shipMarkerSize, ShipSortingOrder);
+                marker.root.gameObject.AddComponent<SpaceShipView>().Initialize(unit);
+                shipMarkers[unitId] = marker;
+            }
+            else if (marker.anchor != position)
+            {
+                marker.anchor = position;
+                LayoutMarker(marker);
+            }
             marker.baseTint = player != null && unit.owner != player ? foreignMarkerTint : Color.white;
-            marker.root.gameObject.AddComponent<SpaceShipView>().Initialize(unit);
-            shipMarkers[unitId] = marker;
         }
+        RemoveStaleMarkers(shipMarkers);
 
         // Fleets get their own marker so they are selectable as fleets, including packed ones whose ships are inactive.
+        visibleMarkerIds.Clear();
         SpaceMapSelectionInfo.CollectFleets(fleetBuffer);
         foreach (var fleet in fleetBuffer)
         {
             int tileIndex = GetFleetMarkerTile(fleet, out bool besideShips);
             if (Grid.GetTile(tileIndex) == null) continue;
+            visibleMarkerIds.Add(fleet.fleetId);
             Vector3 offset = besideShips ? new Vector3(hexSize * 0.45f, 0f, hexSize * 0.45f) : Vector3.zero;
-            var marker = CreateMarker($"SpaceFleetView_{fleet.fleetId}", unitRoot, fleetMarkerSprite, fleetMarkerArtArea,
-                Grid.GetWorldPosition(tileIndex), offset, 1.4f,
-                hexSize * (besideShips ? escortFleetMarkerSize : fleetMarkerSize),
-                besideShips ? EscortFleetSortingOrder : ShipSortingOrder);
+            Vector3 position = Grid.GetWorldPosition(tileIndex);
+            float width = hexSize * (besideShips ? escortFleetMarkerSize : fleetMarkerSize);
+            int sort = besideShips ? EscortFleetSortingOrder : ShipSortingOrder;
+            if (!fleetMarkers.TryGetValue(fleet.fleetId, out var marker) || marker.root == null)
+            {
+                marker = CreateMarker($"SpaceFleetView_{fleet.fleetId}", unitRoot, fleetMarkerSprite, fleetMarkerArtArea,
+                    position, offset, 1.4f, width, sort);
+                marker.root.gameObject.AddComponent<SpaceFleetView>().fleetId = fleet.fleetId;
+                fleetMarkers[fleet.fleetId] = marker;
+            }
+            else if (marker.anchor != position || marker.offset != offset || marker.width != width || marker.art.sortingOrder != sort)
+            {
+                marker.anchor = position;
+                marker.offset = offset;
+                marker.width = width;
+                marker.art.sortingOrder = sort;
+                marker.ring.sortingOrder = sort - 1;
+                LayoutMarker(marker);
+            }
             marker.baseTint = player != null && SpaceMapSelectionInfo.GetFleetOwner(fleet) != player ? foreignMarkerTint : Color.white;
-            marker.root.gameObject.AddComponent<SpaceFleetView>().fleetId = fleet.fleetId;
-            fleetMarkers[fleet.fleetId] = marker;
         }
+        RemoveStaleMarkers(fleetMarkers);
         lastEntitySignature = GetEntitySignature();
         RefreshEntityHighlights();
+    }
+
+    private void RemoveStaleMarkers(Dictionary<int, MapMarker> markers)
+    {
+        staleMarkerIds.Clear();
+        foreach (var pair in markers)
+            if (!visibleMarkerIds.Contains(pair.Key)) staleMarkerIds.Add(pair.Key);
+        foreach (int id in staleMarkerIds)
+        {
+            var root = markers[id].root;
+            if (root != null)
+            {
+                root.gameObject.SetActive(false);
+                Destroy(root.gameObject);
+            }
+            markers.Remove(id);
+        }
     }
 
     private void RefreshImprovementMarkers(List<SpaceImprovementInstance> improvements)
@@ -776,12 +829,15 @@ public class SpaceMapWorldController : MonoBehaviour
         unchecked
         {
             int hash = 17;
-            foreach (var unit in UnitRegistry.GetCombatUnits())
+            var ships = SpaceWorldManager.Instance?.Entities.Ships;
+            if (ships != null) foreach (var pair in ships)
             {
+                var unit = pair.Value;
                 if (unit == null) continue;
-                hash = hash * 31 + unit.gameObject.GetRuntimeId();
+                hash = hash * 31 + pair.Key;
                 hash = hash * 31 + unit.currentSpaceTileIndex;
                 hash = hash * 31 + (unit.isPackedInSpaceFleet ? 1 : 0) + (unit.currentHealth > 0 ? 2 : 0);
+                hash = hash * 31 + (unit.owner != null ? unit.owner.GetRuntimeId() : 0);
             }
             SpaceMapSelectionInfo.CollectFleets(fleetBuffer);
             foreach (var fleet in fleetBuffer)
@@ -800,7 +856,8 @@ public class SpaceMapWorldController : MonoBehaviour
         {
             int hash = improvements.Count;
             foreach (var improvement in improvements)
-                if (improvement != null) hash = hash * 31 + improvement.instanceId * 7 + improvement.spaceTileIndex;
+                if (improvement != null)
+                    hash = (hash * 31 + improvement.instanceId * 7 + improvement.spaceTileIndex) * 31 + improvement.ownerCivilizationId;
             return hash;
         }
     }

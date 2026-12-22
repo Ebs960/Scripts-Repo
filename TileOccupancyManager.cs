@@ -161,10 +161,12 @@ public class TileOccupancyManager : MonoBehaviour
     /// </summary>
     public List<GameObject> GetAllOccupantObjects(int tile, TileLayer layer)
     {
-        var ids = GetAllOccupantIds(tile, layer);
-        var result = new List<GameObject>(ids.Count);
-        foreach (int id in ids)
+        var result = new List<GameObject>(MAX_STACK_SLOTS);
+        if (!ValidIndex(tile)) return result;
+        for (int slot = 0; slot < MAX_STACK_SLOTS; slot++)
         {
+            int id = occupants[tile, (int)layer, slot];
+            if (id == 0) continue;
             var obj = UnitRegistry.GetObject(id);
             if (obj != null) result.Add(obj);
         }
@@ -174,8 +176,12 @@ public class TileOccupancyManager : MonoBehaviour
     /// <summary>Returns the first component of a requested gameplay type in stack order.</summary>
     public T GetOccupantComponent<T>(int tile, TileLayer layer) where T : Component
     {
-        foreach (var occupant in GetAllOccupantObjects(tile, layer))
+        if (!ValidIndex(tile)) return null;
+        for (int slot = 0; slot < MAX_STACK_SLOTS; slot++)
         {
+            int id = occupants[tile, (int)layer, slot];
+            if (id == 0) continue;
+            var occupant = UnitRegistry.GetObject(id);
             if (occupant == null) continue;
             var component = occupant.GetComponentInParent<T>();
             if (component != null) return component;

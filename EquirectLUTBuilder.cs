@@ -90,28 +90,51 @@ public static class EquirectLUTBuilder
     /// </summary>
     public static int[] BuildLUTBurst(HexGrid grid, int width, int height)
     {
-        if (grid == null || !grid.IsBuilt || width <= 0 || height <= 0)
+        if (!TryScheduleLUT(grid, width, height, Allocator.TempJob, out var output, out var handle))
             return null;
 
-        var gridData = grid.GetLookupData();
-        var lutNative = new NativeArray<int>(width * height, Allocator.TempJob);
+        try
+        {
+            handle.Complete();
+            return output.ToArray();
+        }
+        finally
+        {
+            output.Dispose();
+        }
+    }
 
+    internal static bool TryScheduleLUT(HexGrid grid, int width, int height, Allocator allocator,
+        out NativeArray<int> output, out JobHandle handle)
+    {
+        output = default;
+        handle = default;
+        if (grid == null || !grid.IsBuilt || width <= 0 || height <= 0 || (long)width * height > int.MaxValue)
+            return false;
+
+        output = new NativeArray<int>(width * height, allocator, NativeArrayOptions.UninitializedMemory);
         var job = new BuildLUTJob
         {
-            grid = gridData,
+            grid = grid.GetLookupData(),
             lutWidth = width,
             invLutWidth = 1f / width,
             invLutHeight = 1f / height,
             mapWidth = grid.MapWidth,
             mapHeight = grid.MapHeight,
-            lut = lutNative,
+            lut = output,
         };
 
-        job.Schedule(height, 4).Complete();
-
-        var result = lutNative.ToArray();
-        lutNative.Dispose();
-        return result;
+        try
+        {
+            handle = job.Schedule(height, 4);
+            return true;
+        }
+        catch
+        {
+            output.Dispose();
+            output = default;
+            throw;
+        }
     }
 
     /// <summary>

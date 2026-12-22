@@ -87,11 +87,33 @@ public class DiseaseManager : MonoBehaviour
 
     // ─── Spread ────────────────────────────────────────────────────────────────
 
+    private sealed class PlanetTargets
+    {
+        public readonly List<City> Cities = new();
+        public readonly List<Herd> Herds = new();
+    }
+
+    private readonly List<(City city, DiseaseInstance disease)> infectedCities = new();
+    private readonly List<(Herd herd, DiseaseInstance disease)> infectedHerds = new();
+    private readonly Dictionary<int, PlanetTargets> targetsByPlanet = new();
+
     private void SpreadDiseases(IReadOnlyList<Civilization> civs)
     {
         // Collect all currently infected cities and herds, then try to spread
-        var infectedCities = new List<(City city, DiseaseInstance di)>();
-        var infectedHerds = new List<(Herd herd, DiseaseInstance di)>();
+        infectedCities.Clear();
+        infectedHerds.Clear();
+        foreach (var targets in targetsByPlanet.Values)
+        {
+            targets.Cities.Clear();
+            targets.Herds.Clear();
+        }
+
+        PlanetTargets GetTargets(int planet)
+        {
+            if (!targetsByPlanet.TryGetValue(planet, out var targets))
+                targetsByPlanet.Add(planet, targets = new PlanetTargets());
+            return targets;
+        }
 
         for (int c = 0; c < civs.Count; c++)
         {
@@ -102,7 +124,9 @@ public class DiseaseManager : MonoBehaviour
             {
                 foreach (var city in civ.cities)
                 {
-                    if (city == null || city.activeDiseases == null) continue;
+                    if (city == null) continue;
+                    GetTargets(city.planetIndex).Cities.Add(city);
+                    if (city.activeDiseases == null) continue;
                     foreach (var di in city.activeDiseases)
                     {
                         if (di != null && di.data != null)
@@ -115,7 +139,9 @@ public class DiseaseManager : MonoBehaviour
             {
                 foreach (var herd in civ.herds)
                 {
-                    if (herd == null || herd.activeDiseases == null) continue;
+                    if (herd == null) continue;
+                    GetTargets(herd.planetIndex).Herds.Add(herd);
+                    if (herd.activeDiseases == null) continue;
                     foreach (var di in herd.activeDiseases)
                     {
                         if (di != null && di.data != null)
@@ -132,11 +158,7 @@ public class DiseaseManager : MonoBehaviour
             float chance = di.data.spreadChance * spreadChanceMultiplier * sourceTotals.SpreadChanceMultiplier;
             if (chance <= 0f) continue;
 
-            // Spread to nearby cities (all civs)
-            SpreadFromCityToNearbyCities(srcCity, di.data, chance, civs);
-
-            // Spread to nearby herds
-            SpreadFromCityToNearbyHerds(srcCity, di.data, chance, civs);
+            SpreadLocally(srcCity.planetIndex, srcCity.centerTileIndex, srcCity, null, di.data, chance);
 
             // Spread along trade routes
             if (di.data.spreadsAlongTradeRoutes)
@@ -150,105 +172,32 @@ public class DiseaseManager : MonoBehaviour
             float chance = di.data.spreadChance * spreadChanceMultiplier * sourceTotals.SpreadChanceMultiplier;
             if (chance <= 0f) continue;
 
-            SpreadFromHerdToNearbyCities(srcHerd, di.data, chance, civs);
-            SpreadFromHerdToNearbyHerds(srcHerd, di.data, chance, civs);
+            SpreadLocally(srcHerd.planetIndex, srcHerd.currentTileIndex, null, srcHerd, di.data, chance);
         }
-    }
 
-    private void SpreadFromCityToNearbyCities(City src, DiseaseData disease, float chance, IReadOnlyList<Civilization> civs)
-    {
-        var ts = TileSystem.GetForPlanet(src.planetIndex) ?? TileSystem.Instance;
-        if (ts == null) return;
-
-        for (int c = 0; c < civs.Count; c++)
+        void SpreadLocally(int planet, int sourceTile, City sourceCity, Herd sourceHerd, DiseaseData disease, float chance)
         {
-            var civ = civs[c];
-            if (civ == null || civ.cities == null) continue;
-            foreach (var target in civ.cities)
-            {
-                if (target == null || target == src) continue;
-                if (target.planetIndex != src.planetIndex) continue;
-                if (target.HasDisease(disease) || target.HasDiseaseImmunity(disease)) continue;
+            if (!targetsByPlanet.TryGetValue(planet, out var targets)) return;
+            var ts = TileSystem.GetForPlanet(planet) ?? TileSystem.Instance;
+            if (ts == null) return;
 
-                int dist = ts.GetTileDistance(src.centerTileIndex, target.centerTileIndex);
-                if (dist > disease.spreadRadius) continue;
+            foreach (var target in targets.Cities)
+            {
+                if (target == null || target == sourceCity || target.planetIndex != planet) continue;
+                if (ts.GetTileDistance(sourceTile, target.centerTileIndex) > disease.spreadRadius ||
+                    target.HasDisease(disease) || target.HasDiseaseImmunity(disease)) continue;
 
                 var targetTotals = target.owner != null ? target.owner.GetDiseaseModifierTotals(disease, target) : default;
                 float finalChance = chance * targetTotals.InfectionChanceMultiplier * target.GetDiseaseResistance(disease);
                 if (Random.value < finalChance)
                     target.InfectWithDisease(disease);
             }
-        }
-    }
 
-    private void SpreadFromCityToNearbyHerds(City src, DiseaseData disease, float chance, IReadOnlyList<Civilization> civs)
-    {
-        var ts = TileSystem.GetForPlanet(src.planetIndex) ?? TileSystem.Instance;
-        if (ts == null) return;
-
-        for (int c = 0; c < civs.Count; c++)
-        {
-            var civ = civs[c];
-            if (civ == null || civ.herds == null) continue;
-            foreach (var target in civ.herds)
+            foreach (var target in targets.Herds)
             {
-                if (target == null) continue;
-                if (target.planetIndex != src.planetIndex) continue;
-                if (target.HasDisease(disease) || target.HasDiseaseImmunity(disease)) continue;
-
-                int dist = ts.GetTileDistance(src.centerTileIndex, target.currentTileIndex);
-                if (dist > disease.spreadRadius) continue;
-
-                var targetTotals = target.owner != null ? target.owner.GetDiseaseModifierTotals(disease, herdContext: target) : default;
-                if (Random.value < chance * targetTotals.InfectionChanceMultiplier)
-                    target.InfectWithDisease(disease);
-            }
-        }
-    }
-
-    private void SpreadFromHerdToNearbyCities(Herd src, DiseaseData disease, float chance, IReadOnlyList<Civilization> civs)
-    {
-        var ts = TileSystem.GetForPlanet(src.planetIndex) ?? TileSystem.Instance;
-        if (ts == null) return;
-
-        for (int c = 0; c < civs.Count; c++)
-        {
-            var civ = civs[c];
-            if (civ == null || civ.cities == null) continue;
-            foreach (var target in civ.cities)
-            {
-                if (target == null) continue;
-                if (target.planetIndex != src.planetIndex) continue;
-                if (target.HasDisease(disease) || target.HasDiseaseImmunity(disease)) continue;
-
-                int dist = ts.GetTileDistance(src.currentTileIndex, target.centerTileIndex);
-                if (dist > disease.spreadRadius) continue;
-
-                var targetTotals = target.owner != null ? target.owner.GetDiseaseModifierTotals(disease, target) : default;
-                float finalChance = chance * targetTotals.InfectionChanceMultiplier * target.GetDiseaseResistance(disease);
-                if (Random.value < finalChance)
-                    target.InfectWithDisease(disease);
-            }
-        }
-    }
-
-    private void SpreadFromHerdToNearbyHerds(Herd src, DiseaseData disease, float chance, IReadOnlyList<Civilization> civs)
-    {
-        var ts = TileSystem.GetForPlanet(src.planetIndex) ?? TileSystem.Instance;
-        if (ts == null) return;
-
-        for (int c = 0; c < civs.Count; c++)
-        {
-            var civ = civs[c];
-            if (civ == null || civ.herds == null) continue;
-            foreach (var target in civ.herds)
-            {
-                if (target == null || target == src) continue;
-                if (target.planetIndex != src.planetIndex) continue;
-                if (target.HasDisease(disease) || target.HasDiseaseImmunity(disease)) continue;
-
-                int dist = ts.GetTileDistance(src.currentTileIndex, target.currentTileIndex);
-                if (dist > disease.spreadRadius) continue;
+                if (target == null || target == sourceHerd || target.planetIndex != planet) continue;
+                if (ts.GetTileDistance(sourceTile, target.currentTileIndex) > disease.spreadRadius ||
+                    target.HasDisease(disease) || target.HasDiseaseImmunity(disease)) continue;
 
                 var targetTotals = target.owner != null ? target.owner.GetDiseaseModifierTotals(disease, herdContext: target) : default;
                 if (Random.value < chance * targetTotals.InfectionChanceMultiplier)

@@ -29,6 +29,7 @@ public class GameManager : MonoBehaviour
     private EndgameScreenUI endgameScreen;
 
     private GameInteractionStateService concludedInteractionService;
+    private bool directSaveInProgress;
 
     [Header("Generator Prefabs")]
     [Tooltip("PlanetGenerator prefab to instantiate - assign 'New Map Shit/Earth.prefab'")]
@@ -3246,18 +3247,16 @@ public class GameManager : MonoBehaviour
 
     public void SaveGame(string saveName)
     {
+        if (directSaveInProgress) return;
         try
         {
             PauseMenuManager.GameSaveData saveData = BuildSaveData(saveName);
             string directName = string.IsNullOrWhiteSpace(saveName)
                 ? $"save_{System.DateTime.Now:yyyyMMdd_HHmmss}"
                 : saveName;
-            SaveGameRepository.WriteDirectSave(directName, saveData);
-
-            if (UIManager.Instance != null)
-            {
-                UIManager.Instance.ShowNotification($"Game saved: {saveData.saveName}");
-            }
+            var writeTask = SaveGameRepository.WriteDirectSaveAsync(directName, saveData);
+            directSaveInProgress = true;
+            StartCoroutine(CompleteDirectSave(writeTask, saveData.saveName));
         }
         catch (System.Exception e)
         {
@@ -3267,6 +3266,26 @@ public class GameManager : MonoBehaviour
                 UIManager.Instance.ShowNotification("Failed to save game!");
             }
         }
+    }
+
+    private IEnumerator CompleteDirectSave(System.Threading.Tasks.Task writeTask, string displayName)
+    {
+        while (!writeTask.IsCompleted)
+            yield return null;
+
+        try
+        {
+            writeTask.GetAwaiter().GetResult();
+            if (UIManager.Instance != null)
+                UIManager.Instance.ShowNotification($"Game saved: {displayName}");
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError($"[GameManager] Failed to save game: {e.Message}");
+            if (UIManager.Instance != null)
+                UIManager.Instance.ShowNotification("Failed to save game!");
+        }
+        directSaveInProgress = false;
     }
 
     /// <summary>

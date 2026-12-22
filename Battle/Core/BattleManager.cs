@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -1074,6 +1075,75 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
     }
 
     public int ForecastSampleCount => Mathf.Clamp(ruleset != null ? ruleset.autoResolveForecastSamples : 50, 10, 200);
+    internal float ForecastBudgetMs => Mathf.Max(1f, ruleset != null ? ruleset.autoResolveForecastBudgetMs : 6f);
+    internal int ForecastRulesSignature
+    {
+        get
+        {
+            unchecked
+            {
+                int h = 17;
+                if (ruleset == null) return h;
+                h = h * 31 + ruleset.maxRounds;
+                h = h * 31 + (int)ruleset.firstActiveSide;
+                h = h * 31 + ruleset.maxInitialUnitsPerSide;
+                h = h * 31 + ruleset.deploymentDepthCells;
+                h = h * 31 + ruleset.smallBattleRadius;
+                h = h * 31 + ruleset.mediumBattleRadius;
+                h = h * 31 + ruleset.largeBattleRadius;
+                h = h * 31 + ruleset.smallMapMinCells;
+                h = h * 31 + ruleset.smallMapMaxCells;
+                h = h * 31 + ruleset.mediumMapMinCells;
+                h = h * 31 + ruleset.mediumMapMaxCells;
+                h = h * 31 + ruleset.largeMapMinCells;
+                h = h * 31 + ruleset.largeMapMaxCells;
+                h = h * 31 + ruleset.hugeMapMinCells;
+                h = h * 31 + ruleset.hugeMapMaxCells;
+                h = h * 31 + ruleset.riverEnterCost;
+                h = h * 31 + ruleset.uphillCost;
+                h = h * 31 + ruleset.cliffDeltaThreshold;
+                h = h * 31 + ruleset.forestMoveCostHeavy;
+                h = h * 31 + ruleset.forestMoveCostDefault;
+                h = h * 31 + ruleset.highGroundAttackMultiplier.GetHashCode();
+                h = h * 31 + ruleset.highGroundDefenseMultiplier.GetHashCode();
+                h = h * 31 + ruleset.defendMultiplier.GetHashCode();
+                h = h * 31 + ruleset.softCoverDefenseMultiplier.GetHashCode();
+                h = h * 31 + ruleset.hardCoverDefenseMultiplier.GetHashCode();
+                h = h * 31 + ruleset.exposedDefenseMultiplier.GetHashCode();
+                h = h * 31 + ruleset.reinforcementRadius;
+                h = h * 31 + ruleset.reinforcementStartRound;
+                h = h * 31 + ruleset.maxGenerationAttempts;
+                h = h * 31 + ruleset.maxAutoResolveCommandsPerRound;
+                h = h * 31 + ruleset.maxAutoResolveTotalCommands;
+                return h;
+            }
+        }
+    }
+
+    internal bool IsForecastCurrent(EngagementPreview preview) =>
+        preview != null && preview.IsValid && ReferenceEquals(preview, pendingPreview) && !IsBattleActive;
+
+    internal IEnumerator SimulateForecastSample(EngagementPreview preview, int seed, Action<BattleResult> completed)
+    {
+        if (!IsForecastCurrent(preview)) yield break;
+        var state = BuildBattleState(preview, seed, false);
+        if (state == null) yield break;
+        using (var steps = SimulateBattleSteps(state, true, false, completed))
+        {
+            long start = System.Diagnostics.Stopwatch.GetTimestamp();
+            double budget = ForecastBudgetMs * (System.Diagnostics.Stopwatch.Frequency / 1000.0);
+            while (IsForecastCurrent(preview))
+            {
+                if (System.Diagnostics.Stopwatch.GetTimestamp() - start >= budget)
+                {
+                    yield return null;
+                    start = System.Diagnostics.Stopwatch.GetTimestamp();
+                    continue;
+                }
+                if (!steps.MoveNext()) yield break;
+            }
+        }
+    }
 
     private BattleState BuildBattleState(EngagementPreview preview, int randomSeed, bool commitCampaignUnits)
     {
@@ -1101,14 +1171,18 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
             reinforcementCopies);
         session.ConfigureSiege(preview.SiegeType, preview.FortificationProfile, CloneFortifications(preview.Fortifications));
 
+        var commanderService = commitCampaignUnits
+            ? MilitaryCommanderAssignmentService.GetOrCreate()
+            : MilitaryCommanderAssignmentService.Instance;
         for (int i = 0; i < units.Count; i++)
         {
             int runtimeId = units[i].Snapshot.CampaignRuntimeId;
-            var commanderService = commitCampaignUnits ? MilitaryCommanderAssignmentService.GetOrCreate() : MilitaryCommanderAssignmentService.Instance;
-            var commanderAssignments = commanderService == null ? new List<MilitaryCommanderAssignment>()
-                : commitCampaignUnits ? commanderService.GetAssignments(units[i].Snapshot.FormationId) : commanderService.PeekAssignments(units[i].Snapshot.FormationId);
+            var commanderAssignments = commitCampaignUnits && commanderService != null
+                ? commanderService.GetAssignments(units[i].Snapshot.FormationId) : null;
             units[i].CommanderAttackMultiplier = commanderService == null ? 1f : commitCampaignUnits ? commanderService.GetAttackMultiplier(units[i].Snapshot.FormationId, units[i].Domain) : commanderService.GetAttackMultiplierReadOnly(units[i].Snapshot.FormationId, units[i].Domain);
             units[i].CommanderDefenseMultiplier = commanderService == null ? 1f : commitCampaignUnits ? commanderService.GetDefenseMultiplier(units[i].Snapshot.FormationId, units[i].Domain) : commanderService.GetDefenseMultiplierReadOnly(units[i].Snapshot.FormationId, units[i].Domain);
+            if (!commitCampaignUnits) continue;
+
             var sourceUnit = units[i].Snapshot.SourceUnit;
             int transportRuntimeId = sourceUnit != null
                 && sourceUnit.IsTransported
@@ -1116,14 +1190,14 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
                 && sourceUnit.TransportingUnit.gameObject != null
                 ? sourceUnit.TransportingUnit.gameObject.GetRuntimeId()
                 : -1;
-            if (commitCampaignUnits && !commitments.TryCommit(new BattleCommitment
+            if (!commitments.TryCommit(new BattleCommitment
             {
                 CampaignRuntimeId = runtimeId,
                 FormationId = units[i].Snapshot.FormationId,
                 BattleId = session.BattleId,
                 Theater = preview.Theater,
                 CarrierOrTransportRuntimeId = transportRuntimeId,
-                CommanderAssignmentId = commanderAssignments.Count > 0 ? commanderAssignments[0].AssignmentId : null,
+                CommanderAssignmentId = commanderAssignments != null && commanderAssignments.Count > 0 ? commanderAssignments[0].AssignmentId : null,
                 CampaignTurn = GameManager.Instance != null ? GameManager.Instance.currentTurn : 0,
             }))
             { commitments.ReleaseBattle(session.BattleId); return null; }
@@ -1134,9 +1208,13 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         var resolver = new BattleCombatResolver(ruleset);
         var detectionService = new BattleDetectionService();
         var commandExecutor = new BattleCommandExecutor(movementService, resolver, new BattleLineOfSight(), detectionService);
-        var replayLog = new BattleReplayLog { BattleId = session.BattleId, Seed = session.RandomSeed, Theater = session.Theater };
-        for (int i = 0; i < units.Count; i++)
-            replayLog.InitialParticipantRuntimeIds.Add(units[i].Snapshot.CampaignRuntimeId);
+        BattleReplayLog replayLog = null;
+        if (commitCampaignUnits)
+        {
+            replayLog = new BattleReplayLog { BattleId = session.BattleId, Seed = session.RandomSeed, Theater = session.Theater };
+            for (int i = 0; i < units.Count; i++)
+                replayLog.InitialParticipantRuntimeIds.Add(units[i].Snapshot.CampaignRuntimeId);
+        }
 
         return new BattleState
         {
@@ -1230,6 +1308,14 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
 
     private BattleResult SimulateBattle(BattleState state, bool wasAutoResolved, bool raiseEvents = true)
     {
+        BattleResult result = null;
+        using (var steps = SimulateBattleSteps(state, wasAutoResolved, raiseEvents, value => result = value))
+            while (steps.MoveNext()) { }
+        return result;
+    }
+
+    private IEnumerator<object> SimulateBattleSteps(BattleState state, bool wasAutoResolved, bool raiseEvents, Action<BattleResult> completed)
+    {
         var session = state.Session;
         var turns = state.TurnController;
         var ai = state.AiController;
@@ -1239,6 +1325,10 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
 
         int totalCommands = 0;
         var reinforcements = new BattleReinforcementController();
+        var status = new BattleStatusService();
+        Action<BattleCommand> recordCommand = raiseEvents
+            ? command => state.ReplayLog.Commands.Add(BattleCommandRecord.From(session, command))
+            : null;
 
         while (true)
         {
@@ -1246,36 +1336,53 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
             for (int sideStep = 0; sideStep < 2; sideStep++)
             {
                 if (raiseEvents) RaiseBattleSideTurnStarted(session.ActiveSide);
-                ai.ExecuteSide(session, state.CommandExecutor, state.Occupancy, ruleset.maxAutoResolveCommandsPerRound, out int executed,
-                    command => state.ReplayLog.Commands.Add(BattleCommandRecord.From(session, command)));
-                totalCommands += executed;
+                foreach (int executed in ai.ExecuteSideSteps(session, state.CommandExecutor, state.Occupancy,
+                    ruleset.maxAutoResolveCommandsPerRound, recordCommand))
+                {
+                    totalCommands += executed;
+                    yield return null;
+                }
                 if (totalCommands > ruleset.maxAutoResolveTotalCommands)
                     break;
 
                 var winner = TryResolveWinner(session, allowObjectiveVictory: false);
                 if (winner.HasValue)
-                    return BuildResult(session, winner.Value, wasAutoResolved);
+                {
+                    completed(BuildResult(session, winner.Value, wasAutoResolved));
+                    yield break;
+                }
 
                 turns.EndCurrentSide(session);
+                yield return null;
             }
 
             if (totalCommands > ruleset.maxAutoResolveTotalCommands)
-                return BuildResult(session, BattleSide.Defender, true, BattleResolutionType.Invalid);
+            {
+                completed(BuildResult(session, BattleSide.Defender, true, BattleResolutionType.Invalid));
+                yield break;
+            }
 
-            new BattleStatusService().ProcessRoundEnd(session, state.Occupancy);
+            status.ProcessRoundEnd(session, state.Occupancy);
             state.DetectionService.Update(session, BattleSide.Attacker);
             state.DetectionService.Update(session, BattleSide.Defender);
 
             var roundEndWinner = TryResolveWinner(session, allowObjectiveVictory: true);
             if (roundEndWinner.HasValue)
-                return BuildResult(session, roundEndWinner.Value, wasAutoResolved, BattleResolutionType.Elimination);
+            {
+                completed(BuildResult(session, roundEndWinner.Value, wasAutoResolved, BattleResolutionType.Elimination));
+                yield break;
+            }
 
             reinforcements.DeployRoundReinforcements(session, state.Occupancy, session.CurrentRound + 1);
 
             if (!turns.EndRoundAndAdvance(session))
-                return BuildResult(session, BattleSide.Defender, wasAutoResolved, BattleResolutionType.DefenderHeld);
+            {
+                completed(BuildResult(session, BattleSide.Defender, wasAutoResolved, BattleResolutionType.DefenderHeld));
+                yield break;
+            }
 
             turns.BeginRound(session);
+            yield return null;
         }
     }
 

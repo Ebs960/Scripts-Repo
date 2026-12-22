@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using UnityEngine;
 
 public static class SaveGameRepository
@@ -78,6 +79,9 @@ public static class SaveGameRepository
 
     private const int DefaultManualCapacity = 50;
     private const string SavesFolderName = "Saves";
+    private const int MetadataCacheCapacity = 128;
+    private static readonly Dictionary<string, (DateTime writeTime, long length, SaveMetadata metadata)> MetadataCache = new();
+    private static readonly object MetadataCacheLock = new();
 
     public static int GetManualSlotCapacity(int configuredCapacity = 0)
     {
@@ -155,6 +159,24 @@ public static class SaveGameRepository
         WriteJsonAtomically(GetManualSlotPath(slotIndex), JsonUtility.ToJson(wrapper, true));
     }
 
+    public static Task WriteManualSlotAsync(int slotIndex, PauseMenuManager.GameSaveData data)
+    {
+        if (slotIndex < 0 || slotIndex >= GetManualSlotCapacity())
+            throw new ArgumentOutOfRangeException(nameof(slotIndex), "Save slot is outside the configured capacity.");
+        if (data == null)
+            throw new ArgumentNullException(nameof(data));
+
+        Directory.CreateDirectory(GetSaveDirectory());
+        var wrapper = new PauseMenuManager.SaveSlotData(slotIndex)
+        {
+            hasData = true,
+            saveData = data
+        };
+        string json = JsonUtility.ToJson(wrapper, true);
+        string path = GetManualSlotPath(slotIndex);
+        return Task.Run(() => WriteJsonAtomically(path, json));
+    }
+
     public static void WriteAutosave(string fileName, PauseMenuManager.GameSaveData data)
     {
         if (string.IsNullOrWhiteSpace(fileName) || Path.GetFileName(fileName) != fileName
@@ -174,6 +196,27 @@ public static class SaveGameRepository
         WriteJsonAtomically(Path.Combine(directory, fileName), JsonUtility.ToJson(wrapper, true));
     }
 
+    public static Task WriteAutosaveAsync(string fileName, PauseMenuManager.GameSaveData data)
+    {
+        if (string.IsNullOrWhiteSpace(fileName) || Path.GetFileName(fileName) != fileName
+            || !fileName.StartsWith("autosave_", StringComparison.OrdinalIgnoreCase)
+            || !fileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Autosave name is invalid.", nameof(fileName));
+        if (data == null)
+            throw new ArgumentNullException(nameof(data));
+
+        string directory = GetAutosaveDirectory();
+        Directory.CreateDirectory(directory);
+        var wrapper = new PauseMenuManager.SaveSlotData(-1)
+        {
+            hasData = true,
+            saveData = data
+        };
+        string json = JsonUtility.ToJson(wrapper, true);
+        string path = Path.Combine(directory, fileName);
+        return Task.Run(() => WriteJsonAtomically(path, json));
+    }
+
     public static void CleanupAutosaves(int maximumCount)
     {
         string directory = GetAutosaveDirectory();
@@ -188,7 +231,9 @@ public static class SaveGameRepository
             string fileName = Path.GetFileName(files[i]);
             if (Path.GetFileName(files[i]) != fileName)
                 throw new InvalidOperationException("Autosave cleanup encountered an unsafe path.");
-            File.Delete(Path.Combine(directory, fileName));
+            string path = Path.Combine(directory, fileName);
+            File.Delete(path);
+            RemoveMetadataCache(path);
         }
     }
 
@@ -197,6 +242,18 @@ public static class SaveGameRepository
         string safeName = ValidateDirectSaveName(saveName);
         Directory.CreateDirectory(GetSaveDirectory());
         WriteJsonAtomically(Path.Combine(GetSaveDirectory(), safeName + ".json"), JsonUtility.ToJson(data, true));
+    }
+
+    public static Task WriteDirectSaveAsync(string saveName, PauseMenuManager.GameSaveData data)
+    {
+        string safeName = ValidateDirectSaveName(saveName);
+        if (data == null)
+            throw new ArgumentNullException(nameof(data));
+
+        Directory.CreateDirectory(GetSaveDirectory());
+        string json = JsonUtility.ToJson(data, true);
+        string path = Path.Combine(GetSaveDirectory(), safeName + ".json");
+        return Task.Run(() => WriteJsonAtomically(path, json));
     }
 
     public static void Delete(SaveEntry entry)
@@ -210,6 +267,7 @@ public static class SaveGameRepository
         if (!File.Exists(path))
             throw new FileNotFoundException("The selected save no longer exists.", path);
         File.Delete(path);
+        RemoveMetadataCache(path);
     }
 
     public static bool TryReadDirectSave(string saveName, out PauseMenuManager.GameSaveData data)
@@ -281,19 +339,31 @@ public static class SaveGameRepository
 
         try
         {
-            if (!File.Exists(path))
+            var file = new FileInfo(path);
+            if (!file.Exists)
             {
+                RemoveMetadataCache(path);
                 entry.Error = "Save file is missing.";
                 return entry;
             }
 
-            string json = File.ReadAllText(path);
-            SaveMetadata metadata = null;
-            var envelope = JsonUtility.FromJson<SaveEnvelopeMetadata>(json);
-            if (envelope != null && envelope.hasData)
-                metadata = envelope.saveData;
-            if (metadata == null)
-                metadata = JsonUtility.FromJson<SaveMetadata>(json);
+            var writeTime = file.LastWriteTimeUtc;
+            long length = file.Length;
+            SaveMetadata metadata;
+            bool cached;
+            lock (MetadataCacheLock)
+            {
+                cached = MetadataCache.TryGetValue(path, out var stamp) &&
+                    stamp.writeTime == writeTime && stamp.length == length;
+                metadata = cached ? stamp.metadata : null;
+            }
+            if (!cached)
+            {
+                string json = File.ReadAllText(path);
+                var envelope = JsonUtility.FromJson<SaveEnvelopeMetadata>(json);
+                metadata = envelope != null && envelope.hasData ? envelope.saveData : null;
+                metadata ??= JsonUtility.FromJson<SaveMetadata>(json);
+            }
             if (metadata == null || (string.IsNullOrEmpty(metadata.saveName)
                 && string.IsNullOrEmpty(metadata.dateTime) && metadata.saveFormatVersion == 0))
             {
@@ -301,6 +371,18 @@ public static class SaveGameRepository
                 return entry;
             }
 
+            if (!cached)
+            {
+                file.Refresh();
+                if (file.Exists && file.LastWriteTimeUtc == writeTime && file.Length == length)
+                {
+                    lock (MetadataCacheLock)
+                    {
+                        if (MetadataCache.Count >= MetadataCacheCapacity) MetadataCache.Clear();
+                        MetadataCache[path] = (writeTime, length, metadata);
+                    }
+                }
+            }
             entry.Metadata = metadata;
             entry.IsValid = true;
             entry.CanLoad = IsMetadataRestorable(metadata, out string reason);
@@ -365,7 +447,7 @@ public static class SaveGameRepository
 
     private static void WriteJsonAtomically(string path, string json)
     {
-        string temporaryPath = path + ".tmp";
+        string temporaryPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
             File.WriteAllText(temporaryPath, json);
@@ -373,11 +455,18 @@ public static class SaveGameRepository
                 File.Replace(temporaryPath, path, null);
             else
                 File.Move(temporaryPath, path);
+            RemoveMetadataCache(path);
         }
         finally
         {
             if (File.Exists(temporaryPath))
                 File.Delete(temporaryPath);
         }
+    }
+
+    private static void RemoveMetadataCache(string path)
+    {
+        lock (MetadataCacheLock)
+            MetadataCache.Remove(path);
     }
 }

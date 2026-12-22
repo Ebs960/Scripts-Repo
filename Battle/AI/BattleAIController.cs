@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+
 public sealed class BattleAIController
 {
     private readonly BattleAIEvaluator evaluator = new();
@@ -13,10 +16,18 @@ public sealed class BattleAIController
     public bool ExecuteSide(BattleSession session, BattleCommandExecutor executor, BattleOccupancy occupancy, int maxCommands, out int commandsExecuted, System.Action<BattleCommand> onExecuted = null, System.Action<BattleCommand> onBeforeExecute = null)
     {
         commandsExecuted = 0;
-        if (session == null || executor == null)
-            return false;
+        foreach (int executed in ExecuteSideSteps(session, executor, occupancy, maxCommands, onExecuted, onBeforeExecute))
+            commandsExecuted += executed;
+        return commandsExecuted != 0;
+    }
 
-        bool any = false;
+    internal IEnumerable<int> ExecuteSideSteps(BattleSession session, BattleCommandExecutor executor, BattleOccupancy occupancy,
+        int maxCommands, Action<BattleCommand> onExecuted = null, Action<BattleCommand> onBeforeExecute = null)
+    {
+        int commandsExecuted = 0;
+        if (session == null || executor == null)
+            yield break;
+
         CurrentPlan = BattleTacticalPlan.Build(session, session.ActiveSide, detection);
         bool releasedDelayedUnits = false;
         while (commandsExecuted < maxCommands)
@@ -33,6 +44,7 @@ public sealed class BattleAIController
                 // action becomes illegal (LOS, occupancy, ammo, detection), try
                 // the next legal command instead of abandoning the activation.
                 var candidates = evaluator.BuildCandidates(session, unit, occupancy, detection, CurrentPlan, executor);
+                int executed = 0;
                 for (int c = 0; c < candidates.Count; c++)
                 {
                     var command = candidates[c].Command;
@@ -40,11 +52,12 @@ public sealed class BattleAIController
                     if (!executor.Execute(session, occupancy, command, out _))
                         continue;
                     onExecuted?.Invoke(command);
-                    any = true;
                     executedThisPass = true;
                     commandsExecuted++;
+                    executed = 1;
                     break;
                 }
+                yield return executed;
             }
 
             if (executedThisPass)
@@ -59,7 +72,6 @@ public sealed class BattleAIController
             break;
         }
 
-        return any;
     }
 
     private static BattleUnitState FindUnit(BattleSession session, int id)

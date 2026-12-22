@@ -41,7 +41,12 @@ public class UnitVisionManager : MonoBehaviour
     
     // Reusable collections to avoid GC
     private HashSet<int> tempVisibleSet = new HashSet<int>();
+    private readonly Dictionary<int, int> sightByOrigin = new();
     private List<int> neighborsBuffer = new List<int>();
+    private readonly Dictionary<int, int> automaticVisionSignatures = new Dictionary<int, int>();
+    private TileSystem fogEventTileSystem;
+    private float nextTerrainVisionRefresh;
+    private const float TerrainVisionRefreshInterval = 0.5f;
 
     /// <summary>
     /// Fog/ownership systems identify civilizations by their stable per-session map actor slot
@@ -79,6 +84,7 @@ public class UnitVisionManager : MonoBehaviour
         {
             TurnManager.Instance.OnTurnChanged += HandleTurnChanged;
         }
+        BindFogEvents();
     }
 
     void OnDisable()
@@ -86,6 +92,12 @@ public class UnitVisionManager : MonoBehaviour
         if (TurnManager.Instance != null)
         {
             TurnManager.Instance.OnTurnChanged -= HandleTurnChanged;
+        }
+        if (fogEventTileSystem != null)
+        {
+            fogEventTileSystem.OnFogChanged -= HandleFogChanged;
+            fogEventTileSystem.OnMergedFogRebuilt -= HandleMergedFogRebuilt;
+            fogEventTileSystem = null;
         }
     }
 
@@ -106,13 +118,22 @@ public class UnitVisionManager : MonoBehaviour
             int localCiv = tileSystem.localPlayerCivId;
             if (localCiv >= 0)
             {
-                UpdateVisionForCiv(localCiv);
+                int signature = ComputeVisionSourceSignature(localCiv);
+                bool terrainRefreshDue = Time.unscaledTime >= nextTerrainVisionRefresh;
+                if (terrainRefreshDue)
+                    nextTerrainVisionRefresh = Time.unscaledTime + TerrainVisionRefreshInterval;
+                if (terrainRefreshDue ||
+                    !automaticVisionSignatures.TryGetValue(localCiv, out int previous) ||
+                    previous != signature)
+                    UpdateVisionForCiv(localCiv);
             }
         }
     }
     
     private void FindReferences()
     {
+        var previousTiles = tileSystem;
+        var previousGrid = grid;
         // Prefer the currently active planet when available
         if (GameManager.Instance != null)
         {
@@ -120,10 +141,7 @@ public class UnitVisionManager : MonoBehaviour
         }
 
         tileSystem = TileSystem.GetForPlanet(planetIndex);
-        if (tileSystem == null)
-        {
-            tileSystem = TileSystem.Instance;
-        }
+        grid = null;
         
         if (GameManager.Instance != null)
         {
@@ -136,11 +154,24 @@ public class UnitVisionManager : MonoBehaviour
         
         if (grid == null)
         {
-            var planetGen = FindAnyObjectByType<PlanetGenerator>();
-            if (planetGen != null)
+            foreach (var planetGen in FindObjectsByType<PlanetGenerator>(FindObjectsSortMode.None))
             {
+                if (planetGen.planetIndex != planetIndex || planetGen.Grid == null) continue;
                 grid = planetGen.Grid;
+                break;
             }
+        }
+        if (previousTiles != tileSystem || previousGrid != grid)
+        {
+            civVisibleTiles.Clear();
+            automaticVisionSignatures.Clear();
+            if (fogEventTileSystem != null)
+            {
+                fogEventTileSystem.OnFogChanged -= HandleFogChanged;
+                fogEventTileSystem.OnMergedFogRebuilt -= HandleMergedFogRebuilt;
+            }
+            fogEventTileSystem = null;
+            BindFogEvents();
         }
     }
     
@@ -165,9 +196,14 @@ public class UnitVisionManager : MonoBehaviour
         }
         
         tempVisibleSet.Clear();
+        sightByOrigin.Clear();
 
         // Get civ (needed for units + cities)
         var civ = GetCivilization(civId);
+        if (civ == null) return;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        PerformanceBenchmarkRunner.RecordVisionRebuild();
+#endif
 
         // === Civ5-style vision: each individual unit provides vision ===
 
@@ -175,27 +211,27 @@ public class UnitVisionManager : MonoBehaviour
         foreach (var unit in UnitRegistry.GetCombatUnits())
         {
             if (unit == null || unit.owner == null) continue;
-            if (civ != null && unit.owner != civ) continue;
+            if (unit.owner != civ) continue;
             if (!unit.gameObject.activeSelf) continue;
             if (unit.planetIndex != planetIndex) continue;
             if (unit.currentTileIndex < 0) continue;
 
             int sightRange = GetUnitSightRange(unit);
             if (IsOnHill(unit.currentTileIndex)) sightRange += hillSightBonus;
-            AddVisibleTilesInRange(unit.currentTileIndex, sightRange, tempVisibleSet);
+            AddSightOrigin(unit.currentTileIndex, sightRange);
         }
 
         // Worker units
         foreach (var worker in UnitRegistry.GetWorkerUnits())
         {
             if (worker == null || worker.owner == null) continue;
-            if (civ != null && worker.owner != civ) continue;
+            if (worker.owner != civ) continue;
             if (worker.planetIndex != planetIndex) continue;
             if (worker.currentTileIndex < 0) continue;
 
             int sightRange = GetUnitSightRange(worker);
             if (IsOnHill(worker.currentTileIndex)) sightRange += hillSightBonus;
-            AddVisibleTilesInRange(worker.currentTileIndex, sightRange, tempVisibleSet);
+            AddSightOrigin(worker.currentTileIndex, sightRange);
         }
 
         // Bands provide their own vision; invisible garrison units do not.
@@ -204,7 +240,7 @@ public class UnitVisionManager : MonoBehaviour
             foreach (var band in civ.bands)
             {
                 if (band == null || band.Data == null || band.PlanetIndex != planetIndex || band.CurrentTileIndex < 0) continue;
-                AddVisibleTilesInRange(band.CurrentTileIndex, Mathf.Max(0, band.Data.visionRange), tempVisibleSet);
+                AddSightOrigin(band.CurrentTileIndex, Mathf.Max(0, band.Data.visionRange));
             }
         }
 
@@ -220,11 +256,14 @@ public class UnitVisionManager : MonoBehaviour
                 int tileIndex = city.centerTileIndex;
                 if (tileIndex >= 0)
                 {
-                    AddVisibleTilesInRange(tileIndex, citySightRange, tempVisibleSet);
+                    AddSightOrigin(tileIndex, citySightRange);
                 }
             }
         }
         
+        foreach (var origin in sightByOrigin)
+            AddVisibleTilesInRange(origin.Key, origin.Value, tempVisibleSet);
+
         // Apply the computed vision to TileSystem
         tileSystem.ApplyVisionHashSet(civId, tempVisibleSet);
         
@@ -235,6 +274,105 @@ public class UnitVisionManager : MonoBehaviour
         }
         civVisibleTiles[civId].Clear();
         civVisibleTiles[civId].UnionWith(tempVisibleSet);
+        automaticVisionSignatures[civId] = ComputeVisionSourceSignature(civId);
+    }
+
+    private void HandleFogChanged(int civId, List<int> tiles) =>
+        automaticVisionSignatures.Remove(civId);
+
+    private void HandleMergedFogRebuilt() => automaticVisionSignatures.Clear();
+
+    private void BindFogEvents()
+    {
+        if (fogEventTileSystem == tileSystem) return;
+        if (fogEventTileSystem != null)
+        {
+            fogEventTileSystem.OnFogChanged -= HandleFogChanged;
+            fogEventTileSystem.OnMergedFogRebuilt -= HandleMergedFogRebuilt;
+        }
+        fogEventTileSystem = tileSystem;
+        if (fogEventTileSystem != null)
+        {
+            fogEventTileSystem.OnFogChanged += HandleFogChanged;
+            fogEventTileSystem.OnMergedFogRebuilt += HandleMergedFogRebuilt;
+        }
+    }
+
+    private int ComputeVisionSourceSignature(int civId)
+    {
+        unchecked
+        {
+            int signature = 17;
+            signature = signature * 31 + planetIndex;
+            signature = signature * 31 + (tileSystem != null ? tileSystem.GetInstanceID() : 0);
+            signature = signature * 31 + citySightRange;
+            signature = signature * 31 + hillSightBonus;
+            signature = signature * 31 + defaultSightRange;
+            signature = signature * 31 + (tileSystem != null && tileSystem.enableFogOfWar ? 1 : 0);
+            signature = signature * 31 + (tileSystem != null ? tileSystem.localPlayerCivId : -1);
+            if (tileSystem != null && tileSystem.alliedCivs != null)
+                for (int i = 0; i < tileSystem.alliedCivs.Count; i++)
+                    signature = signature * 31 + tileSystem.alliedCivs[i];
+
+            var civ = GetCivilization(civId);
+            if (civ == null) return signature;
+
+            foreach (var unit in UnitRegistry.GetCombatUnits())
+            {
+                if (unit == null || unit.owner != civ || !unit.gameObject.activeSelf ||
+                    unit.planetIndex != planetIndex || unit.currentTileIndex < 0) continue;
+                int sightInputs = unit.data != null
+                    ? unit.data.GetInstanceID() * 31 + unit.data.sightRange * 7 + unit.data.orbitVisionBonus
+                    : defaultSightRange;
+                sightInputs = sightInputs * 31 + (int)unit.currentLayer;
+                sightInputs = sightInputs * 31 + (unit.Weapon != null ? unit.Weapon.GetInstanceID() : 0);
+                sightInputs = sightInputs * 31 + (unit.ProjectileWeapon != null ? unit.ProjectileWeapon.GetInstanceID() : 0);
+                signature = HashVisionOrigin(signature, unit.GetInstanceID(), unit.currentTileIndex,
+                    sightInputs + (IsOnHill(unit.currentTileIndex) ? hillSightBonus : 0), 1);
+            }
+
+            foreach (var worker in UnitRegistry.GetWorkerUnits())
+            {
+                if (worker == null || worker.owner != civ ||
+                    worker.planetIndex != planetIndex || worker.currentTileIndex < 0) continue;
+                int sightInputs = worker.data != null
+                    ? worker.data.GetInstanceID() * 31 + worker.data.sightRange
+                    : defaultSightRange;
+                sightInputs = sightInputs * 31 + (worker.equippedTool != null ? worker.equippedTool.GetInstanceID() : 0);
+                signature = HashVisionOrigin(signature, worker.GetInstanceID(), worker.currentTileIndex,
+                    sightInputs + (IsOnHill(worker.currentTileIndex) ? hillSightBonus : 0), 2);
+            }
+
+            if (civ.bands != null)
+                foreach (var band in civ.bands)
+                    if (band != null && band.Data != null && band.PlanetIndex == planetIndex && band.CurrentTileIndex >= 0)
+                        signature = HashVisionOrigin(signature, band.GetInstanceID(), band.CurrentTileIndex,
+                            Mathf.Max(0, band.Data.visionRange), 3);
+
+            if (civ.cities != null)
+                foreach (var city in civ.cities)
+                    if (city != null && city.planetIndex == planetIndex && city.centerTileIndex >= 0)
+                        signature = HashVisionOrigin(signature, city.GetInstanceID(), city.centerTileIndex, citySightRange, 4);
+
+            return signature;
+        }
+    }
+
+    private static int HashVisionOrigin(int signature, int identity, int tile, int range, int sourceType)
+    {
+        unchecked
+        {
+            signature = signature * 31 + sourceType;
+            signature = signature * 31 + identity;
+            signature = signature * 31 + tile;
+            return signature * 31 + range;
+        }
+    }
+
+    private void AddSightOrigin(int tile, int range)
+    {
+        if (!sightByOrigin.TryGetValue(tile, out int existing) || range > existing)
+            sightByOrigin[tile] = range;
     }
     
     /// <summary>
@@ -247,7 +385,7 @@ public class UnitVisionManager : MonoBehaviour
         var allCivs = CivilizationManager.Instance.GetAllCivs();
         for (int i = 0; i < allCivs.Count; i++)
         {
-            if (allCivs[i] != null) UpdateVisionForCiv(i);
+            if (allCivs[i] != null) UpdateVisionForCiv(allCivs[i].MapActorSlot);
         }
     }
     
@@ -700,8 +838,10 @@ public class UnitVisionManager : MonoBehaviour
         if (CivilizationManager.Instance == null) return null;
         
         var allCivs = CivilizationManager.Instance.GetAllCivs();
-        if (civId < 0 || civId >= allCivs.Count) return null;
-        return allCivs[civId];
+        if (civId < 0) return null;
+        for (int i = 0; i < allCivs.Count; i++)
+            if (allCivs[i] != null && allCivs[i].MapActorSlot == civId) return allCivs[i];
+        return null;
     }
     
     /// <summary>

@@ -168,7 +168,30 @@ public sealed class MilitaryCommanderAssignmentService : MonoBehaviour, ISaveGam
         => GetAttackMultiplier(GetAssignments(formationId), domain);
 
     public float GetAttackMultiplierReadOnly(string formationId, BattleDomain? domain = null)
-        => GetAttackMultiplier(PeekAssignments(formationId), domain);
+    {
+        float multiplier = 1f;
+        if (string.IsNullOrEmpty(formationId)) return multiplier;
+        for (int i = 0; i < assignments.Count; i++)
+        {
+            var assignment = assignments[i];
+            if (!assignment.IsActive || assignment.Status != BattleCommanderStatus.Active ||
+                assignment.FormationId != formationId ||
+                (domain.HasValue && !RoleApplies(assignment.Role, domain.Value)))
+                continue;
+            if (assignment.CharacterKind == CommanderCharacterKind.Governor)
+            {
+                var governor = FindGovernor(assignment);
+                if (governor != null) multiplier *= 1f + Mathf.Max(0, governor.GetTotalBonuses().combat) / 100f;
+            }
+            else
+            {
+                var admiral = AdmiralManager.Instance?.GetAdmiral(assignment.CharacterId);
+                if (admiral != null && admiral.status == AdmiralStatus.Active)
+                    multiplier *= 1f + AdmiralManager.Instance.GetTacticsPercentBonus(admiral.admiralId) / 100f;
+            }
+        }
+        return multiplier;
+    }
 
     private float GetAttackMultiplier(IReadOnlyList<MilitaryCommanderAssignment> formationAssignments, BattleDomain? domain)
     {

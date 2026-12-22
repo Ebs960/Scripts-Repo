@@ -5,6 +5,7 @@ public sealed class BattleRuleset : ScriptableObject
 {
     [Header("Forecast")]
     [Range(10, 200)] public int autoResolveForecastSamples = 50;
+    [Min(1f)] public float autoResolveForecastBudgetMs = 6f;
 
     [Header("Rounds")]
     public int maxRounds = 5;

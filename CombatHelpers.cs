@@ -9,6 +9,8 @@ using UnityEngine;
 /// </summary>
 public static class CombatHelpers
 {
+    private static readonly List<int> nearbyTileScratch = new List<int>();
+
     // ──────────────── Line of Sight ────────────────
 
     /// <summary>
@@ -212,37 +214,17 @@ public static class CombatHelpers
         var occ = TileOccupancyManager.GetForPlanet(unit.planetIndex) ?? TileOccupancyManager.Instance;
         if (occ == null) return 0;
 
+        if (radius <= 0) return 0;
+        ts.GetTilesWithinSteps(unit.currentTileIndex, radius, nearbyTileScratch);
         int count = 0;
-        var visited = new HashSet<int> { unit.currentTileIndex };
-        var queue = new Queue<(int tile, int dist)>();
-        queue.Enqueue((unit.currentTileIndex, 0));
-
-        while (queue.Count > 0)
+        for (int i = 0; i < nearbyTileScratch.Count; i++)
         {
-            var (tile, dist) = queue.Dequeue();
-
-            if (dist > 0) // don't count self
-            {
-                var obj = occ.GetOccupantObjectWithFallback(tile, unit.currentLayer);
-                if (obj != null)
-                {
-                    var ally = obj.GetComponent<BaseUnit>();
-                    if (ally != null && ally.owner == unit.owner && ally.currentHealth > 0)
-                        count++;
-                }
-            }
-
-            if (dist >= radius) continue;
-
-            int[] neighbors = ts.GetNeighbors(tile);
-            if (neighbors == null) continue;
-            foreach (int n in neighbors)
-            {
-                if (n >= 0 && visited.Add(n))
-                    queue.Enqueue((n, dist + 1));
-            }
+            var obj = occ.GetOccupantObjectWithFallback(nearbyTileScratch[i], unit.currentLayer);
+            if (obj == null) continue;
+            var ally = obj.GetComponent<BaseUnit>();
+            if (ally != null && ally.owner == unit.owner && ally.currentHealth > 0)
+                count++;
         }
-
         return count;
     }
 
@@ -259,37 +241,17 @@ public static class CombatHelpers
         var occ = TileOccupancyManager.GetForPlanet(unit.planetIndex) ?? TileOccupancyManager.Instance;
         if (occ == null) return 0;
 
+        if (radius <= 0) return 0;
+        ts.GetTilesWithinSteps(unit.currentTileIndex, radius, nearbyTileScratch);
         int count = 0;
-        var visited = new HashSet<int> { unit.currentTileIndex };
-        var queue = new Queue<(int tile, int dist)>();
-        queue.Enqueue((unit.currentTileIndex, 0));
-
-        while (queue.Count > 0)
+        for (int i = 0; i < nearbyTileScratch.Count; i++)
         {
-            var (tile, dist) = queue.Dequeue();
-
-            if (dist > 0)
-            {
-                var obj = occ.GetOccupantObjectWithFallback(tile, unit.currentLayer);
-                if (obj != null)
-                {
-                    var enemy = obj.GetComponent<BaseUnit>();
-                    if (enemy != null && enemy.owner != unit.owner && enemy.currentHealth > 0)
-                        count++;
-                }
-            }
-
-            if (dist >= radius) continue;
-
-            int[] neighbors = ts.GetNeighbors(tile);
-            if (neighbors == null) continue;
-            foreach (int n in neighbors)
-            {
-                if (n >= 0 && visited.Add(n))
-                    queue.Enqueue((n, dist + 1));
-            }
+            var obj = occ.GetOccupantObjectWithFallback(nearbyTileScratch[i], unit.currentLayer);
+            if (obj == null) continue;
+            var enemy = obj.GetComponent<BaseUnit>();
+            if (enemy != null && enemy.owner != unit.owner && enemy.currentHealth > 0)
+                count++;
         }
-
         return count;
     }
 }

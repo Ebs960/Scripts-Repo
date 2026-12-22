@@ -1,5 +1,6 @@
 using UnityEngine;
 using System.Collections.Generic;
+using System.Collections;
 
 /// <summary>
 /// GPU-accelerated terrain overlays (fog of war plus one reusable thematic map-mode layer).
@@ -54,16 +55,25 @@ public class TerrainOverlayGPU : MonoBehaviour
     private ComputeBuffer _fogBuffer;
     private ComputeBuffer _mapColorBuffer;
     private ComputeBuffer _lutBuffer;
+    private ComputeBuffer _blockBuffer;
     // Unity ComputeBuffer stride must be a multiple of 4, so fog values (byte[]) are expanded to int[] for GPU upload.
     private int[] _fogIntCache;
     private int[] _cachedLUT;
-    private int _cachedLUTWidth;
-    private int _cachedLUTHeight;
     private Color[] _mapColorByTile;
+    private TileSystem _mapColorSource;
     private bool _mapModeActive;
     
-    // Dirty tracking
-    private HashSet<int> _dirtyTiles = new HashSet<int>();
+    private bool _fogDirty;
+    private bool _mapModeDirty;
+    private bool _fullFog;
+    private bool _fullMapMode;
+    private readonly HashSet<int> fogTiles = new();
+    private readonly HashSet<int> mapModeTiles = new();
+    private readonly HashSet<int> blockIds = new();
+    private readonly List<Vector2Int> dirtyBlocks = new();
+    private const int BlockSize = 16;
+    private RectInt[] tileBlockBounds;
+    private Coroutine buildBlockBoundsRoutine;
     
     private void Awake()
     {
@@ -76,8 +86,12 @@ public class TerrainOverlayGPU : MonoBehaviour
     
     private void Update()
     {
+        if ((_fogMaskTexture != null && !_fogMaskTexture.IsCreated()) ||
+            (_mapModeOverlayTexture != null && !_mapModeOverlayTexture.IsCreated()))
+            MarkAllTilesDirty();
+
         // Update overlays periodically if there are dirty tiles
-        if (_dirtyTiles.Count > 0)
+        if (_fogDirty || _mapModeDirty)
         {
             if (updateIntervalFrames <= 0 || Time.frameCount % (updateIntervalFrames + 1) == 0)
             {
@@ -85,7 +99,11 @@ public class TerrainOverlayGPU : MonoBehaviour
             }
         }
     }
-    
+
+    private void OnEnable() => StartBlockBoundsBuild();
+
+    private void OnDisable() => CancelBlockBoundsBuild();
+
     private void OnDestroy()
     {
         ReleaseResources();
@@ -97,9 +115,13 @@ public class TerrainOverlayGPU : MonoBehaviour
     /// </summary>
     public void Initialize(int[] lut, int lutWidth, int lutHeight, int textureWidth, int textureHeight)
     {
+        Initialize(lut, lutWidth, lutHeight, textureWidth, textureHeight, TileSystem.Instance ?? tileSystem);
+    }
+
+    public void Initialize(int[] lut, int lutWidth, int lutHeight, int textureWidth, int textureHeight, TileSystem source)
+    {
+        tileSystem = source;
         _cachedLUT = lut;
-        _cachedLUTWidth = lutWidth;
-        _cachedLUTHeight = lutHeight;
         
         // IMPORTANT:
         // The overlay compute shaders index into the LUT using (_Width,_Height) and pixelIndex=y*_Width+x.
@@ -118,6 +140,7 @@ public class TerrainOverlayGPU : MonoBehaviour
         
         ReleaseResources();
         CreateOverlayTextures();
+        StartBlockBoundsBuild();
         
         // Mark all tiles dirty and update overlays on initialization
         MarkAllTilesDirty();
@@ -127,13 +150,15 @@ public class TerrainOverlayGPU : MonoBehaviour
     /// <summary>
     /// Mark tiles as dirty (need overlay update).
     /// </summary>
-    public void MarkTilesDirty(IEnumerable<int> tiles)
+    public void MarkTilesDirty(IEnumerable<int> tiles) => MarkAllTilesDirty();
+
+    public void MarkFogDirty(TileSystem source, List<int> tiles = null)
     {
-        foreach (var tile in tiles)
-        {
-            if (tile >= 0)
-                _dirtyTiles.Add(tile);
-        }
+        if (source != tileSystem) return;
+        _fogDirty = true;
+        if (tiles == null) _fullFog = true;
+        else if (!_fullFog)
+            for (int i = 0; i < tiles.Count; i++) fogTiles.Add(tiles[i]);
     }
     
     /// <summary>
@@ -141,14 +166,12 @@ public class TerrainOverlayGPU : MonoBehaviour
     /// </summary>
     public void MarkAllTilesDirty()
     {
-        if (tileSystem != null && tileSystem.IsReady())
-        {
-            int tileCount = tileSystem.GetOwnerArray()?.Length ?? 0;
-            for (int i = 0; i < tileCount; i++)
-            {
-                _dirtyTiles.Add(i);
-            }
-        }
+        _fogDirty = true;
+        _mapModeDirty = true;
+        _fullFog = true;
+        _fullMapMode = true;
+        fogTiles.Clear();
+        mapModeTiles.Clear();
     }
     
     /// <summary>
@@ -157,11 +180,6 @@ public class TerrainOverlayGPU : MonoBehaviour
     /// </summary>
     public void UpdateOverlays()
     {
-        // Ensure we are bound to the current planet's TileSystem (multi-planet gameplay)
-        int pIndex = GameManager.Instance != null ? GameManager.Instance.currentPlanetIndex : 0;
-        if (tileSystem == null || tileSystem.planetIndex != pIndex)
-            tileSystem = TileSystem.GetForPlanet(pIndex) ?? TileSystem.Instance;
-
         if (tileSystem == null || !tileSystem.IsReady())
             return;
         
@@ -174,53 +192,53 @@ public class TerrainOverlayGPU : MonoBehaviour
             return;
         }
         
-        if (_dirtyTiles.Count == 0)
+        if (!_fogDirty && !_mapModeDirty)
             return;
-        
-        // Get data from TileSystem
-        var ownerArray = tileSystem.GetOwnerArray();
+
+        if ((_fogMaskTexture != null && !_fogMaskTexture.IsCreated()) ||
+            (_mapModeOverlayTexture != null && !_mapModeOverlayTexture.IsCreated()))
+        {
+            if (!EnsureTextureCreated(_fogMaskTexture, Color.white) ||
+                !EnsureTextureCreated(_mapModeOverlayTexture, Color.clear))
+                return;
+            MarkAllTilesDirty();
+        }
+
         var fogArray = tileSystem.GetMergedFogArray();
-        var ownerColors = tileSystem.GetOwnerColors();
-        
-        if (ownerArray == null || fogArray == null || ownerColors == null)
-            return;
-        
-        // Ensure buffers exist
-        EnsureBuffers(ownerArray.Length, ownerColors.Length);
-        
-        // Update buffers with latest data
-        // Expand fog bytes (0..2) into ints for stride-4 ComputeBuffer upload.
-        EnsureFogIntCache(ownerArray.Length);
-        for (int i = 0; i < fogArray.Length && i < _fogIntCache.Length; i++)
+        if (_fogDirty && enableFogOverlay && _fogMaskTexture != null && fogArray != null && fogArray.Length > 0)
         {
-            _fogIntCache[i] = fogArray[i];
+            EnsureLutBuffer();
+            _fullFog |= EnsureBuffer(ref _fogBuffer, fogArray.Length, sizeof(int));
+            EnsureFogIntCache(fogArray.Length);
+            GetUploadSpan(_fullFog ? null : fogTiles, fogArray.Length, out int start, out int count);
+            for (int i = start; i < start + count; i++)
+                _fogIntCache[i] = fogArray[i];
+            if (count > 0)
+            {
+                _fogBuffer.SetData(_fogIntCache, start, start, count);
+                UpdateFogMask(_fullFog ? null : fogTiles);
+            }
         }
-        _fogBuffer.SetData(_fogIntCache);
-        if (_mapColorByTile != null && _mapColorByTile.Length == ownerArray.Length) _mapColorBuffer.SetData(_mapColorByTile);
-        _lutBuffer.SetData(_cachedLUT);
-        
-        // Convert dirty tiles to array for compute shader
-        int[] dirtyArray = new int[_dirtyTiles.Count];
-        int idx = 0;
-        foreach (var tile in _dirtyTiles)
+
+        if (_mapModeDirty && IsMapModeOverlayActive && _mapModeOverlayTexture != null &&
+            _mapColorByTile != null && _mapColorByTile.Length == tileSystem.TileCount && tileSystem.TileCount > 0)
         {
-            dirtyArray[idx++] = tile;
+            EnsureLutBuffer();
+            _fullMapMode |= EnsureBuffer(ref _mapColorBuffer, _mapColorByTile.Length, sizeof(float) * 4);
+            GetUploadSpan(_fullMapMode ? null : mapModeTiles, _mapColorByTile.Length, out int start, out int count);
+            if (count > 0)
+            {
+                _mapColorBuffer.SetData(_mapColorByTile, start, start, count);
+                UpdateMapModeOverlay(_fullMapMode ? null : mapModeTiles);
+            }
         }
-        
-        // Update fog mask if enabled
-        if (enableFogOverlay && _fogMaskTexture != null)
-        {
-            UpdateFogMask(dirtyArray);
-        }
-        
-        // Update ownership overlay if enabled
-        if (enableOwnershipOverlay && _mapModeOverlayTexture != null)
-        {
-            UpdateMapModeOverlay();
-        }
-        
-        // Clear dirty set
-        _dirtyTiles.Clear();
+
+        _fogDirty = false;
+        _mapModeDirty = false;
+        _fullFog = false;
+        _fullMapMode = false;
+        fogTiles.Clear();
+        mapModeTiles.Clear();
     }
     
     /// <summary>
@@ -240,16 +258,111 @@ public class TerrainOverlayGPU : MonoBehaviour
     }
 
     public RenderTexture GetMapModeOverlayTexture() => _mapModeOverlayTexture;
-    public bool IsMapModeOverlayActive => enableOwnershipOverlay && _mapModeActive;
+    public bool IsMapModeOverlayActive => enableOwnershipOverlay && _mapModeActive && _mapColorSource == tileSystem;
 
     /// <summary>Bind the controller's reused per-tile color array. The array remains CPU presentation state.</summary>
     public void SetMapModeData(TileSystem source, Color[] colors, bool active, IEnumerable<int> dirtyTiles = null)
     {
-        if (source != null) tileSystem = source;
+        TileSystem newSource = source != null ? source : tileSystem;
+        bool activationChanged = _mapColorSource != newSource || _mapModeActive != active;
+        _fullMapMode |= activationChanged || _mapColorByTile != colors || dirtyTiles == null;
+        _mapColorSource = newSource;
         _mapColorByTile = colors; _mapModeActive = active;
-        if (dirtyTiles != null) MarkTilesDirty(dirtyTiles); else MarkAllTilesDirty();
-        UpdateOverlays();
-        OnMapModeOverlayChanged?.Invoke();
+        _mapModeDirty = true;
+        if (!_fullMapMode)
+            foreach (int tile in dirtyTiles) mapModeTiles.Add(tile);
+        if (activationChanged) OnMapModeOverlayChanged?.Invoke();
+    }
+
+    private void StartBlockBoundsBuild()
+    {
+        if (tileBlockBounds == null && buildBlockBoundsRoutine == null && isActiveAndEnabled &&
+            tileSystem != null && tileSystem.TileCount > 0 && _cachedLUT != null &&
+            (long)fogTextureWidth * fogTextureHeight <= _cachedLUT.Length)
+            buildBlockBoundsRoutine = StartCoroutine(BuildBlockBounds(tileSystem.TileCount));
+    }
+
+    private IEnumerator BuildBlockBounds(int tileCount)
+    {
+        yield return null;
+        var allBounds = new RectInt[tileCount * 2];
+        double sliceStart = Time.realtimeSinceStartupAsDouble;
+        int pixel = 0;
+        for (int y = 0; y < fogTextureHeight; y++)
+        {
+            int blockY = y / BlockSize;
+            for (int x = 0; x < fogTextureWidth; x++)
+            {
+                int tile = _cachedLUT[pixel++];
+                if ((uint)tile >= (uint)tileCount) tile = 0;
+                // Separate the two halves so a seam tile doesn't dirty the entire map width.
+                int slot = tile * 2 + (x < fogTextureWidth / 2 ? 0 : 1);
+                int blockX = x / BlockSize;
+                RectInt bounds = allBounds[slot];
+                if (bounds.width == 0)
+                    bounds = new RectInt(blockX, blockY, 1, 1);
+                else if (blockX < bounds.xMin || blockX >= bounds.xMax || blockY >= bounds.yMax)
+                {
+                    int minX = Mathf.Min(bounds.xMin, blockX);
+                    bounds = new RectInt(minX, bounds.yMin, Mathf.Max(bounds.xMax, blockX + 1) - minX,
+                        blockY + 1 - bounds.yMin);
+                }
+                allBounds[slot] = bounds;
+            }
+            if (Time.realtimeSinceStartupAsDouble - sliceStart >= .004)
+            {
+                yield return null;
+                sliceStart = Time.realtimeSinceStartupAsDouble;
+            }
+        }
+        tileBlockBounds = allBounds;
+        buildBlockBoundsRoutine = null;
+    }
+
+    private void DispatchOverlay(int kernel, HashSet<int> dirtyTiles)
+    {
+        int blockColumns = (fogTextureWidth + BlockSize - 1) / BlockSize;
+        int blockRows = (fogTextureHeight + BlockSize - 1) / BlockSize;
+        int maxPartialBlocks = Mathf.Min(65535, blockColumns * blockRows / 2);
+        bool partial = dirtyTiles != null && tileBlockBounds != null && maxPartialBlocks > 0;
+        if (partial)
+        {
+            dirtyBlocks.Clear();
+            blockIds.Clear();
+            foreach (int tile in dirtyTiles)
+            {
+                if ((uint)tile >= (uint)(tileBlockBounds.Length / 2)) continue;
+                for (int half = 0; half < 2 && partial; half++)
+                {
+                    RectInt bounds = tileBlockBounds[tile * 2 + half];
+                    for (int y = bounds.yMin; y < bounds.yMax && partial; y++)
+                    for (int x = bounds.xMin; x < bounds.xMax; x++)
+                    {
+                        if (!blockIds.Add(y * blockColumns + x)) continue;
+                        if (dirtyBlocks.Count >= maxPartialBlocks)
+                        {
+                            partial = false;
+                            break;
+                        }
+                        dirtyBlocks.Add(new Vector2Int(x * BlockSize, y * BlockSize));
+                    }
+                }
+                if (!partial) break;
+            }
+            if (partial && dirtyBlocks.Count == 0) return;
+        }
+
+        int needed = partial ? dirtyBlocks.Count : 1;
+        if (_blockBuffer == null || !_blockBuffer.IsValid() || _blockBuffer.count < needed)
+            EnsureBuffer(ref _blockBuffer, Mathf.NextPowerOfTwo(needed), sizeof(int) * 2);
+        if (partial) _blockBuffer.SetData(dirtyBlocks, 0, 0, needed);
+        overlayComputeShader.SetBuffer(kernel, "_DirtyBlocks", _blockBuffer);
+        overlayComputeShader.SetInt("_UseDirtyBlocks", partial ? 1 : 0);
+        if (partial) overlayComputeShader.Dispatch(kernel, BlockSize / 8, BlockSize / 8, needed);
+        else overlayComputeShader.Dispatch(kernel, (fogTextureWidth + 7) / 8, (fogTextureHeight + 7) / 8, 1);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        PerformanceBenchmarkRunner.RecordTerrainOverlayDispatch(partial);
+#endif
     }
     
     private void CreateOverlayTextures()
@@ -266,12 +379,7 @@ public class TerrainOverlayGPU : MonoBehaviour
             wrapMode = TextureWrapMode.Repeat,
             name = "FogMaskTexture"
         };
-        _fogMaskTexture.Create();
-        
-        // Initialize to fully visible (white = visible)
-        RenderTexture.active = _fogMaskTexture;
-        GL.Clear(true, true, Color.white);
-        RenderTexture.active = null;
+        EnsureTextureCreated(_fogMaskTexture, Color.white);
         
         // Create ownership overlay texture (RGBA32 - full color overlay)
         if (_mapModeOverlayTexture != null)
@@ -285,37 +393,61 @@ public class TerrainOverlayGPU : MonoBehaviour
             wrapMode = TextureWrapMode.Repeat,
             name = "MapModeOverlayTexture"
         };
-        _mapModeOverlayTexture.Create();
-        
-        // Initialize to transparent (no ownership overlay)
-        RenderTexture.active = _mapModeOverlayTexture;
-        GL.Clear(true, true, Color.clear);
-        RenderTexture.active = null;
+        EnsureTextureCreated(_mapModeOverlayTexture, Color.clear);
     }
-    
-    private void EnsureBuffers(int tileCount, int ownerColorCount)
+
+    private bool EnsureTextureCreated(RenderTexture texture, Color initialColor)
     {
-        // Fog buffer (uint per tile: 0=hidden, 1=explored, 2=visible).
-        // IMPORTANT: Unity does not support ComputeBuffer stride=1, so we cannot upload bytes directly.
-        if (_fogBuffer == null || _fogBuffer.count != tileCount)
+        if (texture == null || texture.IsCreated()) return true;
+        if (!texture.Create())
         {
-            _fogBuffer?.Release();
-            _fogBuffer = new ComputeBuffer(tileCount, sizeof(int));
+            Debug.LogError($"[TerrainOverlayGPU] Could not create {texture.name}.", this);
+            return false;
         }
-        
-        // Owner buffer (int per tile: -1=neutral, >=0=civId)
-        if (_mapColorBuffer == null || _mapColorBuffer.count != tileCount)
+        var previousTarget = RenderTexture.active;
+        RenderTexture.active = texture;
+        GL.Clear(true, true, initialColor);
+        RenderTexture.active = previousTarget;
+        return true;
+    }
+    private static bool EnsureBuffer(ref ComputeBuffer buffer, int count, int stride)
+    {
+        if (buffer != null && buffer.IsValid() && buffer.count == count) return false;
+        buffer?.Release();
+        buffer = new ComputeBuffer(count, stride);
+        return true;
+    }
+
+    private static void GetUploadSpan(HashSet<int> dirtyTiles, int length, out int start, out int count)
+    {
+        start = 0;
+        count = length;
+        if (dirtyTiles == null) return;
+        int first = length;
+        int last = -1;
+        foreach (int tile in dirtyTiles)
         {
-            _mapColorBuffer?.Release();
-            _mapColorBuffer = new ComputeBuffer(tileCount, sizeof(float) * 4);
+            if ((uint)tile >= (uint)length) continue;
+            if (tile < first) first = tile;
+            if (tile > last) last = tile;
         }
-        
-        // LUT buffer (int per pixel: pixel -> tile index)
-        if (_lutBuffer == null || _lutBuffer.count != _cachedLUT.Length)
+        if (last < first)
         {
-            _lutBuffer?.Release();
-            _lutBuffer = new ComputeBuffer(_cachedLUT.Length, sizeof(int));
+            count = 0;
+            return;
         }
+        start = first;
+        count = last - first + 1;
+    }
+
+    private void EnsureLutBuffer()
+    {
+        if (_lutBuffer != null && _lutBuffer.IsValid()) return;
+        EnsureBuffer(ref _lutBuffer, _cachedLUT.Length, sizeof(int));
+        _lutBuffer.SetData(_cachedLUT);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        PerformanceBenchmarkRunner.RecordTerrainOverlayLutUpload();
+#endif
     }
 
     private void EnsureFogIntCache(int tileCount)
@@ -326,7 +458,7 @@ public class TerrainOverlayGPU : MonoBehaviour
         }
     }
     
-    private void UpdateFogMask(int[] dirtyTiles)
+    private void UpdateFogMask(HashSet<int> dirtyTiles)
     {
         if (overlayComputeShader == null) return;
         
@@ -349,14 +481,10 @@ public class TerrainOverlayGPU : MonoBehaviour
         overlayComputeShader.SetInt("_Height", fogTextureHeight);
         overlayComputeShader.SetInt("_TileCount", _fogBuffer.count);
         
-        // Dispatch (update ALL pixels - compute shader processes entire texture)
-        // Note: We update all pixels because fog/ownership affects the entire visual map
-        int threadGroupsX = Mathf.CeilToInt(fogTextureWidth / 8f);
-        int threadGroupsY = Mathf.CeilToInt(fogTextureHeight / 8f);
-        overlayComputeShader.Dispatch(kernel, threadGroupsX, threadGroupsY, 1);
+        DispatchOverlay(kernel, dirtyTiles);
     }
     
-    private void UpdateMapModeOverlay()
+    private void UpdateMapModeOverlay(HashSet<int> dirtyTiles)
     {
         if (overlayComputeShader == null) return;
         
@@ -380,34 +508,47 @@ public class TerrainOverlayGPU : MonoBehaviour
         overlayComputeShader.SetInt("_TileCount", _mapColorBuffer.count);
         overlayComputeShader.SetInt("_MapModeActive", _mapModeActive ? 1 : 0);
         
-        // Dispatch (update ALL pixels - compute shader processes entire texture)
-        // Note: We update all pixels because fog/ownership affects the entire visual map
-        int threadGroupsX = Mathf.CeilToInt(fogTextureWidth / 8f);
-        int threadGroupsY = Mathf.CeilToInt(fogTextureHeight / 8f);
-        overlayComputeShader.Dispatch(kernel, threadGroupsX, threadGroupsY, 1);
+        DispatchOverlay(kernel, dirtyTiles);
     }
     
+    private void CancelBlockBoundsBuild()
+    {
+        if (buildBlockBoundsRoutine == null) return;
+        StopCoroutine(buildBlockBoundsRoutine);
+        buildBlockBoundsRoutine = null;
+    }
+
     private void ReleaseResources()
+    {
+        CancelBlockBoundsBuild();
+        tileBlockBounds = null;
+        DestroyOverlayTextures();
+        _fogBuffer?.Release();
+        _fogBuffer = null;
+
+        _mapColorBuffer?.Release();
+        _mapColorBuffer = null;
+
+        _lutBuffer?.Release();
+        _lutBuffer = null;
+        _blockBuffer?.Release();
+        _blockBuffer = null;
+    }
+
+    private void DestroyOverlayTextures()
     {
         if (_fogMaskTexture != null)
         {
             _fogMaskTexture.Release();
+            Destroy(_fogMaskTexture);
             _fogMaskTexture = null;
         }
         
         if (_mapModeOverlayTexture != null)
         {
             _mapModeOverlayTexture.Release();
+            Destroy(_mapModeOverlayTexture);
             _mapModeOverlayTexture = null;
         }
-        
-        _fogBuffer?.Release();
-        _fogBuffer = null;
-        
-        _mapColorBuffer?.Release();
-        _mapColorBuffer = null;
-        
-        _lutBuffer?.Release();
-        _lutBuffer = null;
     }
 }

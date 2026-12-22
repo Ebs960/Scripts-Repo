@@ -208,7 +208,7 @@ public static class BattleUnitVisualFactory
         foreach (var animator in clone.GetComponentsInChildren<Animator>(true))
         {
             animator.applyRootMotion = false;
-            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
             animator.updateMode = AnimatorUpdateMode.UnscaledTime;
         }
     }
@@ -227,8 +227,7 @@ public static class BattleUnitVisualFactory
 
         float scale = Mathf.Clamp(TargetFigureHeight / bounds.size.y, 0.01f, 10f);
         figure.transform.localScale *= scale;
-        bounds = figure.GetComponentsInChildren<Renderer>(true)[0].bounds;
-        renderers = figure.GetComponentsInChildren<Renderer>(true);
+        bounds = renderers[0].bounds;
         for (int i = 1; i < renderers.Length; i++)
             bounds.Encapsulate(renderers[i].bounds);
         Transform parent = figure.transform.parent;
@@ -245,39 +244,42 @@ public static class BattleUnitVisualFactory
             return;
 
         float spacing = Mathf.Clamp(authoredSpacing * 0.22f, 0.11f, 0.24f);
-        var offsets = new List<Vector3>(figures.Count);
-        if (formation == FormationType.Wedge)
-        {
-            offsets.Add(Vector3.zero);
-            for (int i = 1; i < figures.Count; i++)
-            {
-                int rank = (i + 1) / 2;
-                float side = i % 2 == 1 ? -1f : 1f;
-                offsets.Add(new Vector3(side * rank * spacing, 0f, -rank * spacing));
-            }
-        }
-        else
-        {
-            int columns = Mathf.CeilToInt(Mathf.Sqrt(figures.Count));
-            int rows = Mathf.CeilToInt(figures.Count / (float)columns);
-            for (int i = 0; i < figures.Count; i++)
-            {
-                int column = i % columns;
-                int row = i / columns;
-                offsets.Add(new Vector3(
-                    (column - (columns - 1) * 0.5f) * spacing,
-                    0f,
-                    ((rows - 1) * 0.5f - row) * spacing));
-            }
-        }
-
+        int columns = formation == FormationType.Wedge
+            ? 0
+            : Mathf.CeilToInt(Mathf.Sqrt(figures.Count));
+        int rows = formation == FormationType.Wedge
+            ? 0
+            : Mathf.CeilToInt(figures.Count / (float)columns);
         float radius = 0f;
-        for (int i = 0; i < offsets.Count; i++)
-            radius = Mathf.Max(radius, new Vector2(offsets[i].x, offsets[i].z).magnitude);
+        for (int i = 0; i < figures.Count; i++)
+        {
+            Vector3 offset = GetFormationOffset(i, formation, spacing, columns, rows);
+            radius = Mathf.Max(radius, new Vector2(offset.x, offset.z).magnitude);
+        }
         float fitScale = radius > MaximumFormationRadius ? MaximumFormationRadius / radius : 1f;
         for (int i = 0; i < figures.Count; i++)
             if (figures[i] != null)
-                figures[i].transform.localPosition += offsets[i] * fitScale;
+                figures[i].transform.localPosition +=
+                    GetFormationOffset(i, formation, spacing, columns, rows) * fitScale;
+    }
+
+    private static Vector3 GetFormationOffset(int index, FormationType formation, float spacing,
+        int columns, int rows)
+    {
+        if (formation == FormationType.Wedge)
+        {
+            if (index == 0) return Vector3.zero;
+            int rank = (index + 1) / 2;
+            float side = index % 2 == 1 ? -1f : 1f;
+            return new Vector3(side * rank * spacing, 0f, -rank * spacing);
+        }
+
+        int column = index % columns;
+        int row = index / columns;
+        return new Vector3(
+            (column - (columns - 1) * 0.5f) * spacing,
+            0f,
+            ((rows - 1) * 0.5f - row) * spacing);
     }
 
     private static void RemoveClonedCampaignEquipment(Transform source, Transform clone, CombatUnit unit)

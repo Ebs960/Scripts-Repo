@@ -33,6 +33,7 @@ public class TileSystem : MonoBehaviour
     [Header("State Arrays (public read-only accessors)")]
     [SerializeField] private HexTileData[] tiles;              // Canonical tile data array (single planet scope for now)
     public int TileCount => tiles != null ? tiles.Length : 0;
+    public float HorizontalPeriod => planetRef != null && planetRef.Grid != null ? planetRef.Grid.HorizontalPeriod : 0f;
     [SerializeField] private int[] ownerByTile;                // -1 = neutral
     [SerializeField] private byte[][] fogByCiv;                // [civ][tile] 0/1/2
     [SerializeField] private byte[] mergedFog;                 // merged local+allies
@@ -40,6 +41,13 @@ public class TileSystem : MonoBehaviour
     // Optional spatial data caches (will be populated when integrated)
     private Vector3[] tileCenters;                              // per-tile world centers
     private int[][] neighbors;                                  // adjacency lists
+    private bool supportsWrappedHexDistance;
+    private int[] distanceVisitStamps;
+    private int[] distanceQueue;
+    private int distanceVisitGeneration;
+    private int[] radiusVisitStamps;
+    private int[] radiusQueue;
+    private int radiusVisitGeneration;
     
     // Religion storage (centralized)
     // Pressures are stored per tile as a serializable-style list equivalent for runtime
@@ -80,10 +88,12 @@ public class TileSystem : MonoBehaviour
 
     // Reusable buffers
     private readonly List<int> _fogChangedBuffer = new(256);
+    private readonly Dictionary<int, List<int>> _visibleTilesByCiv = new();
 
     // Events
     public event Action<int,int,int> OnTileOwnerChanged;         // (tile, oldOwner, newOwner)
     public event Action<int,List<int>> OnFogChanged;             // (civId, changedTiles)
+    public event Action OnMergedFogRebuilt;
     public event Action<int, IReadOnlyList<int>> OnReligionPressureChanged; // (planet, changed tiles)
     public event Action<int, IReadOnlyList<int>> OnAdministrationChanged;   // (planet, changed tiles)
     public event Action<int,Vector3> OnTileHovered;              // (tile, worldPos)
@@ -133,6 +143,11 @@ public class TileSystem : MonoBehaviour
             ownerByTile = null;
             tileCenters = null;
             ownerColors = null;
+            distanceVisitStamps = null;
+            distanceQueue = null;
+            radiusVisitStamps = null;
+            radiusQueue = null;
+            supportsWrappedHexDistance = false;
             
             // Clear fog arrays
             if (fogByCiv != null)
@@ -172,10 +187,12 @@ public class TileSystem : MonoBehaviour
             // Clear dirty tracking
             _dirtyOverlayTiles.Clear();
             _fogChangedBuffer.Clear();
+            _visibleTilesByCiv.Clear();
             
             // Clear events to prevent memory leaks from subscriptions
             OnTileOwnerChanged = null;
             OnFogChanged = null;
+            OnMergedFogRebuilt = null;
             OnTileHovered = null;
             OnTileHoverExited = null;
             OnTileClicked = null;
@@ -295,6 +312,10 @@ public class TileSystem : MonoBehaviour
             var list = planetGen.Grid.neighbors[i];
             neighbors[i] = list != null ? list.ToArray() : System.Array.Empty<int>();
         }
+        supportsWrappedHexDistance = HasStandardWrappedOddRTopology(planetGen.Grid);
+        distanceVisitStamps = null;
+        distanceQueue = null;
+        distanceVisitGeneration = 0;
 
         // Populate canonical tile data from PlanetGenerator
         int fallbackCreated = 0;
@@ -489,6 +510,7 @@ public class TileSystem : MonoBehaviour
 
     private void AllocateFog(int tileCount)
     {
+        _visibleTilesByCiv.Clear();
         fogByCiv = new byte[civCapacity][];
         for (int c=0;c<civCapacity;c++)
         {
@@ -655,12 +677,20 @@ public class TileSystem : MonoBehaviour
         if (!isReady || fogByCiv == null) return;
         if (civId < 0 || civId >= fogByCiv.Length) return;
         var vis = fogByCiv[civId];
+        var visibleTiles = enableFogOfWar ? GetVisibleTileIndex(civId, vis) : null;
         _fogChangedBuffer.Clear();
         foreach (var t in tilesEnum)
         {
             if (t < 0 || t >= vis.Length) continue;
-            if (vis[t] != 2) { vis[t] = 2; _fogChangedBuffer.Add(t); _dirtyOverlayTiles.Add(t); }
+            if (vis[t] != 2)
+            {
+                vis[t] = 2;
+                visibleTiles?.Add(t);
+                _fogChangedBuffer.Add(t);
+                _dirtyOverlayTiles.Add(t);
+            }
         }
+        if (!enableFogOfWar) _visibleTilesByCiv.Remove(civId);
         if (_fogChangedBuffer.Count > 0)
         {
             if (civId == localPlayerCivId || alliedCivs.Contains(civId)) RebuildMergedFogTiles(_fogChangedBuffer);
@@ -674,23 +704,48 @@ public class TileSystem : MonoBehaviour
         if (!isReady || fogByCiv == null) return;
         if (civId < 0 || civId >= fogByCiv.Length) return;
         var vis = fogByCiv[civId];
+        var visibleTiles = GetVisibleTileIndex(civId, vis);
         _fogChangedBuffer.Clear();
-        // Downgrade
-        for (int i=0;i<vis.Length;i++)
+        int kept = 0;
+        for (int i = 0; i < visibleTiles.Count; i++)
         {
-            if (vis[i] == 2 && !newVision.Contains(i)) { vis[i] = 1; _fogChangedBuffer.Add(i); _dirtyOverlayTiles.Add(i); }
+            int tile = visibleTiles[i];
+            if (newVision.Contains(tile))
+            {
+                visibleTiles[kept++] = tile;
+                continue;
+            }
+            vis[tile] = 1;
+            _fogChangedBuffer.Add(tile);
+            _dirtyOverlayTiles.Add(tile);
         }
-        // Promote
+        visibleTiles.RemoveRange(kept, visibleTiles.Count - kept);
         foreach (var t in newVision)
         {
             if (t < 0 || t >= vis.Length) continue;
-            if (vis[t] != 2) { vis[t] = 2; _fogChangedBuffer.Add(t); _dirtyOverlayTiles.Add(t); }
+            if (vis[t] != 2)
+            {
+                vis[t] = 2;
+                visibleTiles.Add(t);
+                _fogChangedBuffer.Add(t);
+                _dirtyOverlayTiles.Add(t);
+            }
         }
         if (_fogChangedBuffer.Count > 0)
         {
             if (civId == localPlayerCivId || alliedCivs.Contains(civId)) RebuildMergedFogTiles(_fogChangedBuffer);
             OnFogChanged?.Invoke(civId, _fogChangedBuffer);
         }
+    }
+
+    private List<int> GetVisibleTileIndex(int civId, byte[] visibility)
+    {
+        if (_visibleTilesByCiv.TryGetValue(civId, out var visible)) return visible;
+        visible = new List<int>();
+        for (int tile = 0; tile < visibility.Length; tile++)
+            if (visibility[tile] == 2) visible.Add(tile);
+        _visibleTilesByCiv.Add(civId, visible);
+        return visible;
     }
 
     private void RebuildMergedFog()
@@ -732,9 +787,16 @@ public class TileSystem : MonoBehaviour
         }
     }
 
-    public void AddAlly(int civId) { if (!alliedCivs.Contains(civId)) { alliedCivs.Add(civId); RebuildMergedFog(); MarkAllTilesDirty(); } }
-    public void RemoveAlly(int civId) { if (civId == localPlayerCivId) return; if (alliedCivs.Remove(civId)) { RebuildMergedFog(); MarkAllTilesDirty(); } }
-    public void SetLocalPlayerCiv(int civId) { localPlayerCivId = civId; if (!alliedCivs.Contains(civId)) alliedCivs.Add(civId); RebuildMergedFog(); MarkAllTilesDirty(); }
+    public void AddAlly(int civId) { if (!alliedCivs.Contains(civId)) { alliedCivs.Add(civId); RefreshMergedFogPerspective(); } }
+    public void RemoveAlly(int civId) { if (civId != localPlayerCivId && alliedCivs.Remove(civId)) RefreshMergedFogPerspective(); }
+    public void SetLocalPlayerCiv(int civId) { localPlayerCivId = civId; if (!alliedCivs.Contains(civId)) alliedCivs.Add(civId); RefreshMergedFogPerspective(); }
+
+    private void RefreshMergedFogPerspective()
+    {
+        RebuildMergedFog();
+        MarkAllTilesDirty();
+        OnMergedFogRebuilt?.Invoke();
+    }
     #endregion
 
     #region Input Raycast Helpers
@@ -1079,62 +1141,174 @@ public class TileSystem : MonoBehaviour
 
     #region Range / Distance
     /// <summary>
-    /// Get hex-step distance between two tiles using BFS (respects adjacency, not Euclidean).
-    /// Returns -1 if no path exists (isolated tiles).
+    /// Get minimum hex-step distance between two tiles.
+    /// Uses constant-time odd-r wrapped-grid math when the planet has the standard grid topology,
+    /// and graph traversal for grids without that topology. Returns -1 if no path exists.
     /// </summary>
     public int GetTileDistance(int a, int b)
     {
-        if (!isReady || a < 0 || b < 0 || a >= neighbors.Length || b >= neighbors.Length) return -1;
+        if (!isReady || neighbors == null || a < 0 || b < 0 || a >= neighbors.Length || b >= neighbors.Length) return -1;
         if (a == b) return 0;
-        HashSet<int> visited = new HashSet<int> { a };
-        Queue<(int idx, int dist)> q = new(); q.Enqueue((a, 0));
-        while (q.Count > 0)
-        {
-            var (idx, dist) = q.Dequeue();
-            var neigh = neighbors[idx]; if (neigh == null) continue;
-            for (int i = 0; i < neigh.Length; i++)
-            {
-                int n = neigh[i];
-                if (n == b) return dist + 1;
-                if (visited.Add(n)) q.Enqueue((n, dist + 1));
-            }
-        }
-        return -1; // No path
+
+        if (TryGetWrappedGridDimensions(out int width))
+            return CalculateWrappedHexDistance(a, b, width);
+
+        return GetTileDistanceByGraphSearch(a, b);
     }
 
     /// <summary>
     /// Get the minimum hex-step distance on the wrapped flat grid.
-    /// Falls back to BFS when grid dimensions are unavailable.
+    /// Falls back to graph traversal when the grid topology is not the standard wrapped odd-r grid.
     /// </summary>
     public int GetWrappedHexDistance(int a, int b)
     {
-        if (!isReady || a < 0 || b < 0 || a >= neighbors.Length || b >= neighbors.Length) return -1;
-        if (a == b) return 0;
+        return GetTileDistance(a, b);
+    }
 
-        var grid = planetRef != null ? planetRef.Grid : null;
-        if (grid == null || grid.Width <= 0 || grid.Height <= 0 || grid.TileCount != neighbors.Length)
-            return GetTileDistance(a, b);
+    private bool TryGetWrappedGridDimensions(out int width)
+    {
+        width = 0;
+        if (!supportsWrappedHexDistance || planetRef == null || planetRef.Grid == null ||
+            neighbors == null || planetRef.Grid.TileCount != neighbors.Length ||
+            (long)planetRef.Grid.Width * planetRef.Grid.Height != neighbors.Length)
+            return false;
+
+        width = planetRef.Grid.Width;
+        return width > 0;
+    }
+
+    private static bool HasStandardWrappedOddRTopology(HexGrid grid)
+    {
+        if (grid == null || grid.Width <= 0 || grid.Height <= 0 ||
+            (long)grid.Width * grid.Height != grid.TileCount ||
+            grid.neighbors == null || grid.neighbors.Length != grid.TileCount)
+            return false;
 
         int width = grid.Width;
+        int height = grid.Height;
+        for (int tile = 0; tile < grid.TileCount; tile++)
+        {
+            List<int> actual = grid.neighbors[tile];
+            if (actual == null)
+                return false;
+
+            int row = tile / width;
+            int column = tile % width;
+            int left = (column - 1 + width) % width;
+            int right = (column + 1) % width;
+            int index = 0;
+            if (actual.Count < 2 || actual[index++] != row * width + left ||
+                actual[index++] != row * width + right)
+                return false;
+
+            int rowUp = row - 1;
+            if (rowUp >= 0)
+            {
+                int upLeft = (row & 1) == 0 ? left : column;
+                int upRight = (row & 1) == 0 ? column : right;
+                if (actual.Count < index + 2 ||
+                    actual[index++] != rowUp * width + upLeft ||
+                    actual[index++] != rowUp * width + upRight)
+                    return false;
+            }
+
+            int rowDown = row + 1;
+            if (rowDown < height)
+            {
+                int downLeft = (row & 1) == 0 ? left : column;
+                int downRight = (row & 1) == 0 ? column : right;
+                if (actual.Count < index + 2 ||
+                    actual[index++] != rowDown * width + downLeft ||
+                    actual[index++] != rowDown * width + downRight)
+                    return false;
+            }
+
+            if (actual.Count != index)
+                return false;
+        }
+
+        return true;
+    }
+
+    private static int CalculateWrappedHexDistance(int a, int b, int width)
+    {
         int rowA = a / width;
         int colA = a % width;
         int rowB = b / width;
         int colB = b % width;
 
         Vector3Int cubeA = OddRToCube(rowA, colA);
-        int bestDistance = int.MaxValue;
+        Vector3Int cubeB = OddRToCube(rowB, colB);
+        long rowDelta = (long)cubeB.z - cubeA.z;
+        long columnDelta = (long)cubeB.x - cubeA.x;
 
-        // Horizontal wrap turns the map into a cylinder, so check the target column
-        // in the local copy and one wrapped copy on each side.
-        for (int wrapOffset = -1; wrapOffset <= 1; wrapOffset++)
+        // The closest wrapped copy lies beside the point where both horizontal cube
+        // components are balanced. Check the two adjacent integer copies, even when
+        // the map is narrow and the rows are far apart.
+        long numerator = -rowDelta - 2L * columnDelta;
+        long denominator = 2L * width;
+        long lowerWrap = numerator >= 0
+            ? numerator / denominator
+            : -((-numerator + denominator - 1) / denominator);
+
+        return (int)Math.Min(
+            CubeDistanceForWrap(columnDelta, rowDelta, lowerWrap, width),
+            CubeDistanceForWrap(columnDelta, rowDelta, lowerWrap + 1, width));
+    }
+
+    private static long CubeDistanceForWrap(long columnDelta, long rowDelta, long wrapOffset, int width)
+    {
+        long dx = columnDelta + wrapOffset * width;
+        return Math.Max(Math.Abs(dx), Math.Max(Math.Abs(dx + rowDelta), Math.Abs(rowDelta)));
+    }
+
+    private int GetTileDistanceByGraphSearch(int start, int target)
+    {
+        int tileCount = neighbors.Length;
+        if (distanceVisitStamps == null || distanceVisitStamps.Length != tileCount)
         {
-            Vector3Int cubeB = OddRToCube(rowB, colB + wrapOffset * width);
-            int distance = CubeDistance(cubeA, cubeB);
-            if (distance < bestDistance)
-                bestDistance = distance;
+            distanceVisitStamps = new int[tileCount];
+            distanceQueue = new int[tileCount];
+            distanceVisitGeneration = 0;
         }
 
-        return bestDistance;
+        if (distanceVisitGeneration == int.MaxValue)
+        {
+            Array.Clear(distanceVisitStamps, 0, distanceVisitStamps.Length);
+            distanceVisitGeneration = 0;
+        }
+        int generation = ++distanceVisitGeneration;
+
+        int head = 0;
+        int tail = 0;
+        int distance = 0;
+        distanceQueue[tail++] = start;
+        distanceVisitStamps[start] = generation;
+
+        while (head < tail)
+        {
+            int layerEnd = tail;
+            while (head < layerEnd)
+            {
+                int index = distanceQueue[head++];
+                int[] adjacent = neighbors[index];
+                if (adjacent == null) continue;
+
+                for (int i = 0; i < adjacent.Length; i++)
+                {
+                    int next = adjacent[i];
+                    if (next < 0 || next >= tileCount || distanceVisitStamps[next] == generation)
+                        continue;
+                    if (next == target) return distance + 1;
+
+                    distanceVisitStamps[next] = generation;
+                    distanceQueue[tail++] = next;
+                }
+            }
+            distance++;
+        }
+
+        return -1;
     }
     
     /// <summary>
@@ -1150,27 +1324,71 @@ public class TileSystem : MonoBehaviour
         return new Vector3Int(x, y, z);
     }
 
-    private static int CubeDistance(Vector3Int a, Vector3Int b)
-    {
-        int dx = Mathf.Abs(a.x - b.x);
-        int dy = Mathf.Abs(a.y - b.y);
-        int dz = Mathf.Abs(a.z - b.z);
-        return Mathf.Max(dx, Mathf.Max(dy, dz));
-    }
-
     public List<int> GetTilesWithinSteps(int start, int steps)
     {
-        var result = new List<int>(); if (!isReady || steps <= 0) return result;
-        HashSet<int> visited = new HashSet<int> { start };
-        Queue<(int idx,int depth)> q = new(); q.Enqueue((start,0));
-        while (q.Count>0)
-        {
-            var (idx, depth) = q.Dequeue(); if (depth >= steps) continue;
-            var neigh = GetNeighbors(idx); if (neigh == null) continue;
-            for (int i=0;i<neigh.Length;i++)
-            { int n = neigh[i]; if (visited.Add(n)) { result.Add(n); q.Enqueue((n, depth+1)); } }
-        }
+        var result = new List<int>();
+        GetTilesWithinSteps(start, steps, result);
         return result;
+    }
+
+    public void GetTilesWithinSteps(int start, int steps, List<int> results, bool includeStart = false)
+    {
+        if (results == null)
+            return;
+
+        results.Clear();
+        if (!isReady || neighbors == null || start < 0 || start >= neighbors.Length || steps < 0)
+            return;
+        if (steps == 0)
+        {
+            if (includeStart) results.Add(start);
+            return;
+        }
+
+        int tileCount = neighbors.Length;
+        if (radiusVisitStamps == null || radiusVisitStamps.Length != tileCount)
+        {
+            radiusVisitStamps = new int[tileCount];
+            radiusQueue = new int[tileCount];
+            radiusVisitGeneration = 0;
+        }
+
+        if (radiusVisitGeneration == int.MaxValue)
+        {
+            Array.Clear(radiusVisitStamps, 0, radiusVisitStamps.Length);
+            radiusVisitGeneration = 0;
+        }
+        int generation = ++radiusVisitGeneration;
+
+        int head = 0;
+        int tail = 0;
+        int depth = 0;
+        radiusQueue[tail++] = start;
+        radiusVisitStamps[start] = generation;
+        if (includeStart) results.Add(start);
+
+        while (head < tail && depth < steps)
+        {
+            int layerEnd = tail;
+            while (head < layerEnd)
+            {
+                int index = radiusQueue[head++];
+                int[] adjacent = neighbors[index];
+                if (adjacent == null) continue;
+
+                for (int i = 0; i < adjacent.Length; i++)
+                {
+                    int next = adjacent[i];
+                    if (next < 0 || next >= tileCount || radiusVisitStamps[next] == generation)
+                        continue;
+
+                    radiusVisitStamps[next] = generation;
+                    radiusQueue[tail++] = next;
+                    results.Add(next);
+                }
+            }
+            depth++;
+        }
     }
     #endregion
 
@@ -1268,6 +1486,12 @@ public class TileSystem : MonoBehaviour
     public void ClearAllCaches()
     {
         _dirtyOverlayTiles.Clear();
+        distanceVisitStamps = null;
+        distanceQueue = null;
+        distanceVisitGeneration = 0;
+        radiusVisitStamps = null;
+        radiusQueue = null;
+        radiusVisitGeneration = 0;
         // Intentionally retains tiles/owners until reinitialized via InitializeFromPlanet
         if (religionPressures != null)
         {

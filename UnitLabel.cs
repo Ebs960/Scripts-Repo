@@ -27,6 +27,8 @@ public class UnitLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
     private GameObject armyBadge;
     private Image armyBadgeBackground;
     private TextMeshProUGUI armyBadgeText;
+    private int displayedArmyCount = -1;
+    private int displayedArmyCapacity = -1;
 
     // Cached info for tooltip
     private string cachedUnitName;
@@ -75,7 +77,7 @@ public class UnitLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
 
 
         // Also update tooltip text if present
-        if (tooltipText != null)
+        if (tooltipText != null && tooltipRoot != null && tooltipRoot.activeInHierarchy)
         {
             tooltipText.text = GetTooltipString();
         }
@@ -99,19 +101,19 @@ public class UnitLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         if (combatUnit == null)
             return unitInfo;
 
-        var members = CampaignArmyService.GetMembers(combatUnit);
-        int capacity = combatUnit.owner != null ? combatUnit.owner.GetMaxArmySize() : members.Count;
+        int count = CampaignArmyService.GetSummary(combatUnit, out _);
+        int capacity = combatUnit.owner != null ? combatUnit.owner.GetMaxArmySize() : count;
         string armyName = string.IsNullOrWhiteSpace(combatUnit.MilitaryFormationName)
             ? combatUnit.MilitaryFormationType.ToString()
             : combatUnit.MilitaryFormationName;
-        return $"{armyName} • {members.Count}/{capacity} units\n{unitInfo}";
+        return $"{armyName} • {count}/{capacity} units\n{unitInfo}";
     }
 
     void LateUpdate()
     {
         if (labelCanvas == null) labelCanvas = GetComponent<Canvas>();
         UIManager.ApplyCampaignLabelVisibility(labelCanvas, ref presentationSuppressed, ref restoreCanvas);
-        if (target == null) return;
+        if (target == null || presentationSuppressed || (labelCanvas != null && !labelCanvas.enabled)) return;
         // Throttle to every 3rd frame, staggered per instance
         if ((Time.frameCount + (this.GetRuntimeId() & 0x7FFFFFFF)) % 3 != 0) return;
 
@@ -165,15 +167,21 @@ public class UnitLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
             return;
 
         // Only real armies get a badge: wild animals and lone units are not formations.
-        int count = combatUnit.owner != null && CampaignArmyService.IsRepresentative(combatUnit)
-            ? CampaignArmyService.GetMembers(combatUnit).Count
-            : 0;
+        int count = 0;
+        if (combatUnit.owner != null)
+        {
+            int memberCount = CampaignArmyService.GetSummary(combatUnit, out var representative);
+            if (representative == combatUnit) count = memberCount;
+        }
         bool showBadge = count > 1;
-        armyBadge.SetActive(showBadge);
+        if (armyBadge.activeSelf != showBadge) armyBadge.SetActive(showBadge);
         if (!showBadge)
             return;
 
         int capacity = combatUnit.owner.GetMaxArmySize();
+        if (count == displayedArmyCount && capacity == displayedArmyCapacity) return;
+        displayedArmyCount = count;
+        displayedArmyCapacity = capacity;
         armyBadgeText.text = $"{count}/{capacity}";
         armyBadgeBackground.color = count >= capacity
             ? new Color(0.78f, 0.27f, 0.15f, 0.96f)

@@ -4,6 +4,7 @@ using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using TMPro;
 using System.Collections.Generic;
+using System.Collections;
 using System;
 using System.IO;
 using System.Linq;
@@ -63,6 +64,8 @@ public class PauseMenuManager : MonoBehaviour
     private int lastAutosaveTurn = -1;
 
     private bool exitRequestPending;
+    private bool manualSaveWriteInProgress;
+    private bool autosaveWriteInProgress;
     // Removed autosaveNotificationCoroutine - no longer needed with UIManager notifications
 
     [Serializable]
@@ -732,24 +735,52 @@ pauseMenuPanel.SetActive(false);
         WriteSelectedManualSlot();
     }
 
-    private void WriteSelectedManualSlot()
-    {
-        if (selectedSaveSlot < 0 || selectedSaveSlot >= maxSaveSlots || !CanSaveCurrentCampaign())
-            return;
-        try
-        {
-            GameSaveData saveData = CreateSaveData();
-            SaveGameRepository.WriteManualSlot(selectedSaveSlot, saveData);
+   private void WriteSelectedManualSlot()
+   {
+       if (selectedSaveSlot < 0 || selectedSaveSlot >= maxSaveSlots || !CanSaveCurrentCampaign())
+           return;
+       if (manualSaveWriteInProgress) return;
+       StartCoroutine(WriteSelectedManualSlotRoutine(selectedSaveSlot));
+   }
 
-            UpdateSaveStatus($"Game saved to slot {selectedSaveSlot + 1}!");
-            RefreshSaveSlots();
-}
-        catch (System.Exception e)
-        {
-            UpdateSaveStatus("Failed to save game!");
-            Debug.LogError($"Save failed: {e.Message}");
-        }
-    }
+   private IEnumerator WriteSelectedManualSlotRoutine(int slotIndex)
+   {
+       manualSaveWriteInProgress = true;
+       UpdateSaveStatus("Saving game...");
+       System.Threading.Tasks.Task writeTask = null;
+       try
+       {
+           GameSaveData saveData = CreateSaveData();
+           writeTask = SaveGameRepository.WriteManualSlotAsync(slotIndex, saveData);
+       }
+       catch (System.Exception e)
+       {
+           UpdateSaveStatus("Failed to save game!");
+           Debug.LogError($"Save failed: {e.Message}");
+       }
+
+       if (writeTask == null)
+       {
+           manualSaveWriteInProgress = false;
+           yield break;
+       }
+
+       while (!writeTask.IsCompleted)
+           yield return null;
+
+       try
+       {
+           writeTask.GetAwaiter().GetResult();
+           UpdateSaveStatus($"Game saved to slot {slotIndex + 1}!");
+           RefreshSaveSlots();
+       }
+       catch (System.Exception e)
+       {
+           UpdateSaveStatus("Failed to save game!");
+           Debug.LogError($"Save failed: {e.Message}");
+       }
+       manualSaveWriteInProgress = false;
+   }
 
     public void LoadGame()
     {
@@ -1313,32 +1344,52 @@ for (int i = 0; i < maxSaveSlots; i++)
         if (!enableAutosave) return;
         if (GameInteractionStateService.GetOrCreate().Mode != GameInteractionMode.Campaign)
             return;
-        
+        if (autosaveWriteInProgress) return;
+        StartCoroutine(PerformAutosaveRoutine());
+    }
+
+    private IEnumerator PerformAutosaveRoutine()
+    {
+        autosaveWriteInProgress = true;
+        System.Threading.Tasks.Task writeTask = null;
         try
         {
-            // Create autosave data
             GameSaveData saveData = CreateSaveData();
             saveData.isAutosave = true;
             saveData.saveName = GenerateAutosaveName();
-            
             string fileName = $"autosave_{DateTime.Now:yyyyMMdd_HHmmss_fff}.json";
-            SaveGameRepository.WriteAutosave(fileName, saveData);
-            CleanupOldAutosaves();
-// Show notification if enabled
-            if (showAutosaveNotification)
-            {
-                ShowAutosaveNotification("Game autosaved");
-            }
+            writeTask = SaveGameRepository.WriteAutosaveAsync(fileName, saveData);
         }
         catch (System.Exception e)
         {
             Debug.LogError($"Autosave failed: {e.Message}");
-            
             if (showAutosaveNotification)
-            {
                 ShowAutosaveNotification("Autosave failed!");
-            }
         }
+
+        if (writeTask == null)
+        {
+            autosaveWriteInProgress = false;
+            yield break;
+        }
+
+        while (!writeTask.IsCompleted)
+            yield return null;
+
+        try
+        {
+            writeTask.GetAwaiter().GetResult();
+            CleanupOldAutosaves();
+            if (showAutosaveNotification)
+                ShowAutosaveNotification("Game autosaved");
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError($"Autosave failed: {e.Message}");
+            if (showAutosaveNotification)
+                ShowAutosaveNotification("Autosave failed!");
+        }
+        autosaveWriteInProgress = false;
     }
     
     private void CleanupOldAutosaves()

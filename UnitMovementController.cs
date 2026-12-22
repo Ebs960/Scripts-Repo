@@ -52,24 +52,24 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         PathQueries = 0;
     }
 
-    private sealed class MinHeap
+    internal sealed class MinHeap
     {
-        private readonly List<(int tile, float priority)> heap = new List<(int, float)>();
+        private readonly List<(int tile, float priority, float cost)> heap = new List<(int, float, float)>();
 
         public int Count => heap.Count;
         public void Clear() => heap.Clear();
 
         // Deterministic comparison: primary by cost, secondary by tile index to
         // guarantee the same path is returned for equal-cost alternatives.
-        private static bool LessThan((int tile, float priority) a, (int tile, float priority) b)
+        private static bool LessThan((int tile, float priority, float cost) a, (int tile, float priority, float cost) b)
         {
             if (a.priority != b.priority) return a.priority < b.priority;
             return a.tile < b.tile;
         }
 
-        public void Enqueue(int tile, float priority)
+        public void Enqueue(int tile, float priority, float cost = 0f)
         {
-            heap.Add((tile, priority));
+            heap.Add((tile, priority, cost));
             int i = heap.Count - 1;
             while (i > 0)
             {
@@ -79,9 +79,15 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
             }
         }
 
-        public int Dequeue()
+        public int Dequeue() => Dequeue(out _);
+
+        public int Dequeue(out float priority) => Dequeue(out priority, out _);
+
+        public int Dequeue(out float priority, out float cost)
         {
             var min = heap[0];
+            priority = min.priority;
+            cost = min.cost;
             var last = heap[heap.Count - 1];
             heap.RemoveAt(heap.Count - 1);
             if (heap.Count > 0) { heap[0] = last; SiftDown(0); }
@@ -286,11 +292,8 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
 
         while (openSet.Count > 0)
         {
-            int current = openSet.Dequeue();
-
-            float currentG = bestCost.TryGetValue(current, out float cg) ? cg : float.MaxValue;
-
-            if (bestCost.TryGetValue(current, out float best) && currentG > best)
+            int current = openSet.Dequeue(out _, out float currentG);
+            if (currentG > bestCost[current])
                 continue;
 
             if (current == endIndex)
@@ -352,7 +355,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
                 cameFrom[neighbor] = current;
 
                 float h = useHeuristic ? ts.GetWrappedHexDistance(neighbor, endIndex) * MIN_MOVE_COST : 0f;
-                openSet.Enqueue(neighbor, tentativeG + h);
+                openSet.Enqueue(neighbor, tentativeG + h, tentativeG);
             }
         }
 
@@ -426,10 +429,8 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
 
         while (openSet.Count > 0)
         {
-            int current = openSet.Dequeue();
-            float currentG = bestCost.TryGetValue(current, out float cg) ? cg : float.MaxValue;
-
-            if (bestCost.TryGetValue(current, out float best) && currentG > best) continue;
+            int current = openSet.Dequeue(out _, out float currentG);
+            if (currentG > bestCost[current]) continue;
 
             if (current == endIndex)
             {
@@ -476,7 +477,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
                 bestCost[neighbor] = tentativeG;
                 cameFrom[neighbor] = current;
                 float h = useHeuristic ? ts.GetWrappedHexDistance(neighbor, endIndex) * MIN_MOVE_COST : 0f;
-                openSet.Enqueue(neighbor, tentativeG + h);
+                openSet.Enqueue(neighbor, tentativeG + h, tentativeG);
             }
         }
         return null;

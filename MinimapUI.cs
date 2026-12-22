@@ -326,12 +326,6 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
             }
             else
             {
-                int hash = i * 9781 + 7;
-                float ox = ((hash >> 8) & 0xFF) / 255f;
-                float oy = (hash & 0xFF) / 255f;
-                float sampleU = Mathf.Repeat(0.5f + ox, 1f);
-                float sampleV = Mathf.Repeat(0.5f + oy, 1f);
-
                 // When viewing the Underwater layer, show underwaterBiome colors for ocean tiles
                 if (layer == TileLayer.Underwater && tileData.IsUnderwaterTile)
                     baseColor = GetDefaultBiomeColour(tileData.underwaterBiome);
@@ -373,8 +367,8 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
     {
         if (atlas == null || atlas.Length == 0) return null;
         int maxSupported = Mathf.Max(1, SystemInfo.maxTextureSize);
-        int atlasWidth = Mathf.Min(maxSupported, 8192);
-        int atlasHeight = Mathf.CeilToInt(atlas.Length / (float)atlasWidth);
+        int atlasWidth = Mathf.Min(atlas.Length, Mathf.Min(maxSupported, 8192));
+        int atlasHeight = 1 + (atlas.Length - 1) / atlasWidth;
         if (_gpuAtlasTextureCache.TryGetValue(cacheKey, out var existing))
         {
             // Guard against destroyed Unity objects surviving in the static cache
@@ -400,10 +394,14 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
         };
         // Safe upload: pad final row so SetPixels32 receives width*height pixels.
         int pixelCount = atlasWidth * atlasHeight;
-        var padded = new Color32[pixelCount];
-        System.Array.Copy(atlas, padded, atlas.Length);
-        tex.SetPixels32(padded);
-        tex.Apply(false, false);
+        if (pixelCount == atlas.Length)
+            tex.SetPixels32(atlas);
+        else
+        {
+            var pixels = tex.GetRawTextureData<Color32>();
+            Unity.Collections.NativeArray<Color32>.Copy(atlas, 0, pixels, 0, atlas.Length);
+        }
+        tex.Apply(false, true);
         _gpuAtlasTextureCache[cacheKey] = tex;
         return tex;
     }
@@ -437,7 +435,7 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
         if (lutBuf == null) return null;
 
         // Build atlas texture (cached)
-        string atlasKey = $"P{planetIndex}_M{(isMoon?1:0)}_ATLAS_{atlas.Length}";
+        string atlasKey = $"P{planetIndex}_M{(isMoon?1:0)}_L{(int)currentMinimapLayer}_ATLAS_{atlas.Length}";
         var atlasTex = BuildAtlasTextureForGPU(atlas, atlasKey);
         if (atlasTex == null) return null;
 
@@ -668,6 +666,8 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
 
     void Update()
     {
+        if (!CanDisplayUIElements()) return;
+
         // Only update position indicator when the camera has actually moved
         var cam = Camera.main;
         if (cam != null)
