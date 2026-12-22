@@ -93,9 +93,9 @@ public class UnitLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
 
     private string GetTooltipString()
     {
-        string unitInfo = string.IsNullOrEmpty(cachedUnitName)
-            ? "Unknown Unit"
-            : $"{cachedUnitName}\nOwner: {cachedOwnerName}\nHP: {cachedCurrentHP}/{cachedMaxHP}";
+        string unitName = string.IsNullOrEmpty(cachedUnitName) ? "Unknown Unit" : cachedUnitName;
+        string owner = string.IsNullOrEmpty(cachedOwnerName) ? string.Empty : $" • {cachedOwnerName}";
+        string unitInfo = $"{unitName}{owner} • HP {cachedCurrentHP}/{cachedMaxHP}";
         if (combatUnit == null)
             return unitInfo;
 
@@ -104,7 +104,7 @@ public class UnitLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         string armyName = string.IsNullOrWhiteSpace(combatUnit.MilitaryFormationName)
             ? combatUnit.MilitaryFormationType.ToString()
             : combatUnit.MilitaryFormationName;
-        return $"{armyName}  {members.Count}/{capacity}\n{unitInfo}";
+        return $"{armyName} • {members.Count}/{capacity} units\n{unitInfo}";
     }
 
     void LateUpdate()

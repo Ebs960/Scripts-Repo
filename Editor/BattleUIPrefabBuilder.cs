@@ -48,6 +48,27 @@ public static class BattleUIPrefabBuilder
         Build(true);
     }
 
+    [MenuItem("Tools/Battle UI/Rebuild Confrontation Prefab")]
+    private static void RebuildConfrontationPrefab()
+    {
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(ConfrontationPath) != null
+            && !EditorUtility.DisplayDialog("Rebuild confrontation prefab",
+                "This regenerates the pre-battle confrontation prefab and discards manual edits to it. Continue?", "Rebuild", "Cancel"))
+            return;
+
+        RebuildConfrontationPrefabAsset();
+    }
+
+    private static void RebuildConfrontationPrefabAsset()
+    {
+        var scene = EditorSceneManager.NewPreviewScene();
+        try { BuildConfrontation(scene); }
+        finally { EditorSceneManager.ClosePreviewScene(scene); }
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+        Debug.Log("[BattleUIPrefabBuilder] Rebuilt " + ConfrontationPath);
+    }
+
     private static void EnsureMissingPrefabs()
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling) return;
@@ -655,48 +676,48 @@ public static class BattleUIPrefabBuilder
         Fill(backdrop);
         Panel(backdrop, new Color(0.015f, 0.02f, 0.025f, 0.82f));
         var panel = Node("BattleConfrontationShellArtwork", root);
-        Middle(panel, 1280, 960);
+        Middle(panel, 1080, 800);
         Panel(panel, Navy, true);
 
-        var title = Text(panel, "Title", "BATTLE / ENGAGEMENT", 30, TextAlignmentOptions.Center, Gold, FontStyles.Bold);
-        TopCenter(title.rectTransform, 16, 800, 44);
+        var title = Text(panel, "Title", "BATTLE / ENGAGEMENT", 26, TextAlignmentOptions.Center, Gold, FontStyles.Bold);
+        TopCenter(title.rectTransform, 12, 800, 36);
 
         var attackerView = BuildConfrontationSide(panel, true);
         var defenderView = BuildConfrontationSide(panel, false);
 
-        var battlefield = Text(panel, "Battlefield", string.Empty, 17, TextAlignmentOptions.Center, TextColor, FontStyles.Normal, true);
-        TopCenter(battlefield.rectTransform, 546, 1160, 54);
+        var battlefield = Text(panel, "Battlefield", string.Empty, 15, TextAlignmentOptions.Center, TextColor, FontStyles.Normal, true);
+        TopCenter(battlefield.rectTransform, 52, 1000, 34);
 
-        var forecastHeader = Text(panel, "ForecastHeader", "ESTIMATED AUTO-RESOLVE ODDS", 16, TextAlignmentOptions.Center, Gold, FontStyles.Bold);
-        TopCenter(forecastHeader.rectTransform, 606, 900, 22);
-        var odds = Text(panel, "Odds", string.Empty, 32, TextAlignmentOptions.Center, TextColor, FontStyles.Bold);
-        TopCenter(odds.rectTransform, 628, 900, 44);
-        var advantage = Text(panel, "Advantage", string.Empty, 16, TextAlignmentOptions.Center, TextColor);
-        TopCenter(advantage.rectTransform, 672, 900, 22);
-        var losses = Text(panel, "Losses", string.Empty, 15, TextAlignmentOptions.Center, Muted);
-        TopCenter(losses.rectTransform, 694, 1100, 22);
-        var factors = Text(panel, "Factors", string.Empty, 14, TextAlignmentOptions.Top, Muted, FontStyles.Normal, true);
-        TopCenter(factors.rectTransform, 716, 1100, 52);
+        var forecastHeader = Text(panel, "ForecastHeader", "ESTIMATED AUTO-RESOLVE ODDS", 14, TextAlignmentOptions.Center, Gold, FontStyles.Bold);
+        TopCenter(forecastHeader.rectTransform, 442, 900, 20);
+        var odds = Text(panel, "Odds", string.Empty, 28, TextAlignmentOptions.Center, TextColor, FontStyles.Bold);
+        TopCenter(odds.rectTransform, 462, 900, 40);
+        var advantage = Text(panel, "Advantage", string.Empty, 14, TextAlignmentOptions.Center, TextColor);
+        TopCenter(advantage.rectTransform, 502, 900, 20);
+        var losses = Text(panel, "Losses", string.Empty, 13, TextAlignmentOptions.Center, Muted);
+        TopCenter(losses.rectTransform, 522, 1000, 20);
+        var factors = Text(panel, "Factors", string.Empty, 12, TextAlignmentOptions.Top, Muted, FontStyles.Normal, true);
+        TopCenter(factors.rectTransform, 542, 1000, 44);
 
-        var selector = Text(panel, "CommanderSelector", string.Empty, 15, TextAlignmentOptions.Center, TextColor, FontStyles.Normal, true);
-        BottomCenter(selector.rectTransform, 0, 116, 760, 56);
+        var selector = Text(panel, "CommanderSelector", string.Empty, 14, TextAlignmentOptions.Center, TextColor, FontStyles.Normal, true);
+        BottomCenter(selector.rectTransform, 0, 114, 760, 52);
         var previous = MakeButton(panel, "PreviousCommanderButton", "<", 16, false, false);
-        BottomCenter((RectTransform)previous.transform, -165, 76, 50, 36);
+        BottomCenter((RectTransform)previous.transform, -165, 70, 50, 34);
         var next = MakeButton(panel, "NextCommanderButton", ">", 16, false, false);
-        BottomCenter((RectTransform)next.transform, -105, 76, 50, 36);
+        BottomCenter((RectTransform)next.transform, -105, 70, 50, 34);
         var role = MakeButton(panel, "RoleButton", "ROLE", 14, false, false);
-        BottomCenter((RectTransform)role.transform, 0, 76, 120, 36);
+        BottomCenter((RectTransform)role.transform, 0, 70, 120, 34);
         var assign = MakeButton(panel, "AssignButton", "ASSIGN", 14, false, false);
-        BottomCenter((RectTransform)assign.transform, 135, 76, 130, 36);
+        BottomCenter((RectTransform)assign.transform, 135, 70, 130, 34);
 
         var back = MakeButton(panel, "BackButton", "Back", 16, false, false);
-        Place((RectTransform)back.transform, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(40, 16), new Vector2(110, 48));
+        Place((RectTransform)back.transform, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(28, 14), new Vector2(110, 44));
         var retreat = MakeButton(panel, "RetreatButton", "RETREAT", 16, false, false);
-        BottomCenter((RectTransform)retreat.transform, -240, 16, 200, 48);
+        BottomCenter((RectTransform)retreat.transform, -240, 14, 190, 44);
         var auto = MakeButton(panel, "AutoResolveButton", "AUTO-RESOLVE", 16, false, false);
-        BottomCenter((RectTransform)auto.transform, 0, 16, 230, 48);
+        BottomCenter((RectTransform)auto.transform, 0, 14, 220, 44);
         var fight = MakeButton(panel, "FightButton", "FIGHT", 18, true, false);
-        BottomCenter((RectTransform)fight.transform, 240, 16, 200, 48);
+        BottomCenter((RectTransform)fight.transform, 240, 14, 190, 44);
 
         BuildModalTooltip(root);
 
@@ -723,34 +744,34 @@ public static class BattleUIPrefabBuilder
     {
         var column = Node(attacker ? "AttackerSide" : "DefenderSide", panel);
         Place(column, new Vector2(attacker ? 0 : 1, 1), new Vector2(attacker ? 0 : 1, 1), new Vector2(attacker ? 0 : 1, 1),
-            new Vector2(attacker ? 40 : -40, -70), new Vector2(560, 470));
+            new Vector2(attacker ? 28 : -28, -96), new Vector2(490, 340));
         Panel(column, NavyLight, false, false);
         var view = column.gameObject.AddComponent<BattleConfrontationSideView>();
 
-        var sideLabel = Text(column, "SideLabel", string.Empty, 18, TextAlignmentOptions.Left, Muted, FontStyles.Bold);
-        TL((RectTransform)sideLabel.transform, 14, 8, 300, 26);
+        var sideLabel = Text(column, "SideLabel", string.Empty, 15, TextAlignmentOptions.Left, Muted, FontStyles.Bold);
+        TL((RectTransform)sideLabel.transform, 12, 7, 300, 22);
         var emblemRect = Node("Emblem", column);
-        TL(emblemRect, 14, 38, 52, 52);
+        TL(emblemRect, 12, 34, 42, 42);
         var emblem = emblemRect.gameObject.AddComponent<Image>();
         emblem.preserveAspect = true;
         emblem.raycastTarget = false;
         emblem.enabled = false;
-        var civ = Text(column, "CivName", string.Empty, 28, TextAlignmentOptions.Left, Gold, FontStyles.Bold);
-        TL(civ.rectTransform, 76, 42, 470, 44);
-        var commander = Text(column, "Commander", string.Empty, 16, TextAlignmentOptions.TopLeft, TextColor, FontStyles.Normal, true);
-        TL(commander.rectTransform, 14, 100, 532, 96);
-        var soldiers = Text(column, "Soldiers", string.Empty, 26, TextAlignmentOptions.Left, TextColor, FontStyles.Bold);
-        TL(soldiers.rectTransform, 14, 202, 532, 36);
-        var units = Text(column, "Units", string.Empty, 17, TextAlignmentOptions.Left, Muted);
-        TL(units.rectTransform, 14, 240, 532, 24);
-        var compositionHeader = Text(column, "CompositionHeader", "ARMY COMPOSITION", 15, TextAlignmentOptions.Left, Gold, FontStyles.Bold);
-        TL(compositionHeader.rectTransform, 14, 274, 532, 22);
-        var composition = Text(column, "Composition", string.Empty, 16, TextAlignmentOptions.TopLeft, TextColor, FontStyles.Normal, true);
-        TL(composition.rectTransform, 14, 298, 532, 96);
-        var reinforcementsHeader = Text(column, "ReinforcementsHeader", "REINFORCEMENTS", 15, TextAlignmentOptions.Left, Gold, FontStyles.Bold);
-        TL(reinforcementsHeader.rectTransform, 14, 398, 532, 22);
-        var reinforcements = Text(column, "Reinforcements", string.Empty, 16, TextAlignmentOptions.TopLeft, TextColor, FontStyles.Normal, true);
-        TL(reinforcements.rectTransform, 14, 420, 532, 46);
+        var civ = Text(column, "CivName", string.Empty, 23, TextAlignmentOptions.Left, Gold, FontStyles.Bold);
+        TL(civ.rectTransform, 64, 34, 410, 42);
+        var commander = Text(column, "Commander", string.Empty, 14, TextAlignmentOptions.TopLeft, TextColor, FontStyles.Normal, true);
+        TL(commander.rectTransform, 12, 82, 466, 62);
+        var soldiers = Text(column, "Soldiers", string.Empty, 22, TextAlignmentOptions.Left, TextColor, FontStyles.Bold);
+        TL(soldiers.rectTransform, 12, 148, 466, 30);
+        var units = Text(column, "Units", string.Empty, 15, TextAlignmentOptions.Left, Muted);
+        TL(units.rectTransform, 12, 179, 466, 22);
+        var compositionHeader = Text(column, "CompositionHeader", "ARMY COMPOSITION", 13, TextAlignmentOptions.Left, Gold, FontStyles.Bold);
+        TL(compositionHeader.rectTransform, 12, 207, 466, 20);
+        var composition = Text(column, "Composition", string.Empty, 14, TextAlignmentOptions.TopLeft, TextColor, FontStyles.Normal, true);
+        TL(composition.rectTransform, 12, 229, 466, 50);
+        var reinforcementsHeader = Text(column, "ReinforcementsHeader", "REINFORCEMENTS", 13, TextAlignmentOptions.Left, Gold, FontStyles.Bold);
+        TL(reinforcementsHeader.rectTransform, 12, 283, 466, 20);
+        var reinforcements = Text(column, "Reinforcements", string.Empty, 14, TextAlignmentOptions.TopLeft, TextColor, FontStyles.Normal, true);
+        TL(reinforcements.rectTransform, 12, 305, 466, 30);
 
         Set(view, "sideLabel", sideLabel);
         Set(view, "civName", civ);

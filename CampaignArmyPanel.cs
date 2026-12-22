@@ -3,6 +3,7 @@ using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Serialization;
 using UnityEngine.UI;
 
 /// <summary>Prefab-driven bottom HUD for a selected campaign army.</summary>
@@ -28,7 +29,8 @@ public sealed class CampaignArmyPanel : MonoBehaviour
     [SerializeField] private GameObject defenseModeActiveIndicator;
     [SerializeField] private Button buildButton;
     [SerializeField] private ArmyRosterSelection rosterSelection;
-    [SerializeField] private TMP_Text selectedCountText;
+    [FormerlySerializedAs("selectedCountText")]
+    [SerializeField] private TMP_Text movementText;
 
     private readonly List<ArmyRosterCardView> cards = new();
     private CombatUnit selectedArmy;
@@ -40,7 +42,9 @@ public sealed class CampaignArmyPanel : MonoBehaviour
     {
         if (host == null) return null;
         return host.GetComponent<CampaignArmyPanel>()
-            ?? host.GetComponentInChildren<CampaignArmyPanel>(true);
+            ?? host.GetComponentInChildren<CampaignArmyPanel>(true)
+            ?? host.GetComponentInParent<CampaignArmyPanel>()
+            ?? FindAnyObjectByType<CampaignArmyPanel>(FindObjectsInactive.Include);
     }
 
     private void Awake()
@@ -68,6 +72,8 @@ public sealed class CampaignArmyPanel : MonoBehaviour
         // Commanders are assigned from the Military panel while this HUD stays open.
         if (commanderText != null && selectedArmy != null && rootPanel != null && rootPanel.activeSelf && Time.frameCount % 30 == 0)
             commanderText.text = GetCommanderLabel(selectedArmy);
+        if (selectedArmy != null && rootPanel != null && rootPanel.activeSelf && Time.frameCount % 12 == 0)
+            RefreshMovement();
         if (renameInput == null || !isEditingName || Keyboard.current == null) return;
         if (Keyboard.current.escapeKey.wasPressedThisFrame)
         {
@@ -113,13 +119,24 @@ public sealed class CampaignArmyPanel : MonoBehaviour
 
     public void Inspect(BaseUnit unit)
     {
-        if (unit == null || selectedArmy == null) return;
-        onInspectedUnitChanged?.Invoke(unit);
+        if (selectedArmy == null) return;
+        if (rosterSelection == null ||
+            rosterSelection.SelectedCombatUnits.Count + rosterSelection.SelectedWorkers.Count != 1)
+        {
+            onInspectedUnitChanged?.Invoke(null);
+            return;
+        }
+
+        var selectedCombat = rosterSelection.SelectedCombatUnits;
+        var selectedWorkers = rosterSelection.SelectedWorkers;
+        BaseUnit selected = selectedCombat.Count == 1 ? selectedCombat[0] : selectedWorkers[0];
+        onInspectedUnitChanged?.Invoke(selected);
     }
 
     public void ClearRosterSelection()
     {
         rosterSelection?.Clear();
+        Inspect(null);
         Refresh();
     }
 
@@ -138,30 +155,57 @@ public sealed class CampaignArmyPanel : MonoBehaviour
             armyNameText.text = string.IsNullOrWhiteSpace(selectedArmy.MilitaryFormationName)
                 ? formationType : $"{armyName}  |  {formationType}";
         }
-        int selectedCount = rosterSelection != null
-            ? rosterSelection.SelectedCombatUnits.Count + rosterSelection.SelectedWorkers.Count : 0;
         if (combatCapacityText != null)
         {
             combatCapacityText.gameObject.SetActive(true);
-            combatCapacityText.text = $"Army {combat.Count}/{selectedArmy.owner.GetMaxArmySize()}" +
-                (workers.Count > 0 ? $"  |  W {workers.Count}" : string.Empty) +
-                (selectedCount > 0 ? $"  |  {selectedCount} selected" : string.Empty);
+            int capacity = selectedArmy.owner != null ? selectedArmy.owner.GetMaxArmySize() : combat.Count;
+            combatCapacityText.text = $"Army {combat.Count}/{capacity}";
         }
         if (commanderText != null) commanderText.text = GetCommanderLabel(selectedArmy);
         bool playerOwned = selectedArmy.owner != null && selectedArmy.owner.isPlayerControlled;
         if (commanderButton != null) commanderButton.interactable = playerOwned;
         if (renamePenButton != null) renamePenButton.interactable = playerOwned;
-        if (workerCountText != null) workerCountText.text = $"Workers: {workers.Count} support units";
+        if (workerCountText != null)
+        {
+            workerCountText.text = workers.Count > 0 ? $"Support: {workers.Count}" : string.Empty;
+            workerCountText.gameObject.SetActive(workers.Count > 0);
+        }
         if (buildButton != null) buildButton.gameObject.SetActive(false);
         bool defended = CampaignArmyService.IsInDefenseMode(selectedArmy);
         if (defenseModeButton != null) defenseModeButton.interactable = playerOwned && combat.Count > 0;
         if (defenseModeActiveIndicator != null) defenseModeActiveIndicator.SetActive(defended);
-        if (selectedCountText != null)
-        {
-            selectedCountText.text = selectedCount > 0 ? $"{selectedCount} selected" : string.Empty;
-            selectedCountText.gameObject.SetActive(selectedCount > 0);
-        }
+        RefreshMovement(combat, workers);
         RebuildCards(combat, workers);
+    }
+
+    private void RefreshMovement()
+        => RefreshMovement(CampaignArmyService.GetMembers(selectedArmy), CampaignArmyService.GetArmyWorkers(selectedArmy));
+
+    private void RefreshMovement(IReadOnlyList<CombatUnit> combat, IReadOnlyList<WorkerUnit> workers)
+    {
+        if (movementText == null) return;
+        int remaining = int.MaxValue;
+        int budget = int.MaxValue;
+        bool hasUnits = false;
+        if (combat != null)
+            foreach (var unit in combat)
+            {
+                if (unit == null) continue;
+                hasUnits = true;
+                remaining = Mathf.Min(remaining, unit.currentMovePoints);
+                budget = Mathf.Min(budget, unit.GetTurnMovementBudget());
+            }
+        if (workers != null)
+            foreach (var unit in workers)
+            {
+                if (unit == null) continue;
+                hasUnits = true;
+                remaining = Mathf.Min(remaining, unit.currentMovePoints);
+                budget = Mathf.Min(budget, unit.GetTurnMovementBudget());
+            }
+
+        movementText.gameObject.SetActive(hasUnits);
+        movementText.text = hasUnits ? $"Movement  {remaining}/{budget} MP" : string.Empty;
     }
 
     private void OpenCommanderManagement()

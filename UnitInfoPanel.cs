@@ -63,6 +63,7 @@ public class UnitInfoPanel : MonoBehaviour
     private WorkerUnit currentWorkerUnit;
     private UnityEngine.Events.UnityAction captureAction;
     private CampaignArmyPanel campaignArmyPanel;
+    private bool isRosterMemberInspection;
     private TransportUIManager transportUI;
     private GameEventManager subscribedGameEvents;
     public bool IsVisible => unitInfoPanel != null && unitInfoPanel.activeSelf;
@@ -168,6 +169,7 @@ public class UnitInfoPanel : MonoBehaviour
             unstackButton.gameObject.SetActive(false);
             AddTooltipToButton(unstackButton, "Split Army", "Move this member into a new army on an adjacent tile. Costs the full turn.");
         }
+        BuildActionRow();
 
         // Validate serialized fields at startup so missing inspector wiring is obvious in Console
         ValidateSerializedFields();
@@ -311,9 +313,6 @@ public class UnitInfoPanel : MonoBehaviour
     public void ShowPanel(object unitObject)
     {
         if (unitObject == null) { HidePanel(); return; }
-        if (unitInfoPanel != null && !unitInfoPanel.activeSelf)
-            unitInfoPanel.SetActive(true);
-
         if (unitObject is CombatUnit transport && transport.data != null && transport.data.isTransport)
             transportUI?.ShowTransportUI(transport);
         else
@@ -323,32 +322,32 @@ public class UnitInfoPanel : MonoBehaviour
 
         string unitNameForLog = "Unknown Unit";
 
-    if (unitObject is CombatUnit combatUnit)
+        if (unitObject is CombatUnit combatUnit)
         {
-            currentCombatUnit = combatUnit;
-            currentWorkerUnit = null; // Ensure worker unit is cleared
-            unitNameForLog = currentCombatUnit.data.unitName;
+            unitNameForLog = combatUnit.data != null ? combatUnit.data.unitName : combatUnit.UnitName;
             campaignArmyPanel?.SetInspector(InspectRosterMember);
-            campaignArmyPanel?.Show(currentCombatUnit);
-            PopulateForCombatUnit(currentCombatUnit);
-            if (settleCityButton != null) settleCityButton.gameObject.SetActive(false); // Hide for combat units
+            campaignArmyPanel?.Show(combatUnit);
+            HideRosterMemberDetails();
         }
         else if (unitObject is WorkerUnit workerUnit)
         {
-            currentWorkerUnit = workerUnit;
-            currentCombatUnit = null; // Ensure combat unit is cleared
-            unitNameForLog = currentWorkerUnit.data.unitName;
+            unitNameForLog = workerUnit.data != null ? workerUnit.data.unitName : workerUnit.UnitName;
             CombatUnit attachedArmy = FindAttachedArmy(workerUnit);
             if (attachedArmy != null)
             {
                 campaignArmyPanel?.SetInspector(InspectRosterMember);
                 campaignArmyPanel?.Show(attachedArmy);
-                InspectRosterMember(workerUnit);
+                HideRosterMemberDetails();
             }
             else
             {
                 campaignArmyPanel?.Hide();
-                PopulateForWorkerUnit(currentWorkerUnit);
+                isRosterMemberInspection = false;
+                currentWorkerUnit = workerUnit;
+                currentCombatUnit = null;
+                if (unitInfoPanel != null) unitInfoPanel.SetActive(true);
+                HideAllSections();
+                PopulateForWorkerUnit(workerUnit);
             }
         }
         else
@@ -432,7 +431,15 @@ public class UnitInfoPanel : MonoBehaviour
 
     private void InspectRosterMember(BaseUnit unit)
     {
-        if (unit == null || !IsVisible) return;
+        if (unit == null)
+        {
+            HideRosterMemberDetails();
+            return;
+        }
+
+        if (unitInfoPanel != null) unitInfoPanel.SetActive(true);
+        isRosterMemberInspection = true;
+        HideAllSections();
         if (unit is CombatUnit combat)
         {
             currentCombatUnit = combat;
@@ -447,8 +454,57 @@ public class UnitInfoPanel : MonoBehaviour
         }
     }
 
+    private void HideRosterMemberDetails()
+    {
+        isRosterMemberInspection = false;
+        currentCombatUnit = null;
+        currentWorkerUnit = null;
+        transportUI?.HideTransportUI();
+        if (unitInfoPanel != null) unitInfoPanel.SetActive(false);
+    }
+
+    private void BuildActionRow()
+    {
+        if (unitInfoPanel == null) return;
+        var rowObject = new GameObject("Unit Action Row", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+        rowObject.transform.SetParent(unitInfoPanel.transform, false);
+        var row = (RectTransform)rowObject.transform;
+        row.anchorMin = new Vector2(0f, 0f);
+        row.anchorMax = new Vector2(1f, 0f);
+        row.pivot = new Vector2(0.5f, 0f);
+        row.anchoredPosition = new Vector2(0f, 10f);
+        row.sizeDelta = new Vector2(-32f, 38f);
+
+        var layout = rowObject.GetComponent<HorizontalLayoutGroup>();
+        layout.padding = new RectOffset(8, 8, 2, 2);
+        layout.spacing = 6f;
+        layout.childAlignment = TextAnchor.MiddleCenter;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+        layout.childForceExpandWidth = false;
+        layout.childForceExpandHeight = false;
+
+        var buttons = new[]
+        {
+            equipmentButton, settleCityButton, forageButton, fortifyButton, startBuildButton,
+            captureButton, upgradeButton, missileButton, enterOrbitButton, exitOrbitButton, buildHerdButton
+        };
+        foreach (var button in buttons)
+        {
+            if (button == null) continue;
+            button.transform.SetParent(row, false);
+            var element = button.GetComponent<LayoutElement>();
+            if (element == null) element = button.gameObject.AddComponent<LayoutElement>();
+            element.minWidth = 76f;
+            element.preferredWidth = 100f;
+            element.minHeight = 30f;
+            element.preferredHeight = 34f;
+        }
+    }
+
     private void ClearPanelInfo()
     {
+        isRosterMemberInspection = false;
         if (missileButton != null) missileButton.gameObject.SetActive(false);
         if (spaceMissionBar != null) spaceMissionBar.Bind(null);
         statusUnit = null;
@@ -686,6 +742,13 @@ public class UnitInfoPanel : MonoBehaviour
         if (movePointsText != null) movePointsText.gameObject.SetActive(true);
         if (rangeText != null) rangeText.gameObject.SetActive(true);
         if (workPointsText != null) workPointsText.gameObject.SetActive(false);
+        if (startBuildButton != null)
+        {
+            startBuildButton.gameObject.SetActive(false);
+            startBuildButton.interactable = false;
+        }
+        if (buildOptionsDropdown != null) buildOptionsDropdown.gameObject.SetActive(false);
+        if (unitBuildDropdown != null) unitBuildDropdown.gameObject.SetActive(false);
 
 
         unitNameText.text = currentCombatUnit.data.unitName;
@@ -1323,6 +1386,12 @@ UpdateUnitInfoForWorkerUnit();
     private void UpdateFortifyActionState(BaseUnit unit)
     {
         if (fortifyButton == null) return;
+
+        if (isRosterMemberInspection && unit is CombatUnit)
+        {
+            fortifyButton.gameObject.SetActive(false);
+            return;
+        }
 
         fortifyButton.gameObject.SetActive(unit != null);
         bool isArmy = unit is CombatUnit;

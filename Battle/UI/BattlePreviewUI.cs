@@ -99,7 +99,8 @@ public sealed class BattlePreviewUI : MonoBehaviour
     {
         var units=side==BattleSide.Attacker?p.AttackerUnits:p.DefenderUnits;var owner=BattleUIUtil.SideOwner(p,side);
         var b=new StringBuilder();bool any=false;foreach(var g in p.Reinforcements)if(g.Side==side&&g.IsEligible){any=true;b.Append(Soldiers(g.Units).ToString("N0")).Append(" soldiers - expected Round ").Append(Mathf.Max(2,g.AvailableFromRound)).Append('\n');}
-        view.Set(side.ToString().ToUpperInvariant(),BattleUIUtil.CivName(owner),BattleUIUtil.CivEmblem(owner),CommanderSummary(units),$"{Soldiers(units):N0} soldiers",$"{units.Count} units",Composition(units),any?b.ToString().TrimEnd():"None");
+        string forceName = owner == null ? "Wild Animals" : BattleUIUtil.CivName(owner);
+        view.Set(side.ToString().ToUpperInvariant(),forceName,BattleUIUtil.CivEmblem(owner),CommanderSummary(units),$"{Soldiers(units):N0} soldiers",$"{units.Count} units",Composition(units),any?b.ToString().TrimEnd():"None");
     }
     private static int Soldiers(IReadOnlyList<BattleUnitSnapshot> units){int n=0;for(int i=0;i<units.Count;i++)n+=Mathf.Max(0,units[i].SoldierCount);return n;}
     private static string Composition(IReadOnlyList<BattleUnitSnapshot> units){var counts=new Dictionary<string,int>();foreach(var u in units){string key=u.UnitData!=null?u.UnitData.unitType.ToString():u.Domain.ToString();counts.TryGetValue(key,out int n);counts[key]=n+1;}if(counts.Count==0)return "None";var b=new StringBuilder();foreach(var x in counts)b.Append(x.Key).Append(" ×").Append(x.Value).Append('\n');return b.ToString().TrimEnd();}
