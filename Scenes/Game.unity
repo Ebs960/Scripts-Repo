@@ -132,7 +132,7 @@ GameObject:
   - component: {fileID: 79788522}
   - component: {fileID: 79788521}
   m_Layer: 0
-  m_Name: Aircraft Mission Manager
+  m_Name: Aircraft and Space Mission Manager
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -320,7 +320,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1107265169}
-  - component: {fileID: 1107265168}
   - component: {fileID: 1107265167}
   m_Layer: 0
   m_Name: Space
@@ -341,18 +340,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 01d1b9593a6508b4c957b8d0d2283d43, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SpaceOccupancyManager
---- !u!114 &1107265168
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1107265166}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 452c6e97d5d36ac4daf07b490dcb3993, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::SpaceCombatManager
 --- !u!4 &1107265169
 Transform:
   m_ObjectHideFlags: 0
@@ -1288,7 +1275,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7499244029899676256, guid: 87bc00d886f931949acf1cb56b3dc5f3, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: -0.000030040741
+      value: -0.000030517578
       objectReference: {fileID: 0}
     - target: {fileID: 7499244029899676256, guid: 87bc00d886f931949acf1cb56b3dc5f3, type: 3}
       propertyPath: m_AnchoredPosition.y
