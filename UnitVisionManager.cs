@@ -41,7 +41,6 @@ public class UnitVisionManager : MonoBehaviour
     
     // Reusable collections to avoid GC
     private HashSet<int> tempVisibleSet = new HashSet<int>();
-    private readonly Dictionary<int, int> sightByOrigin = new();
     private List<int> neighborsBuffer = new List<int>();
     private readonly Dictionary<int, int> automaticVisionSignatures = new Dictionary<int, int>();
     private TileSystem fogEventTileSystem;
@@ -104,8 +103,9 @@ public class UnitVisionManager : MonoBehaviour
     private void HandleTurnChanged(Civilization civ, int round)
     {
         // Update vision for the civ whose turn it is
-        // Note: This runs after civ.BeginTurn() is called, so unit positions are updated
-        UpdateVisionForCiv(GetCivIndex(civ));
+        // Note: This runs after civ.BeginTurn() is called, so unit positions are updated.
+        // One full recompute per civilization turn also absorbs any terrain change.
+        UpdateVisionForCiv(GetCivIndex(civ), true);
     }
     
     void Update()
@@ -125,7 +125,7 @@ public class UnitVisionManager : MonoBehaviour
                 if (terrainRefreshDue ||
                     !automaticVisionSignatures.TryGetValue(localCiv, out int previous) ||
                     previous != signature)
-                    UpdateVisionForCiv(localCiv);
+                    UpdateVisionForCiv(localCiv, terrainRefreshDue);
             }
         }
     }
@@ -164,6 +164,7 @@ public class UnitVisionManager : MonoBehaviour
         if (previousTiles != tileSystem || previousGrid != grid)
         {
             civVisibleTiles.Clear();
+            ClearVisionStates();
             automaticVisionSignatures.Clear();
             if (fogEventTileSystem != null)
             {
@@ -175,11 +176,59 @@ public class UnitVisionManager : MonoBehaviour
         }
     }
     
+    // ── Incremental vision tracking ──
+    // Every vision source (unit, band, city) owns a contribution: the tiles it currently reveals.
+    // A per-tile reference count records how many contributions see each tile, so overlapping
+    // vision is handled naturally and a moving unit only touches the tiles entering or leaving
+    // its own range.
+
+    private sealed class VisionContribution
+    {
+        public int tile = -1;
+        public int range = -1;
+        public int pass;
+        public readonly List<int> tiles = new List<int>(32);
+    }
+
+    private sealed class SourceComparer : IEqualityComparer<Object>
+    {
+        public bool Equals(Object x, Object y) => ReferenceEquals(x, y);
+        public int GetHashCode(Object obj) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(obj);
+    }
+
+    private sealed class CivVisionState
+    {
+        public readonly Dictionary<Object, VisionContribution> contributions =
+            new Dictionary<Object, VisionContribution>(new SourceComparer());
+        public readonly HashSet<int> visible = new HashSet<int>();
+        public int[] refCounts;
+        public TileSystem tiles;
+        public int fogGeneration = -1;
+        public bool fogApplied;
+    }
+
+    private readonly Dictionary<int, CivVisionState> visionStates = new Dictionary<int, CivVisionState>();
+    private readonly Stack<VisionContribution> contributionPool = new Stack<VisionContribution>();
+    private readonly List<int> enteredBuffer = new List<int>(64);
+    private readonly List<int> leftBuffer = new List<int>(64);
+    private readonly List<Object> staleSourceBuffer = new List<Object>(8);
+    private int visionPass;
+
+    /// <summary>Diagnostics: contributions recomputed vs sources found unchanged.</summary>
+    public static long ContributionUpdates, ContributionSkips, FullVisionRebuilds;
+
+    /// <summary>
+    /// Update fog of war visibility for a specific civilization. Only vision sources that moved,
+    /// appeared, disappeared or changed sight range are recomputed.
+    /// </summary>
+    public void UpdateVisionForCiv(int civId) => UpdateVisionForCiv(civId, false);
+
     /// <summary>
     /// Update fog of war visibility for a specific civilization.
-    /// Computes all visible tiles from units + cities and updates TileSystem.
+    /// <paramref name="fullRebuild"/> discards the tracked contributions and recomputes every
+    /// source, which also picks up terrain changes that alter line of sight.
     /// </summary>
-    public void UpdateVisionForCiv(int civId)
+    public void UpdateVisionForCiv(int civId, bool fullRebuild)
     {
         EnsureActivePlanetReferences();
 
@@ -194,87 +243,208 @@ public class UnitVisionManager : MonoBehaviour
             FindReferences();
             if (grid == null || !grid.IsBuilt) return;
         }
-        
-        tempVisibleSet.Clear();
-        sightByOrigin.Clear();
 
         // Get civ (needed for units + cities)
         var civ = GetCivilization(civId);
         if (civ == null) return;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-        PerformanceBenchmarkRunner.RecordVisionRebuild();
-#endif
 
-        // === Civ5-style vision: each individual unit provides vision ===
+        if (!visionStates.TryGetValue(civId, out var state))
+            visionStates.Add(civId, state = new CivVisionState());
 
-        // Combat units
-        foreach (var unit in UnitRegistry.GetCombatUnits())
+        int tileCount = grid.TileCount;
+        if (state.refCounts == null || state.refCounts.Length != tileCount || state.tiles != tileSystem)
         {
-            if (unit == null || unit.owner == null) continue;
-            if (unit.owner != civ) continue;
-            if (!unit.gameObject.activeSelf) continue;
-            if (unit.planetIndex != planetIndex) continue;
-            if (unit.currentTileIndex < 0) continue;
-
-            int sightRange = GetUnitSightRange(unit);
-            if (IsOnHill(unit.currentTileIndex)) sightRange += hillSightBonus;
-            AddSightOrigin(unit.currentTileIndex, sightRange);
+            state.refCounts = new int[tileCount];
+            state.tiles = tileSystem;
+            fullRebuild = true;
         }
 
-        // Worker units
-        foreach (var worker in UnitRegistry.GetWorkerUnits())
+        if (fullRebuild)
         {
-            if (worker == null || worker.owner == null) continue;
-            if (worker.owner != civ) continue;
-            if (worker.planetIndex != planetIndex) continue;
-            if (worker.currentTileIndex < 0) continue;
+            foreach (var contribution in state.contributions.Values) RecycleContribution(contribution);
+            state.contributions.Clear();
+            state.visible.Clear();
+            System.Array.Clear(state.refCounts, 0, state.refCounts.Length);
+            FullVisionRebuilds++;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            PerformanceBenchmarkRunner.RecordVisionRebuild();
+#endif
+        }
 
-            int sightRange = GetUnitSightRange(worker);
-            if (IsOnHill(worker.currentTileIndex)) sightRange += hillSightBonus;
-            AddSightOrigin(worker.currentTileIndex, sightRange);
+        enteredBuffer.Clear();
+        leftBuffer.Clear();
+        int pass = ++visionPass;
+
+        // === Civ5-style vision: each individual unit provides vision ===
+        var units = WorldSpatialIndex.Units.GetAll(planetIndex);
+        for (int i = 0; i < units.Count; i++)
+        {
+            var unit = units[i];
+            if (unit == null || unit.owner != civ) continue;
+            if (unit.currentTileIndex < 0) continue;
+            // Packed army members are hidden behind their representative and add no vision.
+            if (unit is CombatUnit && !unit.gameObject.activeSelf) continue;
+
+            int sightRange = GetCachedUnitSightRange(unit);
+            if (IsOnHill(unit.currentTileIndex)) sightRange += hillSightBonus;
+            ReconcileContribution(state, unit, unit.currentTileIndex, sightRange, pass);
         }
 
         // Bands provide their own vision; invisible garrison units do not.
-        if (civ != null && civ.bands != null)
+        if (civ.bands != null)
         {
             foreach (var band in civ.bands)
             {
                 if (band == null || band.Data == null || band.PlanetIndex != planetIndex || band.CurrentTileIndex < 0) continue;
-                AddSightOrigin(band.CurrentTileIndex, Mathf.Max(0, band.Data.visionRange));
+                ReconcileContribution(state, band, band.CurrentTileIndex, Mathf.Max(0, band.Data.visionRange), pass);
             }
         }
 
         // Cities
-        if (civ != null && civ.cities != null)
+        if (civ.cities != null)
         {
             foreach (var city in civ.cities)
             {
                 if (city == null) continue;
-
                 if (city.planetIndex != planetIndex) continue;
-
-                int tileIndex = city.centerTileIndex;
-                if (tileIndex >= 0)
-                {
-                    AddSightOrigin(tileIndex, citySightRange);
-                }
+                if (city.centerTileIndex >= 0)
+                    ReconcileContribution(state, city, city.centerTileIndex, citySightRange, pass);
             }
         }
-        
-        foreach (var origin in sightByOrigin)
-            AddVisibleTilesInRange(origin.Key, origin.Value, tempVisibleSet);
 
-        // Apply the computed vision to TileSystem
-        tileSystem.ApplyVisionHashSet(civId, tempVisibleSet);
-        
-        // Cache for potential queries
-        if (!civVisibleTiles.ContainsKey(civId))
+        // Sources that no longer exist (destroyed, captured, left the planet) stop contributing.
+        staleSourceBuffer.Clear();
+        foreach (var kv in state.contributions)
+            if (kv.Value.pass != pass) staleSourceBuffer.Add(kv.Key);
+        for (int i = 0; i < staleSourceBuffer.Count; i++)
         {
-            civVisibleTiles[civId] = new HashSet<int>();
+            var contribution = state.contributions[staleSourceBuffer[i]];
+            RetractContribution(state, contribution);
+            state.contributions.Remove(staleSourceBuffer[i]);
+            RecycleContribution(contribution);
         }
-        civVisibleTiles[civId].Clear();
-        civVisibleTiles[civId].UnionWith(tempVisibleSet);
+        staleSourceBuffer.Clear();
+
+        // Apply to TileSystem: the whole set when the applied fog cannot be trusted, otherwise
+        // just the tiles that changed. Both paths update the GPU overlay's dirty-tile set.
+        bool fogTrusted = state.fogApplied && state.fogGeneration == tileSystem.FogGeneration;
+        if (fullRebuild || !fogTrusted)
+            tileSystem.ApplyVisionHashSet(civId, state.visible);
+        else if (enteredBuffer.Count > 0 || leftBuffer.Count > 0 || tileSystem.HasTransientReveals(civId))
+            tileSystem.ApplyVisionDelta(civId, enteredBuffer, leftBuffer, state.visible);
+        state.fogApplied = tileSystem.enableFogOfWar;
+        state.fogGeneration = tileSystem.FogGeneration;
+
+        enteredBuffer.Clear();
+        leftBuffer.Clear();
+
+        // The live set doubles as the query cache.
+        civVisibleTiles[civId] = state.visible;
         automaticVisionSignatures[civId] = ComputeVisionSourceSignature(civId);
+    }
+
+    private void ReconcileContribution(CivVisionState state, Object source, int tile, int range, int pass)
+    {
+        if (!state.contributions.TryGetValue(source, out var contribution))
+        {
+            contribution = contributionPool.Count > 0 ? contributionPool.Pop() : new VisionContribution();
+            state.contributions.Add(source, contribution);
+        }
+        contribution.pass = pass;
+        if (contribution.tile == tile && contribution.range == range)
+        {
+            ContributionSkips++;
+            return;
+        }
+
+        RetractContribution(state, contribution);
+        contribution.tile = tile;
+        contribution.range = range;
+        CollectVisibleTilesInRange(tile, range, contribution.tiles);
+
+        var refCounts = state.refCounts;
+        var tiles = contribution.tiles;
+        for (int i = 0; i < tiles.Count; i++)
+        {
+            int t = tiles[i];
+            if (refCounts[t]++ != 0) continue;
+            state.visible.Add(t);
+            enteredBuffer.Add(t);
+        }
+        ContributionUpdates++;
+    }
+
+    private void RetractContribution(CivVisionState state, VisionContribution contribution)
+    {
+        var refCounts = state.refCounts;
+        var tiles = contribution.tiles;
+        for (int i = 0; i < tiles.Count; i++)
+        {
+            int t = tiles[i];
+            if (--refCounts[t] != 0) continue;
+            state.visible.Remove(t);
+            leftBuffer.Add(t);
+        }
+        tiles.Clear();
+    }
+
+    private void RecycleContribution(VisionContribution contribution)
+    {
+        contribution.tiles.Clear();
+        contribution.tile = -1;
+        contribution.range = -1;
+        contribution.pass = 0;
+        if (contributionPool.Count < 512) contributionPool.Push(contribution);
+    }
+
+    private void ClearVisionStates()
+    {
+        foreach (var state in visionStates.Values)
+            foreach (var contribution in state.contributions.Values)
+                RecycleContribution(contribution);
+        visionStates.Clear();
+    }
+
+    // Sight range walks every technology, policy and building bonus, so it is remembered on
+    // the unit until its equipment, abilities, location, civilization or the world change.
+    private int GetCachedUnitSightRange(BaseUnit unit)
+    {
+        if (unit.TryGetCachedSightRange(out int cached)) return cached;
+        int range = GetUnitSightRange(unit);
+        unit.StoreCachedSightRange(range);
+        return range;
+    }
+
+    // Same traversal as AddVisibleTilesInRange, into a list owned by one contribution.
+    private void CollectVisibleTilesInRange(int centerTile, int range, List<int> result)
+    {
+        result.Clear();
+        if (grid == null || centerTile < 0 || centerTile >= grid.TileCount) return;
+
+        result.Add(centerTile);
+        if (range <= 0) return;
+
+        bfsQueue.Clear();
+        bfsVisited.Clear();
+        bfsQueue.Enqueue((centerTile, 0));
+        bfsVisited.Add(centerTile);
+
+        while (bfsQueue.Count > 0)
+        {
+            var (currentTile, currentDist) = bfsQueue.Dequeue();
+            if (currentDist >= range) continue;
+            if (grid.neighbors == null || currentTile >= grid.neighbors.Length || grid.neighbors[currentTile] == null) continue;
+
+            foreach (int neighbor in grid.neighbors[currentTile])
+            {
+                if (neighbor < 0 || neighbor >= grid.TileCount || !bfsVisited.Add(neighbor)) continue;
+                result.Add(neighbor);
+
+                // Mountains block vision beyond them
+                if (!BlocksVision(neighbor))
+                    bfsQueue.Enqueue((neighbor, currentDist + 1));
+            }
+        }
     }
 
     private void HandleFogChanged(int civId, List<int> tiles) =>
@@ -298,11 +468,15 @@ public class UnitVisionManager : MonoBehaviour
         }
     }
 
+    // Constant-time fingerprint of everything that can change a civilization's vision. The
+    // world indexes and version counters already change whenever a source moves, appears,
+    // disappears or changes sight range, so no roster needs to be walked.
     private int ComputeVisionSourceSignature(int civId)
     {
         unchecked
         {
             int signature = 17;
+            signature = signature * 31 + civId;
             signature = signature * 31 + planetIndex;
             signature = signature * 31 + (tileSystem != null ? tileSystem.GetInstanceID() : 0);
             signature = signature * 31 + citySightRange;
@@ -310,71 +484,20 @@ public class UnitVisionManager : MonoBehaviour
             signature = signature * 31 + defaultSightRange;
             signature = signature * 31 + (tileSystem != null && tileSystem.enableFogOfWar ? 1 : 0);
             signature = signature * 31 + (tileSystem != null ? tileSystem.localPlayerCivId : -1);
+            signature = signature * 31 + (tileSystem != null ? tileSystem.FogGeneration : 0);
             if (tileSystem != null && tileSystem.alliedCivs != null)
                 for (int i = 0; i < tileSystem.alliedCivs.Count; i++)
                     signature = signature * 31 + tileSystem.alliedCivs[i];
 
-            var civ = GetCivilization(civId);
-            if (civ == null) return signature;
-
-            foreach (var unit in UnitRegistry.GetCombatUnits())
-            {
-                if (unit == null || unit.owner != civ || !unit.gameObject.activeSelf ||
-                    unit.planetIndex != planetIndex || unit.currentTileIndex < 0) continue;
-                int sightInputs = unit.data != null
-                    ? unit.data.GetInstanceID() * 31 + unit.data.sightRange * 7 + unit.data.orbitVisionBonus
-                    : defaultSightRange;
-                sightInputs = sightInputs * 31 + (int)unit.currentLayer;
-                sightInputs = sightInputs * 31 + (unit.Weapon != null ? unit.Weapon.GetInstanceID() : 0);
-                sightInputs = sightInputs * 31 + (unit.ProjectileWeapon != null ? unit.ProjectileWeapon.GetInstanceID() : 0);
-                signature = HashVisionOrigin(signature, unit.GetInstanceID(), unit.currentTileIndex,
-                    sightInputs + (IsOnHill(unit.currentTileIndex) ? hillSightBonus : 0), 1);
-            }
-
-            foreach (var worker in UnitRegistry.GetWorkerUnits())
-            {
-                if (worker == null || worker.owner != civ ||
-                    worker.planetIndex != planetIndex || worker.currentTileIndex < 0) continue;
-                int sightInputs = worker.data != null
-                    ? worker.data.GetInstanceID() * 31 + worker.data.sightRange
-                    : defaultSightRange;
-                sightInputs = sightInputs * 31 + (worker.equippedTool != null ? worker.equippedTool.GetInstanceID() : 0);
-                signature = HashVisionOrigin(signature, worker.GetInstanceID(), worker.currentTileIndex,
-                    sightInputs + (IsOnHill(worker.currentTileIndex) ? hillSightBonus : 0), 2);
-            }
-
-            if (civ.bands != null)
-                foreach (var band in civ.bands)
-                    if (band != null && band.Data != null && band.PlanetIndex == planetIndex && band.CurrentTileIndex >= 0)
-                        signature = HashVisionOrigin(signature, band.GetInstanceID(), band.CurrentTileIndex,
-                            Mathf.Max(0, band.Data.visionRange), 3);
-
-            if (civ.cities != null)
-                foreach (var city in civ.cities)
-                    if (city != null && city.planetIndex == planetIndex && city.centerTileIndex >= 0)
-                        signature = HashVisionOrigin(signature, city.GetInstanceID(), city.centerTileIndex, citySightRange, 4);
-
+            signature = signature * 31 + WorldSpatialIndex.Units.Version;
+            signature = signature * 31 + WorldSpatialIndex.Bands.Version;
+            signature = signature * 31 + WorldSpatialIndex.Cities.Version;
+            signature = signature * 31 + BaseUnit.CombatStateVersion;
+            signature = signature * 31 + SimulationCacheEpoch.World;
             return signature;
         }
     }
 
-    private static int HashVisionOrigin(int signature, int identity, int tile, int range, int sourceType)
-    {
-        unchecked
-        {
-            signature = signature * 31 + sourceType;
-            signature = signature * 31 + identity;
-            signature = signature * 31 + tile;
-            return signature * 31 + range;
-        }
-    }
-
-    private void AddSightOrigin(int tile, int range)
-    {
-        if (!sightByOrigin.TryGetValue(tile, out int existing) || range > existing)
-            sightByOrigin[tile] = range;
-    }
-    
     /// <summary>
     /// Update vision for all civilizations (call at turn start)
     /// </summary>

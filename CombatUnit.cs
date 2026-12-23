@@ -101,7 +101,11 @@ public class CombatUnit : BaseUnit
     public string EnsureMilitaryFormationIdentity()
     {
         if (string.IsNullOrEmpty(militaryFormationId))
+        {
             militaryFormationId = System.Guid.NewGuid().ToString("N");
+            if (!ReferenceEquals(owner, null)) CampaignArmyService.MarkMembershipChanged(owner);
+            NotifyCombatModifierSourcesChanged();
+        }
 
         return militaryFormationId;
     }
@@ -113,6 +117,8 @@ public class CombatUnit : BaseUnit
 
         militaryFormationId = formationId;
         militaryFormationType = formationType;
+        if (!ReferenceEquals(owner, null)) CampaignArmyService.MarkMembershipChanged(owner);
+        NotifyCombatModifierSourcesChanged();
         if (!string.IsNullOrEmpty(formationName))
             militaryFormationName = formationName;
     }
@@ -123,6 +129,7 @@ public class CombatUnit : BaseUnit
     public void SetGoldMaintenanceState(bool satisfied)
     {
         goldMaintenanceSatisfied = satisfied;
+        MarkCombatStateChanged();
     }
 
     private float ApplyGoldMaintenanceToCombatStat(float value)
@@ -438,6 +445,7 @@ public class CombatUnit : BaseUnit
     {
         data = unitData;
         owner = unitOwner;
+        NotifyCombatModifierSourcesChanged();
         ValidateEquipmentCompatibility();
         CampaignArmyService.EnsureArmyIdentity(this);
         level = 1;
@@ -657,7 +665,28 @@ public class CombatUnit : BaseUnit
         return tile?.controllingCity;
     }
 
+    [System.NonSerialized] private UnitAgg cachedUnitAgg;
+    [System.NonSerialized] private CombatCacheStamp cachedUnitAggStamp;
+    [System.NonSerialized] private EquipAgg cachedEquipAgg;
+    [System.NonSerialized] private CombatCacheStamp cachedEquipAggStamp;
+
+    /// <summary>
+    /// Persistent unit bonuses (technology, culture, government, policies, religion, buildings).
+    /// Rebuilt only when this unit, its civilization or the world state has changed.
+    /// </summary>
     private UnitAgg AggregateUnitBonusesLocal(Civilization civ, CombatUnitData u)
+    {
+        if (!ReferenceEquals(civ, owner) || !ReferenceEquals(u, data))
+            return ComputeUnitBonusesLocal(civ, u);
+        if (IsCombatCacheCurrent(cachedUnitAggStamp))
+            return cachedUnitAgg;
+
+        cachedUnitAgg = ComputeUnitBonusesLocal(civ, u);
+        StampCombatCache(ref cachedUnitAggStamp);
+        return cachedUnitAgg;
+    }
+
+    private UnitAgg ComputeUnitBonusesLocal(Civilization civ, CombatUnitData u)
     {
         UnitAgg a = new UnitAgg(); if (u == null) return a;
 
@@ -827,6 +856,19 @@ public class CombatUnit : BaseUnit
         var scopedBonuses = bonuses.Where(bonus => bonus != null && bonus.buildingScope == scope).ToArray();
         if (scopedBonuses.Length > 0)
             accumulate(scopedBonuses);
+    }
+
+    internal override int ComputePotentialAuraRadius()
+    {
+        int radius = base.ComputePotentialAuraRadius();
+        AuraSystem.AccumulateMaxRadius(data != null ? data.auraBonuses : null, ref radius);
+        var civ = owner != null ? owner.civData : null;
+        if (civ != null)
+        {
+            AuraSystem.AccumulateMaxRadius(civ.auraBonuses, ref radius);
+            AuraSystem.AccumulateMaxRadius(civ.effects != null ? civ.effects.auraBonuses : null, ref radius);
+        }
+        return radius;
     }
 
     public override IEnumerable<UnitAuraBonus> EnumerateOwnedAuraBonuses()
@@ -1083,6 +1125,18 @@ public class CombatUnit : BaseUnit
     
     // Sum equipment-targeted bonuses across all currently equipped items
     private EquipAgg AggregateAllEquippedBonusesLocal(Civilization civ)
+    {
+        if (!ReferenceEquals(civ, owner))
+            return ComputeAllEquippedBonusesLocal(civ);
+        if (IsCombatCacheCurrent(cachedEquipAggStamp))
+            return cachedEquipAgg;
+
+        cachedEquipAgg = ComputeAllEquippedBonusesLocal(civ);
+        StampCombatCache(ref cachedEquipAggStamp);
+        return cachedEquipAgg;
+    }
+
+    private EquipAgg ComputeAllEquippedBonusesLocal(Civilization civ)
     {
         EquipAgg total = new EquipAgg();
         EquipmentData[] items = { equippedWeapon, equippedShield, equippedArmor, equippedMiscellaneous };
@@ -2190,6 +2244,7 @@ public class CombatUnit : BaseUnit
         var previousData = data;
         owner.gold -= goldCost;
         data = target;
+        NotifyCombatModifierSourcesChanged();
 
         try { attackPointsPerTurn = data.followUpMeleeDamageMultiplier > 0f ? 1 : data.attackPointsPerTurn; currentAttackPoints = Mathf.Min(currentAttackPoints, MaxAttackPoints); } catch { }
         takesWeatherDamage = data.takesWeatherDamage;
@@ -2252,6 +2307,7 @@ public class CombatUnit : BaseUnit
     private void LevelUp()
     {
         level++;
+        NotifyCombatModifierSourcesChanged();
         BindLeadAnimator();
         RefreshAnimationEquipment();
         if (animator != null)
@@ -2266,6 +2322,7 @@ public class CombatUnit : BaseUnit
         if (level - 1 < data.abilitiesByLevel.Length && data.abilitiesByLevel[level - 1] != null)
         {
             unlockedAbilities.Add(data.abilitiesByLevel[level - 1].CreateAbility());
+            NotifyCombatModifierSourcesChanged();
             // Recalculate stats when adding a new ability
             RecalculateStats();
         }
@@ -2367,6 +2424,7 @@ public class CombatUnit : BaseUnit
         currentHealth = Mathf.Clamp(savedHealth, 0, MaxHealth);
         experience = savedExperience;
         level = Mathf.Max(1, savedLevel);
+        NotifyCombatModifierSourcesChanged();
         hasActedThisTurn = savedHasActed;
         currentLayer = savedLayer;
 
@@ -2854,13 +2912,16 @@ public class CombatUnit : BaseUnit
     /// </summary>
     public override void UpdateEquipmentVisuals()
     {
+        if (TryDeferEquipmentVisuals()) return;
         RefreshArmorModelVisual();
         ClearLoadedProjectileVisual();
-        currentProjectileWeaponVisual = null;
 
         // Animals don't use equipment; skip any equipment processing or editor logs for them.
         if (data != null && data.unitType == CombatCategory.Animal)
         {
+            currentProjectileWeaponVisual = null;
+            if (equippedItemObjects.Count == 0) return;
+            BeginEquipmentVisualRebuild();
             // Quietly destroy any lingering equipment visuals
             foreach (var item in equippedItemObjects.Values)
             {
@@ -2877,6 +2938,13 @@ public class CombatUnit : BaseUnit
         }
 
         var rig = RefreshAnimationEquipment();
+        if (EquipmentVisualsAreCurrent(rig))
+        {
+            DistributeEquipmentToSoldiers();
+            return;
+        }
+        BeginEquipmentVisualRebuild();
+        currentProjectileWeaponVisual = null;
 
         // Clean up all existing equipment GameObjects from the dictionaries
         foreach (var item in equippedItemObjects.Values)
@@ -2915,10 +2983,32 @@ public class CombatUnit : BaseUnit
         var profile = Application.isPlaying ? ResolveWeaponAnimation(weapon) : null;
         var back = weapon != null && weapon.backEquipmentPrefab != null ? weapon.backEquipmentPrefab : profile?.backEquipmentPrefab;
         if (rig != null && rig.backEquipmentHolder != null && back != null)
-            extraEquippedItemObjects["Back"] = Instantiate(back, rig.backEquipmentHolder, false);
+        {
+            // Pooled in play mode like every other equipment visual.
+            GameObject backVisual;
+            if (Application.isPlaying)
+            {
+                backVisual = EquipmentVisualPool.Acquire(back);
+                backVisual.transform.SetParent(rig.backEquipmentHolder, false);
+            }
+            else
+            {
+                backVisual = Instantiate(back, rig.backEquipmentHolder, false);
+            }
+            extraEquippedItemObjects["Back"] = backVisual;
+        }
+        RecordEquipmentVisualsApplied(rig);
 
         // Distribute equipment to additional soldiers in the group
         DistributeEquipmentToSoldiers();
+    }
+
+    protected override bool AreTrackedEquipmentVisualsIntact()
+    {
+        if (!base.AreTrackedEquipmentVisualsIntact()) return false;
+        foreach (var visual in extraEquippedItemObjects.Values)
+            if (!IsEquipmentVisualIntact(visual)) return false;
+        return true;
     }
 
     internal override void CollectEquipmentVisuals(List<GameObject> destination)
@@ -2980,11 +3070,7 @@ public class CombatUnit : BaseUnit
         }
 
         // Enable renderers
-        var renderers = equipObj.GetComponentsInChildren<Renderer>(true);
-        foreach (var r in renderers)
-        {
-            if (r != null && !r.enabled) r.enabled = true;
-        }
+        EquipmentVisualPool.EnableRenderers(equipObj);
 
         // Store reference
         if (type == EquipmentType.Weapon && itemData == equippedProjectileWeapon)

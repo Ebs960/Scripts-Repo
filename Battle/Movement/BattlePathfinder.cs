@@ -10,6 +10,38 @@ public sealed class BattlePathfinder
         this.ruleset = ruleset;
     }
 
+    // Search buffers are reused between calls. A generation stamp marks which entries belong to
+    // the current search, so nothing has to be cleared and no per-call dictionaries are built.
+    private int[] distance = System.Array.Empty<int>();
+    private int[] previous = System.Array.Empty<int>();
+    private int[] visitStamp = System.Array.Empty<int>();
+    private int[] openStamp = System.Array.Empty<int>();
+    private readonly List<int> open = new List<int>(32);
+    private int generation;
+
+    /// <summary>Diagnostics for the benchmark report.</summary>
+    public static long PathSearches, ReachabilityFloods;
+
+    private int BeginSearch(int cellCount)
+    {
+        if (distance.Length < cellCount)
+        {
+            distance = new int[cellCount];
+            previous = new int[cellCount];
+            visitStamp = new int[cellCount];
+            openStamp = new int[cellCount];
+            generation = 0;
+        }
+        if (generation == int.MaxValue)
+        {
+            System.Array.Clear(visitStamp, 0, visitStamp.Length);
+            System.Array.Clear(openStamp, 0, openStamp.Length);
+            generation = 0;
+        }
+        open.Clear();
+        return ++generation;
+    }
+
     public bool TryFindPath(BattleSession session, BattleUnitState unit, int destination, BattleOccupancy occupancy, out List<int> path, out int totalCost)
     {
         path = null;
@@ -27,14 +59,21 @@ public sealed class BattlePathfinder
             return true;
         }
 
-        var dist = new Dictionary<int, int>();
-        var prev = new Dictionary<int, int>();
-        var open = new List<int> { unit.CellIndex };
-        dist[unit.CellIndex] = 0;
+        int cellCount = session.Map.CellCount;
+        if (unit.CellIndex >= cellCount || destination >= cellCount)
+            return false;
+
+        PathSearches++;
+        int gen = BeginSearch(cellCount);
+        int start = unit.CellIndex;
+        open.Add(start);
+        openStamp[start] = gen;
+        visitStamp[start] = gen;
+        distance[start] = 0;
 
         while (open.Count > 0)
         {
-            int current = ExtractLowest(session, open, dist, destination);
+            int current = ExtractLowest(session, destination);
             if (current == destination)
                 break;
 
@@ -44,7 +83,7 @@ public sealed class BattlePathfinder
 
             // Entering hostile land ZOC is legal, but a unit that entered it cannot
             // use that cell to continue its movement during the same activation.
-            if (current != unit.CellIndex
+            if (current != start
                 && unit.Domain == BattleDomain.Land
                 && !BattleZoneOfControl.IgnoresZoc(unit)
                 && BattleZoneOfControl.IsEnemyZocCell(session, unit, current))
@@ -54,7 +93,7 @@ public sealed class BattlePathfinder
             {
                 int n = cell.NeighborIndices[i];
                 var targetCell = session.Map.GetCell(n);
-                if (targetCell == null || !targetCell.Supports(unit.Domain))
+                if (targetCell == null || n < 0 || n >= cellCount || !targetCell.Supports(unit.Domain))
                     continue;
                 if (unit.Domain == BattleDomain.Land && session.GetBlockingFortification(current, n, unit.Side) != null)
                     continue;
@@ -66,37 +105,121 @@ public sealed class BattlePathfinder
                 if (stepCost >= 99)
                     continue;
 
-                int cand = dist[current] + stepCost;
-                if (!dist.TryGetValue(n, out int best) || cand < best)
+                int cand = distance[current] + stepCost;
+                if (visitStamp[n] != gen || cand < distance[n])
                 {
-                    dist[n] = cand;
-                    prev[n] = current;
-                    if (!open.Contains(n))
+                    visitStamp[n] = gen;
+                    distance[n] = cand;
+                    previous[n] = current;
+                    if (openStamp[n] != gen)
+                    {
+                        openStamp[n] = gen;
                         open.Add(n);
+                    }
                 }
             }
         }
 
-        if (!dist.ContainsKey(destination))
+        if (visitStamp[destination] != gen)
             return false;
 
-        totalCost = dist[destination];
+        totalCost = distance[destination];
         var reverse = new List<int>();
         int cursor = destination;
         reverse.Add(cursor);
 
-        while (cursor != unit.CellIndex)
+        while (cursor != start)
         {
-            if (!prev.TryGetValue(cursor, out int p))
-                return false;
-
-            cursor = p;
+            cursor = previous[cursor];
             reverse.Add(cursor);
         }
 
         reverse.Reverse();
         path = reverse;
         return true;
+    }
+
+    /// <summary>
+    /// Finds every cell the unit could name as a move destination for at most
+    /// <paramref name="maxCost"/> movement points, in one search. A cell is in the result exactly
+    /// when <see cref="TryFindPath"/> would succeed for it with a total cost within the limit:
+    /// occupied cells and hostile zone-of-control cells can be entered but not passed through.
+    /// </summary>
+    public void CollectReachableCells(BattleSession session, BattleUnitState unit, BattleOccupancy occupancy, int maxCost, HashSet<int> reachable)
+    {
+        reachable.Clear();
+        if (session == null || unit == null || occupancy == null || unit.CellIndex < 0)
+            return;
+
+        int cellCount = session.Map.CellCount;
+        int start = unit.CellIndex;
+        if (start >= cellCount)
+            return;
+
+        ReachabilityFloods++;
+        int gen = BeginSearch(cellCount);
+        open.Add(start);
+        openStamp[start] = gen;
+        visitStamp[start] = gen;
+        distance[start] = 0;
+        bool ignoresZoc = unit.Domain != BattleDomain.Land || BattleZoneOfControl.IgnoresZoc(unit);
+
+        while (open.Count > 0)
+        {
+            // Cheapest open cell first; every step costs at least one, so a cell's cost is final here.
+            int bestSlot = 0;
+            for (int i = 1; i < open.Count; i++)
+                if (distance[open[i]] < distance[open[bestSlot]]) bestSlot = i;
+            int current = open[bestSlot];
+            open[bestSlot] = open[open.Count - 1];
+            open.RemoveAt(open.Count - 1);
+            openStamp[current] = 0;
+
+            int currentCost = distance[current];
+            if (currentCost > maxCost)
+                continue;
+            reachable.Add(current);
+
+            if (current != start)
+            {
+                if (occupancy.IsOccupied(current, unit.Domain, unit.OccupancyBand))
+                    continue;
+                if (!ignoresZoc && BattleZoneOfControl.IsEnemyZocCell(session, unit, current))
+                    continue;
+            }
+
+            var cell = session.Map.GetCell(current);
+            if (cell?.NeighborIndices == null)
+                continue;
+
+            for (int i = 0; i < cell.NeighborIndices.Length; i++)
+            {
+                int n = cell.NeighborIndices[i];
+                var targetCell = session.Map.GetCell(n);
+                if (targetCell == null || n < 0 || n >= cellCount || !targetCell.Supports(unit.Domain))
+                    continue;
+                if (unit.Domain == BattleDomain.Land && session.GetBlockingFortification(current, n, unit.Side) != null)
+                    continue;
+
+                int stepCost = ComputeStepCost(cell, targetCell, unit, session);
+                if (stepCost >= 99)
+                    continue;
+
+                int cand = currentCost + stepCost;
+                if (cand > maxCost)
+                    continue;
+                if (visitStamp[n] == gen && cand >= distance[n])
+                    continue;
+
+                visitStamp[n] = gen;
+                distance[n] = cand;
+                if (openStamp[n] != gen)
+                {
+                    openStamp[n] = gen;
+                    open.Add(n);
+                }
+            }
+        }
     }
 
     private int ComputeStepCost(BattleCell from, BattleCell to, BattleUnitState unit, BattleSession session)
@@ -129,16 +252,16 @@ public sealed class BattlePathfinder
         return cost;
     }
 
-    private static int ExtractLowest(BattleSession session, List<int> open, Dictionary<int, int> dist, int destination)
+    private int ExtractLowest(BattleSession session, int destination)
     {
         int bestIdx = 0;
         int bestTile = open[0];
-        int bestScore = dist[bestTile] + HexDistanceHeuristic(session, bestTile, destination);
+        int bestScore = distance[bestTile] + HexDistanceHeuristic(session, bestTile, destination);
 
         for (int i = 1; i < open.Count; i++)
         {
             int tile = open[i];
-            int score = dist[tile] + HexDistanceHeuristic(session, tile, destination);
+            int score = distance[tile] + HexDistanceHeuristic(session, tile, destination);
             if (score < bestScore || (score == bestScore && tile < bestTile))
             {
                 bestIdx = i;
@@ -147,7 +270,10 @@ public sealed class BattlePathfinder
             }
         }
 
-        open.RemoveAt(bestIdx);
+        // The pick depends only on score and cell index, so the list order is free to change.
+        open[bestIdx] = open[open.Count - 1];
+        open.RemoveAt(open.Count - 1);
+        openStamp[bestTile] = 0;
         return bestTile;
     }
 

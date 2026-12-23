@@ -10,6 +10,9 @@ public sealed class BattleEnvironmentRenderer : MonoBehaviour
     private readonly List<GrassBatch> grassBatches=new();
     private readonly Dictionary<Material,Material> instancedMaterials=new();
     private Material featureMaterial;
+    // Renderers copy the block's values, so one scratch block serves every prop.
+    private static MaterialPropertyBlock sharedBlock;
+    private static MaterialPropertyBlock SharedBlock(){sharedBlock??=new MaterialPropertyBlock();sharedBlock.Clear();return sharedBlock;}
     private readonly struct InstanceKey
     {
         public readonly Mesh Mesh;public readonly Material Material;public readonly int Submesh;
@@ -80,7 +83,7 @@ public sealed class BattleEnvironmentRenderer : MonoBehaviour
         scale*=placement.Scale;var go=GameObject.CreatePrimitive(primitive);go.name=$"Procedural {placement.Kind}";go.transform.SetParent(transform,false);
         go.transform.localPosition=center+placement.LocalPosition+Vector3.up*scale.y*.5f;go.transform.localRotation=Quaternion.Euler(0f,placement.Yaw,0f);go.transform.localScale=scale;
         var collider=go.GetComponent<Collider>();if(collider!=null)Destroy(collider);var renderer=go.GetComponent<Renderer>();renderer.sharedMaterial=featureMaterial;
-        var block=new MaterialPropertyBlock();block.SetColor("_BaseColor",color);block.SetColor("_Color",color);renderer.SetPropertyBlock(block);spawned.Add(go);
+        var block=SharedBlock();block.SetColor("_BaseColor",color);block.SetColor("_Color",color);renderer.SetPropertyBlock(block);spawned.Add(go);
     }
     private bool TryAddInstanced(GameObject prefab,Matrix4x4 matrix)
     {
@@ -102,7 +105,7 @@ public sealed class BattleEnvironmentRenderer : MonoBehaviour
         if(cell.HasHardCover&&!HasPrefab(profile?.hardCoverPrefabs))CreateStrip("Hard Cover",center+new Vector3(-.75f,.16f,.2f),new Vector3(.5f,.3f,.16f),20f,new Color(.28f,.28f,.25f));
         else if(cell.HasSoftCover&&!HasPrefab(profile?.softCoverPrefabs))CreateStrip("Soft Cover",center+new Vector3(-.75f,.1f,.2f),new Vector3(.55f,.18f,.18f),20f,new Color(.18f,.32f,.12f));
     }
-    private GameObject CreateStrip(string name,Vector3 position,Vector3 scale,float yaw,Color color){var go=GameObject.CreatePrimitive(PrimitiveType.Cube);go.name=name;go.transform.SetParent(transform,false);go.transform.localPosition=position;go.transform.localRotation=Quaternion.Euler(0f,yaw,0f);go.transform.localScale=scale;var c=go.GetComponent<Collider>();if(c!=null)Destroy(c);var r=go.GetComponent<Renderer>();r.sharedMaterial=featureMaterial;var block=new MaterialPropertyBlock();block.SetColor("_BaseColor",color);block.SetColor("_Color",color);r.SetPropertyBlock(block);spawned.Add(go);return go;}
+    private GameObject CreateStrip(string name,Vector3 position,Vector3 scale,float yaw,Color color){var go=GameObject.CreatePrimitive(PrimitiveType.Cube);go.name=name;go.transform.SetParent(transform,false);go.transform.localPosition=position;go.transform.localRotation=Quaternion.Euler(0f,yaw,0f);go.transform.localScale=scale;var c=go.GetComponent<Collider>();if(c!=null)Destroy(c);var r=go.GetComponent<Renderer>();r.sharedMaterial=featureMaterial;var block=SharedBlock();block.SetColor("_BaseColor",color);block.SetColor("_Color",color);r.SetPropertyBlock(block);spawned.Add(go);return go;}
     private void CreateConnectedFeature(string name,BattleMap map,BattleCell cell,Vector3 center,BattleBoardLayout layout,System.Func<BattleCell,bool> predicate,float width,Color color,bool throughCenter)
     {int made=0;foreach(int n in cell.NeighborIndices??System.Array.Empty<int>()){var other=map.GetCell(n);if(other==null||!predicate(other))continue;Vector3 edge=(layout.GetCellCenter(n)-center);edge.y=0f;edge=edge.normalized*BattleBoardLayout.HexRadius*.9f;Vector3 start=throughCenter?Vector3.zero:edge*.72f;Vector3 delta=edge-start;Vector3 midpoint=center+start+delta*.5f;CreateStrip(name,midpoint,new Vector3(width,.025f,Mathf.Max(.08f,delta.magnitude)),Mathf.Atan2(delta.x,delta.z)*Mathf.Rad2Deg,color);made++;}if(made==0)CreateStrip(name,center,new Vector3(width,.025f,BattleBoardLayout.HexRadius*.85f),ConnectionYaw(map,cell,layout,predicate),color);}
     private static float ConnectionYaw(BattleMap map,BattleCell cell,BattleBoardLayout layout,System.Func<BattleCell,bool> predicate){foreach(int n in cell.NeighborIndices??System.Array.Empty<int>()){var other=map.GetCell(n);if(other!=null&&predicate(other)){Vector3 d=layout.GetCellCenter(n)-layout.GetCellCenter(cell.BattleIndex);return Mathf.Atan2(d.x,d.z)*Mathf.Rad2Deg;}}return 0f;}

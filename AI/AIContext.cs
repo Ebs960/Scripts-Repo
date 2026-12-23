@@ -253,7 +253,7 @@ public class AIContext
         }
         var animals = new List<CombatUnit>();
         if (AnimalManager.Instance != null)
-            foreach (var a in AnimalManager.Instance.GetActiveAnimals())
+            foreach (var a in AnimalManager.Instance.ActiveAnimals)
                 if (a != null && a.data != null && a.planetIndex == planetIndex)
                 {
                     if (a.data.animalBehavior == AnimalBehaviorType.Predator) summary.PredatorAnimals++;

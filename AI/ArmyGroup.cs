@@ -43,12 +43,29 @@ public class ArmyGroup
     public IReadOnlyList<CombatUnit> Members => members;
     public int Count => members.Count;
 
+    // Group strength is asked for repeatedly while planning; it is only re-summed when the
+    // membership or some unit's combat state has changed.
+    private float cachedStrength;
+    private int cachedStrengthStateVersion = -1;
+    private int cachedStrengthWorldEpoch = -1;
+    private int cachedStrengthMemberVersion = -1;
+    private int memberVersion;
+
     public float CurrentStrength
     {
         get
         {
+            if (cachedStrengthMemberVersion == memberVersion
+                && cachedStrengthStateVersion == BaseUnit.CombatStateVersion
+                && cachedStrengthWorldEpoch == SimulationCacheEpoch.World)
+                return cachedStrength;
+
             float s = 0f;
             foreach (var u in members) if (u != null) s += u.CurrentAttack;
+            cachedStrength = s;
+            cachedStrengthMemberVersion = memberVersion;
+            cachedStrengthStateVersion = BaseUnit.CombatStateVersion;
+            cachedStrengthWorldEpoch = SimulationCacheEpoch.World;
             return s;
         }
     }
@@ -57,14 +74,19 @@ public class ArmyGroup
 
     public void AddUnit(CombatUnit unit)
     {
-        if (unit != null && !members.Contains(unit)) members.Add(unit);
+        if (unit != null && !members.Contains(unit)) { members.Add(unit); memberVersion++; }
     }
 
-    public void RemoveUnit(CombatUnit unit) => members.Remove(unit);
+    public void RemoveUnit(CombatUnit unit)
+    {
+        if (members.Remove(unit)) memberVersion++;
+    }
 
     public void CleanupDead()
     {
+        // A destroyed member reads as null without the list changing, so always re-sum after cleanup.
         members.RemoveAll(u => u == null || u.currentHealth <= 0);
+        memberVersion++;
     }
 
     // ════════════════════════════════════════════════════════
@@ -108,22 +130,15 @@ public class ArmyGroup
     private List<BaseUnit> CollectAndPrioritizeEnemies(Civilization civ, TileSystem ts, int searchRadius = 4)
     {
         var enemies = new List<BaseUnit>();
-        var allCivs = CivilizationManager.Instance?.GetAllCivs();
-        if (allCivs == null) return enemies;
+        if (CivilizationManager.Instance == null) return enemies;
 
-        foreach (var other in allCivs)
+        // Only units around the objective are visited instead of every other civilization's roster.
+        WorldSpatialIndex.Units.Query(PlanetIndex, TargetTile, searchRadius, enemies, ts);
+        for (int i = enemies.Count - 1; i >= 0; i--)
         {
-            if (other == civ) continue;
-            if (other.combatUnits != null)
-                foreach (var e in other.combatUnits)
-                    if (e != null && e.planetIndex == PlanetIndex &&
-                        ts.GetTileDistance(e.currentTileIndex, TargetTile) <= searchRadius)
-                        enemies.Add(e);
-            if (other.workerUnits != null)
-                foreach (var w in other.workerUnits)
-                    if (w != null && w.planetIndex == PlanetIndex &&
-                        ts.GetTileDistance(w.currentTileIndex, TargetTile) <= searchRadius)
-                        enemies.Add(w);
+            var e = enemies[i];
+            if (e == null || e.owner == null || e.owner == civ)
+                enemies.RemoveAt(i);
         }
 
         // Priority: lowest HP ratio first, then highest attack (threat)
@@ -793,8 +808,9 @@ public class ArmyGroup
         int groupCenter = GetCentroid(members.Cast<CombatUnit>().ToList(), ts);
         if (groupCenter < 0) return targetTile;
 
-        var visited = new HashSet<int>();
-        var queue = new Queue<(int tile, int dist)>();
+        using var bfs = BfsScratch.Rent();
+        var visited = bfs.Visited;
+        Queue<(int tile, int dist)> queue = bfs.Queue;
         queue.Enqueue((targetTile, 0));
         visited.Add(targetTile);
 
@@ -931,7 +947,8 @@ public class ArmyGroupManager
             }
             if (nearbyUnits.Count < 2) continue; // need at least 2 for a group
 
-            float totalStrength = nearbyUnits.Sum(u => u.CurrentAttack);
+            float totalStrength = 0f;
+            for (int i = 0; i < nearbyUnits.Count; i++) totalStrength += nearbyUnits[i].CurrentAttack;
             float desiredStrength = Mathf.Max(10f, city.level * 8f);
             if (totalStrength < desiredStrength * 0.4f) continue; // not enough units yet
 
@@ -946,8 +963,9 @@ public class ArmyGroupManager
     private int FindRallyTile(TileSystem ts, int targetTile, List<CombatUnit> units, DangerMap dangerMap)
     {
         // Pick the tile 2 steps from target with lowest danger
-        var visited = new HashSet<int>();
-        var queue = new Queue<(int tile, int dist)>();
+        using var bfs = BfsScratch.Rent();
+        var visited = bfs.Visited;
+        Queue<(int tile, int dist)> queue = bfs.Queue;
         queue.Enqueue((targetTile, 0));
         visited.Add(targetTile);
         int best = -1;

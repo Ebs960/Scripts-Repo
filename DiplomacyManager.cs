@@ -276,6 +276,7 @@ public class DiplomacyManager : MonoBehaviour
         }
 
         // Otherwise, let UI listen for this event and pop up accept/decline
+        SimulationCacheEpoch.BumpWorld();
         OnDiplomacyChanged?.Invoke(from, to, (DiplomaticState)(-1)); 
         // -1 indicates "proposal pending" in UI logic
     }
@@ -340,6 +341,7 @@ public class DiplomacyManager : MonoBehaviour
                 currentTurn: currentTurn);
         }
 
+        SimulationCacheEpoch.BumpWorld();
         OnDiplomacyChanged?.Invoke(a, b, newState);
         OnDiplomacyChanged?.Invoke(b, a, newState);
         return true;
@@ -522,6 +524,7 @@ public class DiplomacyManager : MonoBehaviour
                 SubjectManager.Instance.DissolveContract(existingContract.overlord, existingContract.subject);
         }
 
+        SimulationCacheEpoch.BumpWorld();
         OnDiplomacyChanged?.Invoke(a, b, state);
         OnDiplomacyChanged?.Invoke(b, a, state);
         if (oldState != state) TradeNetworkManager.Instance?.NotifyDiplomaticAccessChanged(a, b);
@@ -546,6 +549,7 @@ public class DiplomacyManager : MonoBehaviour
             relations[subject][target] = DiplomaticState.War;
             relations[target][subject] = DiplomaticState.War;
 
+            SimulationCacheEpoch.BumpWorld();
             OnDiplomacyChanged?.Invoke(subject, target, DiplomaticState.War);
             OnDiplomacyChanged?.Invoke(target, subject, DiplomaticState.War);
 
@@ -576,6 +580,7 @@ public class DiplomacyManager : MonoBehaviour
 
                 relations[subject][other] = DiplomaticState.Peace;
                 relations[other][subject] = DiplomaticState.Peace;
+                SimulationCacheEpoch.BumpWorld();
                 OnDiplomacyChanged?.Invoke(subject, other, DiplomaticState.Peace);
                 OnDiplomacyChanged?.Invoke(other, subject, DiplomaticState.Peace);
             }

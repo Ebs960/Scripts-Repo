@@ -84,6 +84,7 @@ public abstract class BaseUnit : MonoBehaviour
     /// </summary>
     protected void RaiseEquipmentChanged()
     {
+        NotifyCombatModifierSourcesChanged();
         OnEquipmentChanged?.Invoke();
         RefreshVisionAfterEquipmentChanged();
     }
@@ -211,7 +212,20 @@ public abstract class BaseUnit : MonoBehaviour
     protected Animator animator;
 
     // Runtime state
-    public Civilization owner { get; protected set; }
+    private Civilization _owner;
+    public Civilization owner
+    {
+        get => _owner;
+        protected set
+        {
+            if (ReferenceEquals(_owner, value)) return;
+            var previousOwner = _owner;
+            _owner = value;
+            if (!ReferenceEquals(previousOwner, null)) CampaignArmyService.MarkMembershipChanged(previousOwner);
+            if (!ReferenceEquals(value, null)) CampaignArmyService.MarkMembershipChanged(value);
+            NotifyCombatModifierSourcesChanged();
+        }
+    }
     [Tooltip("Runtime/saveable provenance for units spawned or defected during a crisis.")]
     public CrisisActorTag crisisActorTags;
     [Tooltip("Original owner before a crisis defection; -1 when not applicable.")]
@@ -234,7 +248,25 @@ public abstract class BaseUnit : MonoBehaviour
     [System.NonSerialized] public int moveOrderNextStep = 0;
     [System.NonSerialized] private bool isFortified = false;
     public int currentHealth { get; protected set; }
-    public int currentTileIndex = -1;
+
+    [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("currentTileIndex")]
+    private int _currentTileIndex = -1;
+
+    /// <summary>
+    /// Tile this unit stands on, or -1 when off-map. Assigning it keeps the world spatial index,
+    /// aura registry and cached modifiers in step, so callers never update those by hand.
+    /// </summary>
+    public int currentTileIndex
+    {
+        get => _currentTileIndex;
+        set
+        {
+            if (_currentTileIndex == value && spatialTileAssigned) return;
+            _currentTileIndex = value;
+            spatialTileAssigned = true;
+            OnSpatialLocationChanged();
+        }
+    }
     public TileLayer currentLayer = TileLayer.Surface;
 
     [Header("Space Hex Location")]
@@ -253,13 +285,153 @@ public abstract class BaseUnit : MonoBehaviour
     public bool hasUsedSpaceReactionThisTurn = false;
 
     [Tooltip("Which planet this unit belongs to (multi-planet gameplay).")]
-    public int planetIndex = -1;
+    [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("planetIndex")]
+    private int _planetIndex = -1;
+
+    public int planetIndex
+    {
+        get => _planetIndex;
+        set
+        {
+            if (_planetIndex == value) return;
+            _planetIndex = value;
+            OnSpatialLocationChanged();
+        }
+    }
+
+    #region World Index And Cache Maintenance
+
+    // A prefab can carry a stale serialized tile, so a unit is only indexed once runtime code
+    // has assigned its tile.
+    [System.NonSerialized] private bool spatialTileAssigned;
+    [System.NonSerialized] private bool spatialRetired;
+    [System.NonSerialized] private int combatModifierLocalVersion = 1;
+    [System.NonSerialized] internal int auraEmitterRadius = -1;
+
+    /// <summary>True while this unit is present in <see cref="WorldSpatialIndex.Units"/>.</summary>
+    internal bool IsSpatiallyIndexed => spatialTileAssigned && !spatialRetired;
+
+    /// <summary>Changes whenever this unit's own combat-modifier inputs change.</summary>
+    protected int CombatModifierLocalVersion => combatModifierLocalVersion;
+
+    /// <summary>Raised when the unit's tile or planet changes (after indexes are updated).</summary>
+    public static event System.Action<BaseUnit> OnUnitLocationChanged;
+
+    /// <summary>
+    /// Changes whenever any unit's combat-relevant state changes (position, equipment, abilities,
+    /// status effects, fatigue, fortification, upkeep, level). Aggregates built from several units,
+    /// such as army or civilization strength, compare it to know when to rebuild.
+    /// </summary>
+    public static int CombatStateVersion { get; private set; }
+
+    public static void MarkCombatStateChanged()
+    {
+        unchecked { CombatStateVersion++; }
+    }
+
+    private void OnSpatialLocationChanged()
+    {
+        MarkCombatStateChanged();
+        unchecked { combatModifierLocalVersion++; }
+        auraCacheValid = false;
+        if (!spatialTileAssigned || spatialRetired || !Application.isPlaying) return;
+
+        WorldSpatialIndex.Units.Set(this, _planetIndex, _currentTileIndex);
+        // Ability location filters depend on the tile, so the emitted auras may differ too.
+        AuraSystem.RefreshUnitEmitter(this, true);
+        OnUnitLocationChanged?.Invoke(this);
+    }
+
+    /// <summary>
+    /// Call after anything that feeds this unit's persistent combat modifiers or auras changes:
+    /// equipment, abilities, status effects, unit data, formation or owner.
+    /// </summary>
+    protected internal void NotifyCombatModifierSourcesChanged()
+    {
+        MarkCombatStateChanged();
+        unchecked { combatModifierLocalVersion++; }
+        auraCacheValid = false;
+        AuraSystem.RefreshUnitEmitter(this, true);
+    }
+
+    /// <summary>Removes the unit from world indexes permanently (death or destruction).</summary>
+    protected void RetireFromWorldIndexes()
+    {
+        if (spatialRetired) return;
+        spatialRetired = true;
+        AuraSystem.RemoveUnit(this);
+        WorldSpatialIndex.Units.Remove(this);
+        if (!ReferenceEquals(_owner, null)) CampaignArmyService.MarkMembershipChanged(_owner);
+        OnUnitLocationChanged?.Invoke(this);
+    }
+
+    /// <summary>Stamp identifying the inputs a cached modifier aggregate was built from.</summary>
+    protected struct CombatCacheStamp
+    {
+        public bool valid;
+        public int local;
+        public int world;
+        public int civ;
+    }
+
+    protected bool IsCombatCacheCurrent(in CombatCacheStamp stamp)
+    {
+        if (!stamp.valid || !SimulationCacheEpoch.CombatCachingEnabled
+            || stamp.local != combatModifierLocalVersion
+            || stamp.world != SimulationCacheEpoch.World
+            || stamp.civ != (_owner != null ? _owner.CombatModifierVersion : 0))
+        {
+            SimulationCacheEpoch.CombatCacheMisses++;
+            return false;
+        }
+        SimulationCacheEpoch.CombatCacheHits++;
+        return true;
+    }
+
+    [System.NonSerialized] private int cachedSightRange;
+    [System.NonSerialized] private bool cachedSightRangeInOrbit;
+    [System.NonSerialized] private CombatCacheStamp cachedSightRangeStamp;
+
+    /// <summary>Sight range remembered by the vision system, valid while this unit's inputs are unchanged.</summary>
+    internal bool TryGetCachedSightRange(out int range)
+    {
+        range = cachedSightRange;
+        return cachedSightRangeInOrbit == IsInOrbit && IsCombatCacheCurrent(cachedSightRangeStamp);
+    }
+
+    internal void StoreCachedSightRange(int range)
+    {
+        cachedSightRange = range;
+        cachedSightRangeInOrbit = IsInOrbit;
+        StampCombatCache(ref cachedSightRangeStamp);
+    }
+
+    protected void StampCombatCache(ref CombatCacheStamp stamp)
+    {
+        stamp.valid = true;
+        stamp.local = combatModifierLocalVersion;
+        stamp.world = SimulationCacheEpoch.World;
+        stamp.civ = _owner != null ? _owner.CombatModifierVersion : 0;
+    }
+
+    #endregion
 
     /// <summary>
     /// Combat units use this as their army roster order (0 is the campaign representative).
     /// Non-combat units retain the legacy tile-slot meaning.
     /// </summary>
-    [System.NonSerialized] public int stackSlot = -1;
+    [System.NonSerialized] private int _stackSlot = -1;
+    public int stackSlot
+    {
+        get => _stackSlot;
+        set
+        {
+            if (_stackSlot == value) return;
+            _stackSlot = value;
+            // Roster order decides a formation's representative. Ownerless units are on no roster.
+            if (this is CombatUnit && !ReferenceEquals(_owner, null)) CampaignArmyService.MarkMembershipChanged(_owner);
+        }
+    }
 
     /// <summary>
     /// World-space offset distance per stack slot (units behind the front get offset backward).
@@ -515,6 +687,7 @@ public abstract class BaseUnit : MonoBehaviour
                 case StatusEffectStacking.Stack:
                     existing.magnitude += data.magnitude * Mathf.Max(0f, magnitudeMultiplier);
                     existing.remainingTurns = Mathf.Max(existing.remainingTurns, durationOverride >= 0 ? durationOverride : data.baseDuration);
+                    MarkCombatStateChanged();
                     return;
                 case StatusEffectStacking.Ignore:
                     return;
@@ -525,6 +698,7 @@ public abstract class BaseUnit : MonoBehaviour
         if (durationOverride >= 0) effect.remainingTurns = durationOverride;
         effect.magnitude *= Mathf.Max(0f, magnitudeMultiplier);
         activeStatusEffects.Add(effect);
+        NotifyCombatModifierSourcesChanged();
 
         // Spawn VFX
         if (data.applyVFX != null)
@@ -537,14 +711,17 @@ public abstract class BaseUnit : MonoBehaviour
 
     public void RemoveStatusEffect(StatusEffectData data)
     {
+        bool removed = false;
         for (int i = activeStatusEffects.Count - 1; i >= 0; i--)
         {
             if (activeStatusEffects[i].data == data)
             {
                 activeStatusEffects[i].Cleanup();
                 activeStatusEffects.RemoveAt(i);
+                removed = true;
             }
         }
+        if (removed) NotifyCombatModifierSourcesChanged();
     }
 
     public bool HasStatusEffect(StatusEffectType type)
@@ -560,6 +737,7 @@ public abstract class BaseUnit : MonoBehaviour
     public int TickStatusEffects()
     {
         int netHpChange = 0;
+        bool expired = false;
         for (int i = activeStatusEffects.Count - 1; i >= 0; i--)
         {
             int tick = activeStatusEffects[i].Tick();
@@ -569,8 +747,10 @@ public abstract class BaseUnit : MonoBehaviour
             {
                 activeStatusEffects[i].Cleanup();
                 activeStatusEffects.RemoveAt(i);
+                expired = true;
             }
         }
+        if (expired) NotifyCombatModifierSourcesChanged();
         return netHpChange;
     }
 
@@ -619,6 +799,7 @@ public abstract class BaseUnit : MonoBehaviour
     public void AddFatigue(float amount)
     {
         currentFatigue = Mathf.Clamp(currentFatigue + amount, 0f, MaxFatigue);
+        MarkCombatStateChanged();
     }
 
     /// <summary>Recover fatigue at start of turn. Fortified units recover faster.</summary>
@@ -626,6 +807,7 @@ public abstract class BaseUnit : MonoBehaviour
     {
         float recovery = IsFortified ? 20f : 10f;
         currentFatigue = Mathf.Max(0f, currentFatigue - recovery);
+        MarkCombatStateChanged();
     }
 
     /// <summary>
@@ -702,6 +884,8 @@ public abstract class BaseUnit : MonoBehaviour
         if (soldierGroup == null)
             soldierGroup = gameObject.AddComponent<SoldierGroup>();
 
+        // Soldiers may be cloned from this unit's own visuals; clone them at authored quality.
+        visualLodState?.RestoreAndInvalidate();
         soldierGroup.Initialize(count, variants, formationType, formationSpacing, gameObject.GetRuntimeId());
         DistributeEquipmentToSoldiers();
         if (animator != null)
@@ -779,6 +963,7 @@ public abstract class BaseUnit : MonoBehaviour
 
     protected void PlayWeaponAnimation(EquipmentData weapon, bool ranged)
     {
+        EnsureEquipmentVisualsCurrent();
         GetAnimationDriver().Attack(weapon, ranged);
         soldierGroup?.ForwardAttack(weapon, ranged);
     }
@@ -943,6 +1128,8 @@ public abstract class BaseUnit : MonoBehaviour
             foreach (var data in item.grantedAbilities)
                 if (data != null) equipmentGrantedAbilities.Add(data.CreateAbility());
         }
+        // Every equipment change passes through here.
+        NotifyCombatModifierSourcesChanged();
     }
 
     public void RefreshEquipmentGrantedAbilities() => RebuildEquipmentGrantedAbilities();
@@ -1116,7 +1303,7 @@ public abstract class BaseUnit : MonoBehaviour
         return total;
     }
 
-    protected struct UnitAuraAgg
+    public struct UnitAuraAgg
     {
         public float attackAdd, meleeAttackAdd, rangedAttackAdd, cityAttackAdd, groundAttackAdd, underwaterAttackAdd, airAttackAdd, spaceAttackAdd;
         public float defenseAdd, healthAdd, rangeAdd;
@@ -1241,76 +1428,53 @@ public abstract class BaseUnit : MonoBehaviour
         return Civilization.MatchesCombatBonusOpponent(target, aura.targetCombatUnit, aura.targetWorkerUnit, aura.useTargetUnitCategoryFilter, aura.targetUnitCategory);
     }
 
+    [System.NonSerialized] private UnitAuraAgg cachedAuraTotals;
+    [System.NonSerialized] private bool auraCacheValid;
+    [System.NonSerialized] private int auraCacheEpoch;
+
+    /// <summary>Forces the next aura read to rebuild this unit's totals.</summary>
+    internal void InvalidateAuraCache() => auraCacheValid = false;
+
+    /// <summary>
+    /// Largest radius among every aura this unit could emit, ignoring location filters, or -1
+    /// when it has none. Units that return -1 are never registered as aura emitters.
+    /// </summary>
+    internal virtual int ComputePotentialAuraRadius()
+    {
+        int radius = -1;
+        if (unlockedAbilities != null)
+        {
+            for (int i = 0; i < unlockedAbilities.Count; i++)
+                AuraSystem.AccumulateMaxRadius(unlockedAbilities[i]?.auraBonuses, ref radius);
+            for (int i = 0; i < equipmentGrantedAbilities.Count; i++)
+                AuraSystem.AccumulateMaxRadius(equipmentGrantedAbilities[i]?.auraBonuses, ref radius);
+        }
+        AuraSystem.AccumulateMaxRadius(_equippedWeapon?.auraBonuses, ref radius);
+        AuraSystem.AccumulateMaxRadius(_equippedProjectileWeapon?.auraBonuses, ref radius);
+        AuraSystem.AccumulateMaxRadius(_equippedShield?.auraBonuses, ref radius);
+        AuraSystem.AccumulateMaxRadius(_equippedArmor?.auraBonuses, ref radius);
+        AuraSystem.AccumulateMaxRadius(_equippedMiscellaneous?.auraBonuses, ref radius);
+        AuraSystem.AccumulateMaxRadius(_equippedTool?.auraBonuses, ref radius);
+        return radius;
+    }
+
+    /// <summary>
+    /// Aura totals currently affecting this unit. Served from a per-unit cache that the
+    /// <see cref="AuraSystem"/> invalidates when a relevant emitter or this unit changes.
+    /// </summary>
     protected UnitAuraAgg AggregateIncomingAuraBonuses()
     {
-        UnitAuraAgg total = new UnitAuraAgg();
-        if (currentTileIndex < 0 || owner == null) return total;
-        var ts = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
-        if (ts == null) return total;
-
-        void AccumulateFrom(BaseUnit source)
+        int epoch = SimulationCacheEpoch.World;
+        if (auraCacheValid && auraCacheEpoch == epoch)
         {
-            if (source == null || source.planetIndex != planetIndex || source.currentTileIndex < 0) return;
-            int distance = -2;
-            foreach (var aura in source.EnumerateOwnedAuraBonuses())
-            {
-                if (aura == null || aura.radius < 0 || !source.AuraCanAffect(this, aura)) continue;
-                if (!IsWithinAuraRange(ts, source.currentTileIndex, currentTileIndex, aura.radius, ref distance)) continue;
-                total.attackAdd += aura.attackAdd;
-                total.meleeAttackAdd += aura.meleeAttackAdd; total.rangedAttackAdd += aura.rangedAttackAdd; total.cityAttackAdd += aura.cityAttackAdd;
-                total.groundAttackAdd += aura.groundAttackAdd; total.underwaterAttackAdd += aura.underwaterAttackAdd; total.airAttackAdd += aura.airAttackAdd; total.spaceAttackAdd += aura.spaceAttackAdd;
-                total.defenseAdd += aura.defenseAdd; total.healthAdd += aura.healthAdd; total.rangeAdd += aura.rangeAdd;
-                total.attackPct += aura.attackPct;
-                total.meleeAttackPct += aura.meleeAttackPct; total.rangedAttackPct += aura.rangedAttackPct; total.cityAttackPct += aura.cityAttackPct;
-                total.groundAttackPct += aura.groundAttackPct; total.underwaterAttackPct += aura.underwaterAttackPct; total.airAttackPct += aura.airAttackPct; total.spaceAttackPct += aura.spaceAttackPct;
-                total.defensePct += aura.defensePct; total.healthPct += aura.healthPct; total.rangePct += aura.rangePct;
-                total.healingRatePct += aura.healingRatePct;
-            }
+            AuraSystem.RecipientCacheHits++;
+            return cachedAuraTotals;
         }
 
-        var civManager = CivilizationManager.Instance;
-        if (civManager != null)
-        {
-            var civs = civManager.GetAllCivs();
-            for (int i = 0; i < civs.Count; i++)
-                AccumulateFromCivilization(civs[i]);
-        }
-        else
-            foreach (var civ in FindObjectsByType<Civilization>())
-                AccumulateFromCivilization(civ);
-
-        void AccumulateFromCivilization(Civilization civ)
-        {
-            if (civ == null || !civ.gameObject.activeInHierarchy) return;
-            if (civ.combatUnits != null)
-                foreach (var unit in civ.combatUnits)
-                    AccumulateFrom(unit);
-            if (civ.workerUnits != null)
-                foreach (var unit in civ.workerUnits)
-                    AccumulateFrom(unit);
-        }
-
-        foreach (var improvement in ImprovementInstance.GetActiveAuraSources(planetIndex))
-        {
-            if (improvement == null || improvement.PlanetIndex != planetIndex || improvement.tileIndex < 0) continue;
-            int distance = -2;
-            foreach (var aura in improvement.EnumerateOwnedAuraBonuses())
-            {
-                if (aura == null || aura.radius < 0 || !improvement.AuraCanAffect(this, aura)) continue;
-                if (!IsWithinAuraRange(ts, improvement.tileIndex, currentTileIndex, aura.radius, ref distance)) continue;
-                total.attackAdd += aura.attackAdd;
-                total.meleeAttackAdd += aura.meleeAttackAdd; total.rangedAttackAdd += aura.rangedAttackAdd; total.cityAttackAdd += aura.cityAttackAdd;
-                total.groundAttackAdd += aura.groundAttackAdd; total.underwaterAttackAdd += aura.underwaterAttackAdd; total.airAttackAdd += aura.airAttackAdd; total.spaceAttackAdd += aura.spaceAttackAdd;
-                total.defenseAdd += aura.defenseAdd; total.healthAdd += aura.healthAdd; total.rangeAdd += aura.rangeAdd;
-                total.attackPct += aura.attackPct;
-                total.meleeAttackPct += aura.meleeAttackPct; total.rangedAttackPct += aura.rangedAttackPct; total.cityAttackPct += aura.cityAttackPct;
-                total.groundAttackPct += aura.groundAttackPct; total.underwaterAttackPct += aura.underwaterAttackPct; total.airAttackPct += aura.airAttackPct; total.spaceAttackPct += aura.spaceAttackPct;
-                total.defensePct += aura.defensePct; total.healthPct += aura.healthPct; total.rangePct += aura.rangePct;
-                total.healingRatePct += aura.healingRatePct;
-            }
-        }
-
-        return total;
+        cachedAuraTotals = AuraSystem.Compute(this);
+        auraCacheEpoch = epoch;
+        auraCacheValid = true;
+        return cachedAuraTotals;
     }
 
     internal static bool IsWithinAuraRange(TileSystem tiles, int source, int target, int radius, ref int distance)
@@ -1351,75 +1515,65 @@ public abstract class BaseUnit : MonoBehaviour
         return total;
     }
 
-    public int GetAbilityAttackModifier()
+    private struct AbilityModifierTotals
     {
-        int total = 0;
-        if (unlockedAbilities == null) return total;
-        foreach (var ability in EffectiveAbilities)
+        public int attack, defense, health, range, sightRange;
+        public float accuracy, damageMultiplier;
+    }
+
+    [System.NonSerialized] private AbilityModifierTotals cachedAbilityTotals;
+    [System.NonSerialized] private CombatCacheStamp cachedAbilityTotalsStamp;
+
+    /// <summary>
+    /// Untargeted ability modifiers for the unit's current tile, summed in one pass and reused
+    /// until the unit's abilities, equipment, location or the world state change.
+    /// </summary>
+    private AbilityModifierTotals GetAbilityModifierTotals()
+    {
+        if (IsCombatCacheCurrent(cachedAbilityTotalsStamp))
+            return cachedAbilityTotals;
+
+        var totals = new AbilityModifierTotals { damageMultiplier = 1f };
+        if (unlockedAbilities != null)
         {
-            if (AbilityHasCombatTargetFilter(ability) || !MatchesAbilityLocation(ability))
-                continue;
-            total += ability.attackModifier;
+            for (int i = 0; i < unlockedAbilities.Count; i++)
+                AccumulateAbilityModifiers(unlockedAbilities[i], ref totals);
+            for (int i = 0; i < equipmentGrantedAbilities.Count; i++)
+                AccumulateAbilityModifiers(equipmentGrantedAbilities[i], ref totals);
         }
-        return total;
+
+        cachedAbilityTotals = totals;
+        StampCombatCache(ref cachedAbilityTotalsStamp);
+        return totals;
     }
 
-    public int GetAbilityDefenseModifier()
+    private void AccumulateAbilityModifiers(Ability ability, ref AbilityModifierTotals totals)
     {
-        int total = 0;
-        if (unlockedAbilities == null) return total;
-        foreach (var ability in EffectiveAbilities)
-        {
-            if (AbilityHasCombatTargetFilter(ability) || !MatchesAbilityLocation(ability))
-                continue;
-            total += ability.defenseModifier;
-        }
-        return total;
+        if (ability == null || !MatchesAbilityLocation(ability)) return;
+
+        totals.health += ability.healthModifier;
+        totals.range += ability.rangeModifier;
+        totals.sightRange += ability.sightRangeModifier;
+
+        // Abilities with an opponent filter only apply against that opponent.
+        if (AbilityHasCombatTargetFilter(ability)) return;
+        totals.attack += ability.attackModifier;
+        totals.defense += ability.defenseModifier;
+        totals.accuracy += ability.accuracyModifier;
+        totals.damageMultiplier *= ability.damageMultiplier <= 0f ? 1f : ability.damageMultiplier;
     }
 
-    public int GetAbilityHealthModifier()
-    {
-        int total = 0;
-        if (unlockedAbilities == null) return total;
-        foreach (var ability in EffectiveAbilities)
-            if (MatchesAbilityLocation(ability))
-                total += ability.healthModifier;
-        return total;
-    }
+    public int GetAbilityAttackModifier() => GetAbilityModifierTotals().attack;
 
-    public int GetAbilityRangeModifier()
-    {
-        int total = 0;
-        if (unlockedAbilities == null) return total;
-        foreach (var ability in EffectiveAbilities)
-            if (MatchesAbilityLocation(ability))
-                total += ability.rangeModifier;
-        return total;
-    }
+    public int GetAbilityDefenseModifier() => GetAbilityModifierTotals().defense;
 
+    public int GetAbilityHealthModifier() => GetAbilityModifierTotals().health;
 
-    public int GetAbilitySightRangeModifier()
-    {
-        int total = 0;
-        if (unlockedAbilities == null) return total;
-        foreach (var ability in EffectiveAbilities)
-            if (MatchesAbilityLocation(ability))
-                total += ability.sightRangeModifier;
-        return total;
-    }
+    public int GetAbilityRangeModifier() => GetAbilityModifierTotals().range;
 
-    public float GetAbilityAccuracyModifier()
-    {
-        float total = 0f;
-        if (unlockedAbilities == null) return total;
-        foreach (var ability in EffectiveAbilities)
-        {
-            if (AbilityHasCombatTargetFilter(ability) || !MatchesAbilityLocation(ability))
-                continue;
-            total += ability.accuracyModifier;
-        }
-        return total;
-    }
+    public int GetAbilitySightRangeModifier() => GetAbilityModifierTotals().sightRange;
+
+    public float GetAbilityAccuracyModifier() => GetAbilityModifierTotals().accuracy;
 
     public float GetAbilitySpaceMovementEfficiencyModifier()
     {
@@ -1471,18 +1625,7 @@ public abstract class BaseUnit : MonoBehaviour
         return total;
     }
 
-    public float GetAbilityDamageMultiplier()
-    {
-        float total = 1f;
-        if (unlockedAbilities == null) return total;
-        foreach (var ability in EffectiveAbilities)
-        {
-            if (AbilityHasCombatTargetFilter(ability) || !MatchesAbilityLocation(ability))
-                continue;
-            total *= ability.damageMultiplier <= 0f ? 1f : ability.damageMultiplier;
-        }
-        return total;
-    }
+    public float GetAbilityDamageMultiplier() => GetAbilityModifierTotals().damageMultiplier;
 
     protected float GetTargetedAbilityDamageMultiplierAgainst(BaseUnit target)
     {
@@ -1752,6 +1895,8 @@ public abstract class BaseUnit : MonoBehaviour
         equippedItemObjects.Clear();
 
         // Unregister
+        UnitVisualLodSystem.Unregister(this);
+        RetireFromWorldIndexes();
         SpaceWorldManager.Instance?.Entities.RemoveShip(gameObject.GetRuntimeId());
         UnitRegistry.Unregister(gameObject);
     }
@@ -1803,10 +1948,17 @@ public abstract class BaseUnit : MonoBehaviour
     /// </summary>
     public virtual void UpdateEquipmentVisuals()
     {
+        if (TryDeferEquipmentVisuals()) return;
         RefreshArmorModelVisual();
         ClearLoadedProjectileVisual();
-        currentProjectileWeaponVisual = null;
         var rig = RefreshAnimationEquipment();
+        if (EquipmentVisualsAreCurrent(rig))
+        {
+            DistributeEquipmentToSoldiers();
+            return;
+        }
+        BeginEquipmentVisualRebuild();
+        currentProjectileWeaponVisual = null;
 
         // Remove existing equipment objects
         foreach (var item in equippedItemObjects.Values)
@@ -1832,10 +1984,159 @@ public abstract class BaseUnit : MonoBehaviour
         ProcessEquipmentSlot(EquipmentType.Shield, _equippedShield, ResolveEquipmentHolder(EquipmentType.Shield, rig));
         ProcessEquipmentSlot(EquipmentType.Tool, _equippedTool, ResolveEquipmentHolder(EquipmentType.Tool, rig));
         ProcessEquipmentSlot(EquipmentType.Miscellaneous, _equippedMiscellaneous, ResolveEquipmentHolder(EquipmentType.Miscellaneous, rig));
+        RecordEquipmentVisualsApplied(rig);
 
         // Distribute equipment to additional soldiers in the group
         DistributeEquipmentToSoldiers();
     }
+
+    #region Equipment Visual Change Tracking And Visual LOD
+
+    // What the equipment visuals were last built from. A rebuild is only needed when one of
+    // these differs or a tracked visual has gone missing.
+    private struct EquipmentVisualSignature
+    {
+        public EquipmentData weapon, projectile, shield, armor, misc, tool;
+        public UnitAnimationRigBinding rig;
+        public Civilization owner;
+        public Transform meleeHolder, rangedHolder, shieldHolder, miscHolder, toolHolder;
+
+        public bool Matches(in EquipmentVisualSignature other)
+        {
+            return ReferenceEquals(weapon, other.weapon) && ReferenceEquals(projectile, other.projectile)
+                && ReferenceEquals(shield, other.shield) && ReferenceEquals(armor, other.armor)
+                && ReferenceEquals(misc, other.misc) && ReferenceEquals(tool, other.tool)
+                && ReferenceEquals(rig, other.rig) && ReferenceEquals(owner, other.owner)
+                && ReferenceEquals(meleeHolder, other.meleeHolder) && ReferenceEquals(rangedHolder, other.rangedHolder)
+                && ReferenceEquals(shieldHolder, other.shieldHolder) && ReferenceEquals(miscHolder, other.miscHolder)
+                && ReferenceEquals(toolHolder, other.toolHolder);
+        }
+    }
+
+    [System.NonSerialized] private EquipmentVisualSignature appliedEquipmentSignature;
+    [System.NonSerialized] private bool equipmentSignatureValid;
+    [System.NonSerialized] private bool equipmentVisualsDeferred;
+    [System.NonSerialized] private bool flushingDeferredEquipmentVisuals;
+    [System.NonSerialized] private UnitVisualLodState visualLodState;
+    [System.NonSerialized] internal int visualLodSlot = -1;
+
+    /// <summary>Diagnostics for the benchmark report.</summary>
+    public static long EquipmentVisualRebuilds, EquipmentVisualSkips, EquipmentVisualDeferrals;
+
+    public UnitVisualLodLevel VisualLodLevel => visualLodState != null ? visualLodState.Level : UnitVisualLodLevel.Full;
+    internal float VisualLodBoundsRadius => visualLodState != null ? visualLodState.BoundsRadius : 2f;
+
+    private EquipmentVisualSignature BuildEquipmentVisualSignature(UnitAnimationRigBinding rig)
+    {
+        return new EquipmentVisualSignature
+        {
+            weapon = _equippedWeapon,
+            projectile = _equippedProjectileWeapon,
+            shield = _equippedShield,
+            armor = _equippedArmor,
+            misc = _equippedMiscellaneous,
+            tool = _equippedTool,
+            rig = rig,
+            owner = _owner,
+            meleeHolder = ResolveEquipmentHolder(EquipmentType.Weapon, rig),
+            rangedHolder = ResolveEquipmentHolder(EquipmentType.Weapon, rig, true),
+            shieldHolder = ResolveEquipmentHolder(EquipmentType.Shield, rig),
+            miscHolder = ResolveEquipmentHolder(EquipmentType.Miscellaneous, rig),
+            toolHolder = ResolveEquipmentHolder(EquipmentType.Tool, rig),
+        };
+    }
+
+    /// <summary>
+    /// A hidden unit (inactive, off screen or on a planet that is not shown) postpones rebuilding
+    /// its equipment visuals until it can be seen again. Gameplay equipment state is unaffected.
+    /// </summary>
+    protected bool TryDeferEquipmentVisuals()
+    {
+        if (!Application.isPlaying || flushingDeferredEquipmentVisuals) return false;
+        bool hidden = !gameObject.activeInHierarchy
+            || (visualLodState != null && visualLodState.Level == UnitVisualLodLevel.Suspended);
+        if (!hidden)
+        {
+            equipmentVisualsDeferred = false;
+            return false;
+        }
+        if (!equipmentVisualsDeferred) EquipmentVisualDeferrals++;
+        equipmentVisualsDeferred = true;
+        return true;
+    }
+
+    /// <summary>Runs an equipment visual rebuild that was postponed while the unit was hidden.</summary>
+    public void EnsureEquipmentVisualsCurrent()
+    {
+        if (!equipmentVisualsDeferred) return;
+        equipmentVisualsDeferred = false;
+        flushingDeferredEquipmentVisuals = true;
+        try { UpdateEquipmentVisuals(); }
+        finally { flushingDeferredEquipmentVisuals = false; }
+    }
+
+    /// <summary>True when the visuals already match the equipment and nothing needs rebuilding.</summary>
+    protected bool EquipmentVisualsAreCurrent(UnitAnimationRigBinding rig)
+    {
+        if (!Application.isPlaying || !equipmentSignatureValid) return false;
+        if (!BuildEquipmentVisualSignature(rig).Matches(appliedEquipmentSignature)) return false;
+        if (!AreTrackedEquipmentVisualsIntact()) return false;
+        EquipmentVisualSkips++;
+        return true;
+    }
+
+    /// <summary>Call immediately before equipment visuals are released and rebuilt.</summary>
+    protected void BeginEquipmentVisualRebuild()
+    {
+        equipmentSignatureValid = false;
+        // Renderers are about to return to the shared pool; hand them back as authored.
+        visualLodState?.RestoreAndInvalidate();
+    }
+
+    /// <summary>Call after a rebuild so the next identical request can be skipped.</summary>
+    protected void RecordEquipmentVisualsApplied(UnitAnimationRigBinding rig)
+    {
+        appliedEquipmentSignature = BuildEquipmentVisualSignature(rig);
+        equipmentSignatureValid = Application.isPlaying;
+        EquipmentVisualRebuilds++;
+    }
+
+    protected virtual bool AreTrackedEquipmentVisualsIntact()
+    {
+        foreach (var visual in equippedItemObjects.Values)
+            if (!IsEquipmentVisualIntact(visual)) return false;
+        return true;
+    }
+
+    protected bool IsEquipmentVisualIntact(GameObject visual)
+    {
+        return visual != null && visual.activeSelf && visual.transform.IsChildOf(transform);
+    }
+
+    /// <summary>
+    /// Brings this unit's visuals to their authored, up-to-date state. Call before cloning them
+    /// (for example to build tactical battle figures).
+    /// </summary>
+    public void PrepareVisualsForCloning()
+    {
+        EnsureEquipmentVisualsCurrent();
+        visualLodState?.RestoreAndInvalidate();
+    }
+
+    /// <summary>Applies a visual level chosen by <see cref="UnitVisualLodSystem"/>. Returns true if it changed.</summary>
+    internal bool ApplyVisualLod(UnitVisualLodLevel level)
+    {
+        var state = visualLodState ??= new UnitVisualLodState();
+        if (state.Level == level && !state.NeedsApply) return false;
+
+        bool changed = state.Level != level;
+        state.Apply(transform, level);
+        if (soldierGroup != null) soldierGroup.SetVisualSuspended(level == UnitVisualLodLevel.Suspended);
+        if (level != UnitVisualLodLevel.Suspended) EnsureEquipmentVisualsCurrent();
+        return changed;
+    }
+
+    #endregion
 
     protected Transform ResolveEquipmentHolder(EquipmentType type, UnitAnimationRigBinding rig = null, bool projectileWeapon = false)
     {
@@ -1913,9 +2214,16 @@ public abstract class BaseUnit : MonoBehaviour
             armorVisualModelController = GetComponent<UnitVisualModelController>() ??
                 gameObject.AddComponent<UnitVisualModelController>();
 
+        // The usual case: the model is already the right one, so nothing is gathered or rebuilt.
+        if (armorVisualModelController.IsShowing(modelPrefab))
+            return;
+
         Transform visualRoot = baseAnimationRig != null && baseAnimationRig.visualRoot != null
             ? baseAnimationRig.visualRoot.transform
             : transform;
+        // The body model is about to be swapped; the LOD record must not outlive its renderers.
+        visualLodState?.RestoreAndInvalidate();
+        equipmentSignatureValid = false;
         if (!armorVisualModelController.SetVisualPrefab(modelPrefab, visualRoot, GetArmorModelAttachmentRoots()))
             return;
 
@@ -1977,12 +2285,7 @@ public abstract class BaseUnit : MonoBehaviour
         equipObj.transform.localRotation = authoredLocal;
 
         // Enable renderers if disabled
-        var renderers = equipObj.GetComponentsInChildren<Renderer>(true);
-        foreach (var r in renderers)
-        {
-            if (r != null && !r.enabled)
-                r.enabled = true;
-        }
+        EquipmentVisualPool.EnableRenderers(equipObj);
 
         equippedItemObjects[type] = equipObj;
         if (holder == ResolveEquipmentHolder(EquipmentType.Weapon, animationRig, true))
@@ -2436,11 +2739,20 @@ public abstract class BaseUnit : MonoBehaviour
         ClearLoadedProjectileVisual();
     }
 
+    protected virtual void OnEnable()
+    {
+        if (!Application.isPlaying) return;
+        UnitVisualLodSystem.Register(this);
+        // Equipment changed while this unit was hidden is rebuilt now that it can be seen.
+        EnsureEquipmentVisualsCurrent();
+    }
+
     protected virtual void OnDisable()
     {
         // Disabled visuals cannot deliver animation events or advance coroutines.
         FireQueuedProjectile();
         ClearLoadedProjectileVisual();
+        UnitVisualLodSystem.Unregister(this);
     }
 
     protected virtual void OnProjectileImpact(LaunchedProjectile projectile)
@@ -2665,6 +2977,8 @@ public abstract class BaseUnit : MonoBehaviour
 
         FireQueuedProjectile();
         SetAnimatorTriggerForFormation(deathHash);
+
+        RetireFromWorldIndexes();
 
         // Clear tile occupancy (layer-aware, stack-aware)
         if (currentTileIndex >= 0)
@@ -2931,6 +3245,7 @@ public abstract class BaseUnit : MonoBehaviour
     {
         if (isFortified == fortified) return;
         isFortified = fortified;
+        MarkCombatStateChanged();
         SetAnimatorBoolForFormation(isFortifiedHash, fortified);
 
         try { GameEventManager.Instance?.RaiseMovePointsChanged(this, currentMovePoints, currentMovePoints); } catch { }
@@ -2940,6 +3255,12 @@ public abstract class BaseUnit : MonoBehaviour
     {
         return isFortified ? defenseValue * 1.10f : defenseValue;
     }
+
+    /// <summary>
+    /// Movement legality checks run thousands of times per AI turn. Their rejection reasons are
+    /// only logged when this is switched on for debugging.
+    /// </summary>
+    public static bool LogMovementRejections = false;
 
     /// <summary>
     /// Whether the tile is a valid destination in principle for this unit (passable,
@@ -2952,7 +3273,7 @@ public abstract class BaseUnit : MonoBehaviour
         var cu = this as CombatUnit;
         if (cu != null && cu.hasActedThisTurn)
         {
-            if (Application.isEditor || Debug.isDebugBuild) Debug.LogWarning($"[BaseUnit] CanReachTile false: hasActedThisTurn unit={name} tile={tileIndex}");
+            if (LogMovementRejections) Debug.LogWarning($"[BaseUnit] CanReachTile false: hasActedThisTurn unit={name} tile={tileIndex}");
             return false;
         }
 
@@ -2960,13 +3281,13 @@ public abstract class BaseUnit : MonoBehaviour
         var td = ts != null ? ts.GetTileData(tileIndex) : null;
         if (td == null || !td.isPassable)
         {
-            if (Application.isEditor || Debug.isDebugBuild) Debug.LogWarning($"[BaseUnit] CanReachTile false: tileData null or not passable unit={name} tile={tileIndex}");
+            if (LogMovementRejections) Debug.LogWarning($"[BaseUnit] CanReachTile false: tileData null or not passable unit={name} tile={tileIndex}");
             return false;
         }
 
         if (!UnitLayerRules.CanUnitUseTileOnCurrentLayer(this, td))
         {
-            if (Application.isEditor || Debug.isDebugBuild) Debug.LogWarning($"[BaseUnit] CanReachTile false: unit={name} cannot use layer={currentLayer} on tile={tileIndex}");
+            if (LogMovementRejections) Debug.LogWarning($"[BaseUnit] CanReachTile false: unit={name} cannot use layer={currentLayer} on tile={tileIndex}");
             return false;
         }
 
@@ -2975,7 +3296,7 @@ public abstract class BaseUnit : MonoBehaviour
         int moveCost = BiomeHelper.GetMovementCost(td, this);
         if (moveCost >= 99)
         {
-            if (Application.isEditor || Debug.isDebugBuild) Debug.LogWarning($"[BaseUnit] CanReachTile false: impassable cost={moveCost} unit={name} tile={tileIndex}");
+            if (LogMovementRejections) Debug.LogWarning($"[BaseUnit] CanReachTile false: impassable cost={moveCost} unit={name} tile={tileIndex}");
             return false;
         }
 
@@ -2985,7 +3306,7 @@ public abstract class BaseUnit : MonoBehaviour
                 (CombatUnitData.IsNavalCategory(cu.data.unitType) || cu.data.unitType == CombatCategory.SeaPlane);
             if (!isNaval)
             {
-                if (Application.isEditor || Debug.isDebugBuild) Debug.LogWarning($"[BaseUnit] CanReachTile false: requires naval unit unit={name} tile={tileIndex}");
+                if (LogMovementRejections) Debug.LogWarning($"[BaseUnit] CanReachTile false: requires naval unit unit={name} tile={tileIndex}");
                 return false;
             }
         }
@@ -3005,7 +3326,7 @@ public abstract class BaseUnit : MonoBehaviour
         var cu = this as CombatUnit;
         if (cu != null && cu.hasActedThisTurn)
         {
-            if (Application.isEditor || Debug.isDebugBuild) Debug.LogWarning($"[BaseUnit] CanMoveTo false: hasActedThisTurn unit={name} tile={tileIndex}");
+            if (LogMovementRejections) Debug.LogWarning($"[BaseUnit] CanMoveTo false: hasActedThisTurn unit={name} tile={tileIndex}");
             return false;
         }
 
@@ -3013,13 +3334,13 @@ public abstract class BaseUnit : MonoBehaviour
         var td = ts != null ? ts.GetTileData(tileIndex) : null;
         if (td == null || !td.isPassable)
         {
-            if (Application.isEditor || Debug.isDebugBuild) Debug.LogWarning($"[BaseUnit] CanMoveTo false: tileData null or not passable unit={name} tile={tileIndex}");
+            if (LogMovementRejections) Debug.LogWarning($"[BaseUnit] CanMoveTo false: tileData null or not passable unit={name} tile={tileIndex}");
             return false;
         }
 
         if (!UnitLayerRules.CanUnitUseTileOnCurrentLayer(this, td))
         {
-            if (Application.isEditor || Debug.isDebugBuild) Debug.LogWarning($"[BaseUnit] CanMoveTo false: unit={name} cannot use layer={currentLayer} on tile={tileIndex}");
+            if (LogMovementRejections) Debug.LogWarning($"[BaseUnit] CanMoveTo false: unit={name} cannot use layer={currentLayer} on tile={tileIndex}");
             return false;
         }
 
@@ -3040,7 +3361,7 @@ public abstract class BaseUnit : MonoBehaviour
         int moveCost = BiomeHelper.GetMovementCost(td, this);
         if (moveCost >= 99)
         {
-            if (Application.isEditor || Debug.isDebugBuild) Debug.LogWarning($"[BaseUnit] CanMoveTo false: impassable cost={moveCost} unit={name} tile={tileIndex}");
+            if (LogMovementRejections) Debug.LogWarning($"[BaseUnit] CanMoveTo false: impassable cost={moveCost} unit={name} tile={tileIndex}");
             return false;
         }
 
@@ -3053,7 +3374,7 @@ public abstract class BaseUnit : MonoBehaviour
                 (CombatUnitData.IsNavalCategory(cu.data.unitType) || cu.data.unitType == CombatCategory.SeaPlane);
             if (!isNaval)
             {
-                if (Application.isEditor || Debug.isDebugBuild) Debug.LogWarning($"[BaseUnit] CanMoveTo false: requires naval unit unit={name} tile={tileIndex}");
+                if (LogMovementRejections) Debug.LogWarning($"[BaseUnit] CanMoveTo false: requires naval unit unit={name} tile={tileIndex}");
                 return false;
             }
         }
@@ -3064,7 +3385,7 @@ public abstract class BaseUnit : MonoBehaviour
         // to zero after the move is committed.
         if (GetStartingMovePoints() > 0 && currentMovePoints < 1)
         {
-            if (Application.isEditor || Debug.isDebugBuild) Debug.LogWarning($"[BaseUnit] CanMoveTo false: no MP remaining current={currentMovePoints} requiredAtLeast=1 fullCost={moveCost} unit={name} tile={tileIndex}");
+            if (LogMovementRejections) Debug.LogWarning($"[BaseUnit] CanMoveTo false: no MP remaining current={currentMovePoints} requiredAtLeast=1 fullCost={moveCost} unit={name} tile={tileIndex}");
             return false;
         }
 
@@ -3118,12 +3439,12 @@ public abstract class BaseUnit : MonoBehaviour
 
                     if (hasCity)
                     {
-                        if (Application.isEditor || Debug.isDebugBuild) Debug.LogWarning($"[BaseUnit] CanMoveTo false: tile occupied by city unit={name} tile={tileIndex}");
+                        if (LogMovementRejections) Debug.LogWarning($"[BaseUnit] CanMoveTo false: tile occupied by city unit={name} tile={tileIndex}");
                         return false;
                     }
                     if (hasEnemyOrNonUnit)
                     {
-                        if (Application.isEditor || Debug.isDebugBuild) Debug.LogWarning($"[BaseUnit] CanMoveTo false: tile has enemy/non-stackable occupant unit={name} tile={tileIndex}");
+                        if (LogMovementRejections) Debug.LogWarning($"[BaseUnit] CanMoveTo false: tile has enemy/non-stackable occupant unit={name} tile={tileIndex}");
                         return false;
                     }
 
@@ -3480,6 +3801,7 @@ public abstract class BaseUnit : MonoBehaviour
         resourceUpkeepSatisfied = satisfied;
         resourceUpkeepFailureBehavior = failureBehavior;
         resourceUpkeepFailureDebuffMultiplier = Mathf.Clamp01(debuffMultiplier);
+        MarkCombatStateChanged();
         ApplyResourceUpkeepToCurrentActionPools();
     }
 

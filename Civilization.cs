@@ -2048,6 +2048,74 @@ public class Civilization : MonoBehaviour
         faithModifier += leader.faithModifier;
     }
 
+    #region Combat Modifier Versioning
+
+    [NonSerialized] private int combatModifierVersion = 1;
+    [NonSerialized] private int combatModifierSignature;
+
+    /// <summary>
+    /// Changes whenever the inputs to this civilization's unit combat modifiers change
+    /// (technologies, cultures, government, policies, legacies, pantheons, beliefs, leader,
+    /// city count). Units compare it against the version their cached modifiers were built from.
+    /// </summary>
+    public int CombatModifierVersion
+    {
+        get
+        {
+            int signature = ComputeCombatModifierSignature();
+            if (signature != combatModifierSignature)
+            {
+                combatModifierSignature = signature;
+                unchecked { combatModifierVersion++; }
+            }
+            return combatModifierVersion;
+        }
+    }
+
+    /// <summary>Explicitly invalidates every unit's cached combat modifiers for this civilization.</summary>
+    public void MarkCombatModifiersDirty()
+    {
+        unchecked { combatModifierVersion++; }
+    }
+
+    // Cheap fingerprint of the modifier sources: detects additions, removals and replaced
+    // references without walking the lists. In-place swaps go through MarkCombatModifiersDirty.
+    private int ComputeCombatModifierSignature()
+    {
+        unchecked
+        {
+            int hash = 17;
+            hash = MixModifierList(hash, researchedTechs);
+            hash = MixModifierList(hash, researchedCultures);
+            hash = MixModifierList(hash, activePolicies);
+            hash = MixModifierList(hash, activeLegacies);
+            hash = MixModifierList(hash, foundedPantheons);
+            hash = MixModifierList(hash, customAssignedBeliefs);
+            hash = hash * 31 + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(currentGovernment);
+            hash = hash * 31 + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(leader);
+            hash = hash * 31 + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(civData);
+            hash = hash * 31 + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(StateReligion);
+            hash = hash * 31 + (cities != null ? cities.Count : -1);
+            return hash;
+        }
+    }
+
+    private static int MixModifierList<T>(int hash, List<T> list) where T : class
+    {
+        unchecked
+        {
+            if (list == null) return hash * 31 - 1;
+            int count = list.Count;
+            hash = hash * 31 + count;
+            hash = hash * 31 + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(list);
+            if (count > 0)
+                hash = hash * 31 + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(list[count - 1]);
+            return hash;
+        }
+    }
+
+    #endregion
+
     public IEnumerable<PantheonBonuses> EnumeratePantheonBonuses()
     {
         if (foundedPantheons == null)
@@ -4256,7 +4324,10 @@ public class Civilization : MonoBehaviour
 
     // --- Diplomacy ---
     public void SetRelation(Civilization other, DiplomaticState state)
-        => relations[other] = state;
+    {
+        relations[other] = state;
+        SimulationCacheEpoch.BumpWorld();
+    }
 
     public float GetDiplomaticWeight()
     {

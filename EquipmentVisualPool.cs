@@ -10,6 +10,37 @@ public static class EquipmentVisualPool
     private static readonly Dictionary<int, Stack<GameObject>> _poolByPrefabId = new Dictionary<int, Stack<GameObject>>();
     private static Transform _poolRoot;
 
+    /// <summary>Idle instances kept per prefab; anything beyond this is destroyed on release.</summary>
+    public const int MaxIdlePerPrefab = 64;
+
+    /// <summary>Diagnostics for the benchmark report.</summary>
+    public static long Reuses, Instantiations, OverflowDestroys;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics()
+    {
+        _poolByPrefabId.Clear();
+        _poolRoot = null;
+        Reuses = Instantiations = OverflowDestroys = 0;
+    }
+
+    /// <summary>
+    /// Makes sure every renderer of an equipment visual is enabled. Pooled instances remember
+    /// their renderers, so this does not search the hierarchy each time something is equipped.
+    /// </summary>
+    public static void EnableRenderers(GameObject instance)
+    {
+        if (instance == null) return;
+        var marker = instance.GetComponent<PooledEquipmentVisual>();
+        if (marker != null)
+        {
+            marker.EnableRenderers();
+            return;
+        }
+        foreach (var renderer in instance.GetComponentsInChildren<Renderer>(true))
+            if (renderer != null && !renderer.enabled) renderer.enabled = true;
+    }
+
     private static Transform PoolRoot
     {
         get
@@ -51,6 +82,7 @@ public static class EquipmentVisualPool
 
                 inst.SetActive(true);
                 marker.ResetToAuthoredLocal();
+                Reuses++;
                 return inst;
             }
         }
@@ -61,6 +93,7 @@ public static class EquipmentVisualPool
         if (m == null) m = created.AddComponent<PooledEquipmentVisual>();
         m.prefabId = prefabId;
         m.CaptureAuthoredLocal();
+        Instantiations++;
         return created;
     }
 
@@ -80,6 +113,13 @@ public static class EquipmentVisualPool
         {
             stack = new Stack<GameObject>();
             _poolByPrefabId[marker.prefabId] = stack;
+        }
+
+        if (stack.Count >= MaxIdlePerPrefab)
+        {
+            OverflowDestroys++;
+            Object.Destroy(instance);
+            return;
         }
 
         // Detach and hide.
@@ -125,6 +165,17 @@ public sealed class PooledEquipmentVisual : MonoBehaviour
     private Quaternion _authoredLocalRotation;
     private Vector3 _authoredLocalScale;
     private bool _captured;
+    private Renderer[] _renderers;
+
+    public void EnableRenderers()
+    {
+        if (_renderers == null) _renderers = GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < _renderers.Length; i++)
+        {
+            var renderer = _renderers[i];
+            if (renderer != null && !renderer.enabled) renderer.enabled = true;
+        }
+    }
 
     public void CaptureAuthoredLocal()
     {

@@ -11,14 +11,19 @@ public sealed class BattleAIEvaluator
     public List<BattleAICandidate> BuildCandidates(BattleSession session, BattleUnitState unit, BattleOccupancy occupancy, BattleDetectionService detection = null)
         => BuildCandidates(session, unit, occupancy, detection, null);
 
-    public List<BattleAICandidate> BuildCandidates(BattleSession session, BattleUnitState unit, BattleOccupancy occupancy, BattleDetectionService detection, BattleTacticalPlan plan, BattleCommandExecutor executor = null)
+    /// <param name="buffer">
+    /// Optional list to fill instead of allocating one. Pass it only when the result is consumed
+    /// before the next call, as the AI controller does for each activation.
+    /// </param>
+    public List<BattleAICandidate> BuildCandidates(BattleSession session, BattleUnitState unit, BattleOccupancy occupancy, BattleDetectionService detection, BattleTacticalPlan plan, BattleCommandExecutor executor = null, List<BattleAICandidate> buffer = null)
     {
+        buffer?.Clear();
         bool embarkedActivation = unit != null && unit.Side == session?.ActiveSide && unit.IsEmbarked
             && !unit.IsDead && unit.CurrentActionPoints > 0;
         if (session == null || unit == null || (!unit.CanAct(session.ActiveSide) && !embarkedActivation))
-            return new List<BattleAICandidate>();
+            return buffer ?? new List<BattleAICandidate>();
 
-        var candidates = new List<BattleAICandidate>(16);
+        var candidates = buffer ?? new List<BattleAICandidate>(16);
 
         if (unit.Snapshot?.TacticalProfile != null && unit.Snapshot.TacticalProfile.sensorRange > 0)
             candidates.Add(new BattleAICandidate(new BattleActiveDetectionCommand
@@ -197,9 +202,14 @@ public sealed class BattleAIEvaluator
         return candidates;
     }
 
-    private static List<int> FindObjectivePath(BattleSession session, BattleUnitState unit, BattleOccupancy occupancy)
+    // Search scratch reused for every activation; only the returned path is allocated.
+    private readonly Queue<int> objectiveQueue = new Queue<int>();
+    private readonly Dictionary<int, int> objectivePrevious = new Dictionary<int, int>();
+
+    private List<int> FindObjectivePath(BattleSession session, BattleUnitState unit, BattleOccupancy occupancy)
     {
-        var queue = new Queue<int>(); var previous = new Dictionary<int, int>();
+        var queue = objectiveQueue; var previous = objectivePrevious;
+        queue.Clear(); previous.Clear();
         queue.Enqueue(unit.CellIndex); previous[unit.CellIndex] = -1;
         int best = unit.CellIndex, bestDistance = session.MapDistance(best, session.Objective.CellIndex);
         while (queue.Count > 0)

@@ -188,6 +188,8 @@ public class TileSystem : MonoBehaviour
             _dirtyOverlayTiles.Clear();
             _fogChangedBuffer.Clear();
             _visibleTilesByCiv.Clear();
+            _transientRevealsByCiv.Clear();
+            FogGeneration++;
             
             // Clear events to prevent memory leaks from subscriptions
             OnTileOwnerChanged = null;
@@ -511,6 +513,8 @@ public class TileSystem : MonoBehaviour
     private void AllocateFog(int tileCount)
     {
         _visibleTilesByCiv.Clear();
+        _transientRevealsByCiv.Clear();
+        FogGeneration++;
         fogByCiv = new byte[civCapacity][];
         for (int c=0;c<civCapacity;c++)
         {
@@ -544,6 +548,7 @@ public class TileSystem : MonoBehaviour
         if (oldOwner == newOwner) return;
         ownerByTile[tile] = newOwner;
         _dirtyOverlayTiles.Add(tile);
+        SimulationCacheEpoch.BumpWorld();
         OnTileOwnerChanged?.Invoke(tile, oldOwner, newOwner);
     }
 
@@ -688,9 +693,104 @@ public class TileSystem : MonoBehaviour
                 visibleTiles?.Add(t);
                 _fogChangedBuffer.Add(t);
                 _dirtyOverlayTiles.Add(t);
+                // Not backed by a vision source; the next vision update decides whether it stays visible.
+                if (enableFogOfWar) GetTransientReveals(civId).Add(t);
             }
         }
         if (!enableFogOfWar) _visibleTilesByCiv.Remove(civId);
+        if (_fogChangedBuffer.Count > 0)
+        {
+            if (civId == localPlayerCivId || alliedCivs.Contains(civId)) RebuildMergedFogTiles(_fogChangedBuffer);
+            OnFogChanged?.Invoke(civId, _fogChangedBuffer);
+        }
+    }
+
+    /// <summary>
+    /// Incremented whenever the fog arrays are reallocated, so incremental vision tracking knows
+    /// its applied state no longer matches and must re-apply in full.
+    /// </summary>
+    public int FogGeneration { get; private set; }
+
+    // Tiles revealed directly (events, exploration) rather than by a tracked vision source.
+    private readonly Dictionary<int, List<int>> _transientRevealsByCiv = new Dictionary<int, List<int>>();
+
+    private List<int> GetTransientReveals(int civId)
+    {
+        if (!_transientRevealsByCiv.TryGetValue(civId, out var list))
+            _transientRevealsByCiv.Add(civId, list = new List<int>());
+        return list;
+    }
+
+    public bool HasTransientReveals(int civId) =>
+        _transientRevealsByCiv.TryGetValue(civId, out var list) && list.Count > 0;
+
+    /// <summary>
+    /// Applies only the tiles that entered or left a civilization's vision since the last update.
+    /// Equivalent to <see cref="ApplyVisionHashSet"/> with <paramref name="currentVision"/>, but
+    /// costs the size of the change instead of the size of the whole visible area.
+    /// </summary>
+    public void ApplyVisionDelta(int civId, List<int> entered, List<int> left, HashSet<int> currentVision)
+    {
+        if (!enableFogOfWar) return;
+        if (!isReady || fogByCiv == null) return;
+        if (civId < 0 || civId >= fogByCiv.Length) return;
+        var vis = fogByCiv[civId];
+        if (vis == null) return;
+        var visibleTiles = GetVisibleTileIndex(civId, vis);
+        _fogChangedBuffer.Clear();
+
+        bool demoted = false;
+        if (left != null)
+        {
+            for (int i = 0; i < left.Count; i++)
+            {
+                int t = left[i];
+                if (t < 0 || t >= vis.Length || vis[t] != 2 || currentVision.Contains(t)) continue;
+                vis[t] = 1;
+                _fogChangedBuffer.Add(t);
+                _dirtyOverlayTiles.Add(t);
+                demoted = true;
+            }
+        }
+
+        if (_transientRevealsByCiv.TryGetValue(civId, out var transient) && transient.Count > 0)
+        {
+            for (int i = 0; i < transient.Count; i++)
+            {
+                int t = transient[i];
+                if (t < 0 || t >= vis.Length || vis[t] != 2 || currentVision.Contains(t)) continue;
+                vis[t] = 1;
+                _fogChangedBuffer.Add(t);
+                _dirtyOverlayTiles.Add(t);
+                demoted = true;
+            }
+            transient.Clear();
+        }
+
+        if (demoted)
+        {
+            int kept = 0;
+            for (int i = 0; i < visibleTiles.Count; i++)
+            {
+                int tile = visibleTiles[i];
+                if (vis[tile] == 2) visibleTiles[kept++] = tile;
+            }
+            visibleTiles.RemoveRange(kept, visibleTiles.Count - kept);
+        }
+
+        if (entered != null)
+        {
+            for (int i = 0; i < entered.Count; i++)
+            {
+                int t = entered[i];
+                if (t < 0 || t >= vis.Length || vis[t] == 2 || !currentVision.Contains(t)) continue;
+                vis[t] = 2;
+                visibleTiles.Add(t);
+                _fogChangedBuffer.Add(t);
+                _dirtyOverlayTiles.Add(t);
+            }
+        }
+
         if (_fogChangedBuffer.Count > 0)
         {
             if (civId == localPlayerCivId || alliedCivs.Contains(civId)) RebuildMergedFogTiles(_fogChangedBuffer);
@@ -703,6 +803,7 @@ public class TileSystem : MonoBehaviour
         if (!enableFogOfWar) return;
         if (!isReady || fogByCiv == null) return;
         if (civId < 0 || civId >= fogByCiv.Length) return;
+        if (_transientRevealsByCiv.TryGetValue(civId, out var transientReveals)) transientReveals.Clear();
         var vis = fogByCiv[civId];
         var visibleTiles = GetVisibleTileIndex(civId, vis);
         _fogChangedBuffer.Clear();
@@ -891,7 +992,8 @@ public class TileSystem : MonoBehaviour
 
         tiles[tile] = data;
         _dirtyOverlayTiles.Add(tile);
-        // Could raise a generic OnTileDataChanged later
+        // Location-filtered unit bonuses and auras read tile data.
+        SimulationCacheEpoch.BumpWorld();
     }
     // Thin flat-map alias: legacy calls now return flat centers
     public Vector3 GetTileCenter(int tile) => GetTileCenterFlat(tile);
@@ -1011,6 +1113,7 @@ public class TileSystem : MonoBehaviour
         if (tiles[tile] == null) tiles[tile] = new HexTileData();
         tiles[tile].resource = resource;
         _dirtyOverlayTiles.Add(tile);
+        SimulationCacheEpoch.BumpWorld();
 
         try
         {

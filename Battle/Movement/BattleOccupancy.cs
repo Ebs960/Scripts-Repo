@@ -20,6 +20,9 @@ public sealed class BattleOccupancy
 {
     private readonly Dictionary<BattleOccupancyKey, BattleUnitState> occupants = new();
 
+    /// <summary>Changes whenever a unit is placed, moved or removed.</summary>
+    public int Version { get; private set; }
+
     public bool IsOccupied(int cellIndex) => IsOccupied(cellIndex, BattleDomain.Land, 0);
     public bool IsOccupied(int cellIndex, BattleDomain domain, int band = 0) => occupants.ContainsKey(new BattleOccupancyKey(cellIndex, domain, band));
     public BattleUnitState GetOccupant(int cellIndex) => GetOccupant(cellIndex, BattleDomain.Land, 0);
@@ -41,11 +44,12 @@ public sealed class BattleOccupancy
         RemoveAtCurrentPosition(unit);
         unit.CellIndex = destination;
         occupants[new BattleOccupancyKey(destination, unit.Domain, unit.OccupancyBand)] = unit;
+        Version++;
         return true;
     }
 
     public void Remove(BattleUnitState unit)
-    { if (unit == null) return; RemoveAtCurrentPosition(unit); unit.CellIndex = -1; }
+    { if (unit == null) return; RemoveAtCurrentPosition(unit); unit.CellIndex = -1; Version++; }
 
     private void RemoveAtCurrentPosition(BattleUnitState unit)
     {

@@ -98,6 +98,7 @@ public sealed class Band : MonoBehaviour
     {
         if (bandData == null) throw new ArgumentNullException(nameof(bandData));
         data = bandData; owner = bandOwner; planetIndex = startPlanet; currentTileIndex = startTile;
+        WorldSpatialIndex.Bands.Set(this, planetIndex, currentTileIndex);
         state = BandState.Packed; population = Mathf.Max(1, startingPopulationOverride ?? data.startingPopulation);
         consecutiveStarvationTurns = 0; currentMovePoints = Mathf.Max(0, data.movementPoints);
         owner?.RegisterBand(this);
@@ -230,6 +231,7 @@ public sealed class Band : MonoBehaviour
         FacePackedVisualTowards(destinationWorldPosition - visualStartWorldPosition);
         if (occ != null && currentTileIndex >= 0) occ.ClearOccupantById(currentTileIndex, TileLayer.Surface, gameObject.GetRuntimeId());
         currentTileIndex = tileIndex; currentMovePoints = Mathf.Max(0, currentMovePoints - cost); PositionVisual();
+        WorldSpatialIndex.Bands.Set(this, planetIndex, currentTileIndex);
         BeginPackedVisualMovement(visualStartWorldPosition);
         occ?.SetOccupant(tileIndex, gameObject, TileLayer.Surface); BandMoved?.Invoke(this); RefreshOwnerVision(owner); NotifyChanged(); return true;
     }
@@ -553,6 +555,7 @@ public sealed class Band : MonoBehaviour
     {
         if (lifecycleCleanedUp) return;
         lifecycleCleanedUp = true;
+        WorldSpatialIndex.Bands.Remove(this);
         UnitMovementController.Instance?.CancelBandMove(this, true);
         if (currentTileIndex >= 0)
             (TileOccupancyManager.GetForPlanet(planetIndex) ?? TileOccupancyManager.Instance)

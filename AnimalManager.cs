@@ -68,6 +68,33 @@ public class AnimalManager : MonoBehaviour
     // Animals now use the unified BaseUnit movement API (`currentMovePoints`, `RestoreMovePointsForNewTurn`, `DeductMovePoints`).
 
     private readonly List<CombatUnit> activeAnimals = new List<CombatUnit>();
+    private readonly HashSet<CombatUnit> activeAnimalSet = new HashSet<CombatUnit>();
+
+    // Reused per-turn buffers
+    private readonly List<CombatUnit> animalTurnBuffer = new List<CombatUnit>();
+    private readonly Dictionary<int, bool> tierByPlanetBuffer = new Dictionary<int, bool>();
+    private readonly List<CombatUnit> expiredAttackRecordBuffer = new List<CombatUnit>();
+    private readonly List<BaseUnit> nearbyUnitBuffer = new List<BaseUnit>(32);
+    private readonly List<Band> nearbyBandBuffer = new List<Band>(8);
+
+    /// <summary>Live list of active animals. Do not modify; copy before mutating during iteration.</summary>
+    public IReadOnlyList<CombatUnit> ActiveAnimals => activeAnimals;
+    public int ActiveAnimalCount => activeAnimals.Count;
+    public bool IsActiveAnimal(CombatUnit unit) => unit != null && activeAnimalSet.Contains(unit);
+
+    /// <summary>Active animals within <paramref name="radius"/> tiles, found through the spatial index.</summary>
+    public int QueryActiveAnimalsNear(int planetIndex, int tileIndex, int radius, List<CombatUnit> results)
+    {
+        if (results == null) return 0;
+        results.Clear();
+        nearbyUnitBuffer.Clear();
+        WorldSpatialIndex.Units.Query(planetIndex, tileIndex, radius, nearbyUnitBuffer);
+        for (int i = 0; i < nearbyUnitBuffer.Count; i++)
+            if (nearbyUnitBuffer[i] is CombatUnit animal && animal != null && activeAnimalSet.Contains(animal))
+                results.Add(animal);
+        nearbyUnitBuffer.Clear();
+        return results.Count;
+    }
     [SerializeField] private List<PlanetEcologyState> ecologyStates = new List<PlanetEcologyState>();
     private readonly Dictionary<int, PlanetEcologyState> ecologyByPlanet = new Dictionary<int, PlanetEcologyState>();
 
@@ -319,11 +346,17 @@ public class AnimalManager : MonoBehaviour
         float nearestDistance = float.MaxValue;
         int pIndex = predator != null ? predator.planetIndex : (GameManager.Instance != null ? GameManager.Instance.currentPlanetIndex : 0);
         var tileSystem = TileSystem.GetForPlanet(pIndex) ?? TileSystem.Instance;
+        if (predator == null || tileSystem == null) return null;
+
+        // Only units inside the search range are visited.
+        int origin = predator.currentTileIndex;
+        nearbyUnitBuffer.Clear();
+        WorldSpatialIndex.Units.Query(pIndex, origin, maxSearchRange, nearbyUnitBuffer, tileSystem);
 
         // Search combat units first
-        foreach (var civUnit in UnitRegistry.GetCombatUnits())
+        for (int i = 0; i < nearbyUnitBuffer.Count; i++)
         {
-            if (civUnit == null || civUnit == predator)
+            if (!(nearbyUnitBuffer[i] is CombatUnit civUnit) || civUnit == null || civUnit == predator)
                 continue;
 
             if (civUnit.data == null || civUnit.data.unitType == CombatCategory.Animal)
@@ -332,15 +365,8 @@ public class AnimalManager : MonoBehaviour
             if (civUnit.owner == null || civUnit.currentTileIndex < 0)
                 continue;
 
-            // Multi-planet: predators only consider targets on the same planet
-            if (civUnit.planetIndex != pIndex)
-                continue;
-
-            float distance = tileSystem != null
-                ? tileSystem.GetTileDistance(predator.currentTileIndex, civUnit.currentTileIndex)
-                : float.MaxValue;
-
-            if (distance <= maxSearchRange && distance < nearestDistance)
+            float distance = tileSystem.GetTileDistance(origin, civUnit.currentTileIndex);
+            if (distance >= 0 && distance <= maxSearchRange && distance < nearestDistance)
             {
                 nearestDistance = distance;
                 nearestTarget = civUnit;
@@ -348,31 +374,23 @@ public class AnimalManager : MonoBehaviour
         }
 
         // Also consider worker units (workers belong to civilizations too)
-        foreach (var worker in UnitRegistry.GetWorkerUnits())
+        for (int i = 0; i < nearbyUnitBuffer.Count; i++)
         {
-            if (worker == null)
-                continue;
-
-            if (worker == predator)
+            if (!(nearbyUnitBuffer[i] is WorkerUnit worker) || worker == null)
                 continue;
 
             if (worker.owner == null || worker.currentTileIndex < 0)
                 continue;
 
-            if (worker.planetIndex != pIndex)
-                continue;
-
-            float distance = tileSystem != null
-                ? tileSystem.GetTileDistance(predator.currentTileIndex, worker.currentTileIndex)
-                : float.MaxValue;
-
-            if (distance <= maxSearchRange && distance < nearestDistance)
+            float distance = tileSystem.GetTileDistance(origin, worker.currentTileIndex);
+            if (distance >= 0 && distance <= maxSearchRange && distance < nearestDistance)
             {
                 nearestDistance = distance;
                 nearestTarget = worker;
             }
         }
 
+        nearbyUnitBuffer.Clear();
         return nearestTarget;
     }
 
@@ -380,21 +398,21 @@ public class AnimalManager : MonoBehaviour
     {
         if (predator == null || CivilizationManager.Instance == null) return null;
         var tiles = TileSystem.GetForPlanet(predator.planetIndex) ?? TileSystem.Instance;
+        if (tiles == null) return null;
         Band nearest = null;
         float best = float.MaxValue;
-        foreach (var civ in CivilizationManager.Instance.GetAllCivs())
+        WorldSpatialIndex.QueryBands(predator.planetIndex, predator.currentTileIndex, maxSearchRange, nearbyBandBuffer, tiles);
+        for (int i = 0; i < nearbyBandBuffer.Count; i++)
         {
-            if (civ?.bands == null) continue;
-            foreach (var band in civ.bands)
-            {
-                if (band == null || band.PlanetIndex != predator.planetIndex) continue;
-                float distance = tiles != null ? tiles.GetTileDistance(predator.currentTileIndex, band.CurrentTileIndex) : float.MaxValue;
-                if (distance <= maxSearchRange && distance < best) { nearest = band; best = distance; }
-            }
+            var band = nearbyBandBuffer[i];
+            if (band == null || band.Owner == null || band.PlanetIndex != predator.planetIndex) continue;
+            float distance = tiles.GetTileDistance(predator.currentTileIndex, band.CurrentTileIndex);
+            if (distance >= 0 && distance <= maxSearchRange && distance < best) { nearest = band; best = distance; }
         }
+        nearbyBandBuffer.Clear();
         return nearest;
     }
-    
+
     /// <summary>
     /// Get direction away from the nearest civilization unit for prey to flee
     /// </summary>
@@ -477,6 +495,9 @@ public class AnimalManager : MonoBehaviour
         const int MAX_CANDIDATES = 12;
         foreach (int candidate in movementCandidates)
         {
+            // A destination the unit cannot stand on can never have a usable path; reject it
+            // before paying for pathfinding.
+            if (!unit.CanMoveTo(candidate)) continue;
             if (HasReachablePathThisTurn(unit, candidate))
             {
                 reachable.Add(candidate);
@@ -556,7 +577,7 @@ public class AnimalManager : MonoBehaviour
             if (animal == null || animal.planetIndex != state.planetIndex || animal.data == null) continue;
             string key = animal.data.name;
             counts.TryGetValue(key, out int count); counts[key] = count + 1;
-            activeAnimals.Remove(animal);
+            activeAnimals.Remove(animal); activeAnimalSet.Remove(animal);
             recentlyAttackedAnimals.Remove(animal);
             Destroy(animal.gameObject);
         }
@@ -723,13 +744,18 @@ public class AnimalManager : MonoBehaviour
     {
         CleanupOldAttackRecords();
         int currentTurnNumber = GameManager.Instance != null ? GameManager.Instance.currentTurn : 0;
-        var tierByPlanet = new Dictionary<int, bool>();
-        foreach (var unit in activeAnimals.ToList())
+        var tierByPlanet = tierByPlanetBuffer;
+        tierByPlanet.Clear();
+        animalTurnBuffer.Clear();
+        animalTurnBuffer.AddRange(activeAnimals);
+        for (int i = 0; i < animalTurnBuffer.Count; i++)
         {
-            if (unit == null) { activeAnimals.Remove(unit); continue; }
+            var unit = animalTurnBuffer[i];
+            if (unit == null) { activeAnimals.Remove(unit); activeAnimalSet.Remove(unit); continue; }
             if (!ShouldSimulateAnimalThisTurn(unit, currentTurnNumber, tierByPlanet)) continue;
             ProcessSingleAnimalTurn(unit);
         }
+        animalTurnBuffer.Clear();
     }
 
     /// <summary>
@@ -761,10 +787,14 @@ public class AnimalManager : MonoBehaviour
         double sliceStart = Time.realtimeSinceStartupAsDouble;
         int processed = 0;
         int currentTurnNumber = GameManager.Instance != null ? GameManager.Instance.currentTurn : 0;
-        var tierByPlanet = new Dictionary<int, bool>();
-        foreach (var unit in activeAnimals.ToList())
+        var tierByPlanet = tierByPlanetBuffer;
+        tierByPlanet.Clear();
+        // Snapshot: animals can die or spawn while the coroutine is suspended between frames.
+        var snapshot = new List<CombatUnit>(activeAnimals);
+        for (int i = 0; i < snapshot.Count; i++)
         {
-            if (unit == null) { activeAnimals.Remove(unit); continue; }
+            var unit = snapshot[i];
+            if (unit == null) { activeAnimals.Remove(unit); activeAnimalSet.Remove(unit); continue; }
             if (!ShouldSimulateAnimalThisTurn(unit, currentTurnNumber, tierByPlanet)) continue;
             ProcessSingleAnimalTurn(unit);
             processed++;
@@ -887,16 +917,16 @@ public class AnimalManager : MonoBehaviour
     /// </summary>
     private void CleanupOldAttackRecords()
     {
+        if (recentlyAttackedAnimals.Count == 0) return;
         var currentTurn = GameManager.Instance.currentTurn;
-        var expiredRecords = recentlyAttackedAnimals
-            .Where(kvp => currentTurn - kvp.Value > PREY_MEMORY_TURNS)
-            .Select(kvp => kvp.Key)
-            .ToList();
-            
-        foreach (var expiredAnimal in expiredRecords)
-        {
-            recentlyAttackedAnimals.Remove(expiredAnimal);
-        }
+        expiredAttackRecordBuffer.Clear();
+        foreach (var kvp in recentlyAttackedAnimals)
+            if (currentTurn - kvp.Value > PREY_MEMORY_TURNS)
+                expiredAttackRecordBuffer.Add(kvp.Key);
+
+        for (int i = 0; i < expiredAttackRecordBuffer.Count; i++)
+            recentlyAttackedAnimals.Remove(expiredAttackRecordBuffer[i]);
+        expiredAttackRecordBuffer.Clear();
     }
     
     /// <summary>
@@ -1209,7 +1239,7 @@ public class AnimalManager : MonoBehaviour
         }
         catch { }
 
-        activeAnimals.Add(unit);
+        activeAnimals.Add(unit); activeAnimalSet.Add(unit);
         // Ensure registry contains the instance and emit diagnostics to help track disappearing animals
         try { unit.RegisterToRegistry(); } catch { }
         unit.gameObject.SetActive(true);
@@ -1268,7 +1298,7 @@ public class AnimalManager : MonoBehaviour
         }
         unit.OnDeath += () =>
         {
-            activeAnimals.Remove(unit);
+            activeAnimals.Remove(unit); activeAnimalSet.Remove(unit);
             recentlyAttackedAnimals.Remove(unit);
             UnitRegistry.Unregister(unit.gameObject);
         };
@@ -1332,7 +1362,7 @@ public class AnimalManager : MonoBehaviour
     {
         if (animal == null) return;
         
-        activeAnimals.Remove(animal);
+        activeAnimals.Remove(animal); activeAnimalSet.Remove(animal);
         recentlyAttackedAnimals.Remove(animal);
         UnitRegistry.Unregister(animal.gameObject);
 }
@@ -1352,12 +1382,11 @@ public class AnimalManager : MonoBehaviour
     {
         var result = new List<CombatUnit>();
         if (planetIndex < 0) planetIndex = GameManager.Instance != null ? GameManager.Instance.currentPlanetIndex : 0;
-        foreach (var animal in activeAnimals)
+        var onTile = WorldSpatialIndex.Units.GetAt(planetIndex, tileIndex);
+        for (int i = 0; i < onTile.Count; i++)
         {
-            if (animal != null && animal.planetIndex == planetIndex && animal.currentTileIndex == tileIndex)
-            {
+            if (onTile[i] is CombatUnit animal && animal != null && activeAnimalSet.Contains(animal))
                 result.Add(animal);
-            }
         }
         return result;
     }

@@ -9,21 +9,46 @@ public sealed class BattleLineOfSight
         if(session==null||attacker==null||defender==null){reason=BattleLosBlockReason.InvalidTarget;return false;}
         int distance=session.MapDistance(attacker.CellIndex,defender.CellIndex);
         if(distance>Mathf.FloorToInt(Mathf.Max(3f,attacker.Snapshot.Range))){reason=BattleLosBlockReason.OutOfRange;return false;}
-        var line=BuildLine(session.Map,attacker.CellIndex,defender.CellIndex);
-        for(int i=1;i<line.Count-1;i++)
+
+        // Whether terrain blocks the line depends only on the two cells, so it is remembered
+        // per cell pair until the battle state (and with it possibly the cover) changes.
+        if(!ReferenceEquals(cacheSession,session)||cacheStateVersion!=session.StateVersion)
         {
-            var cell=session.Map.GetCell(line[i]);
-            if(cell==null)continue;
-            if(cell.IsForest){reason=BattleLosBlockReason.BlockedByForest;return false;}
-            if(cell.HasHardCover){reason=BattleLosBlockReason.BlockedByStructure;return false;}
-            if(cell.ElevationLevel>=3){reason=BattleLosBlockReason.BlockedByElevation;return false;}
+            terrainCache.Clear();cacheSession=session;cacheStateVersion=session.StateVersion;
         }
-        return true;
+        long key=((long)attacker.CellIndex<<32)|(uint)defender.CellIndex;
+        if(terrainCache.TryGetValue(key,out int cached))
+        {
+            CacheHits++;reason=(BattleLosBlockReason)cached;return reason==BattleLosBlockReason.None;
+        }
+
+        BuildLine(session.Map,attacker.CellIndex,defender.CellIndex,lineBuffer);
+        for(int i=1;i<lineBuffer.Count-1;i++)
+        {
+            var cell=session.Map.GetCell(lineBuffer[i]);
+            if(cell==null)continue;
+            if(cell.IsForest){reason=BattleLosBlockReason.BlockedByForest;break;}
+            if(cell.HasHardCover){reason=BattleLosBlockReason.BlockedByStructure;break;}
+            if(cell.ElevationLevel>=3){reason=BattleLosBlockReason.BlockedByElevation;break;}
+        }
+        terrainCache[key]=(int)reason;
+        return reason==BattleLosBlockReason.None;
     }
+
+    private readonly List<int> lineBuffer=new List<int>(16);
+    private readonly Dictionary<long,int> terrainCache=new Dictionary<long,int>();
+    private BattleSession cacheSession;
+    private int cacheStateVersion=-1;
+    public static long CacheHits;
 
     internal static List<int> BuildLine(BattleMap map,int start,int end)
     {
-        var result=new List<int>(); var a=map?.GetCell(start);var b=map?.GetCell(end);
+        var result=new List<int>();BuildLine(map,start,end,result);return result;
+    }
+
+    internal static List<int> BuildLine(BattleMap map,int start,int end,List<int> result)
+    {
+        result.Clear(); var a=map?.GetCell(start);var b=map?.GetCell(end);
         if(a==null||b==null)return result;
         int count=BattleMap.AxialDistance(a,b);
         if(count==0){result.Add(start);return result;}

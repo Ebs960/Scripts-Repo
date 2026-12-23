@@ -4,6 +4,7 @@ public sealed class BattleStatusService
 {
     public void ProcessRoundEnd(BattleSession session, BattleOccupancy occupancy)
     {
+        session?.MarkStateChanged();
         if (session == null)
             return;
 

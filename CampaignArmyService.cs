@@ -32,32 +32,226 @@ public static class CampaignArmyService
         return armyId;
     }
 
+    // ── Formation index ──
+    // Membership is derived state: a formation is every roster unit sharing a formation ID.
+    // Scanning the roster for each query made army lookups O(roster); the index groups each
+    // civilization's roster once and is rebuilt only after something that defines membership
+    // changes (formation ID, roster order slot, ownership, death, attachments, roster size).
+
+    /// <summary>Everything a UI badge or rule check needs to know about one formation.</summary>
+    public readonly struct FormationSummary
+    {
+        public readonly CombatUnit Representative;
+        public readonly int MemberCount;
+        public readonly int Capacity;
+        public readonly int AttachedCivilianCount;
+
+        public FormationSummary(CombatUnit representative, int memberCount, int capacity, int attachedCivilianCount)
+        {
+            Representative = representative;
+            MemberCount = memberCount;
+            Capacity = capacity;
+            AttachedCivilianCount = attachedCivilianCount;
+        }
+    }
+
+    private sealed class Formation
+    {
+        public readonly List<CombatUnit> members = new List<CombatUnit>(4);
+        public readonly List<WorkerUnit> civilians = new List<WorkerUnit>(0);
+    }
+
+    private sealed class OwnerIndex
+    {
+        public bool dirty = true;
+        public int combatCount = -1;
+        public int workerCount = -1;
+        public int techCount = -1;
+        public int capacity = DefaultArmySize;
+        public readonly Dictionary<string, Formation> byId = new Dictionary<string, Formation>(StringComparer.Ordinal);
+    }
+
+    private sealed class OwnerComparer : IEqualityComparer<Civilization>
+    {
+        public bool Equals(Civilization x, Civilization y) => ReferenceEquals(x, y);
+        public int GetHashCode(Civilization obj) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(obj);
+    }
+
+    private static readonly Dictionary<Civilization, OwnerIndex> ownerIndexes =
+        new Dictionary<Civilization, OwnerIndex>(new OwnerComparer());
+    private static readonly Stack<Formation> formationPool = new Stack<Formation>();
+    private static readonly List<Civilization> deadOwnerScratch = new List<Civilization>();
+
+    /// <summary>
+    /// Raised when a civilization's formations may have changed (null means every civilization).
+    /// Raised once per change burst: again only after the index has been read and rebuilt.
+    /// </summary>
+    public static event Action<Civilization> FormationsChanged;
+
+    /// <summary>Diagnostics for the benchmark report.</summary>
+    public static long IndexRebuilds, IndexedQueries;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    public static void ResetIndex()
+    {
+        ownerIndexes.Clear();
+        formationPool.Clear();
+        IndexRebuilds = 0;
+        IndexedQueries = 0;
+    }
+
+    /// <summary>
+    /// Call when something that defines formation membership changed for a civilization's units.
+    /// Units call this themselves for formation ID, roster slot, ownership and death.
+    /// </summary>
+    public static void MarkMembershipChanged(Civilization owner)
+    {
+        if (ReferenceEquals(owner, null))
+        {
+            bool any = false;
+            foreach (var index in ownerIndexes.Values)
+            {
+                any |= !index.dirty;
+                index.dirty = true;
+            }
+            if (any || ownerIndexes.Count == 0) FormationsChanged?.Invoke(null);
+            return;
+        }
+
+        if (!ownerIndexes.TryGetValue(owner, out var ownerIndex))
+            ownerIndexes.Add(owner, ownerIndex = new OwnerIndex { dirty = false });
+        if (ownerIndex.dirty) return;
+        ownerIndex.dirty = true;
+        FormationsChanged?.Invoke(owner);
+    }
+
+    private static OwnerIndex GetIndex(Civilization owner)
+    {
+        if (!ownerIndexes.TryGetValue(owner, out var index))
+        {
+            PruneDestroyedOwners();
+            ownerIndexes.Add(owner, index = new OwnerIndex());
+        }
+
+        int combatCount = owner.combatUnits != null ? owner.combatUnits.Count : 0;
+        int workerCount = owner.workerUnits != null ? owner.workerUnits.Count : 0;
+        int techCount = owner.researchedTechs != null ? owner.researchedTechs.Count : 0;
+        if (!index.dirty && index.combatCount == combatCount && index.workerCount == workerCount && index.techCount == techCount)
+            return index;
+
+        foreach (var formation in index.byId.Values)
+        {
+            formation.members.Clear();
+            formation.civilians.Clear();
+            if (formationPool.Count < 256) formationPool.Push(formation);
+        }
+        index.byId.Clear();
+
+        var roster = owner.combatUnits;
+        if (roster != null)
+        {
+            for (int i = 0; i < roster.Count; i++)
+            {
+                var candidate = roster[i];
+                if (candidate == null) continue;
+                string id = candidate.MilitaryFormationId;
+                if (string.IsNullOrEmpty(id)) continue;
+                if (!index.byId.TryGetValue(id, out var formation))
+                {
+                    formation = formationPool.Count > 0 ? formationPool.Pop() : new Formation();
+                    index.byId.Add(id, formation);
+                }
+                formation.members.Add(candidate);
+            }
+        }
+        foreach (var formation in index.byId.Values)
+            if (formation.members.Count > 1) formation.members.Sort(CompareArmyOrder);
+
+        var workers = owner.workerUnits;
+        if (workers != null)
+        {
+            for (int i = 0; i < workers.Count; i++)
+            {
+                var worker = workers[i];
+                if (worker == null) continue;
+                string id = worker.AttachedArmyFormationId;
+                if (string.IsNullOrEmpty(id) || !index.byId.TryGetValue(id, out var formation)) continue;
+                formation.civilians.Add(worker);
+            }
+        }
+
+        index.capacity = owner.GetMaxArmySize();
+        index.combatCount = combatCount;
+        index.workerCount = workerCount;
+        index.techCount = techCount;
+        index.dirty = false;
+        IndexRebuilds++;
+        return index;
+    }
+
+    private static void PruneDestroyedOwners()
+    {
+        deadOwnerScratch.Clear();
+        foreach (var owner in ownerIndexes.Keys)
+            if (owner == null) deadOwnerScratch.Add(owner);
+        for (int i = 0; i < deadOwnerScratch.Count; i++) ownerIndexes.Remove(deadOwnerScratch[i]);
+        deadOwnerScratch.Clear();
+    }
+
+    // The formation a unit belongs to, or null when the unit is not a roster member of one.
+    private static Formation FindFormation(CombatUnit unit, string armyId, out OwnerIndex index)
+    {
+        index = null;
+        var owner = unit.owner;
+        if (owner == null || owner.combatUnits == null) return null;
+        index = GetIndex(owner);
+        if (!index.byId.TryGetValue(armyId, out var formation)) return null;
+
+        // A member destroyed without passing through the normal death path leaves a dead
+        // reference behind; rebuild once so callers never see it.
+        var members = formation.members;
+        for (int i = 0; i < members.Count; i++)
+        {
+            if (members[i] != null) continue;
+            index.dirty = true;
+            index = GetIndex(owner);
+            index.byId.TryGetValue(armyId, out formation);
+            break;
+        }
+        return formation;
+    }
+
     public static List<CombatUnit> GetMembers(CombatUnit unit)
     {
         var members = new List<CombatUnit>();
+        GetMembers(unit, members);
+        return members;
+    }
+
+    /// <summary>Fills <paramref name="members"/> with the unit's formation in roster order.</summary>
+    public static void GetMembers(CombatUnit unit, List<CombatUnit> members)
+    {
+        members.Clear();
         if (unit == null)
-            return members;
+            return;
 
         string armyId = EnsureArmyIdentity(unit);
-        var candidates = unit.owner != null ? unit.owner.combatUnits : null;
-        if (candidates == null)
+        if (unit.owner == null || unit.owner.combatUnits == null)
         {
             members.Add(unit);
-            return members;
+            return;
         }
 
-        for (int i = 0; i < candidates.Count; i++)
-        {
-            var candidate = candidates[i];
-            if (candidate != null && candidate.MilitaryFormationId == armyId)
-                members.Add(candidate);
-        }
+        IndexedQueries++;
+        var formation = FindFormation(unit, armyId, out _);
+        if (formation != null) members.AddRange(formation.members);
 
+        // A unit not (yet) on its owner's roster still counts as part of its own formation.
         if (!members.Contains(unit))
+        {
             members.Add(unit);
-
-        members.Sort(CompareArmyOrder);
-        return members;
+            members.Sort(CompareArmyOrder);
+        }
     }
 
     public static CombatUnit GetRepresentative(CombatUnit unit)
@@ -72,20 +266,51 @@ public static class CampaignArmyService
         if (unit == null) return 0;
 
         string armyId = EnsureArmyIdentity(unit);
-        var candidates = unit.owner != null ? unit.owner.combatUnits : null;
-        if (candidates == null) return 1;
+        if (unit.owner == null || unit.owner.combatUnits == null) return 1;
 
-        int count = 0;
-        bool includesUnit = false;
-        for (int i = 0; i < candidates.Count; i++)
-        {
-            CombatUnit candidate = candidates[i];
-            if (candidate == null || candidate.MilitaryFormationId != armyId) continue;
-            count++;
-            includesUnit |= candidate == unit;
-            if (CompareArmyOrder(candidate, representative) < 0) representative = candidate;
-        }
-        return includesUnit ? count : count + 1;
+        IndexedQueries++;
+        var formation = FindFormation(unit, armyId, out _);
+        if (formation == null || formation.members.Count == 0) return 1;
+
+        var members = formation.members;
+        var first = members[0];
+        bool includesUnit = ReferenceEquals(first, unit) || members.Contains(unit);
+        if (includesUnit || CompareArmyOrder(first, unit) < 0) representative = first;
+        return includesUnit ? members.Count : members.Count + 1;
+    }
+
+    /// <summary>
+    /// Member count, representative, capacity and attached civilians for a unit's formation,
+    /// answered from the index without touching the roster.
+    /// </summary>
+    public static FormationSummary GetFormationSummary(CombatUnit unit)
+    {
+        if (unit == null) return default;
+        int count = GetSummary(unit, out var representative);
+        var owner = unit.owner;
+        if (owner == null || owner.combatUnits == null)
+            return new FormationSummary(representative, count, count, 0);
+
+        var formation = FindFormation(unit, unit.MilitaryFormationId, out var index);
+        return new FormationSummary(representative, count, index.capacity,
+            formation != null ? formation.civilians.Count : 0);
+    }
+
+    /// <summary>
+    /// Civilians attached to the unit's formation, in roster order. False when the formation is
+    /// not indexed (the army is not on its owner's roster). The list is live; copy before
+    /// changing attachments while iterating.
+    /// </summary>
+    internal static bool TryGetIndexedCivilians(CombatUnit army, out IReadOnlyList<WorkerUnit> civilians)
+    {
+        civilians = null;
+        if (army == null || army.owner == null || army.owner.combatUnits == null) return false;
+        string id = army.MilitaryFormationId;
+        if (string.IsNullOrEmpty(id)) return false;
+        var formation = FindFormation(army, id, out _);
+        if (formation == null) return false;
+        civilians = formation.civilians;
+        return true;
     }
 
     public static bool IsRepresentative(CombatUnit unit)

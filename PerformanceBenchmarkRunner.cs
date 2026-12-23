@@ -181,7 +181,7 @@ public sealed class PerformanceBenchmarkRunner : MonoBehaviour
                 cities += c.cities?.Count ?? 0;
             }
         }
-        int animals = AnimalManager.Instance != null ? AnimalManager.Instance.GetActiveAnimals().Count : 0;
+        int animals = AnimalManager.Instance != null ? AnimalManager.Instance.ActiveAnimalCount : 0;
         int routes = TradeNetworkManager.Instance != null ? TradeNetworkManager.Instance.activeRoutes.Count : 0;
         int aggregateEcologies = AnimalManager.Instance != null ? AnimalManager.Instance.AggregateEcologyStateCount : 0;
         sb.AppendLine($"World size: civs={civCount} combatUnits={combatUnits} workerUnits={workerUnits} cities={cities} animals={animals} aggregateEcologies={aggregateEcologies} tradeRoutes={routes}");

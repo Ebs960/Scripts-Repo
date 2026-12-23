@@ -74,6 +74,24 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
     [Header("Config")]
     [SerializeField] private BattleRuleset ruleset;
 
+    [Header("Auto Resolution")]
+    [Tooltip("Milliseconds of auto-resolve simulation allowed per frame when a battle is resolved " +
+             "through the coroutine path. 0 simulates the whole battle in one frame.")]
+    [SerializeField, Min(0f)] private float autoResolveFrameBudgetMs = 6f;
+
+    /// <summary>
+    /// While true, an AI-only engagement requested through <see cref="RequestEngagement(CombatUnit, CombatUnit)"/>
+    /// is simulated across frames instead of inside the call. Only set it around a call whose
+    /// caller then waits on <see cref="IsResolutionInProgress"/> before doing anything else.
+    /// </summary>
+    public static bool DeferAiAutoResolve;
+
+    /// <summary>True while a coroutine-driven auto-resolution is simulating or about to apply its result.</summary>
+    public bool IsResolutionInProgress { get; private set; }
+
+    /// <summary>Diagnostics for the benchmark report.</summary>
+    public static long BudgetedAutoResolves, AutoResolveFrameYields;
+
     public BattleState ActiveBattleState { get; private set; }
     public BattleSession ActiveBattle => ActiveBattleState?.Session;
     public bool IsBattleActive => ActiveBattleState != null;
@@ -212,7 +230,10 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
             resolvingAiOnlyBattle = true;
             try
             {
-                AutoResolve(preview);
+                // A caller that can wait gets the frame-budgeted simulation; everyone else keeps
+                // the result applied before this call returns.
+                if (!DeferAiAutoResolve || !BeginAutoResolve(preview))
+                    AutoResolve(preview);
             }
             finally
             {
@@ -256,7 +277,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
 
     public void BeginManualBattle(EngagementPreview preview)
     {
-        if (preview == null || !preview.IsValid || IsBattleActive || pendingResult != null)
+        if (preview == null || !preview.IsValid || IsBattleActive || IsResolutionInProgress || pendingResult != null)
             return;
 
         // A preview is a reservation for one engagement.  Do not allow a stale UI
@@ -310,16 +331,106 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
     public bool AutoResolvePendingPreview(out BattleResult result)
     {
         result = null;
-        if (pendingPreview == null || !pendingPreview.IsValid || IsBattleActive)
+        if (pendingPreview == null || !pendingPreview.IsValid || IsBattleActive || IsResolutionInProgress)
             return false;
 
         result = AutoResolve(pendingPreview);
         return result.ResolutionType != BattleResolutionType.Invalid;
     }
 
+    /// <summary>
+    /// Auto-resolves the pending preview across frames. The outcome is applied exactly once,
+    /// when the simulation finishes; until then the engagement stays reserved.
+    /// </summary>
+    public bool BeginAutoResolvePendingPreview()
+    {
+        if (pendingPreview == null || !pendingPreview.IsValid || IsBattleActive || IsResolutionInProgress)
+            return false;
+        return BeginAutoResolve(pendingPreview);
+    }
+
+    /// <summary>
+    /// Starts a coroutine-driven auto-resolution of <paramref name="preview"/>. The simulation is
+    /// the same step sequence as <see cref="AutoResolve"/> with the same seed, so the result is
+    /// identical; only the frame it completes on differs.
+    /// </summary>
+    public bool BeginAutoResolve(EngagementPreview preview, Action<BattleResult> completed = null)
+    {
+        if (preview == null || !preview.IsValid || IsBattleActive || IsResolutionInProgress || pendingResult != null
+            || !ReferenceEquals(preview, pendingPreview) || !isActiveAndEnabled)
+            return false;
+
+        var state = BuildBattleState(preview);
+        if (state == null) return false;
+
+        IsResolutionInProgress = true;
+        BudgetedAutoResolves++;
+        StartCoroutine(AutoResolveRoutine(state, resolvingAiOnlyBattle, completed));
+        return true;
+    }
+
+    private IEnumerator AutoResolveRoutine(BattleState state, bool aiOnly, Action<BattleResult> completed)
+    {
+        BattleResult result = null;
+        bool failed = false;
+        using (var steps = SimulateBattleSteps(state, true, true, value => result = value))
+        {
+            double budgetTicks = autoResolveFrameBudgetMs * (System.Diagnostics.Stopwatch.Frequency / 1000.0);
+            bool running = true;
+            while (running)
+            {
+                long start = System.Diagnostics.Stopwatch.GetTimestamp();
+                // The battle is only "active" while its steps execute, so nothing that runs
+                // between frames mistakes a background simulation for a manual battle.
+                ActiveBattleState = state;
+                try
+                {
+                    while (true)
+                    {
+                        if (!steps.MoveNext()) { running = false; break; }
+                        if (autoResolveFrameBudgetMs > 0f && System.Diagnostics.Stopwatch.GetTimestamp() - start >= budgetTicks) break;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogException(ex);
+                    failed = true;
+                    running = false;
+                }
+                finally
+                {
+                    ActiveBattleState = null;
+                }
+
+                if (!running) break;
+                AutoResolveFrameYields++;
+                yield return null;
+            }
+        }
+
+        if (failed || result == null)
+            result = BuildResult(state.Session, BattleSide.Defender, true, BattleResolutionType.Invalid);
+
+        // Apply the campaign outcome once, in a single frame, exactly as the synchronous path does.
+        ActiveBattleState = state;
+        bool previousAiOnly = resolvingAiOnlyBattle;
+        resolvingAiOnlyBattle = aiOnly;
+        try
+        {
+            FinishActiveBattle(result);
+        }
+        finally
+        {
+            resolvingAiOnlyBattle = previousAiOnly;
+            ActiveBattleState = null;
+            IsResolutionInProgress = false;
+        }
+        completed?.Invoke(result);
+    }
+
     public bool RetreatPendingPreview(out string reason)
     {
-        if (pendingPreview == null || !pendingPreview.AllowsRetreat || IsBattleActive)
+        if (pendingPreview == null || !pendingPreview.AllowsRetreat || IsBattleActive || IsResolutionInProgress)
         {
             reason = "pre-battle retreat is unavailable";
             return false;
@@ -338,7 +449,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
     public bool TryAssignGovernorCommander(BattleSide side, int governorId, CommandRole role, out string reason)
     {
         reason = string.Empty;
-        if (pendingPreview == null || IsBattleActive)
+        if (pendingPreview == null || IsBattleActive || IsResolutionInProgress)
         {
             reason = "commander assignment is unavailable";
             return false;
@@ -371,7 +482,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
     public bool TryAssignAdmiralCommander(BattleSide side, int admiralId, CommandRole role, out string reason)
     {
         reason = string.Empty;
-        if (pendingPreview == null || IsBattleActive) { reason = "commander assignment is unavailable"; return false; }
+        if (pendingPreview == null || IsBattleActive || IsResolutionInProgress) { reason = "commander assignment is unavailable"; return false; }
         var snapshots = side == BattleSide.Attacker ? pendingPreview.AttackerUnits : pendingPreview.DefenderUnits;
         var owner = side == BattleSide.Attacker ? pendingPreview.Attacker?.owner : pendingPreview.Defender?.owner;
         if (snapshots.Count == 0 || owner == null || !owner.isPlayerControlled)
@@ -385,7 +496,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
 
     public BattleResult AutoResolve(EngagementPreview preview)
     {
-        if (preview == null || !preview.IsValid || IsBattleActive || pendingResult != null
+        if (preview == null || !preview.IsValid || IsBattleActive || IsResolutionInProgress || pendingResult != null
             || !ReferenceEquals(preview, pendingPreview))
             return new BattleResult { ResolutionType = BattleResolutionType.Invalid, WasAutoResolved = true };
 
@@ -450,7 +561,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         // The preview remains the campaign context used to apply an active
         // battle's result.  Clearing it mid-battle corrupts ownership and
         // placement decisions, so Cancel is strictly a pre-battle operation.
-        if (IsBattleActive)
+        if (IsBattleActive || IsResolutionInProgress)
             return;
 
         pendingPreview = null;
@@ -557,7 +668,8 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
             return ActiveBattle.Phase == BattlePhase.Deployment && cell.DeploymentOwner == unit.Side
                 && cell.Supports(unit.Domain) && ActiveBattleState.Occupancy.CanEnter(unit, cellIndex, ActiveBattle.Map);
         if (mode == BattleInteractionMode.Movement)
-            return TryGetMovePath(unitId, cellIndex, out _);
+            return ActiveBattleState != null && unit.CanAct(ActiveBattle.ActiveSide)
+                && ActiveBattleState.MovementService.IsReachable(ActiveBattle, unit, cellIndex, ActiveBattleState.Occupancy);
         if (mode == BattleInteractionMode.Attack)
         {
             var target = GetUnitAtCell(cellIndex);
@@ -908,7 +1020,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         preview=default;detectionLevel=BattleDetectionLevel.Undetected;if(ActiveBattleState==null)return false;var attacker=FindUnit(attackerId);var defender=FindUnit(defenderId);if(attacker==null||defender==null)return false;
         detectionLevel=defender.Side==attacker.Side?BattleDetectionLevel.Identified:GetDetectionLevel(attacker.Side,defender);
         if(detectionLevel<BattleDetectionLevel.Detected)return false;
-        preview=ActiveBattleState.CommandExecutor.PreviewAttack(ActiveBattle,attacker,defender,weaponIndex,profile);return true;
+        preview=GetCachedDamagePreview(attacker,defender,weaponIndex,profile);return true;
     }
 
     public bool IsLegalAttackTarget(int attackerId, int defenderId, int weaponIndex, BattleAttackProfile profile)
@@ -1052,7 +1164,42 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
     private void NotifyBattleStateChanged()
     {
         if (ActiveBattle != null)
+        {
+            ActiveBattle.MarkStateChanged();
             BattleStateChanged?.Invoke(ActiveBattle);
+        }
+    }
+
+    // Damage previews for the current battle state. The overlay, the hover tooltip and the
+    // attack confirmation all ask about the same attacker/target pairs between state changes.
+    private readonly Dictionary<(int attacker, int defender, int weapon, BattleAttackProfile profile), BattleDamagePreview> damagePreviewCache = new();
+    private BattleSession damagePreviewSession;
+    private int damagePreviewStateVersion = -1, damagePreviewOccupancyVersion = -1;
+    public static long DamagePreviewCacheHits, DamagePreviewCacheMisses;
+
+    private BattleDamagePreview GetCachedDamagePreview(BattleUnitState attacker, BattleUnitState defender, int weaponIndex, BattleAttackProfile profile)
+    {
+        var session = ActiveBattle;
+        int occupancyVersion = ActiveBattleState.Occupancy.Version;
+        if (!ReferenceEquals(damagePreviewSession, session) || damagePreviewStateVersion != session.StateVersion
+            || damagePreviewOccupancyVersion != occupancyVersion)
+        {
+            damagePreviewCache.Clear();
+            damagePreviewSession = session;
+            damagePreviewStateVersion = session.StateVersion;
+            damagePreviewOccupancyVersion = occupancyVersion;
+        }
+
+        var key = (attacker.UnitId, defender.UnitId, weaponIndex, profile);
+        if (damagePreviewCache.TryGetValue(key, out var cached))
+        {
+            DamagePreviewCacheHits++;
+            return cached;
+        }
+        DamagePreviewCacheMisses++;
+        var preview = ActiveBattleState.CommandExecutor.PreviewAttack(session, attacker, defender, weaponIndex, profile);
+        damagePreviewCache[key] = preview;
+        return preview;
     }
 
     private BattleState BuildBattleState(EngagementPreview preview)
@@ -1121,7 +1268,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
     }
 
     internal bool IsForecastCurrent(EngagementPreview preview) =>
-        preview != null && preview.IsValid && ReferenceEquals(preview, pendingPreview) && !IsBattleActive;
+        preview != null && preview.IsValid && ReferenceEquals(preview, pendingPreview) && !IsBattleActive && !IsResolutionInProgress;
 
     internal IEnumerator SimulateForecastSample(EngagementPreview preview, int seed, Action<BattleResult> completed)
     {

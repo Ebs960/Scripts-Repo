@@ -4,6 +4,7 @@ using System.Collections.Generic;
 public sealed class BattleAIController
 {
     private readonly BattleAIEvaluator evaluator = new();
+    private readonly List<BattleAICandidate> candidateBuffer = new List<BattleAICandidate>(16);
     private readonly BattleDetectionService detection;
     public BattleTacticalPlan CurrentPlan { get; private set; }
     public void RestorePlan(BattleTacticalPlan plan) => CurrentPlan = plan;
@@ -43,7 +44,7 @@ public sealed class BattleAIController
                 // Candidates are ordered by tactical value. If the preferred
                 // action becomes illegal (LOS, occupancy, ammo, detection), try
                 // the next legal command instead of abandoning the activation.
-                var candidates = evaluator.BuildCandidates(session, unit, occupancy, detection, CurrentPlan, executor);
+                var candidates = evaluator.BuildCandidates(session, unit, occupancy, detection, CurrentPlan, executor, candidateBuffer);
                 int executed = 0;
                 for (int c = 0; c < candidates.Count; c++)
                 {

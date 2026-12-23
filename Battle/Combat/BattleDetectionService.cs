@@ -38,6 +38,7 @@ public sealed class BattleDetectionService
 
     public bool ActiveScan(BattleSession session, BattleUnitState scanner)
     {
+        session?.MarkStateChanged();
         var profile = scanner?.Snapshot?.TacticalProfile;
         if (session == null || scanner == null || profile == null || profile.sensorRange <= 0) return false;
         bool contact = false;
@@ -56,6 +57,7 @@ public sealed class BattleDetectionService
 
     public void Update(BattleSession session, BattleSide observingSide)
     {
+        session?.MarkStateChanged();
         BattleUniqueAbilityRules.RefreshConcealment(session);
         foreach (var target in session.Units)
         {

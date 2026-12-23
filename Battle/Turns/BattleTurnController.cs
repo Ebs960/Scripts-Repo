@@ -9,11 +9,13 @@ public sealed class BattleTurnController
 
     public void BeginBattle(BattleSession session)
     {
+        session?.MarkStateChanged();
         session.SetPhase(BattlePhase.Deployment);
     }
 
     public void BeginRound(BattleSession session)
     {
+        session?.MarkStateChanged();
         session.StartSide(ruleset.firstActiveSide);
         RefreshRoundActions(session);
         BattleUniqueAbilityRules.OnSideTurnStarted(session, session.ActiveSide);
@@ -21,6 +23,7 @@ public sealed class BattleTurnController
 
     public void EndCurrentSide(BattleSession session)
     {
+        session?.MarkStateChanged();
         if (ReleaseDelayedActivations(session))
             return;
 
@@ -29,6 +32,7 @@ public sealed class BattleTurnController
 
     public void EndCurrentSideAndForfeitActivations(BattleSession session)
     {
+        session?.MarkStateChanged();
         if (session == null)
             return;
 
@@ -62,6 +66,7 @@ public sealed class BattleTurnController
 
     public bool ReleaseDelayedActivations(BattleSession session)
     {
+        session?.MarkStateChanged();
         if (session == null)
             return false;
 
@@ -94,6 +99,7 @@ public sealed class BattleTurnController
 
     public bool EndRoundAndAdvance(BattleSession session)
     {
+        session?.MarkStateChanged();
         return session.TryAdvanceRound();
     }
 

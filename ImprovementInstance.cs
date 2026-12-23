@@ -13,7 +13,19 @@ public class ImprovementInstance : MonoBehaviour
     private static readonly HashSet<ImprovementInstance> noActiveInstances = new HashSet<ImprovementInstance>();
     private bool registeredAsAuraSource;
 
-    public int tileIndex = -1;
+    [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("tileIndex")]
+    private int _tileIndex = -1;
+    public int tileIndex
+    {
+        get => _tileIndex;
+        set
+        {
+            if (_tileIndex == value) return;
+            _tileIndex = value;
+            RefreshWorldRegistration(true);
+        }
+    }
+    [System.NonSerialized] internal int auraEmitterRadius = -1;
     [Tooltip("Authoritative space-hex location for orbital/deep-space trade improvements; -1 resolves through the planet anchor for legacy orbital improvements.")]
     public int spaceTileIndex = -1;
     public ImprovementData data;
@@ -23,7 +35,18 @@ public class ImprovementInstance : MonoBehaviour
     [Tooltip("Fallback local-space placement point used when no placement root transform is assigned.")]
     [SerializeField] private Vector3 placementRootLocalPosition = Vector3.zero;
     // Civilization that built/owns this improvement instance (runtime only)
-    public Civilization owner;
+    [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("owner")]
+    private Civilization _owner;
+    public Civilization owner
+    {
+        get => _owner;
+        set
+        {
+            if (ReferenceEquals(_owner, value)) return;
+            _owner = value;
+            RefreshWorldRegistration(true);
+        }
+    }
     // Track applied upgrades by id/name
     public HashSet<string> appliedUpgrades = new HashSet<string>();
     // Currently assigned labor type for this improvement (null/default = Unskilled)
@@ -54,6 +77,28 @@ public class ImprovementInstance : MonoBehaviour
             activeInstancesByPlanet.Add(planetIndex, instances = new HashSet<ImprovementInstance>());
         instances.Add(this);
         registeredAsAuraSource = true;
+        RefreshWorldRegistration(true);
+    }
+
+    /// <summary>
+    /// Keeps the spatial index and aura registry in step with this improvement's tile, planet,
+    /// owner, data and upgrades. Only improvements that can emit an aura become aura emitters.
+    /// </summary>
+    internal void RefreshWorldRegistration(bool contentChanged)
+    {
+        if (!Application.isPlaying) return;
+        WorldSpatialIndex.Improvements.Set(this, registeredAsAuraSource ? planetIndex : -1, _tileIndex);
+        AuraSystem.RefreshImprovementEmitter(this, registeredAsAuraSource, contentChanged);
+    }
+
+    /// <summary>Largest radius among this improvement's possible auras, or -1 when it has none.</summary>
+    internal int ComputePotentialAuraRadius()
+    {
+        int radius = -1;
+        AuraSystem.AccumulateMaxRadius(data != null ? data.auraBonuses : null, ref radius);
+        foreach (var upgrade in EnumerateAppliedUpgrades())
+            AuraSystem.AccumulateMaxRadius(upgrade?.auraBonuses, ref radius);
+        return radius;
     }
 
     private void UnregisterAuraSource()
@@ -65,6 +110,7 @@ public class ImprovementInstance : MonoBehaviour
             if (instances.Count == 0) activeInstancesByPlanet.Remove(planetIndex);
         }
         registeredAsAuraSource = false;
+        RefreshWorldRegistration(true);
     }
 
     [Header("Fort Runtime")]
@@ -385,6 +431,7 @@ public class ImprovementInstance : MonoBehaviour
         this.tileIndex = tileIndex;
         this.data = data;
         SetPlanetIndex(planetIndex);
+        RefreshWorldRegistration(true);
         EnsureFortRuntimeInitialized();
         if (currentLaborType == null && data != null && data.usesLaborTypes)
             currentLaborType = ImprovementManager.Instance != null ? ImprovementManager.Instance.GetDefaultLaborType() : null;
@@ -589,11 +636,13 @@ public class ImprovementInstance : MonoBehaviour
     {
         if (string.IsNullOrEmpty(idOrName)) return;
         appliedUpgrades.Add(idOrName);
+        RefreshWorldRegistration(true);
     }
 
     public void MarkRemoved(string idOrName)
     {
         if (string.IsNullOrEmpty(idOrName)) return;
         appliedUpgrades.Remove(idOrName);
+        RefreshWorldRegistration(true);
     }
 }

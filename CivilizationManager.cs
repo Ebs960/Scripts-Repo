@@ -33,6 +33,10 @@ public class CivilizationManager : MonoBehaviour
              "city-states and tribes are always scaled down further regardless of this setting.")]
     public AIDifficulty aiDifficulty = AIDifficulty.Hard;
 
+    [Tooltip("Milliseconds of AI planning and command execution allowed per frame before the " +
+             "work continues on the next frame. 0 runs each phase in a single frame.")]
+    [Min(0f)] public float aiFrameBudgetMs = 6f;
+
     [Header("Prefabs & Data")]
     [Tooltip("Prefab with a Civilization component")]
     public GameObject civilizationPrefab;
@@ -178,6 +182,7 @@ public class CivilizationManager : MonoBehaviour
         }
         if (playerCiv == civ) playerCiv = null;
         if (civ != null) aiPlanner.RemoveDangerMapsForCivilization(civ);
+        if (civ != null) militaryStrengthCache.Remove(civ.GetRuntimeId());
         if (changed)
         {
             NotifyCivilizationRegistryChanged();
@@ -212,15 +217,50 @@ public class CivilizationManager : MonoBehaviour
         }
     }
 
+    private struct MilitaryStrengthCacheEntry
+    {
+        public float unitStrength;
+        public int unitCount, civVersion, worldEpoch, combatStateVersion;
+    }
+
+    private readonly Dictionary<int, MilitaryStrengthCacheEntry> militaryStrengthCache = new Dictionary<int, MilitaryStrengthCacheEntry>();
+    public static long MilitaryStrengthCacheHits;
+
     /// <summary>
     /// Improved metric: sum of unit CurrentAttack + CurrentDefense across all combat units, plus city defense.
     /// </summary>
     public float ComputeMilitaryStrength(Civilization civ)
     {
-        float unitStrength = 0f;
-        foreach (var u in civ.combatUnits)
+        // The unit total is reused until some unit's combat state, the civilization's
+        // modifiers or the world state changes; planning asks for it many times per turn.
+        int civKey = civ.GetRuntimeId();
+        int unitCount = civ.combatUnits.Count;
+        int civVersion = civ.CombatModifierVersion;
+        float unitStrength;
+        if (militaryStrengthCache.TryGetValue(civKey, out var cached)
+            && cached.unitCount == unitCount
+            && cached.civVersion == civVersion
+            && cached.worldEpoch == SimulationCacheEpoch.World
+            && cached.combatStateVersion == BaseUnit.CombatStateVersion)
         {
-            unitStrength += u.CurrentAttack + u.CurrentDefense;
+            unitStrength = cached.unitStrength;
+            MilitaryStrengthCacheHits++;
+        }
+        else
+        {
+            unitStrength = 0f;
+            foreach (var u in civ.combatUnits)
+            {
+                unitStrength += u.CurrentAttack + u.CurrentDefense;
+            }
+            militaryStrengthCache[civKey] = new MilitaryStrengthCacheEntry
+            {
+                unitStrength = unitStrength,
+                unitCount = unitCount,
+                civVersion = civVersion,
+                worldEpoch = SimulationCacheEpoch.World,
+                combatStateVersion = BaseUnit.CombatStateVersion,
+            };
         }
         float cityStrength = 0f;
         foreach (var city in civ.cities)
@@ -279,10 +319,13 @@ public class CivilizationManager : MonoBehaviour
         // ranges, fewer candidates, no army groups, no HTN strategic layer).
         // Split planning and execution across frames to avoid single-frame freeze.
         aiPlanner.SetBudget(AiBudget.For(aiDifficulty, tier));
-        aiPlanner.PlanTurn(civ);
+        aiPlanner.FrameBudgetMs = aiFrameBudgetMs;
+        // Planning and execution each spread over as many frames as the budget requires.
+        // Nothing executes until the full plan exists, so command order is unchanged.
+        yield return aiPlanner.PlanTurnBudgeted(civ);
         yield return null;
         if (GameManager.Instance?.IsMatchConcluded == true) yield break;
-        aiPlanner.ExecuteCommands();
+        yield return aiPlanner.ExecuteCommandsBudgeted();
         yield return null;
         if (GameManager.Instance?.IsMatchConcluded == true) yield break;
 
@@ -682,7 +725,7 @@ public class CivilizationManager : MonoBehaviour
 
         CombatUnit bestAnimal = null;
         float bestScore = float.MinValue;
-        foreach (var animal in AnimalManager.Instance.GetActiveAnimals())
+        foreach (var animal in AnimalManager.Instance.ActiveAnimals)
         {
             if (animal == null || animal.data == null || animal.data.unitType != CombatCategory.Animal) continue;
             if (animal.planetIndex != attacker.planetIndex) continue;
@@ -775,7 +818,7 @@ public class CivilizationManager : MonoBehaviour
         // Animals (for food) when no cities or low food
         if (needFood && AnimalManager.Instance != null)
         {
-            foreach (var animal in AnimalManager.Instance.GetActiveAnimals())
+            foreach (var animal in AnimalManager.Instance.ActiveAnimals)
             {
                 if (animal == null || animal.data == null || animal.data.unitType != CombatCategory.Animal) continue;
                 if (animal.planetIndex != unit.planetIndex || animal.currentTileIndex < 0) continue;
@@ -1035,7 +1078,7 @@ public class CivilizationManager : MonoBehaviour
 
         CombatUnit best = null;
         int bestFood = -1;
-        foreach (var animal in AnimalManager.Instance.GetActiveAnimals())
+        foreach (var animal in AnimalManager.Instance.ActiveAnimals)
         {
             if (animal == null || animal.data == null || animal.data.unitType != CombatCategory.Animal) continue;
             if (animal.planetIndex != unit.planetIndex || animal.currentTileIndex < 0) continue;
@@ -1085,7 +1128,7 @@ public class CivilizationManager : MonoBehaviour
         if (AnimalManager.Instance == null || ts == null) return null;
         CombatUnit nearest = null;
         int nearestDist = int.MaxValue;
-        foreach (var animal in AnimalManager.Instance.GetActiveAnimals())
+        foreach (var animal in AnimalManager.Instance.ActiveAnimals)
         {
             if (animal == null || animal.data == null || animal.data.unitType != CombatCategory.Animal) continue;
             if (animal.planetIndex != planetIndex || animal.currentTileIndex < 0) continue;
@@ -1104,8 +1147,9 @@ public class CivilizationManager : MonoBehaviour
         int start = worker.currentTileIndex;
         if (start < 0) return -1;
 
-        var visited = new HashSet<int>();
-        var queue = new Queue<(int tile, int dist)>();
+        using var bfs = BfsScratch.Rent();
+        var visited = bfs.Visited;
+        Queue<(int tile, int dist)> queue = bfs.Queue;
         queue.Enqueue((start, 0));
         visited.Add(start);
         int bestTile = -1;
@@ -2365,8 +2409,9 @@ break; // Only propose one alliance per turn
         var tilesInRange = new List<int>();
         if (centerTile < 0 || ts == null) return tilesInRange;
         
-        var visited = new HashSet<int>();
-        var queue = new Queue<(int tile, int distance)>();
+        using var bfs = BfsScratch.Rent();
+        var visited = bfs.Visited;
+        Queue<(int tile, int distance)> queue = bfs.Queue;
         queue.Enqueue((centerTile, 0));
         visited.Add(centerTile);
         

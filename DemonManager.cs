@@ -35,6 +35,9 @@ public class DemonManager : MonoBehaviour
     private List<CombatUnit> activeDemonUnits = new List<CombatUnit>();
     private Dictionary<CombatUnit, int> remainingMovePoints = new Dictionary<CombatUnit, int>();
     private readonly List<int> validNeighborTiles = new List<int>(6);
+    private readonly List<BaseUnit> nearbyUnits = new List<BaseUnit>(32);
+    private readonly List<City> nearbyCities = new List<City>(8);
+    private readonly List<BaseUnit> encounterUnits = new List<BaseUnit>(4);
     private int turnsSinceLastSpawn;
 
     void Awake()
@@ -181,61 +184,59 @@ public class DemonManager : MonoBehaviour
         var ts = TileSystem.GetForPlanet(demon.planetIndex) ?? TileSystem.Instance;
         if (ts == null || !ts.IsReady()) return -1;
 
+        int planet = demon.planetIndex;
+        int origin = demon.currentTileIndex;
         float nearestDist = float.MaxValue;
         int nearestTile = -1;
 
-        // Check for combat units on the map (skip other demons)
-        foreach (var unit in UnitRegistry.GetCombatUnits())
-        {
-            if (unit == null || unit.owner == null) continue;
-            if (!unit.gameObject.activeSelf) continue;
-            if (unit.planetIndex != demon.planetIndex) continue;
-            if (unit.currentTileIndex == demon.currentTileIndex) continue;
+        // Only entities inside the search range are visited; anything further could never win.
+        WorldSpatialIndex.Units.Query(planet, origin, targetSearchRange, nearbyUnits, ts);
 
-            float dist = ts.GetTileDistance(demon.currentTileIndex, unit.currentTileIndex);
-            if (dist < nearestDist && dist <= targetSearchRange)
+        // Combat units first (skip other demons, which have no owner)
+        for (int i = 0; i < nearbyUnits.Count; i++)
+        {
+            if (!(nearbyUnits[i] is CombatUnit unit) || unit == null || unit.owner == null) continue;
+            if (!unit.gameObject.activeSelf) continue;
+            if (unit.currentTileIndex == origin) continue;
+
+            float dist = ts.GetTileDistance(origin, unit.currentTileIndex);
+            if (dist >= 0 && dist < nearestDist && dist <= targetSearchRange)
             {
                 nearestDist = dist;
                 nearestTile = unit.currentTileIndex;
             }
         }
 
-        // Check for cities
-        if (CivilizationManager.Instance != null)
+        // Then cities
+        WorldSpatialIndex.QueryCities(planet, origin, targetSearchRange, nearbyCities, ts);
+        for (int i = 0; i < nearbyCities.Count; i++)
         {
-            foreach (var civ in CivilizationManager.Instance.GetAllCivs())
+            var city = nearbyCities[i];
+            if (city.owner == null) continue;
+
+            float dist = ts.GetTileDistance(origin, city.centerTileIndex);
+            if (dist >= 0 && dist < nearestDist && dist <= targetSearchRange)
             {
-                if (civ == null || civ.cities == null) continue;
-
-                foreach (var city in civ.cities)
-                {
-                    if (city == null) continue;
-                    if (city.planetIndex != demon.planetIndex) continue;
-
-                    float dist = ts.GetTileDistance(demon.currentTileIndex, city.centerTileIndex);
-                    if (dist < nearestDist && dist <= targetSearchRange)
-                    {
-                        nearestDist = dist;
-                        nearestTile = city.centerTileIndex;
-                    }
-                }
+                nearestDist = dist;
+                nearestTile = city.centerTileIndex;
             }
         }
 
-        // Check for workers
-        foreach (var worker in UnitRegistry.GetWorkerUnits())
+        // Then workers
+        for (int i = 0; i < nearbyUnits.Count; i++)
         {
-            if (worker == null) continue;
-            if (worker.planetIndex != demon.planetIndex) continue;
+            if (!(nearbyUnits[i] is WorkerUnit worker) || worker == null) continue;
 
-            float dist = ts.GetTileDistance(demon.currentTileIndex, worker.currentTileIndex);
-            if (dist < nearestDist && dist <= targetSearchRange)
+            float dist = ts.GetTileDistance(origin, worker.currentTileIndex);
+            if (dist >= 0 && dist < nearestDist && dist <= targetSearchRange)
             {
                 nearestDist = dist;
                 nearestTile = worker.currentTileIndex;
             }
         }
 
+        nearbyUnits.Clear();
+        nearbyCities.Clear();
         return nearestTile;
     }
 
@@ -323,27 +324,30 @@ public class DemonManager : MonoBehaviour
     /// </summary>
     private void CheckForEncounters(CombatUnit demon)
     {
+        // Copy the tile's occupants: attacking a worker can change the index mid-loop.
+        encounterUnits.Clear();
+        var onTile = WorldSpatialIndex.Units.GetAt(demon.planetIndex, demon.currentTileIndex);
+        for (int i = 0; i < onTile.Count; i++) encounterUnits.Add(onTile[i]);
+
         // Check for combat units at this tile
-        foreach (var unit in UnitRegistry.GetCombatUnits())
+        for (int i = 0; i < encounterUnits.Count; i++)
         {
-            if (unit != null && unit.owner != null && unit.gameObject.activeSelf
-                && unit.planetIndex == demon.planetIndex
-                && unit.currentTileIndex == demon.currentTileIndex && unit != demon)
+            if (encounterUnits[i] is CombatUnit unit && unit != null && unit.owner != null
+                && unit.gameObject.activeSelf && unit != demon)
             {
                 // TODO: Implement Civ5-style tile combat with demon units
+                encounterUnits.Clear();
                 return;
             }
         }
 
         // Check for workers at this tile
-        foreach (var worker in UnitRegistry.GetWorkerUnits())
+        for (int i = 0; i < encounterUnits.Count; i++)
         {
-            if (worker != null && worker.planetIndex == demon.planetIndex
-                && worker.currentTileIndex == demon.currentTileIndex)
-            {
+            if (encounterUnits[i] is WorkerUnit worker && worker != null)
                 AttackWorker(demon, worker);
-            }
         }
+        encounterUnits.Clear();
     }
 
     /// <summary>

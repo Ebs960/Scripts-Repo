@@ -21,6 +21,8 @@ public static class BattleUnitVisualFactory
 
         var snapshot = state.Snapshot;
         int count = Mathf.Max(1, snapshot.TacticalFigureCount);
+        // Tactical figures are cloned from the campaign unit; clone it up to date and at authored detail.
+        if (snapshot.SourceUnit != null) snapshot.SourceUnit.PrepareVisualsForCloning();
         GameObject leadSource = FindLeadVisualSource(snapshot.SourceUnit);
         var armorModelPrefab = snapshot.VisualArmorModelPrefab;
         if (armorModelPrefab != null && !UnitVisualModelController.IsValidVisualPrefab(armorModelPrefab, out var reason))

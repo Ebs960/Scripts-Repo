@@ -48,6 +48,11 @@ public class SoldierGroup : MonoBehaviour
         public GameObject armorModelPrefab;
         public EquipmentData[] currentEquipment;
         public int lifeRevision;
+
+        // Cached for visual suspension and equipment distribution
+        public Animator[] animators;
+        public AnimatorCullingMode[] authoredCulling;
+        public Transform[] attachmentRoots;
         public bool isAlive = true;   // false after visual attrition "kills" it
 
         // Equipment holders found on this variant (matched by name)
@@ -162,6 +167,11 @@ public class SoldierGroup : MonoBehaviour
 
             var rig = UnitAnimationRigBinding.Find(instance);
             var animation = new UnitAnimationDriver(instance, allLegacy: true);
+            // Each attachment point is located once and used for both the current and base holders.
+            Transform weaponHolder = rig != null && rig.weaponHolder != null ? rig.weaponHolder : FindHolderByName(instance.transform, "WeaponHolder", "Weapon Holder", "weaponHolder");
+            Transform projectileHolder = rig != null && rig.projectileWeaponHolder != null ? rig.projectileWeaponHolder : FindHolderByName(instance.transform, "ProjectileWeaponHolder", "Projectile Weapon Holder", "projectileWeaponHolder");
+            Transform shieldHolder = rig != null && rig.shieldHolder != null ? rig.shieldHolder : FindHolderByName(instance.transform, "ShieldHolder", "Shield Holder", "shieldHolder");
+            Transform miscHolder = rig != null && rig.miscHolder != null ? rig.miscHolder : FindHolderByName(instance.transform, "MiscHolder", "Misc Holder", "miscHolder");
             var si = new SoldierInstance
             {
                 root = instance,
@@ -170,14 +180,14 @@ public class SoldierGroup : MonoBehaviour
                 baseRig = rig,
                 baseLeadAnimator = animation.Lead,
                 visualModelController = instance.GetComponent<UnitVisualModelController>(),
-                weaponHolder = rig != null && rig.weaponHolder != null ? rig.weaponHolder : FindHolderByName(instance.transform, "WeaponHolder", "Weapon Holder", "weaponHolder"),
-                projectileWeaponHolder = rig != null && rig.projectileWeaponHolder != null ? rig.projectileWeaponHolder : FindHolderByName(instance.transform, "ProjectileWeaponHolder", "Projectile Weapon Holder", "projectileWeaponHolder"),
-                shieldHolder = rig != null && rig.shieldHolder != null ? rig.shieldHolder : FindHolderByName(instance.transform, "ShieldHolder", "Shield Holder", "shieldHolder"),
-                miscHolder = rig != null && rig.miscHolder != null ? rig.miscHolder : FindHolderByName(instance.transform, "MiscHolder", "Misc Holder", "miscHolder"),
-                baseWeaponHolder = rig != null && rig.weaponHolder != null ? rig.weaponHolder : FindHolderByName(instance.transform, "WeaponHolder", "Weapon Holder", "weaponHolder"),
-                baseProjectileWeaponHolder = rig != null && rig.projectileWeaponHolder != null ? rig.projectileWeaponHolder : FindHolderByName(instance.transform, "ProjectileWeaponHolder", "Projectile Weapon Holder", "projectileWeaponHolder"),
-                baseShieldHolder = rig != null && rig.shieldHolder != null ? rig.shieldHolder : FindHolderByName(instance.transform, "ShieldHolder", "Shield Holder", "shieldHolder"),
-                baseMiscHolder = rig != null && rig.miscHolder != null ? rig.miscHolder : FindHolderByName(instance.transform, "MiscHolder", "Misc Holder", "miscHolder")
+                weaponHolder = weaponHolder,
+                projectileWeaponHolder = projectileHolder,
+                shieldHolder = shieldHolder,
+                miscHolder = miscHolder,
+                baseWeaponHolder = weaponHolder,
+                baseProjectileWeaponHolder = projectileHolder,
+                baseShieldHolder = shieldHolder,
+                baseMiscHolder = miscHolder
             };
 
             // Disable root motion on additional soldier animators
@@ -192,6 +202,69 @@ public class SoldierGroup : MonoBehaviour
 
         visibleCount = targetSoldierCount;
         ArrangeFormation();
+        if (visualSuspended)
+            foreach (var soldier in soldiers) ApplyAnimationCulling(soldier);
+    }
+
+    // -----------------------------------------------------------------
+    // Visual suspension (driven by UnitVisualLodSystem)
+    // -----------------------------------------------------------------
+
+    private bool visualSuspended;
+
+    /// <summary>
+    /// While suspended the extra soldier figures stop animating when they are not rendered and
+    /// their per-frame animation bookkeeping is skipped. The figures are presentation only: the
+    /// lead model, which raises gameplay animation events, is never affected.
+    /// </summary>
+    internal void SetVisualSuspended(bool suspended)
+    {
+        if (visualSuspended == suspended) return;
+        visualSuspended = suspended;
+        foreach (var soldier in soldiers) ApplyAnimationCulling(soldier);
+    }
+
+    private void ApplyAnimationCulling(SoldierInstance soldier)
+    {
+        if (soldier.root == null) return;
+        if (soldier.animators == null)
+        {
+            if (!visualSuspended) return; // nothing was changed, nothing to restore
+            soldier.animators = soldier.root.GetComponentsInChildren<Animator>(true);
+            soldier.authoredCulling = new AnimatorCullingMode[soldier.animators.Length];
+            for (int i = 0; i < soldier.animators.Length; i++)
+                if (soldier.animators[i] != null) soldier.authoredCulling[i] = soldier.animators[i].cullingMode;
+        }
+
+        for (int i = 0; i < soldier.animators.Length; i++)
+        {
+            var animator = soldier.animators[i];
+            if (animator == null) continue;
+            if (visualSuspended)
+                animator.cullingMode = AnimatorCullingMode.CullCompletely;
+            else if (animator.cullingMode == AnimatorCullingMode.CullCompletely)
+                // Only undo our own change; a mode set by another system meanwhile is kept.
+                animator.cullingMode = soldier.authoredCulling[i];
+        }
+
+        if (!visualSuspended)
+        {
+            soldier.animators = null;
+            soldier.authoredCulling = null;
+        }
+    }
+
+    private void RestoreAnimationCulling(SoldierInstance soldier)
+    {
+        if (soldier.animators == null) return;
+        for (int i = 0; i < soldier.animators.Length; i++)
+        {
+            var animator = soldier.animators[i];
+            if (animator != null && animator.cullingMode == AnimatorCullingMode.CullCompletely)
+                animator.cullingMode = soldier.authoredCulling[i];
+        }
+        soldier.animators = null;
+        soldier.authoredCulling = null;
     }
 
     private GameObject FindFallbackVisualSource()
@@ -417,8 +490,10 @@ public class SoldierGroup : MonoBehaviour
 
     private void LateUpdate()
     {
-        foreach (var soldier in soldiers)
-            if (soldier.isAlive) soldier.animation.Tick();
+        // Tick only applies a pending animation-set refresh; it catches up when the group is shown.
+        if (visualSuspended) return;
+        for (int i = 0; i < soldiers.Count; i++)
+            if (soldiers[i].isAlive) soldiers[i].animation.Tick();
     }
 
     // -----------------------------------------------------------------
@@ -461,7 +536,8 @@ public class SoldierGroup : MonoBehaviour
                 var baseVisualRoot = si.baseRig != null && si.baseRig.visualRoot != null
                     ? si.baseRig.visualRoot.transform
                     : si.root.transform;
-                var attachments = new[]
+                // The controller only reads these the first time it captures the base visual.
+                var attachments = si.attachmentRoots ??= new[]
                 {
                     si.weaponHolder,
                     si.projectileWeaponHolder,
@@ -470,6 +546,8 @@ public class SoldierGroup : MonoBehaviour
                     si.baseRig != null ? si.baseRig.projectileHandHolder : null,
                     si.baseRig != null ? si.baseRig.backEquipmentHolder : null
                 };
+                if (!si.visualModelController.IsShowing(armorModelPrefab))
+                    RestoreAnimationCulling(si);
                 if (si.visualModelController.SetVisualPrefab(armorModelPrefab, baseVisualRoot, attachments))
                 {
                     si.rig = si.visualModelController.ActiveBinding ?? si.baseRig;
@@ -510,6 +588,7 @@ public class SoldierGroup : MonoBehaviour
                 item.transform.SetParent(si.rig.backEquipmentHolder, false);
                 si.equipmentObjects["back"] = item;
             }
+            if (visualSuspended) ApplyAnimationCulling(si);
         }
     }
 
@@ -532,11 +611,7 @@ public class SoldierGroup : MonoBehaviour
             equipObj.transform.localPosition = profile.weaponLocalPosition;
             equipObj.transform.localRotation = Quaternion.Euler(profile.weaponLocalEulerAngles);
         }
-        var renderers = equipObj.GetComponentsInChildren<Renderer>(true);
-        foreach (var r in renderers)
-        {
-            if (r != null && !r.enabled) r.enabled = true;
-        }
+        EquipmentVisualPool.EnableRenderers(equipObj);
 
         si.equipmentObjects[slotKey] = equipObj;
     }

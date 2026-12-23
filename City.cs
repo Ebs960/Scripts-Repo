@@ -60,12 +60,51 @@ public class City : MonoBehaviour
     public Civilization OriginalOwner;
     [Tooltip("Whether this city is the civilization's designated capital.")]
     public bool isCapital;
-    public int centerTileIndex;
+    [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("centerTileIndex")]
+    private int _centerTileIndex;
+    public int centerTileIndex
+    {
+        get => _centerTileIndex;
+        set
+        {
+            if (_centerTileIndex == value) return;
+            _centerTileIndex = value;
+            RefreshSpatialRegistration();
+        }
+    }
     [Tooltip("Which planet gameplay layer this city belongs to. Used by city bonus layer filters.")]
     public GameManager.PlanetLayerType cityLayer = GameManager.PlanetLayerType.Surface;
     [Tooltip("Which planet this city belongs to (multi-planet gameplay).")]
-    public int planetIndex = -1;
+    [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("planetIndex")]
+    private int _planetIndex = -1;
+    public int planetIndex
+    {
+        get => _planetIndex;
+        set
+        {
+            if (_planetIndex == value) return;
+            _planetIndex = value;
+            RefreshSpatialRegistration();
+        }
+    }
     public Governor governor;
+
+    /// <summary>Keeps this city's entry in the world spatial index current.</summary>
+    private void RefreshSpatialRegistration()
+    {
+        if (!Application.isPlaying) return;
+        if (isActiveAndEnabled) WorldSpatialIndex.Cities.Set(this, _planetIndex, _centerTileIndex);
+        else WorldSpatialIndex.Cities.Remove(this);
+        SimulationCacheEpoch.BumpWorld();
+    }
+
+    private void OnEnable() => RefreshSpatialRegistration();
+
+    private void OnDisable()
+    {
+        WorldSpatialIndex.Cities.Remove(this);
+        SimulationCacheEpoch.BumpWorld();
+    }
 
     // Convenience accessor: always use the correct planet's TileSystem.
     private TileSystem TileSys => TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
@@ -2199,6 +2238,7 @@ Destroy(oldTuple.instance);
             
             // Remove from list
             builtBuildings.RemoveAll(tuple => tuple.data == b.replacesBuilding || tuple.data?.replacesBuilding == b.replacesBuilding);
+            SimulationCacheEpoch.BumpWorld();
             OnBuildingRemoved?.Invoke(this, b.replacesBuilding, BuildingRemovalReason.Replaced);
             TradeNetworkManager.Instance?.UpdateCityNode(this);
         }
@@ -2224,6 +2264,7 @@ Destroy(oldTuple.instance);
         
         // Track the building and its instance
         builtBuildings.Add((b, buildingInstance));
+        SimulationCacheEpoch.BumpWorld();
         
         // Apply the building effects
         ApplyBuildingEffects(b);
@@ -2280,6 +2321,7 @@ Destroy(oldTuple.instance);
             Destroy(built.instance);
 
         builtBuildings.RemoveAt(idx);
+        SimulationCacheEpoch.BumpWorld();
         built.data.RefundDismantleCosts(owner);
         try { LimitManager.Instance?.RemoveBuilding(owner, built.data); } catch { }
         OnBuildingRemoved?.Invoke(this, built.data, BuildingRemovalReason.Dismantled);
@@ -2706,6 +2748,7 @@ Destroy(oldTuple.instance);
         buildingUpkeepSatisfied[buildingIndex] = satisfied;
         buildingUpkeepFailureBehavior[buildingIndex] = failureBehavior;
         buildingUpkeepFailureMultiplier[buildingIndex] = Mathf.Clamp01(debuffMultiplier);
+        SimulationCacheEpoch.BumpWorld();
     }
 
     private bool IsBuildingDeactivated(int buildingIndex)
@@ -2755,6 +2798,7 @@ Destroy(oldTuple.instance);
             return;
 
         buildingDisasterDamaged[buildingIndex] = damaged;
+        SimulationCacheEpoch.BumpWorld();
         if (!damaged)
             buildingRepairTurnsRemaining[buildingIndex] = -1;
     }
@@ -3218,6 +3262,9 @@ Destroy(oldTuple.instance);
     }
 
 
+    private static readonly List<BaseUnit> cityAuraUnitScratch = new List<BaseUnit>(16);
+    private static readonly List<ImprovementInstance> cityAuraImprovementScratch = new List<ImprovementInstance>(16);
+
     private UnitCityAuraAgg AggregateIncomingUnitCityAuras()
     {
         UnitCityAuraAgg agg = default;
@@ -3253,26 +3300,16 @@ Destroy(oldTuple.instance);
             }
         }
 
-        var civManager = CivilizationManager.Instance;
-        if (civManager != null)
-        {
-            var civs = civManager.GetAllCivs();
-            for (int i = 0; i < civs.Count; i++)
-                AccumulateFromCivilization(civs[i]);
-        }
-        else
-            foreach (var civ in FindObjectsByType<Civilization>())
-                AccumulateFromCivilization(civ);
+        // Only registered aura emitters near the city are visited, not every roster.
+        AuraSystem.CollectUnitEmittersNear(planetIndex, centerTileIndex, cityAuraUnitScratch, ts);
+        for (int i = 0; i < cityAuraUnitScratch.Count; i++)
+            AccumulateFrom(cityAuraUnitScratch[i]);
+        cityAuraUnitScratch.Clear();
 
-        void AccumulateFromCivilization(Civilization civ)
+        AuraSystem.CollectImprovementEmittersNear(planetIndex, centerTileIndex, cityAuraImprovementScratch, ts);
+        for (int e = 0; e < cityAuraImprovementScratch.Count; e++)
         {
-            if (civ == null || !civ.gameObject.activeInHierarchy) return;
-            if (civ.combatUnits != null) foreach (var unit in civ.combatUnits) AccumulateFrom(unit);
-            if (civ.workerUnits != null) foreach (var unit in civ.workerUnits) AccumulateFrom(unit);
-        }
-
-        foreach (var improvement in ImprovementInstance.GetActiveAuraSources(planetIndex))
-        {
+            var improvement = cityAuraImprovementScratch[e];
             if (improvement == null || improvement.PlanetIndex != planetIndex || improvement.tileIndex < 0 || improvement.owner == null || improvement.owner != owner) continue;
             int distance = -2;
             foreach (var aura in improvement.EnumerateOwnedAuraBonuses())

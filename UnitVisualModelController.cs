@@ -39,6 +39,12 @@ public sealed class UnitVisualModelController : MonoBehaviour
         return true;
     }
 
+    /// <summary>True when <see cref="SetVisualPrefab"/> would be a no-op for this prefab.</summary>
+    public bool IsShowing(GameObject visualPrefab)
+    {
+        return hasRequestedPrefab ? requestedPrefab == visualPrefab : visualPrefab == null;
+    }
+
     public bool SetVisualPrefab(GameObject visualPrefab, Transform baseVisualRoot, Transform[] attachmentRoots)
     {
         if (hasRequestedPrefab && requestedPrefab == visualPrefab)

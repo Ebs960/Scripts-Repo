@@ -89,9 +89,12 @@ public class DiseaseManager : MonoBehaviour
 
     private sealed class PlanetTargets
     {
-        public readonly List<City> Cities = new();
-        public readonly List<Herd> Herds = new();
+        public readonly HashSet<City> Cities = new();
+        public readonly HashSet<Herd> Herds = new();
     }
+
+    private readonly List<City> nearbyCityScratch = new();
+    private readonly List<Herd> nearbyHerdScratch = new();
 
     private readonly List<(City city, DiseaseInstance disease)> infectedCities = new();
     private readonly List<(Herd herd, DiseaseInstance disease)> infectedHerds = new();
@@ -181,11 +184,12 @@ public class DiseaseManager : MonoBehaviour
             var ts = TileSystem.GetForPlanet(planet) ?? TileSystem.Instance;
             if (ts == null) return;
 
-            foreach (var target in targets.Cities)
+            // Only cities and herds inside the spread radius are visited.
+            WorldSpatialIndex.QueryCities(planet, sourceTile, disease.spreadRadius, nearbyCityScratch, ts);
+            foreach (var target in nearbyCityScratch)
             {
-                if (target == null || target == sourceCity || target.planetIndex != planet) continue;
-                if (ts.GetTileDistance(sourceTile, target.centerTileIndex) > disease.spreadRadius ||
-                    target.HasDisease(disease) || target.HasDiseaseImmunity(disease)) continue;
+                if (target == null || target == sourceCity || target.planetIndex != planet || !targets.Cities.Contains(target)) continue;
+                if (target.HasDisease(disease) || target.HasDiseaseImmunity(disease)) continue;
 
                 var targetTotals = target.owner != null ? target.owner.GetDiseaseModifierTotals(disease, target) : default;
                 float finalChance = chance * targetTotals.InfectionChanceMultiplier * target.GetDiseaseResistance(disease);
@@ -193,11 +197,11 @@ public class DiseaseManager : MonoBehaviour
                     target.InfectWithDisease(disease);
             }
 
-            foreach (var target in targets.Herds)
+            WorldSpatialIndex.QueryHerds(planet, sourceTile, disease.spreadRadius, nearbyHerdScratch, ts);
+            foreach (var target in nearbyHerdScratch)
             {
-                if (target == null || target == sourceHerd || target.planetIndex != planet) continue;
-                if (ts.GetTileDistance(sourceTile, target.currentTileIndex) > disease.spreadRadius ||
-                    target.HasDisease(disease) || target.HasDiseaseImmunity(disease)) continue;
+                if (target == null || target == sourceHerd || target.planetIndex != planet || !targets.Herds.Contains(target)) continue;
+                if (target.HasDisease(disease) || target.HasDiseaseImmunity(disease)) continue;
 
                 var targetTotals = target.owner != null ? target.owner.GetDiseaseModifierTotals(disease, herdContext: target) : default;
                 if (Random.value < chance * targetTotals.InfectionChanceMultiplier)

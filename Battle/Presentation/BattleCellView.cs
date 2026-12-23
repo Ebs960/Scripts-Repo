@@ -35,8 +35,15 @@ public sealed class BattleCellView : MonoBehaviour
     private void OnMouseDown() { if (!PointerOverUi) Clicked?.Invoke(CellIndex); }
     private void OnMouseEnter() { if (!PointerOverUi) PointerEntered?.Invoke(CellIndex); }
     private void OnMouseExit() => PointerExited?.Invoke(CellIndex);
+    private BattlePresenter.CellOverlay appliedOverlay;
+    private bool appliedSelected, overlayApplied;
+
     public void SetOverlay(BattlePresenter.CellOverlay state, bool selected)
     {
+        // The presenter re-sends every cell on each refresh; only cells whose highlight
+        // actually changed touch their renderer.
+        if (overlayApplied && appliedOverlay == state && appliedSelected == selected) return;
+        overlayApplied = true; appliedOverlay = state; appliedSelected = selected;
         Color color = selected ? new Color(1f,.75f,.12f,.75f) : OverlayColor(state);
         properties.Clear(); properties.SetColor("_BaseColor", color); properties.SetColor("_Color", color); overlay.SetPropertyBlock(properties);
         overlay.enabled = selected || state != BattlePresenter.CellOverlay.None;

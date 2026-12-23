@@ -13,6 +13,10 @@ public static class CivilianAttachmentService
     {
         if (army == null || army.owner == null) return Array.Empty<WorkerUnit>();
         string id = army.MilitaryFormationId;
+        // Indexed per formation; callers get their own copy because several of them change
+        // attachments while iterating.
+        if (CampaignArmyService.TryGetIndexedCivilians(army, out var indexed))
+            return indexed.Count == 0 ? Array.Empty<WorkerUnit>() : new List<WorkerUnit>(indexed);
         return army.owner.workerUnits.Where(w => w != null && w.AttachedArmyFormationId == id).ToList();
     }
 

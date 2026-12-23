@@ -26,6 +26,8 @@ public sealed class BattleCommandExecutor
     {
         bool ok = ExecuteCommand(session, occupancy, command, out reason);
         if (ok) BattleUniqueAbilityRules.RefreshConcealment(session);
+        // Even a rejected command may have touched unit state before failing.
+        session?.MarkStateChanged();
         return ok;
     }
 

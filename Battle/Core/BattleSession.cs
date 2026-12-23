@@ -26,6 +26,14 @@ public sealed class BattleSession
     public int RandomSeed { get; }
     public BattleDeterministicRandom Random { get; }
 
+    /// <summary>
+    /// Changes whenever the battle's simulation state may have changed (a command ran, the turn
+    /// advanced, units deployed). Derived data such as reachable cells, line of sight and damage
+    /// previews is cached against it.
+    /// </summary>
+    public int StateVersion { get; private set; }
+    public void MarkStateChanged() { unchecked { StateVersion++; } }
+
     private readonly List<BattleUnitState> units;
     private readonly List<BattleFortificationState> fortifications = new();
     private readonly List<BattleReinforcementGroup> reinforcements;
@@ -33,17 +41,18 @@ public sealed class BattleSession
 
     public bool IsDeploymentConfirmed(BattleSide side) => deploymentConfirmed.Contains(side);
     public void SetDeploymentConfirmed(BattleSide side, bool confirmed)
-    { if (confirmed) deploymentConfirmed.Add(side); else deploymentConfirmed.Remove(side); }
+    { if (confirmed) deploymentConfirmed.Add(side); else deploymentConfirmed.Remove(side); MarkStateChanged(); }
     public void SetDeploymentSide(BattleSide side)
-    { if (Phase == BattlePhase.Deployment) ActiveSide = side; }
+    { if (Phase == BattlePhase.Deployment) ActiveSide = side; MarkStateChanged(); }
 
     public void RestoreProgress(BattlePhase phase, BattleSide activeSide, int round)
-    { Phase = phase; ActiveSide = activeSide; CurrentRound = System.Math.Max(1, System.Math.Min(MaximumRounds, round)); }
+    { Phase = phase; ActiveSide = activeSide; CurrentRound = System.Math.Max(1, System.Math.Min(MaximumRounds, round)); MarkStateChanged(); }
 
     public void ConfigureSiege(BattleSiegeType type, BattleFortificationProfile profile, IEnumerable<BattleFortificationState> structures)
     {
         SiegeType = type; FortificationProfile = profile; fortifications.Clear();
         if (structures != null) fortifications.AddRange(structures);
+        MarkStateChanged();
     }
 
     public BattleFortificationState GetFortification(int structureId)
@@ -116,21 +125,25 @@ public sealed class BattleSession
     public void SetPhase(BattlePhase phase)
     {
         Phase = phase;
+        MarkStateChanged();
     }
 
     public void StartSide(BattleSide side)
     {
         ActiveSide = side;
         Phase = side == BattleSide.Attacker ? BattlePhase.AttackerTurn : BattlePhase.DefenderTurn;
+        MarkStateChanged();
     }
 
     public void MoveToRoundEnd()
     {
         Phase = BattlePhase.RoundEnd;
+        MarkStateChanged();
     }
 
     public bool TryAdvanceRound()
     {
+        MarkStateChanged();
         if (CurrentRound >= MaximumRounds)
             return false;
 

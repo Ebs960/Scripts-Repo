@@ -190,6 +190,10 @@ public class TurnManager : MonoBehaviour
             yield break;
         }
 
+        // A battle still being auto-resolved must apply its outcome before the turn moves on.
+        while (BattleManager.Instance != null && BattleManager.Instance.IsResolutionInProgress)
+            yield return null;
+
         // End the current civ's turn (if any)
         if (currentIndex >= 0 && currentIndex < civs.Count)
         {
@@ -206,6 +210,7 @@ public class TurnManager : MonoBehaviour
                 if (GameManager.Instance != null && GameManager.Instance.IsMatchConcluded)
                     yield break;
                 long msRoundEnded = roundSw.ElapsedMilliseconds;
+                SimulationCacheEpoch.NotifyTurnBoundary();
                 OnNeutralTurn?.Invoke(round);
                 // Wait for animal processing to complete before advancing to next round
                 // (previously fire-and-forget — animals kept moving through civ turns).
@@ -300,6 +305,8 @@ public class TurnManager : MonoBehaviour
         string civType = isTribe ? "TRIBE" : isCityState ? "CITYSTATE" : isPlayer ? "PLAYER" : "AI";
         var sw = Stopwatch.StartNew();
 
+        // Each civilization turn starts from freshly validated gameplay caches.
+        SimulationCacheEpoch.NotifyTurnBoundary();
         OnCivTurnStarting?.Invoke(civ, round);
         OnAIProcessingChanged?.Invoke(!isPlayer, civ);
 

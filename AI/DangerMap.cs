@@ -102,7 +102,7 @@ public class DangerMap
 
         if (AnimalManager.Instance != null)
         {
-            foreach (var animal in AnimalManager.Instance.GetActiveAnimals())
+            foreach (var animal in AnimalManager.Instance.ActiveAnimals)
             {
                 if (animal == null || animal.data == null || animal.currentTileIndex < 0 || animal.planetIndex != planetIndex) continue;
                 float weight = animal.data.animalBehavior == AnimalBehaviorType.Predator ? 0.7f : 0.15f;

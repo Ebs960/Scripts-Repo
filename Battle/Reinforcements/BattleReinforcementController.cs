@@ -2,6 +2,7 @@ public sealed class BattleReinforcementController
 {
     public void DeployRoundReinforcements(BattleSession session, BattleOccupancy occupancy, int round)
     {
+        session?.MarkStateChanged();
         if (session == null || occupancy == null)
             return;
 

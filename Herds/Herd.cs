@@ -12,8 +12,38 @@ public class Herd : MonoBehaviour
     public void RestorePersistentId(string value) { if (!string.IsNullOrWhiteSpace(value)) persistentId = value; }
     [Header("Core")]
     public Civilization owner;
-    public int planetIndex = 0;
-    public int currentTileIndex = -1;
+    [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("planetIndex")]
+    private int _planetIndex = 0;
+    public int planetIndex
+    {
+        get => _planetIndex;
+        set
+        {
+            if (_planetIndex == value) return;
+            _planetIndex = value;
+            SyncSpatialIndex();
+        }
+    }
+
+    [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("currentTileIndex")]
+    private int _currentTileIndex = -1;
+    public int currentTileIndex
+    {
+        get => _currentTileIndex;
+        set
+        {
+            if (_currentTileIndex == value) return;
+            _currentTileIndex = value;
+            SyncSpatialIndex();
+        }
+    }
+
+    private void SyncSpatialIndex()
+    {
+        if (!Application.isPlaying) return;
+        if (isActiveAndEnabled) WorldSpatialIndex.Herds.Set(this, _planetIndex, _currentTileIndex);
+        else WorldSpatialIndex.Herds.Remove(this);
+    }
     [Tooltip("Optional human-readable name for this herd (displayed in UI). If empty, GameObject name is used.")]
     public string herdName;
 
@@ -121,6 +151,7 @@ public class Herd : MonoBehaviour
     void OnEnable()
     {
         MigrateLegacyStoredUnits();
+        SyncSpatialIndex();
         if (HerdManager.Instance != null) HerdManager.Instance.RegisterHerd(this);
         if (owner != null)
         {
@@ -136,6 +167,7 @@ public class Herd : MonoBehaviour
 
     void OnDisable()
     {
+        WorldSpatialIndex.Herds.Remove(this);
         if (HerdManager.Instance != null) HerdManager.Instance.UnregisterHerd(this);
         if (owner != null)
         {

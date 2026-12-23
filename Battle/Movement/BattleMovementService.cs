@@ -33,6 +33,42 @@ public sealed class BattleMovementService
         return true;
     }
 
+    // Reachable destinations for the last unit asked about. The board overlay asks about every
+    // cell for one selected unit, so one search answers the whole board until something changes.
+    private readonly HashSet<int> reachableCells = new HashSet<int>();
+    private BattleSession reachableSession;
+    private BattleOccupancy reachableOccupancy;
+    private int reachableUnitId = -1, reachableFromCell = -1, reachableMovePoints = -1;
+    private int reachableStateVersion = -1, reachableOccupancyVersion = -1;
+
+    /// <summary>
+    /// True exactly when <see cref="TryGetPath"/> would succeed for the destination, answered
+    /// from a cached set of the unit's reachable cells.
+    /// </summary>
+    public bool IsReachable(BattleSession session, BattleUnitState unit, int destination, BattleOccupancy occupancy)
+    {
+        if (session == null || unit == null || occupancy == null)
+            return false;
+        if (unit.CellIndex < 0 || destination < 0)
+            return false;
+
+        if (!ReferenceEquals(reachableSession, session) || !ReferenceEquals(reachableOccupancy, occupancy)
+            || reachableUnitId != unit.UnitId || reachableFromCell != unit.CellIndex
+            || reachableMovePoints != unit.CurrentMovePoints
+            || reachableStateVersion != session.StateVersion || reachableOccupancyVersion != occupancy.Version)
+        {
+            pathfinder.CollectReachableCells(session, unit, occupancy, unit.CurrentMovePoints, reachableCells);
+            reachableSession = session;
+            reachableOccupancy = occupancy;
+            reachableUnitId = unit.UnitId;
+            reachableFromCell = unit.CellIndex;
+            reachableMovePoints = unit.CurrentMovePoints;
+            reachableStateVersion = session.StateVersion;
+            reachableOccupancyVersion = occupancy.Version;
+        }
+        return reachableCells.Contains(destination);
+    }
+
     public bool TryGetPath(BattleSession session, BattleUnitState unit, int destination, BattleOccupancy occupancy, out List<int> path)
     {
         path = null;

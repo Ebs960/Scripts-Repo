@@ -30,6 +30,28 @@ public class UnitLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
     private int displayedArmyCount = -1;
     private int displayedArmyCapacity = -1;
 
+    // The badge is refreshed when its civilization's formations change, not on a timer.
+    private bool armyBadgeDirty = true;
+    private float nextBadgeSafetyRefresh;
+    private const float BadgeSafetyRefreshInterval = 2f;
+
+    private void OnEnable()
+    {
+        CampaignArmyService.FormationsChanged += HandleFormationsChanged;
+        armyBadgeDirty = true;
+    }
+
+    private void OnDisable()
+    {
+        CampaignArmyService.FormationsChanged -= HandleFormationsChanged;
+    }
+
+    private void HandleFormationsChanged(Civilization owner)
+    {
+        if (combatUnit == null) return;
+        if (ReferenceEquals(owner, null) || ReferenceEquals(combatUnit.owner, owner)) armyBadgeDirty = true;
+    }
+
     // Cached info for tooltip
     private string cachedUnitName;
     private string cachedOwnerName;
@@ -101,8 +123,9 @@ public class UnitLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         if (combatUnit == null)
             return unitInfo;
 
-        int count = CampaignArmyService.GetSummary(combatUnit, out _);
-        int capacity = combatUnit.owner != null ? combatUnit.owner.GetMaxArmySize() : count;
+        var formation = CampaignArmyService.GetFormationSummary(combatUnit);
+        int count = formation.MemberCount;
+        int capacity = combatUnit.owner != null ? formation.Capacity : count;
         string armyName = string.IsNullOrWhiteSpace(combatUnit.MilitaryFormationName)
             ? combatUnit.MilitaryFormationType.ToString()
             : combatUnit.MilitaryFormationName;
@@ -122,6 +145,9 @@ public class UnitLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
 
         transform.position = target.position + offset;
         transform.rotation = mainCam.transform.rotation;
+
+        // A slow fallback refresh covers ownership moves made without a formation event.
+        if (!armyBadgeDirty && Time.unscaledTime < nextBadgeSafetyRefresh) return;
         RefreshArmyBadge();
     }
 
@@ -162,23 +188,25 @@ public class UnitLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
     {
         if (combatUnit == null)
             return;
+        armyBadgeDirty = false;
+        nextBadgeSafetyRefresh = Time.unscaledTime + BadgeSafetyRefreshInterval + (this.GetRuntimeId() & 0x3F) * 0.03f;
         EnsureArmyBadge();
         if (armyBadge == null)
             return;
 
         // Only real armies get a badge: wild animals and lone units are not formations.
         int count = 0;
+        int capacity = 0;
         if (combatUnit.owner != null)
         {
-            int memberCount = CampaignArmyService.GetSummary(combatUnit, out var representative);
-            if (representative == combatUnit) count = memberCount;
+            var formation = CampaignArmyService.GetFormationSummary(combatUnit);
+            if (formation.Representative == combatUnit) count = formation.MemberCount;
+            capacity = formation.Capacity;
         }
         bool showBadge = count > 1;
         if (armyBadge.activeSelf != showBadge) armyBadge.SetActive(showBadge);
         if (!showBadge)
             return;
-
-        int capacity = combatUnit.owner.GetMaxArmySize();
         if (count == displayedArmyCount && capacity == displayedArmyCapacity) return;
         displayedArmyCount = count;
         displayedArmyCapacity = capacity;

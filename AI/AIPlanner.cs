@@ -343,107 +343,257 @@ public class AIPlanner
 
     // ─────────────────────── Phase 1: Planning ───────────────────────
 
+    /// <summary>
+    /// Per-frame time allowance (milliseconds) for budgeted planning and command execution.
+    /// Zero or less disables slicing.
+    /// </summary>
+    public float FrameBudgetMs { get; set; } = 6f;
+
+    /// <summary>Number of times budgeted AI work paused to the next frame. Read by the benchmark report.</summary>
+    public static long BudgetYields;
+
+    private readonly Stopwatch frameClock = new Stopwatch();
+    private readonly Stopwatch workClock = new Stopwatch();
+    private readonly List<CombatUnit> combatPlanBuffer = new List<CombatUnit>(64);
+    private readonly List<WorkerUnit> workerPlanBuffer = new List<WorkerUnit>(32);
+    private readonly List<ArmyGroup> groupPlanBuffer = new List<ArmyGroup>(8);
+    private static readonly DangerMap EmptyDangerMap = new DangerMap();
+
+    private bool FrameBudgetSpent(bool budgeted)
+    {
+        return budgeted && FrameBudgetMs > 0f && frameClock.Elapsed.TotalMilliseconds >= FrameBudgetMs;
+    }
+
+    private static bool MatchConcluded => GameManager.Instance != null && GameManager.Instance.IsMatchConcluded;
+
+    /// <summary>Plans the whole turn in one call.</summary>
     public void PlanTurn(Civilization civ)
     {
-        var totalSw = Stopwatch.StartNew();
-        var phaseSw = new Stopwatch();
+        var routine = PlanTurnRoutine(civ, false);
+        while (routine.MoveNext()) { }
+    }
+
+    /// <summary>
+    /// Plans the turn across frames, pausing whenever <see cref="FrameBudgetMs"/> is used up.
+    /// Produces the same commands in the same order as <see cref="PlanTurn"/>: units are planned
+    /// in roster order and nothing is executed until planning has finished.
+    /// </summary>
+    public System.Collections.IEnumerator PlanTurnBudgeted(Civilization civ) => PlanTurnRoutine(civ, true);
+
+    private System.Collections.IEnumerator PlanTurnRoutine(Civilization civ, bool budgeted)
+    {
+        if (civ == null) yield break;
+
+        workClock.Restart();
+        frameClock.Restart();
         plannedCommands.Clear();
         assignedUnits.Clear();
 
         // ── Apply procedural persona (modulates AIScorer weights for this civ) ──
         AIScorer.ApplyPersona(civ.leader);
-
-        // ── Phase 1: Danger Maps ──
-        // Persistent per (civ, planet); reused and incrementally updated rather than
-        // rebuilt from scratch every turn. See EnsureDangerMaps / GetOrCreateDangerMap.
-        phaseSw.Restart();
-        if (budget.EnableDangerMap)
-            EnsureDangerMaps(civ);
-        else
-            dangerMaps = EmptyDangerMaps;
-        TimeDangerMap = phaseSw.ElapsedMilliseconds;
-
-        // ── Phase 2: Context Cache ──
-        phaseSw.Restart();
-        int civId = civ.GetRuntimeId();
-        if (!contextsByCiv.TryGetValue(civId, out currentContext))
+        bool personaApplied = true;
+        try
         {
-            currentContext = new AIContext();
-            contextsByCiv[civId] = currentContext;
-        }
-        currentContext.Build(civ, dangerMaps, budget);
-        TimeContext = phaseSw.ElapsedMilliseconds;
+            // ── Phase 1: Danger Maps ──
+            // Persistent per (civ, planet); reused and incrementally updated rather than
+            // rebuilt from scratch every turn. See EnsureDangerMaps / GetOrCreateDangerMap.
+            double mark = workClock.Elapsed.TotalMilliseconds;
+            if (budget.EnableDangerMap)
+                EnsureDangerMaps(civ);
+            else
+                dangerMaps = EmptyDangerMaps;
+            TimeDangerMap = (float)(workClock.Elapsed.TotalMilliseconds - mark);
 
-        // ── Phase 3: Strategic (EmpireAI) ──
-        phaseSw.Restart();
-        EmpireIntent intent = null;
-        OperationalPlanner opPlanner = null;
-        if (budget.EnableStrategicPlanning)
+            if (FrameBudgetSpent(budgeted))
+            {
+                PauseWork(ref personaApplied);
+                yield return null;
+                if (civ == null || MatchConcluded) { AbortPlan(); yield break; }
+                ResumeWork(civ, ref personaApplied);
+            }
+
+            // ── Phase 2: Context Cache ──
+            mark = workClock.Elapsed.TotalMilliseconds;
+            int civId = civ.GetRuntimeId();
+            if (!contextsByCiv.TryGetValue(civId, out currentContext))
+            {
+                currentContext = new AIContext();
+                contextsByCiv[civId] = currentContext;
+            }
+            currentContext.Build(civ, dangerMaps, budget);
+            TimeContext = (float)(workClock.Elapsed.TotalMilliseconds - mark);
+
+            if (FrameBudgetSpent(budgeted))
+            {
+                PauseWork(ref personaApplied);
+                yield return null;
+                if (civ == null || MatchConcluded) { AbortPlan(); yield break; }
+                ResumeWork(civ, ref personaApplied);
+            }
+
+            // ── Phase 3: Strategic (EmpireAI) ──
+            mark = workClock.Elapsed.TotalMilliseconds;
+            EmpireIntent intent = null;
+            OperationalPlanner opPlanner = null;
+            if (budget.EnableStrategicPlanning)
+            {
+                var empire = GetOrCreateEmpire(civ);
+                empire.UpdateForTurn(civ, currentContext);
+                intent = empire.Intent;
+            }
+            TimeStrategic = (float)(workClock.Elapsed.TotalMilliseconds - mark);
+
+            if (FrameBudgetSpent(budgeted))
+            {
+                PauseWork(ref personaApplied);
+                yield return null;
+                if (civ == null || MatchConcluded) { AbortPlan(); yield break; }
+                ResumeWork(civ, ref personaApplied);
+            }
+
+            // ── Phase 4: Operational (OperationalPlanner) ──
+            mark = workClock.Elapsed.TotalMilliseconds;
+            if (budget.EnableStrategicPlanning)
+            {
+                opPlanner = GetOrCreateOpPlanner(civ);
+                opPlanner.UpdateAssignments(civ, intent, currentContext);
+            }
+            PlanUnstores(civ);
+            if (budget.EnableArmyGroups)
+            {
+                armyGroups.Refresh();
+                foreach (var kv in dangerMaps)
+                    armyGroups.AutoFormGroups(civ, kv.Value, kv.Key, budget.ArmyGroupRange);
+
+                groupPlanBuffer.Clear();
+                var groups = armyGroups.Groups;
+                for (int i = 0; i < groups.Count; i++) groupPlanBuffer.Add(groups[i]);
+                for (int i = 0; i < groupPlanBuffer.Count; i++)
+                {
+                    PlanArmyGroup(groupPlanBuffer[i], civ);
+                    if (!FrameBudgetSpent(budgeted)) continue;
+                    PauseWork(ref personaApplied);
+                    yield return null;
+                    if (civ == null || MatchConcluded) { AbortPlan(); yield break; }
+                    ResumeWork(civ, ref personaApplied);
+                }
+                groupPlanBuffer.Clear();
+            }
+            TimeOperational = (float)(workClock.Elapsed.TotalMilliseconds - mark);
+
+            // ── Phase 5: Tactical (per-unit TacticalEvaluator) ──
+            mark = workClock.Elapsed.TotalMilliseconds;
+
+            combatPlanBuffer.Clear();
+            if (civ.combatUnits != null) combatPlanBuffer.AddRange(civ.combatUnits);
+            for (int i = 0; i < combatPlanBuffer.Count; i++)
+            {
+                if (!PlanCombatUnit(combatPlanBuffer[i], civ, intent, opPlanner)) continue;
+                if (!FrameBudgetSpent(budgeted)) continue;
+                PauseWork(ref personaApplied);
+                yield return null;
+                if (civ == null || MatchConcluded) { AbortPlan(); yield break; }
+                ResumeWork(civ, ref personaApplied);
+            }
+            combatPlanBuffer.Clear();
+
+            workerPlanBuffer.Clear();
+            if (civ.workerUnits != null) workerPlanBuffer.AddRange(civ.workerUnits);
+            for (int i = 0; i < workerPlanBuffer.Count; i++)
+            {
+                if (!PlanWorkerUnit(workerPlanBuffer[i], civ, intent, opPlanner)) continue;
+                if (!FrameBudgetSpent(budgeted)) continue;
+                PauseWork(ref personaApplied);
+                yield return null;
+                if (civ == null || MatchConcluded) { AbortPlan(); yield break; }
+                ResumeWork(civ, ref personaApplied);
+            }
+            workerPlanBuffer.Clear();
+
+            if (budget.ScoreNoise > 0f)
+                ApplyScoreNoise();
+            plannedCommands.Sort((a, b) => b.score.CompareTo(a.score));
+            TimeTactical = (float)(workClock.Elapsed.TotalMilliseconds - mark);
+
+            workClock.Stop();
+            TimeTotal = (float)workClock.Elapsed.TotalMilliseconds;
+
+            if (Debug.isDebugBuild)
+            {
+                string civName = civ.civData != null ? civ.civData.civName : "?";
+                string goalStr = intent != null ? intent.Goal.ToString() : "none";
+                Debug.Log($"[AIPlanner] {civName}: {plannedCommands.Count} cmds, goal={goalStr}, " +
+                          $"timing: danger={TimeDangerMap:F0}ms ctx={TimeContext:F0}ms " +
+                          $"strat={TimeStrategic:F0}ms ops={TimeOperational:F0}ms " +
+                          $"tact={TimeTactical:F0}ms total={TimeTotal:F0}ms");
+            }
+        }
+        finally
         {
-            var empire = GetOrCreateEmpire(civ);
-            empire.UpdateForTurn(civ, currentContext);
-            intent = empire.Intent;
+            // ── Restore default scoring weights ──
+            if (personaApplied) AIScorer.ResetPersona();
+            workClock.Stop();
         }
-        TimeStrategic = phaseSw.ElapsedMilliseconds;
+    }
 
-        // ── Phase 4: Operational (OperationalPlanner) ──
-        phaseSw.Restart();
-        if (budget.EnableStrategicPlanning)
-        {
-            opPlanner = GetOrCreateOpPlanner(civ);
-            opPlanner.UpdateAssignments(civ, intent, currentContext);
-        }
-        PlanUnstores(civ);
-        if (budget.EnableArmyGroups)
-        {
-            armyGroups.Refresh();
-            foreach (var kv in dangerMaps)
-                armyGroups.AutoFormGroups(civ, kv.Value, kv.Key, budget.ArmyGroupRange);
-        }
-        if (budget.EnableArmyGroups)
-            PlanArmyGroups(civ, intent);
-        TimeOperational = phaseSw.ElapsedMilliseconds;
+    // The persona only alters scoring weights while this planner is actually working, so
+    // anything else that scores during a paused frame sees the default weights.
+    private void PauseWork(ref bool personaApplied)
+    {
+        workClock.Stop();
+        if (personaApplied) { AIScorer.ResetPersona(); personaApplied = false; }
+        BudgetYields++;
+    }
 
-        // ── Phase 5: Tactical (per-unit TacticalEvaluator) ──
-        phaseSw.Restart();
-        PlanCombatUnits(civ, intent, opPlanner);
-        PlanWorkerUnits(civ, intent, opPlanner);
-        if (budget.ScoreNoise > 0f)
-            ApplyScoreNoise();
-        plannedCommands.Sort((a, b) => b.score.CompareTo(a.score));
-        TimeTactical = phaseSw.ElapsedMilliseconds;
+    private void ResumeWork(Civilization civ, ref bool personaApplied)
+    {
+        AIScorer.ApplyPersona(civ.leader);
+        personaApplied = true;
+        frameClock.Restart();
+        workClock.Start();
+    }
 
-        // ── Restore default scoring weights ──
-        AIScorer.ResetPersona();
-
-        totalSw.Stop();
-        TimeTotal = totalSw.ElapsedMilliseconds;
-
-        if (Debug.isDebugBuild)
-        {
-            string civName = civ.civData != null ? civ.civData.civName : "?";
-            string goalStr = intent != null ? intent.Goal.ToString() : "none";
-            Debug.Log($"[AIPlanner] {civName}: {plannedCommands.Count} cmds, goal={goalStr}, " +
-                      $"timing: danger={TimeDangerMap:F0}ms ctx={TimeContext:F0}ms " +
-                      $"strat={TimeStrategic:F0}ms ops={TimeOperational:F0}ms " +
-                      $"tact={TimeTactical:F0}ms total={TimeTotal:F0}ms");
-        }
+    private void AbortPlan()
+    {
+        plannedCommands.Clear();
+        assignedUnits.Clear();
+        combatPlanBuffer.Clear();
+        workerPlanBuffer.Clear();
+        groupPlanBuffer.Clear();
     }
 
     // ─────────────────────── Phase 2: Execution ───────────────────────
 
     public void ExecuteCommands()
     {
+        var routine = ExecuteCommandsRoutine(false);
+        while (routine.MoveNext()) { }
+    }
+
+    /// <summary>
+    /// Executes the planned commands in score order, pausing between commands whenever
+    /// <see cref="FrameBudgetMs"/> is used up. Each command still runs to completion once started.
+    /// </summary>
+    public System.Collections.IEnumerator ExecuteCommandsBudgeted() => ExecuteCommandsRoutine(true);
+
+    private System.Collections.IEnumerator ExecuteCommandsRoutine(bool budgeted)
+    {
         int executed = 0;
         int skipped = 0;
-        foreach (var cmd in plannedCommands)
+        int planned = plannedCommands.Count;
+        frameClock.Restart();
+        for (int i = 0; i < plannedCommands.Count; i++)
         {
+            var cmd = plannedCommands[i];
             if (cmd == null) continue;
             try
             {
                 bool canExecute = cmd.CanExecute();
                 if (canExecute)
                 {
+                    // A battle started by this command may simulate across frames; the wait
+                    // below keeps its outcome applied before the next command runs.
+                    BattleManager.DeferAiAutoResolve = budgeted;
                     cmd.Execute();
                     executed++;
                 }
@@ -456,9 +606,30 @@ public class AIPlanner
             {
                 Debug.LogWarning($"[AIPlanner] Command failed for {cmd.unit?.name}: {ex.Message}");
             }
+            finally
+            {
+                BattleManager.DeferAiAutoResolve = false;
+            }
+
+            if (budgeted)
+            {
+                bool waited = false;
+                while (BattleManager.Instance != null && BattleManager.Instance.IsResolutionInProgress)
+                {
+                    waited = true;
+                    yield return null;
+                }
+                if (waited) frameClock.Restart();
+            }
+
+            if (!FrameBudgetSpent(budgeted) || i == plannedCommands.Count - 1) continue;
+            BudgetYields++;
+            yield return null;
+            if (MatchConcluded) break;
+            frameClock.Restart();
         }
         if (Debug.isDebugBuild)
-            Debug.Log($"[AIPlanner] ExecuteCommands summary: planned={plannedCommands.Count} executed={executed} skipped={skipped}");
+            Debug.Log($"[AIPlanner] ExecuteCommands summary: planned={planned} executed={executed} skipped={skipped}");
         plannedCommands.Clear();
         assignedUnits.Clear();
     }
@@ -664,73 +835,63 @@ public class AIPlanner
     // Instead of each grouped unit independently deciding, the group decides ONE action
     // and derives per-unit commands. This gives coherent coordinated behavior.
 
-    private void PlanArmyGroups(Civilization civ, EmpireIntent intent)
+    private void PlanArmyGroup(ArmyGroup group, Civilization civ)
     {
-        foreach (var group in armyGroups.Groups)
+        if (group == null || group.Count == 0) return;
+        var dm = GetDangerMap(group.PlanetIndex) ?? EmptyDangerMap;
+
+        GroupAction action = group.DecideAction(dm);
+        var commands = group.ExpandToCommands(action, civ, dm);
+
+        foreach (var cmd in commands)
         {
-            if (group.Count == 0) continue;
-            var dm = GetDangerMap(group.PlanetIndex);
-            if (dm == null) dm = new DangerMap();
-
-            GroupAction action = group.DecideAction(dm);
-            var commands = group.ExpandToCommands(action, civ, dm);
-
-            foreach (var cmd in commands)
-            {
-                plannedCommands.Add(cmd);
-                if (cmd.unit != null) assignedUnits.Add(cmd.unit.GetRuntimeId());
-            }
+            plannedCommands.Add(cmd);
+            if (cmd.unit != null) assignedUnits.Add(cmd.unit.GetRuntimeId());
         }
     }
 
     // ─────────────────────── Combat unit planning ───────────────────────
 
-    private void PlanCombatUnits(Civilization civ, EmpireIntent intent, OperationalPlanner opPlanner)
+    /// <summary>Plans one combat unit. Returns false when the unit was skipped without any evaluation.</summary>
+    private bool PlanCombatUnit(CombatUnit unit, Civilization civ, EmpireIntent intent, OperationalPlanner opPlanner)
     {
-        if (civ.combatUnits == null) return;
-        foreach (var unit in civ.combatUnits)
+        if (unit == null || unit.hasActedThisTurn || unit.IsInOrbit) return false;
+        if (assignedUnits.Contains(unit.GetRuntimeId())) return false;
+        if (unit.isStored) return false;
+        if (unit.planetIndex < 0) return false;
+
+        var dm = GetDangerMap(unit.planetIndex) ?? EmptyDangerMap;
+
+        var assignment = opPlanner?.GetAssignment(unit);
+        var cmd = TacticalEvaluator.DecideBestAction(unit, civ, dm, armyGroups, currentContext, assignment, intent, budget);
+        if (cmd != null)
         {
-            if (unit == null || unit.hasActedThisTurn || unit.IsInOrbit) continue;
-            if (assignedUnits.Contains(unit.GetRuntimeId())) continue;
-            if (unit.isStored) continue;
-            if (unit.planetIndex < 0) continue;
-
-            var dm = GetDangerMap(unit.planetIndex);
-            if (dm == null) dm = new DangerMap();
-
-            var assignment = opPlanner?.GetAssignment(unit);
-            var cmd = TacticalEvaluator.DecideBestAction(unit, civ, dm, armyGroups, currentContext, assignment, intent, budget);
-            if (cmd != null)
-            {
-                plannedCommands.Add(cmd);
-                assignedUnits.Add(unit.GetRuntimeId());
-            }
+            plannedCommands.Add(cmd);
+            assignedUnits.Add(unit.GetRuntimeId());
         }
+        return true;
     }
 
     // ─────────────────────── Worker unit planning ───────────────────────
 
-    private void PlanWorkerUnits(Civilization civ, EmpireIntent intent, OperationalPlanner opPlanner)
+    /// <summary>Plans one worker. Returns false when the worker was skipped without any evaluation.</summary>
+    private bool PlanWorkerUnit(WorkerUnit worker, Civilization civ, EmpireIntent intent, OperationalPlanner opPlanner)
     {
-        if (civ.workerUnits == null) return;
-        foreach (var worker in civ.workerUnits)
+        if (worker == null || worker.currentTileIndex < 0) return false;
+        if (assignedUnits.Contains(worker.GetRuntimeId())) return false;
+        if (worker.isStored) return false;
+        if (worker.planetIndex < 0) return false;
+
+        var dm = GetDangerMap(worker.planetIndex) ?? EmptyDangerMap;
+
+        var assignment = opPlanner?.GetAssignment(worker);
+        var cmd = TacticalEvaluator.DecideBestAction(worker, civ, dm, armyGroups, currentContext, assignment, intent, budget);
+        if (cmd != null)
         {
-            if (worker == null || worker.currentTileIndex < 0) continue;
-            if (assignedUnits.Contains(worker.GetRuntimeId())) continue;
-            if (worker.isStored) continue;
-            if (worker.planetIndex < 0) continue;
-
-            var dm = GetDangerMap(worker.planetIndex);
-            if (dm == null) dm = new DangerMap();
-
-            var assignment = opPlanner?.GetAssignment(worker);
-            var cmd = TacticalEvaluator.DecideBestAction(worker, civ, dm, armyGroups, currentContext, assignment, intent, budget);
-            if (cmd != null)
-            {
-                plannedCommands.Add(cmd);
-                assignedUnits.Add(worker.GetRuntimeId());
-            }
+            plannedCommands.Add(cmd);
+            assignedUnits.Add(worker.GetRuntimeId());
         }
+        return true;
     }
 
     // ─────────────────────── Score noise (difficulty scaling) ───────────────────────

@@ -567,6 +567,7 @@ public class ClimateManager : MonoBehaviour
     private void ApplySeasonalEffects(Season season, int planetIndex = 0)
     {
         if (verboseLogs) Debug.Log($"[ClimateManager] Applying seasonal effects: {season} on planet {planetIndex}");
+        SimulationCacheEpoch.BumpWorld();
         OnSeasonChanged?.Invoke(season);
         if (PlanetSimulationManager.GetTier(planetIndex) == PlanetSimulationTier.Full)
             OnPlanetSeasonChanged?.Invoke(planetIndex, season);
@@ -1441,6 +1442,7 @@ public class ClimateManager : MonoBehaviour
     {
         if (idx == planetIndex)
         {
+            SimulationCacheEpoch.BumpWorld();
             OnSeasonChanged?.Invoke(season);
         }
     }

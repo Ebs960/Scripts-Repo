@@ -268,6 +268,7 @@ public class WorkerUnit : BaseUnit
     {
         // Internal setup
         data = unitData;
+        NotifyCombatModifierSourcesChanged();
         ValidateEquipmentCompatibility();
         
         var ownerProp = typeof(BaseUnit).GetProperty("owner");
@@ -319,6 +320,7 @@ public class WorkerUnit : BaseUnit
     public void SetCivilianAttachment(string formationId)
     {
         attachedArmyFormationId = formationId ?? string.Empty;
+        if (!ReferenceEquals(owner, null)) CampaignArmyService.MarkMembershipChanged(owner);
         bool attached = !string.IsNullOrEmpty(attachedArmyFormationId);
         isStored = attached;
         if (attached) currentTileIndex = -1;
@@ -750,7 +752,26 @@ public class WorkerUnit : BaseUnit
         return tile?.controllingCity;
     }
     
+    [System.NonSerialized] private WorkerAgg cachedWorkerAgg;
+    [System.NonSerialized] private CombatCacheStamp cachedWorkerAggStamp;
+
+    /// <summary>
+    /// Persistent worker bonuses. Rebuilt only when this worker, its civilization or the world
+    /// state has changed.
+    /// </summary>
     private WorkerAgg AggregateWorkerBonusesLocal(Civilization civ, WorkerUnitData wu)
+    {
+        if (!ReferenceEquals(civ, owner) || !ReferenceEquals(wu, data))
+            return ComputeWorkerBonusesLocal(civ, wu);
+        if (IsCombatCacheCurrent(cachedWorkerAggStamp))
+            return cachedWorkerAgg;
+
+        cachedWorkerAgg = ComputeWorkerBonusesLocal(civ, wu);
+        StampCombatCache(ref cachedWorkerAggStamp);
+        return cachedWorkerAgg;
+    }
+
+    private WorkerAgg ComputeWorkerBonusesLocal(Civilization civ, WorkerUnitData wu)
     {
         WorkerAgg a = new WorkerAgg();
         if (wu == null) return a;
@@ -928,6 +949,19 @@ public class WorkerUnit : BaseUnit
         var scopedBonuses = bonuses.Where(bonus => bonus != null && bonus.buildingScope == scope).ToArray();
         if (scopedBonuses.Length > 0)
             accumulate(scopedBonuses);
+    }
+
+    internal override int ComputePotentialAuraRadius()
+    {
+        int radius = base.ComputePotentialAuraRadius();
+        AuraSystem.AccumulateMaxRadius(data != null ? data.auraBonuses : null, ref radius);
+        var civ = owner != null ? owner.civData : null;
+        if (civ != null)
+        {
+            AuraSystem.AccumulateMaxRadius(civ.auraBonuses, ref radius);
+            AuraSystem.AccumulateMaxRadius(civ.effects != null ? civ.effects.auraBonuses : null, ref radius);
+        }
+        return radius;
     }
 
     public override IEnumerable<UnitAuraBonus> EnumerateOwnedAuraBonuses()

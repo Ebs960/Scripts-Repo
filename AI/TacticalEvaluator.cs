@@ -546,7 +546,7 @@ public static class TacticalEvaluator
             var ts = TileSystem.GetForPlanet(cu.planetIndex) ?? TileSystem.Instance;
             IEnumerable<CombatUnit> animalSource = context != null
                 ? context.GetAnimals(cu.planetIndex)
-                : AnimalManager.Instance.GetActiveAnimals();
+                : AnimalManager.Instance.ActiveAnimals;
             foreach (var animal in animalSource)
             {
                 if (!budget.CanContinue(commands.Count)) return;
@@ -614,7 +614,7 @@ public static class TacticalEvaluator
         {
             IEnumerable<CombatUnit> animalSource = context != null
                 ? context.GetAnimals(cu.planetIndex)
-                : AnimalManager.Instance.GetActiveAnimals();
+                : AnimalManager.Instance.ActiveAnimals;
             foreach (var animal in animalSource)
             {
                 if (!budget.CanContinue(commands.Count)) return;
@@ -685,7 +685,7 @@ public static class TacticalEvaluator
     private static void GenerateWorkerHunting(WorkerUnit wu, Civilization civ, DangerMap dangerMap, List<AICommand> commands, CandidateGenerationBudget budget)
     {
         if (AnimalManager.Instance == null) return;
-        foreach (var animal in AnimalManager.Instance.GetActiveAnimals())
+        foreach (var animal in AnimalManager.Instance.ActiveAnimals)
         {
             if (!budget.CanContinue(commands.Count)) return;
             if (animal == null || animal.data == null || animal.data.unitType != CombatCategory.Animal) continue;
@@ -723,8 +723,9 @@ public static class TacticalEvaluator
         var rm = ResourceManager.Instance;
         if (rm == null) return;
 
-        var visited = new HashSet<int>();
-        var queue = new Queue<(int tile, int dist)>();
+        using var bfs = BfsScratch.Rent();
+        var visited = bfs.Visited;
+        Queue<(int tile, int dist)> queue = bfs.Queue;
         queue.Enqueue((wu.currentTileIndex, 0));
         visited.Add(wu.currentTileIndex);
         int bestTile = -1;
@@ -762,7 +763,7 @@ public static class TacticalEvaluator
         if (AnimalManager.Instance == null) return;
         CombatUnit nearest = null;
         int nearestDist = int.MaxValue;
-        foreach (var animal in AnimalManager.Instance.GetActiveAnimals())
+        foreach (var animal in AnimalManager.Instance.ActiveAnimals)
         {
             if (!budget.CanContinue(commands.Count)) return;
             if (animal == null || animal.data == null || animal.data.unitType != CombatCategory.Animal) continue;
@@ -826,8 +827,9 @@ public static class TacticalEvaluator
 
     private static void GenerateMoveTowardCitySiteBFS(WorkerUnit wu, Civilization civ, DangerMap dangerMap, TileSystem ts, List<AICommand> commands, CandidateGenerationBudget budget)
     {
-        var visited = new HashSet<int>();
-        var queue = new Queue<(int tile, int dist)>();
+        using var bfs = BfsScratch.Rent();
+        var visited = bfs.Visited;
+        Queue<(int tile, int dist)> queue = bfs.Queue;
         queue.Enqueue((wu.currentTileIndex, 0));
         visited.Add(wu.currentTileIndex);
 
@@ -888,8 +890,9 @@ public static class TacticalEvaluator
 
     private static void GenerateMoveTowardResource(WorkerUnit wu, Civilization civ, DangerMap dangerMap, TileSystem ts, List<AICommand> commands, int forageRange, CandidateGenerationBudget budget)
     {
-        var visited = new HashSet<int>();
-        var queue = new Queue<(int tile, int dist)>();
+        using var bfs = BfsScratch.Rent();
+        var visited = bfs.Visited;
+        Queue<(int tile, int dist)> queue = bfs.Queue;
         queue.Enqueue((wu.currentTileIndex, 0));
         visited.Add(wu.currentTileIndex);
 
@@ -941,8 +944,9 @@ public static class TacticalEvaluator
         byte[] fog = ts.GetFogForCiv(civId);
         if (fog == null) return;
 
-        var visited = new HashSet<int>();
-        var queue = new Queue<(int tile, int dist)>();
+        using var bfs = BfsScratch.Rent();
+        var visited = bfs.Visited;
+        Queue<(int tile, int dist)> queue = bfs.Queue;
         queue.Enqueue((unit.currentTileIndex, 0));
         visited.Add(unit.currentTileIndex);
 
