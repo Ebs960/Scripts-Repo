@@ -15,7 +15,26 @@ MonoBehaviour:
   stableId: equipment.hide.shield
   equipmentName: Hide Shield
   icon: {fileID: 21300000, guid: 3b8f80a288b99704e9e1c54f8382e42d, type: 3}
-  equipmentPrefab: {fileID: 0}
+  equipmentPrefab: {fileID: 4771503000000000011, guid: 3256fd6a84524ad382a5f17fb8606696, type: 3}
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    prefab: {fileID: 4771503000000000011, guid: 3256fd6a84524ad382a5f17fb8606696, type: 3}
+  - cultureGroup: 1
+    prefab: {fileID: 4771503000000000011, guid: 6e9d428c5ef4432789d8f4a3905f6704, type: 3}
+  - cultureGroup: 2
+    prefab: {fileID: 4771503000000000011, guid: d2784ffb7e034787961ee7c871a1c645, type: 3}
+  - cultureGroup: 3
+    prefab: {fileID: 4771503000000000011, guid: d8816b4ee5404eba9fc98b3526cdd42c, type: 3}
+  - cultureGroup: 4
+    prefab: {fileID: 4771503000000000011, guid: a6f9a3a125c44635bccba7483083682f, type: 3}
+  - cultureGroup: 9
+    prefab: {fileID: 4771503000000000011, guid: 9ab9e174e9194b3ea279d4ddceaabea3, type: 3}
+  - cultureGroup: 10
+    prefab: {fileID: 4771503000000000011, guid: cc889915dba54c7291b8e11eeb2416ed, type: 3}
+  - cultureGroup: 12
+    prefab: {fileID: 4771503000000000011, guid: a684c6dcf7b2408c9278f9cec9b3d691, type: 3}
+  - cultureGroup: 13
+    prefab: {fileID: 4771503000000000011, guid: 0f39028abd0547cdb3f772a7534a42a1, type: 3}
   equipmentAge: 1
   rarity: 0
   gameplayTags:

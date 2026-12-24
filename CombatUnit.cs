@@ -3047,27 +3047,19 @@ public class CombatUnit : BaseUnit
 
     protected override void UpdateEquipmentSlot(EquipmentType type, EquipmentData itemData, Transform holder)
     {
-        if (holder == null || itemData == null || itemData.equipmentPrefab == null) return;
+        if (holder == null || itemData == null) return;
+        var prefab = itemData.ResolveEquipmentPrefab(owner != null ? owner.civData : null);
+        if (prefab == null) return;
 
         // Acquire (pooled in play mode)
         GameObject equipObj =
         #if UNITY_EDITOR
-            (!Application.isPlaying) ? Instantiate(itemData.equipmentPrefab) :
+                    (!Application.isPlaying) ? Instantiate(prefab) :
         #endif
-            EquipmentVisualPool.Acquire(itemData.equipmentPrefab);
+                    EquipmentVisualPool.Acquire(prefab);
         
-        // CombatUnit-specific attachment logic
-        Quaternion authoredLocal = equipObj.transform.localRotation;
-        equipObj.transform.SetParent(holder, false);
-        equipObj.transform.localPosition = Vector3.zero;
-        equipObj.transform.localRotation = authoredLocal;
-
         var profile = type == EquipmentType.Weapon && Application.isPlaying ? ResolveWeaponAnimation(itemData) : null;
-        if (profile != null && profile.overrideWeaponPose)
-        {
-            equipObj.transform.localPosition = profile.weaponLocalPosition;
-            equipObj.transform.localRotation = Quaternion.Euler(profile.weaponLocalEulerAngles);
-        }
+        EquipmentVisualAttachment.Attach(equipObj.transform, holder, type, profile);
 
         // Enable renderers
         EquipmentVisualPool.EnableRenderers(equipObj);

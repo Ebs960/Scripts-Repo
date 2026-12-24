@@ -154,6 +154,31 @@ public static class EquipmentVisualPool
     }
 }
 
+public static class EquipmentVisualAttachment
+{
+    public static void Attach(Transform item, Transform holder, EquipmentType type, UnitAnimationProfile pose = null)
+    {
+        item.SetParent(holder, false);
+
+        if (pose != null && pose.overrideWeaponPose)
+        {
+            item.SetLocalPositionAndRotation(pose.weaponLocalPosition, Quaternion.Euler(pose.weaponLocalEulerAngles));
+            return;
+        }
+
+        var grip = type == EquipmentType.Weapon ? item.Find("Grip_R") : null;
+        if (grip == null)
+        {
+            item.localPosition = Vector3.zero;
+            return;
+        }
+
+        var rotation = Quaternion.Inverse(grip.localRotation);
+        var offset = rotation * Vector3.Scale(item.localScale, grip.localPosition);
+        item.SetLocalPositionAndRotation(-offset, rotation);
+    }
+}
+
 /// <summary>
 /// Marker component that stores the prefab-authored local transform so pooled equipment visuals can be reset cleanly.
 /// </summary>

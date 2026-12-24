@@ -1000,7 +1000,8 @@ public abstract class BaseUnit : MonoBehaviour
             _equippedShield,
             _equippedArmor,
             _equippedMiscellaneous,
-            ResolveArmorModelVisualPrefab());
+            ResolveArmorModelVisualPrefab(),
+            owner != null ? owner.civData : null);
     }
 
     #endregion
@@ -2269,20 +2270,18 @@ public abstract class BaseUnit : MonoBehaviour
 
     protected virtual void UpdateEquipmentSlot(EquipmentType type, EquipmentData itemData, Transform holder)
     {
-        if (holder == null || itemData == null || itemData.equipmentPrefab == null) return;
+        if (holder == null || itemData == null) return;
+        var prefab = itemData.ResolveEquipmentPrefab(owner != null ? owner.civData : null);
+        if (prefab == null) return;
 
         // Acquire equipment visual (pooled in play mode, instantiated in edit mode).
         GameObject equipObj =
 #if UNITY_EDITOR
-            (!Application.isPlaying) ? Instantiate(itemData.equipmentPrefab) :
+            (!Application.isPlaying) ? Instantiate(prefab) :
 #endif
-            EquipmentVisualPool.Acquire(itemData.equipmentPrefab);
+            EquipmentVisualPool.Acquire(prefab);
 
-        // Preserve authored local rotation from prefab (pool resets to prefab-authored local).
-        Quaternion authoredLocal = equipObj.transform.localRotation;
-        equipObj.transform.SetParent(holder, false);
-        equipObj.transform.localPosition = Vector3.zero;
-        equipObj.transform.localRotation = authoredLocal;
+        EquipmentVisualAttachment.Attach(equipObj.transform, holder, type);
 
         // Enable renderers if disabled
         EquipmentVisualPool.EnableRenderers(equipObj);

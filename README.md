@@ -41,6 +41,19 @@ remaining/minimum movement budget on the right, including support workers.
 `Editor/Tests/HudReadabilityTests.cs` checks panel geometry, every research title,
 and tactical cancellation through the Input System.
 
+## Held weapon visuals
+
+To opt in to grip alignment, add a direct child named `Grip_R` to the weapon
+prefab. Place it on the handle where the palm should sit, and orient it to
+match the unit's hand socket (+Z toward the head for the clubs). Size the model
+in its prefab; it scales with the unit. A weapon without `Grip_R` retains
+pivot-based attachment, and explicit animation profile poses still take precedence.
+
+Hide and Wood Shields use culture-group prefab overrides on their existing
+equipment assets. The campaign unit, formation soldiers, and tactical figures
+all use the owning civilization's culture group; ownerless previews use the
+default prefab. Each shield prefab authors its own scale and mount offset.
+
 ## Performance diagnostics
 
 The existing `PerformanceBenchmarkRunner` report includes cumulative counts

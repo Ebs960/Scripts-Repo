@@ -46,6 +46,7 @@ public class SoldierGroup : MonoBehaviour
         public Animator baseLeadAnimator;
         public UnitVisualModelController visualModelController;
         public GameObject armorModelPrefab;
+        public CivData equipmentVisualCulture;
         public EquipmentData[] currentEquipment;
         public int lifeRevision;
 
@@ -510,14 +511,16 @@ public class SoldierGroup : MonoBehaviour
         EquipmentData shield,
         EquipmentData armor,
         EquipmentData misc,
-        GameObject armorModelPrefab)
+        GameObject armorModelPrefab,
+        CivData equipmentVisualCulture)
     {
         foreach (var si in soldiers)
         {
             if (!si.isAlive || si.root == null) continue;
             var old = si.currentEquipment;
             if (old != null && old[0] == weapon && old[1] == projectileWeapon && old[2] == shield &&
-                old[3] == armor && old[4] == misc && si.armorModelPrefab == armorModelPrefab) continue;
+                old[3] == armor && old[4] == misc && si.armorModelPrefab == armorModelPrefab &&
+                si.equipmentVisualCulture == equipmentVisualCulture) continue;
             var equipment = si.currentEquipment ??= new EquipmentData[5];
             equipment[0] = weapon;
             equipment[1] = projectileWeapon;
@@ -525,6 +528,7 @@ public class SoldierGroup : MonoBehaviour
             equipment[3] = armor;
             equipment[4] = misc;
             si.armorModelPrefab = armorModelPrefab;
+            si.equipmentVisualCulture = equipmentVisualCulture;
             si.lifeRevision++;
             si.animation.Configure(projectileWeapon ?? weapon, shield != null);
             ClearSoldierEquipment(si);
@@ -594,23 +598,16 @@ public class SoldierGroup : MonoBehaviour
 
     private void AttachEquipment(SoldierInstance si, string slotKey, EquipmentData data, Transform holder)
     {
-        if (data == null || data.equipmentPrefab == null || holder == null) return;
+        if (data == null || holder == null) return;
+        var prefab = data.ResolveEquipmentPrefab(si.equipmentVisualCulture);
+        if (prefab == null) return;
 
         GameObject equipObj = Application.isPlaying
-            ? EquipmentVisualPool.Acquire(data.equipmentPrefab)
-            : Instantiate(data.equipmentPrefab);
-
-        Quaternion authoredLocal = equipObj.transform.localRotation;
-        equipObj.transform.SetParent(holder, false);
-        equipObj.transform.localPosition = Vector3.zero;
-        equipObj.transform.localRotation = authoredLocal;
+            ? EquipmentVisualPool.Acquire(prefab)
+            : Instantiate(prefab);
 
         var profile = (slotKey == "weapon" || slotKey == "projectile") ? si.animation.Resolve(data, si.currentEquipment[2] != null) : null;
-        if (profile != null && profile.overrideWeaponPose)
-        {
-            equipObj.transform.localPosition = profile.weaponLocalPosition;
-            equipObj.transform.localRotation = Quaternion.Euler(profile.weaponLocalEulerAngles);
-        }
+        EquipmentVisualAttachment.Attach(equipObj.transform, holder, data.equipmentType, profile);
         EquipmentVisualPool.EnableRenderers(equipObj);
 
         si.equipmentObjects[slotKey] = equipObj;

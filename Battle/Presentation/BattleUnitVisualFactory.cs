@@ -309,6 +309,7 @@ public static class BattleUnitVisualFactory
         var rig = UnitAnimationRigBinding.Find(figure);
         var driver = new UnitAnimationDriver(figure);
         var shield = snapshot.VisualShield != null;
+        var civ = snapshot.Owner != null ? snapshot.Owner.civData : null;
         Attach(snapshot.VisualWeapon, rig?.weaponHolder, driver.Resolve(snapshot.VisualWeapon, shield), "WeaponHolder", "Weapon Holder", "weaponHolder");
         Attach(snapshot.VisualProjectileWeapon, rig?.projectileWeaponHolder, driver.Resolve(snapshot.VisualProjectileWeapon, shield), "ProjectileWeaponHolder", "Projectile Weapon Holder", "projectileWeaponHolder");
         Attach(snapshot.VisualShield, rig?.shieldHolder, null, "ShieldHolder", "Shield Holder", "shieldHolder");
@@ -322,13 +323,12 @@ public static class BattleUnitVisualFactory
 
         void Attach(EquipmentData data, Transform holder, UnitAnimationProfile pose, params string[] holderNames)
         {
-            if (data == null || data.equipmentPrefab == null) return;
+            var prefab = data != null ? data.ResolveEquipmentPrefab(civ) : null;
+            if (prefab == null) return;
             holder ??= FindHolder(figure.transform, holderNames);
             if (holder == null) return;
-            var item = Object.Instantiate(data.equipmentPrefab, holder, false);
-            item.transform.localPosition = pose != null && pose.overrideWeaponPose ? pose.weaponLocalPosition : Vector3.zero;
-            if (pose != null && pose.overrideWeaponPose)
-                item.transform.localRotation = Quaternion.Euler(pose.weaponLocalEulerAngles);
+            var item = Object.Instantiate(prefab, holder, false);
+            EquipmentVisualAttachment.Attach(item.transform, holder, data.equipmentType, pose);
             SanitizeVisualClone(item, stripGameplay: true);
         }
     }

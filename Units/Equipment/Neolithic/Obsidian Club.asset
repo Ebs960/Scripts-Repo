@@ -15,14 +15,14 @@ MonoBehaviour:
   stableId: equipment.obsidian.club
   equipmentName: Obsidian Club
   icon: {fileID: 21300000, guid: 4795673e3fa517448aedf0618b039c99, type: 3}
-  equipmentPrefab: {fileID: 0}
+  equipmentPrefab: {fileID: 5521155963720802975, guid: 3bc6d50ab65d12e40ac13201a9efe2dc, type: 3}
   equipmentAge: 1
-  rarity: 0
   gameplayTags:
   - weapon
   - general
   equipmentType: 0
   category: 5
+  armorModelVisualOverrides: []
   projectileData: {fileID: 0}
   projectileCategory: 0
   usesProjectiles: 0
@@ -30,6 +30,9 @@ MonoBehaviour:
   projectileNockName: ProjectileNock
   useEquipmentProjectileSpawn: 1
   isTwoHanded: 0
+  animationFamily: 5
+  animationProfileOverride: {fileID: 0}
+  backEquipmentPrefab: {fileID: 0}
   attackBonusAgainst: []
   defenseBonusAgainst: []
   combatModifiersAgainst: []
@@ -54,6 +57,7 @@ MonoBehaviour:
   airAttackBonus: 0
   spaceAttackBonus: 0
   defenseBonus: 0.5
+  isProtectiveArmor: 0
   armorPenetration: 0.5
   healthBonus: 0
   movementBonus: 0

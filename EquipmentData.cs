@@ -70,6 +70,13 @@ public struct ArmorModelVisualOverride
 [CreateAssetMenu(fileName = "NewEquipmentData", menuName = "Data/Equipment Data")]
 public class EquipmentData : ScriptableObject
 {
+    [System.Serializable]
+    public struct CultureGroupEquipmentVisual
+    {
+        public CultureGroup cultureGroup;
+        public GameObject prefab;
+    }
+
     [Header("Identity")]
     [Tooltip("Stable, generator-owned identifier. Never derive save-game identity from the display name.")]
     public string stableId;
@@ -77,6 +84,20 @@ public class EquipmentData : ScriptableObject
     public Sprite icon;
     [Tooltip("3D model that will be instantiated when this equipment is attached to a unit")]
     public GameObject equipmentPrefab;
+    [Tooltip("Optional held model overrides by the owner's culture group. Unmatched units use the default prefab.")]
+    public CultureGroupEquipmentVisual[] cultureGroupVisualOverrides;
+
+    public GameObject ResolveEquipmentPrefab(CivData civ)
+    {
+        if (civ != null && cultureGroupVisualOverrides != null)
+        {
+            foreach (var visual in cultureGroupVisualOverrides)
+                if (visual.cultureGroup == civ.cultureGroup && visual.prefab != null)
+                    return visual.prefab;
+        }
+        return equipmentPrefab;
+    }
+
     public TechAge equipmentAge;
     public string[] gameplayTags;
 

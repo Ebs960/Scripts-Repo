@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -8,12 +9,166 @@ public sealed class EquipmentArmorVisualMappingTests
 {
     private readonly List<Object> objects = new List<Object>();
 
+    [TestCase("Hide Shield", "Hide Shield")]
+    [TestCase("Wood Shield", "Wooden Shield")]
+    public void ShieldsResolveEveryCultureWithTheMatchingModelAndTextures(string assetName, string modelName)
+    {
+        const string folder = "Assets/Scripts Repo/Units/Equipment/Neolithic/";
+        var data = AssetDatabase.LoadAssetAtPath<EquipmentData>(folder + assetName + ".asset");
+        Assert.That(data, Is.Not.Null);
+        var civ = CreateAsset<CivData>();
+        var variants = new Dictionary<CultureGroup, string>
+        {
+            { CultureGroup.WesternHellenic, "Western (Hellenic)" },
+            { CultureGroup.WesternCeltic, "Western (Celtic)" },
+            { CultureGroup.EastAsian, "East Asian" },
+            { CultureGroup.WestAfrican, "West African" },
+            { CultureGroup.EastAfrican, "East African" },
+            { CultureGroup.Mesoamerican, "Mesoamerican" },
+            { CultureGroup.NativeNorthAmerican, "North American Native" },
+            { CultureGroup.MiddleEastern, "Middle Eastern" },
+            { CultureGroup.SouthAsian, "South Asian" },
+        };
+
+        foreach (var pair in variants)
+        {
+            civ.cultureGroup = pair.Key;
+            var path = folder + modelName + " " + pair.Value;
+            var prefab = data.ResolveEquipmentPrefab(civ);
+            Assert.That(prefab, Is.Not.Null, path);
+            Assert.That(AssetDatabase.GetAssetPath(prefab), Is.EqualTo(path + ".prefab"));
+            var renderer = prefab.GetComponentInChildren<MeshRenderer>();
+            Assert.That(renderer, Is.Not.Null, path);
+            var material = renderer.sharedMaterial;
+            Assert.That(material, Is.Not.Null, path);
+            Assert.That(AssetDatabase.GetAssetPath(material), Is.EqualTo(path + " Material.mat"));
+            Assert.That(AssetDatabase.GetAssetPath(material.GetTexture("_BaseColorMap")), Is.EqualTo(path + " Texture.jpg"));
+            Assert.That(AssetDatabase.GetAssetPath(material.GetTexture("_NormalMap")), Is.EqualTo(path + " Normal.jpg"));
+        }
+
+        Assert.That(AssetDatabase.GetAssetPath(data.ResolveEquipmentPrefab(null)),
+            Is.EqualTo(folder + modelName + " Western (Hellenic).prefab"));
+    }
+
     [TearDown]
     public void TearDown()
     {
         for (int i = objects.Count - 1; i >= 0; i--)
             if (objects[i] != null) Object.DestroyImmediate(objects[i]);
         objects.Clear();
+    }
+
+    [TestFixture]
+    public sealed class EquipmentGripVisualTests
+    {
+        private const string EquipmentRoot = "Assets/Scripts Repo/Units/Equipment/";
+        private GameObject unit;
+
+        [TearDown]
+        public void TearDown()
+        {
+            if (unit != null) Object.DestroyImmediate(unit);
+        }
+
+        [TestCase("Paleolithic/Wood Club")]
+        [TestCase("Neolithic/Obsidian Club")]
+        [TestCase("Paleolithic/Stone Club")]
+        public void EquippedClubAlignsItsGripOnAScaledUnit(string path)
+        {
+            var data = AssetDatabase.LoadAssetAtPath<EquipmentData>(EquipmentRoot + path + ".asset");
+            Assert.That(data, Is.Not.Null);
+            Assert.That(data.equipmentPrefab, Is.Not.Null);
+            var holder = CreateHolder();
+            var item = Object.Instantiate(data.equipmentPrefab, holder, false).transform;
+            var grip = item.Find("Grip_R");
+            Assert.That(grip, Is.Not.Null);
+
+            EquipmentVisualAttachment.Attach(item, holder, data.equipmentType);
+
+            Assert.That(Vector3.Distance(grip.position, holder.position), Is.LessThan(0.0001f));
+            Assert.That(Quaternion.Angle(grip.rotation, holder.rotation), Is.LessThan(0.1f));
+            var mesh = item.GetComponentInChildren<MeshFilter>();
+            Assert.That(mesh, Is.Not.Null);
+            var bounds = mesh.sharedMesh.bounds;
+            var meshToUnit = unit.transform.worldToLocalMatrix * mesh.transform.localToWorldMatrix;
+            var size = bounds.size;
+            var length = Mathf.Max(
+                meshToUnit.MultiplyVector(Vector3.right * size.x).magnitude,
+                meshToUnit.MultiplyVector(Vector3.up * size.y).magnitude,
+                meshToUnit.MultiplyVector(Vector3.forward * size.z).magnitude);
+            Assert.That(length, Is.InRange(0.35f, 0.45f));
+        }
+
+        [Test]
+        public void StoneClubModelUsesStoneTextures()
+        {
+            const string path = EquipmentRoot + "Paleolithic/Stone Club";
+            var data = AssetDatabase.LoadAssetAtPath<EquipmentData>(path + ".asset");
+            Assert.That(data, Is.Not.Null);
+            Assert.That(data.equipmentPrefab, Is.Not.Null);
+            var renderer = data.equipmentPrefab.GetComponentInChildren<MeshRenderer>();
+            Assert.That(renderer, Is.Not.Null);
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path + " Material.mat");
+            Assert.That(material, Is.Not.Null);
+            Assert.That(renderer.sharedMaterial, Is.SameAs(material));
+            var color = AssetDatabase.LoadAssetAtPath<Texture2D>(path + " Texture.jpg");
+            var normal = AssetDatabase.LoadAssetAtPath<Texture2D>(path + " Normal.jpg");
+            Assert.That(color, Is.Not.Null);
+            Assert.That(normal, Is.Not.Null);
+            Assert.That(material.GetTexture("_BaseColorMap"), Is.SameAs(color));
+            Assert.That(material.GetTexture("_NormalMap"), Is.SameAs(normal));
+            Assert.That(((TextureImporter)AssetImporter.GetAtPath(path + " Normal.jpg")).textureType,
+                Is.EqualTo(TextureImporterType.NormalMap));
+        }
+
+        [Test]
+        public void UnmarkedWeaponKeepsAuthoredRotationAndExplicitPoseTakesPriority()
+        {
+            var holder = CreateHolder();
+            var item = new GameObject("Weapon").transform;
+            item.SetParent(holder, false);
+            var authoredRotation = Quaternion.Euler(10f, 20f, 30f);
+            item.SetLocalPositionAndRotation(Vector3.one, authoredRotation);
+
+            EquipmentVisualAttachment.Attach(item, holder, EquipmentType.Weapon);
+
+            Assert.That(item.localPosition, Is.EqualTo(Vector3.zero));
+            Assert.That(Quaternion.Angle(item.localRotation, authoredRotation), Is.LessThan(0.1f));
+
+            var grip = new GameObject("Grip_R").transform;
+            grip.SetParent(item, false);
+            grip.SetLocalPositionAndRotation(Vector3.right, Quaternion.Euler(0f, 90f, 0f));
+            EquipmentVisualAttachment.Attach(item, holder, EquipmentType.Weapon);
+            Assert.That(Vector3.Distance(grip.position, holder.position), Is.LessThan(0.0001f));
+            Assert.That(Quaternion.Angle(grip.rotation, holder.rotation), Is.LessThan(0.1f));
+
+            var pose = ScriptableObject.CreateInstance<UnitAnimationProfile>();
+            try
+            {
+                pose.overrideWeaponPose = true;
+                pose.weaponLocalPosition = Vector3.up;
+                pose.weaponLocalEulerAngles = new Vector3(10f, 0f, 0f);
+                EquipmentVisualAttachment.Attach(item, holder, EquipmentType.Weapon, pose);
+
+                Assert.That(item.localPosition, Is.EqualTo(pose.weaponLocalPosition));
+                Assert.That(Quaternion.Angle(item.localRotation, Quaternion.Euler(pose.weaponLocalEulerAngles)),
+                    Is.LessThan(0.1f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(pose);
+            }
+        }
+
+        private Transform CreateHolder()
+        {
+            unit = new GameObject("Unit");
+            unit.transform.localScale = 1.8f * Vector3.one;
+            var holder = new GameObject("Weapon Holder").transform;
+            holder.SetParent(unit.transform, false);
+            holder.SetLocalPositionAndRotation(new Vector3(0f, 0.08f, 0.025f), Quaternion.Euler(-15f, -90f, -90f));
+            return holder;
+        }
     }
 
     [Test]
