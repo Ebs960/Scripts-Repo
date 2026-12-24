@@ -20,7 +20,8 @@ MonoBehaviour:
   category: 0
   techColor: {r: 1, g: 1, b: 1, a: 1}
   scienceCost: 150
-  requiredTechnologies: []
+  requiredTechnologies:
+  - {fileID: 11400000, guid: 34bbd64598e81a048bce79c7e810135e, type: 2}
   requiredCultures: []
   requiredCityCount: 0
   requiredControlledBiomes: 

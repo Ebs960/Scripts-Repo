@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EquipmentData
   stableId: legacy.equipment.war.hammer
   equipmentName: War Hammer
-  equipmentAge: 6
+  equipmentAge: 7
   rarity: 0
   gameplayTags:
   - legacy

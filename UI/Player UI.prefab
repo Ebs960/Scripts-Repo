@@ -6933,6 +6933,7 @@ RectTransform:
   - {fileID: 694125274167457206}
   - {fileID: 2457171006625784367}
   - {fileID: 365181015860977934}
+  - {fileID: 920021}
   m_Father: {fileID: 6149186941724200208}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 1}
@@ -10648,15 +10649,15 @@ PrefabInstance:
       objectReference: {fileID: 3524411443705983456}
     - target: {fileID: 7749009181651580018, guid: 55d34953ed0132b46b5c28c806a01c3e, type: 3}
       propertyPath: positiveDeltaColor.b
-      value: 0.7372549
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7749009181651580018, guid: 55d34953ed0132b46b5c28c806a01c3e, type: 3}
       propertyPath: positiveDeltaColor.g
-      value: 0.34117648
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7749009181651580018, guid: 55d34953ed0132b46b5c28c806a01c3e, type: 3}
       propertyPath: positiveDeltaColor.r
-      value: 0.6627451
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 8082535188746020054, guid: 55d34953ed0132b46b5c28c806a01c3e, type: 3}
       propertyPath: m_AnchorMax.y
@@ -10820,15 +10821,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7528921240477439872, guid: ccae0f26e16fc3444bcebba6866d9c6d, type: 3}
       propertyPath: positiveDeltaColor.b
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7528921240477439872, guid: ccae0f26e16fc3444bcebba6866d9c6d, type: 3}
       propertyPath: positiveDeltaColor.g
-      value: 0.8012821
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7528921240477439872, guid: ccae0f26e16fc3444bcebba6866d9c6d, type: 3}
       propertyPath: positiveDeltaColor.r
-      value: 0.13396227
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -11041,7 +11042,6 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 920021}
   - {fileID: 920061}
   m_Father: {fileID: 6149186941724200208}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -11108,11 +11108,11 @@ RectTransform:
   m_Children:
   - {fileID: 7500000000000000041}
   - {fileID: 920031}
-  m_Father: {fileID: 920001}
+  m_Father: {fileID: 1708885026872005355}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0}
-  m_AnchorMax: {x: 0.5, y: 0}
-  m_AnchoredPosition: {x: 0, y: 24}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: -800, y: -184}
   m_SizeDelta: {x: 156, y: 36}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &920022
@@ -11379,11 +11379,11 @@ RectTransform:
   - {fileID: 920081}
   m_Father: {fileID: 920001}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0}
-  m_AnchorMax: {x: 0.5, y: 0}
-  m_AnchoredPosition: {x: 0, y: 49}
+  m_AnchorMin: {x: 0.5, y: 1}
+  m_AnchorMax: {x: 0.5, y: 1}
+  m_AnchoredPosition: {x: -890, y: -240}
   m_SizeDelta: {x: 520, y: 371}
-  m_Pivot: {x: 0.5, y: 0}
+  m_Pivot: {x: 0, y: 1}
 --- !u!222 &920062
 CanvasRenderer:
   m_ObjectHideFlags: 0

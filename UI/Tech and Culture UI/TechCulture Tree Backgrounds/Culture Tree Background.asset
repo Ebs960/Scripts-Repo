@@ -17,8 +17,53 @@ MonoBehaviour:
     startAge: 0
     endAge: 19
     displayWidth: 0
-  displayHeight: 1024
+  displayHeight: 1360
   showEraMarkers: 0
+  ageRegions:
+  - startAge: 0
+    endAge: 1
+    xStart: 0
+    xEnd: 0.07942
+  - startAge: 2
+    endAge: 3
+    xStart: 0.07942
+    xEnd: 0.17165
+  - startAge: 4
+    endAge: 4
+    xStart: 0.17165
+    xEnd: 0.25953
+  - startAge: 5
+    endAge: 5
+    xStart: 0.25953
+    xEnd: 0.34104
+  - startAge: 7
+    endAge: 8
+    xStart: 0.34104
+    xEnd: 0.42254
+  - startAge: 9
+    endAge: 10
+    xStart: 0.42254
+    xEnd: 0.50398
+  - startAge: 11
+    endAge: 11
+    xStart: 0.50398
+    xEnd: 0.59539
+  - startAge: 12
+    endAge: 12
+    xStart: 0.59539
+    xEnd: 0.67683
+  - startAge: 13
+    endAge: 13
+    xStart: 0.67683
+    xEnd: 0.76812
+  - startAge: 14
+    endAge: 15
+    xStart: 0.76812
+    xEnd: 0.88561
+  - startAge: 16
+    endAge: 19
+    xStart: 0.88561
+    xEnd: 1
   backgroundScale: 1
   imageSpacing: 0
   contentSize: {x: 2000, y: 1000}

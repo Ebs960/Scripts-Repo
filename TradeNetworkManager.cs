@@ -3,6 +3,31 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
+/// <summary>Dirty epochs for economy-derived caches; authoritative state remains elsewhere.</summary>
+public static class EconomyDirtyVersions
+{
+    public static int CityYields { get; private set; } = 1;
+    public static int CityProduction { get; private set; } = 1;
+    public static int CivilizationResources { get; private set; } = 1;
+    public static int TradeRoutes { get; private set; } = 1;
+    public static int GovernmentBonuses { get; private set; } = 1;
+    public static int PolicyBonuses { get; private set; } = 1;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics()
+    {
+        CityYields = CityProduction = CivilizationResources = TradeRoutes =
+            GovernmentBonuses = PolicyBonuses = 1;
+    }
+
+    public static void BumpCityYields() { unchecked { CityYields++; } }
+    public static void BumpCityProduction() { unchecked { CityProduction++; } }
+    public static void BumpCivilizationResources() { unchecked { CivilizationResources++; } }
+    public static void BumpTradeRoutes() { unchecked { TradeRoutes++; } }
+    public static void BumpGovernmentBonuses() { unchecked { GovernmentBonuses++; } }
+    public static void BumpPolicyBonuses() { unchecked { PolicyBonuses++; } }
+}
+
 public class TradeNetworkManager : MonoBehaviour
 {
     public static TradeNetworkManager Instance { get; private set; }
@@ -64,6 +89,8 @@ public class TradeNetworkManager : MonoBehaviour
     /// <summary>Forces the next registry access to perform a full topology rebuild (new/removed trade node, ownership change, etc.).</summary>
     public void MarkDirty()
     {
+        UIChangeVersions.BumpTrade();
+        EconomyDirtyVersions.BumpTradeRoutes();
         registryDirty = true;
         TradeTopologyDirtyCount++;
     }

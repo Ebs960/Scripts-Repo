@@ -513,10 +513,12 @@ public class Herd : MonoBehaviour
         representative = null;
         if (selected == null || selected.Count == 0 || selected.Distinct().Count() != selected.Count || selected.Any(x => x == null || !militaryGarrison.Contains(x))) return false;
         if (selected.Count > (owner != null ? owner.GetMaxArmySize() : CampaignArmyService.DefaultArmySize)) return false;
+        var occupancy = TileOccupancyManager.GetForPlanet(planetIndex) ?? TileOccupancyManager.Instance;
+        if (occupancy != null && occupancy.GetAllOccupantObjects(currentTileIndex, TileLayer.Surface).Any(x => x != null && x != gameObject)) return false;
         string formationId = Guid.NewGuid().ToString("N");
-        for (int i = 0; i < selected.Count; i++) { var u = selected[i]; militaryGarrison.Remove(u); u.isStored = false; u.storedInHerd = null; u.planetIndex = planetIndex; u.currentTileIndex = currentTileIndex; u.AssignMilitaryFormation(formationId, MilitaryFormationType.Army); u.stackSlot = i; u.gameObject.SetActive(i == 0); if (i == 0) representative = u; }
+        for (int i = 0; i < selected.Count; i++) { var u = selected[i]; militaryGarrison.Remove(u); u.isStored = false; u.storedInHerd = null; u.planetIndex = planetIndex; u.currentTileIndex = currentTileIndex; u.AssignMilitaryFormation(formationId, MilitaryFormationType.Army); u.stackSlot = i; u.RegisterToRegistry(); u.gameObject.SetActive(i == 0); if (i == 0) representative = u; }
         var ts = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance; if (representative != null && ts != null) representative.transform.position = ts.GetTileSurfacePosition(currentTileIndex);
-        (TileOccupancyManager.GetForPlanet(planetIndex) ?? TileOccupancyManager.Instance)?.TryAddAlongsideCamp(currentTileIndex, TileLayer.Surface, representative.gameObject);
+        occupancy?.TryAddAlongsideCamp(currentTileIndex, TileLayer.Surface, representative.gameObject);
         CampaignArmyService.RefreshPresentation(representative); worldUI?.MarkDirty(); return true;
     }
 

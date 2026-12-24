@@ -1167,7 +1167,7 @@ public class CrisisManager : MonoBehaviour, ISaveGameParticipant
         if (candidates.Count == 0 && tag == CrisisActorTag.Alien)
         {
             var target=ActiveContext.targetCivilizationIndices.Select(GetCivByIndex).FirstOrDefault(c=>c!=null);
-            int desired=Mathf.Min((int)TechAge.GalacticAge,(int)(target?.GetCurrentAge() ?? TechAge.PaleolithicAge)+1);
+            int desired=(int)TechAges.Next(target?.GetCurrentAge() ?? TechAge.PaleolithicAge);
             candidates=ResourceCache.GetAllCombatUnits().Where(u=>u!=null
                 && u.unitType!=CombatCategory.Animal && u.unitType!=CombatCategory.Mutant
                 && u.requiredTechs != null && u.requiredTechs.Any(t=>t!=null && (int)t.techAge>=desired))

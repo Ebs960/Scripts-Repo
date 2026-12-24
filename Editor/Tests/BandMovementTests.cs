@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
 public sealed class BandMovementTests
@@ -149,5 +150,227 @@ public sealed class BandMovementTests
         Assert.That(Band.GetMovementCost(tileData[5]), Is.GreaterThanOrEqualTo(99));
         Assert.That(band.TryMove(1), Is.True);
         Assert.That(band.CurrentMovePoints, Is.EqualTo(2));
+    }
+
+    [TestCase(0, 8)]
+    [TestCase(2, 12)]
+    public void ForageDoublesTheWholeYieldAndCanOnlyBeUsedOnceUntilNextTurn(int bonus, int expected)
+    {
+        var owner = CreateOwner();
+        owner.food = 0;
+        var structure = ScriptableObject.CreateInstance<BandStructureData>();
+        objects.Add(structure);
+        structure.forageBonus = bonus;
+        SetField(band, "builtStructures", new List<BandStructureData> { structure });
+
+        Assert.That(band.Forage(), Is.EqualTo(expected));
+        Assert.That(owner.food, Is.EqualTo(expected));
+        Assert.That(band.CurrentMovePoints, Is.EqualTo(2));
+        LogAssert.Expect(LogType.Warning, "[Band] Cannot forage: This Band has already foraged this turn.");
+        Assert.That(band.Forage(), Is.Zero);
+        Assert.That(owner.food, Is.EqualTo(expected));
+        Assert.That(band.CurrentMovePoints, Is.EqualTo(2));
+
+        band.ResetForNewTurn();
+        Assert.That(band.Forage(), Is.EqualTo(expected));
+        Assert.That(owner.food, Is.EqualTo(expected * 2));
+    }
+
+    [Test]
+    public void SaveRestoreKeepsForageSpentWithoutUsingUpTheRemainingMovement()
+    {
+        CreateOwner();
+        band.Forage();
+        var saved = JsonUtility.FromJson<BandSaveData>(JsonUtility.ToJson(new BandSaveData
+        {
+            hasForagedThisTurn = band.HasForagedThisTurn,
+            movementPoints = band.CurrentMovePoints
+        }));
+        band.ResetForNewTurn();
+        band.RestoreState(null, BandState.Packed, 25, 0, 0, saved.movementPoints,
+            null, null, null, 0, saved.hasForagedThisTurn);
+
+        Assert.That(band.CanForage(out _), Is.False);
+        Assert.That(band.TryMove(2), Is.True);
+        Assert.That(band.CurrentMovePoints, Is.EqualTo(1));
+        band.ResetForNewTurn();
+        Assert.That(band.CanForage(out _), Is.True);
+    }
+
+    [Test]
+    public void HungryAiForagesThenMovesEncampsAndQueuesDevelopmentInTheSameTurn()
+    {
+        var owner = CreateOwner();
+        owner.food = 0;
+        tileData[2].food = 5;
+        var structure = ScriptableObject.CreateInstance<BandStructureData>();
+        objects.Add(structure);
+        structure.yields.food = 2;
+        band.Data.allowedStructures.Add(structure);
+
+        InvokePlanner(new AIPlanner(), "ExecuteBandDecisions", owner);
+
+        Assert.That(owner.food, Is.EqualTo(8));
+        Assert.That(band.HasForagedThisTurn, Is.True);
+        Assert.That(band.CurrentTileIndex, Is.EqualTo(2));
+        Assert.That(band.State, Is.EqualTo(BandState.Encamped));
+        Assert.That(band.CurrentMovePoints, Is.Zero);
+        Assert.That(band.QueuedStructure, Is.SameAs(structure));
+    }
+
+    [Test]
+    public void AiTravelUsesMultipleStepsAndLeavesTimeToEncampWhenPossible()
+    {
+        CreateOwner();
+
+        InvokePlanner(null, "MoveBandTowards", band, 3);
+
+        Assert.That(band.CurrentTileIndex, Is.EqualTo(3));
+        Assert.That(band.CurrentMovePoints, Is.EqualTo(1));
+        Assert.That(band.Encamp(), Is.True);
+    }
+
+    [Test]
+    public void BandPathAvoidsNewlyOccupiedTilesEvenAfterAnEarlierQueryThisTurn()
+    {
+        var occupancy = CreateOccupancy();
+        Assert.That(movement.FindPathForBand(band, 4), Is.EqualTo(new[] { 2, 3, 4 }));
+        var blocker = CreateCombatUnit(null);
+        occupancy.SetOccupant(2, blocker.gameObject, TileLayer.Surface);
+
+        Assert.That(movement.FindPathForBand(band, 4), Is.EqualTo(new[] { 1, 4 }));
+        occupancy.SetOccupant(4, blocker.gameObject, TileLayer.Surface);
+        Assert.That(movement.FindPathForBand(band, 4), Is.Null);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void AiDeploysSurplusButKeepsOneDefenderAndDoesNotReplaceAnExistingArmy(bool blocked)
+    {
+        var owner = CreateOwner();
+        var occupancy = CreateOccupancy();
+        var first = CreateCombatUnit(owner);
+        var second = CreateCombatUnit(owner);
+        var third = CreateCombatUnit(owner);
+        Assert.That(band.TryAddToGarrison(first), Is.True);
+        Assert.That(band.TryAddToGarrison(second), Is.True);
+        Assert.That(band.TryAddToGarrison(third), Is.True);
+        CombatUnit existing = null;
+        if (blocked)
+        {
+            existing = CreateCombatUnit(owner);
+            Assert.That(occupancy.TryAddAlongsideCamp(0, TileLayer.Surface, existing.gameObject), Is.EqualTo(1));
+        }
+
+        InvokePlanner(null, "DeployCampArmies", owner);
+
+        Assert.That(first.isStored, Is.True);
+        Assert.That(band.Garrison.Count, Is.EqualTo(blocked ? 3 : 1));
+        Assert.That(second.isStored, Is.EqualTo(blocked));
+        Assert.That(third.isStored, Is.EqualTo(blocked));
+        if (blocked)
+            Assert.That(occupancy.GetAllOccupantObjects(0, TileLayer.Surface), Does.Contain(existing.gameObject));
+        else
+        {
+            Assert.That(second.MilitaryFormationId, Is.EqualTo(third.MilitaryFormationId));
+            Assert.That(occupancy.GetAllOccupantObjects(0, TileLayer.Surface), Does.Contain(second.gameObject));
+            Assert.That(second.currentTileIndex, Is.Zero);
+            Assert.That(UnitRegistry.GetObject(second.gameObject.GetRuntimeId()), Is.SameAs(second.gameObject));
+        }
+    }
+
+    [TestCase(AnimalBehaviorType.Prey, false)]
+    [TestCase(AnimalBehaviorType.Neutral, false)]
+    [TestCase(AnimalBehaviorType.Predator, true)]
+    public void IncrementalDangerIgnoresHarmlessAnimalsButTracksPredators(AnimalBehaviorType behavior, bool dangerous)
+    {
+        var owner = CreateOwner();
+        var animal = CreateCombatUnit(null);
+        animal.data.unitType = CombatCategory.Animal;
+        animal.data.animalBehavior = behavior;
+        var danger = new DangerMap();
+        danger.Generate(owner, Planet);
+        try
+        {
+            var args = new GameEventManager.UnitMovementEventArgs();
+            args.Setup(animal, 0, 2, 1);
+            typeof(DangerMap).GetMethod("OnUnitMoved", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(danger, new object[] { args });
+            Assert.That(danger.GetDanger(2) > 0f, Is.EqualTo(dangerous));
+        }
+        finally { danger.Unsubscribe(); }
+    }
+
+    [Test]
+    public void AiCanSplinterBeforeHavingAnyCities()
+    {
+        var owner = CreateOwner();
+        SetField(band, "population", 40);
+
+        InvokePlanner(new AIPlanner(), "ExecuteBandDecisions", owner);
+        if (owner.bands.Count > 1) objects.Add(owner.bands[1].gameObject);
+
+        Assert.That(owner.cities, Is.Empty);
+        Assert.That(owner.bands, Has.Count.EqualTo(2));
+        Assert.That(band.Population, Is.EqualTo(20));
+        Assert.That(owner.bands[1].Population, Is.EqualTo(20));
+        Assert.That(owner.food, Is.EqualTo(100));
+    }
+
+    private Civilization CreateOwner()
+    {
+        var ownerObject = new GameObject("BandActionTestOwner");
+        objects.Add(ownerObject);
+        var owner = ownerObject.AddComponent<Civilization>();
+        owner.food = 100;
+        SetField(band, "owner", owner);
+        SetField(band, "population", 25);
+        owner.bands.Add(band);
+        band.Data.baseFoodConsumptionPerTurn = 2;
+        band.Data.canFoundSettlement = false;
+        band.Data.packedYields = new BandYieldSet { food = 1 };
+        band.Data.encampedYields = new BandYieldSet { food = 2, production = 2 };
+        owner.RecalculateCachedYieldRates();
+        return owner;
+    }
+
+    private TileOccupancyManager CreateOccupancy()
+    {
+        var occupancyObject = new GameObject("BandActionTestOccupancy");
+        objects.Add(occupancyObject);
+        var occupancy = occupancyObject.AddComponent<TileOccupancyManager>();
+        occupancy.planetIndex = Planet;
+        occupancy.Initialize(tileData.Length);
+        UnitRegistry.Register(band.gameObject);
+        occupancy.SetOccupant(0, band.gameObject, TileLayer.Surface);
+        return occupancy;
+    }
+
+    private CombatUnit CreateCombatUnit(Civilization owner)
+    {
+        var unitObject = new GameObject("BandActionTestUnit");
+        objects.Add(unitObject);
+        var unit = unitObject.AddComponent<CombatUnit>();
+        var data = ScriptableObject.CreateInstance<CombatUnitData>();
+        objects.Add(data);
+        data.baseAttack = 4;
+        data.baseMeleeAttack = 4;
+        data.baseHealth = 20;
+        data.baseMovePoints = 3;
+        data.baseRange = 1;
+        typeof(CombatUnit).GetProperty(nameof(CombatUnit.data)).SetValue(unit, data);
+        typeof(BaseUnit).GetProperty(nameof(BaseUnit.owner)).SetValue(unit, owner);
+        unit.planetIndex = Planet;
+        unit.currentTileIndex = 0;
+        typeof(BaseUnit).GetProperty(nameof(BaseUnit.currentHealth)).SetValue(unit, 20);
+        owner?.combatUnits.Add(unit);
+        unit.RegisterToRegistry();
+        return unit;
+    }
+
+    private static object InvokePlanner(AIPlanner planner, string method, params object[] args)
+    {
+        return typeof(AIPlanner).GetMethod(method, BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic)
+            .Invoke(planner, args);
     }
 }

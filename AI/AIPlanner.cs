@@ -9,6 +9,7 @@ using Debug = UnityEngine.Debug;
 /// then executes them in priority order. This is the single entry point called by CivilizationManager.
 ///
 /// Full turn pipeline:
+///  0. Deploy surplus camp garrisons before caching/planning.
 ///  1. Generate DangerMaps for each planet the civ has units on.
 ///  2. Build AIContext (per-turn cache: frontiers, resource hotspots, threat summaries).
 ///  3. Update EmpireAI (persistent strategic state → produces EmpireIntent with HTN pillars/objectives).
@@ -77,6 +78,7 @@ public class AIPlanner
     public void ExecuteTurn(Civilization civ)
     {
         if (civ == null) return;
+        DeployCampArmies(civ);
         PlanTurn(civ);
         ExecuteCommands();
         ExecutePostCommandDecisions(civ);
@@ -94,6 +96,34 @@ public class AIPlanner
         ExecuteBandDecisions(civ);
     }
 
+    internal static void DeployCampArmies(Civilization civ)
+    {
+        int capacity = civ.GetMaxArmySize();
+        foreach (var band in (civ.bands ?? new List<Band>()).ToArray())
+        {
+            if (band == null || band.CurrentTileIndex < 0 ||
+                !CanDeployAtCamp(band.gameObject, band.PlanetIndex, band.CurrentTileIndex)) continue;
+            var surplus = band.Garrison.Where(x => x != null && x.currentHealth > 0).Skip(1).Take(capacity).ToList();
+            if (surplus.Count > 0 && !band.FormArmy(surplus, out _))
+                Debug.LogWarning($"[AIPlanner] Could not deploy surplus troops from {band.name}.", band);
+        }
+        foreach (var herd in (civ.herds ?? new List<Herd>()).ToArray())
+        {
+            if (herd == null || herd.currentTileIndex < 0 ||
+                !CanDeployAtCamp(herd.gameObject, herd.planetIndex, herd.currentTileIndex)) continue;
+            var surplus = herd.MilitaryGarrison.Where(x => x != null && x.currentHealth > 0).Skip(1).Take(capacity).ToList();
+            if (surplus.Count > 0 && !herd.FormArmy(surplus, out _))
+                Debug.LogWarning($"[AIPlanner] Could not deploy surplus troops from {herd.name}.", herd);
+        }
+    }
+
+    private static bool CanDeployAtCamp(GameObject camp, int planetIndex, int tileIndex)
+    {
+        var occupancy = TileOccupancyManager.GetForPlanet(planetIndex) ?? TileOccupancyManager.Instance;
+        return occupancy == null || !occupancy.GetAllOccupantObjects(tileIndex, TileLayer.Surface)
+            .Any(x => x != null && x != camp);
+    }
+
     /// <summary>Cheap, turn-based Herd survival decisions. Tactical combat remains in the campaign engagement flow.</summary>
     internal static void ExecuteHerdDecisions(Civilization civ)
     {
@@ -108,7 +138,7 @@ public class AIPlanner
             foreach (int tile in ts.GetNeighbors(herd.currentTileIndex))
             {
                 var enemy = occupancy?.GetOccupantObject(tile, TileLayer.Surface)?.GetComponent<CombatUnit>();
-                if (enemy != null && enemy.owner != civ) { danger = true; break; }
+                if (DangerMap.IsThreateningUnit(enemy, civ)) { danger = true; break; }
             }
             int need = herd.FoodRequiredPerTurn;
             int localForage = HerdManager.Instance != null ? HerdManager.Instance.ComputeHerdForageShare(herd.planetIndex, herd.currentTileIndex, herd) : 0;
@@ -136,10 +166,6 @@ public class AIPlanner
                     .OrderByDescending(b => (b.herdStorageBonus > 0 || b.foodPerTurn > 0 ? 10000 : 0) + b.foodPerTurn * 100 + b.productionPerTurn).ToList();
                 foreach (var building in choices) if (herd.QueueProduction(building)) break;
             }
-
-            // Preserve two defenders. An excess force is released only for a nearby strategic threat.
-            if (!danger || herd.MilitaryGarrison.Count <= 2) continue;
-            herd.FormArmy(herd.MilitaryGarrison.Skip(2).Take(civ.GetMaxArmySize()).ToList(), out _);
         }
     }
 
@@ -154,110 +180,126 @@ public class AIPlanner
             if (ts == null || band.CurrentTileIndex < 0) continue;
             var occupancy = TileOccupancyManager.GetForPlanet(band.PlanetIndex) ?? TileOccupancyManager.Instance;
             var dangerMap = currentContext?.GetDangerMap(band.PlanetIndex);
-            int netFood = civ.GetNetFoodPerTurn();
-            int foodDeficit = Mathf.Max(0, -netFood);
-            bool foodDanger = civ.food <= 0 || (foodDeficit > 0 && civ.food < foodDeficit * 2);
+            bool foodDanger = IsBandFoodDanger(civ);
             bool nearbyThreat = IsBandThreatened(civ, band, ts, occupancy, dangerMap);
 
             // Cover the empire's shortfall without consuming movement when reserves are healthy.
-            bool foraged = false;
-            while (foodDanger && band.CanForage(out _) && band.Forage() > 0)
-            {
-                foraged = true;
-                foodDanger = civ.food <= 0 || (foodDeficit > 0 && civ.food < foodDeficit * 2);
-            }
-            if (foraged) continue;
+            if (foodDanger && band.CanForage(out _)) band.Forage();
+            foodDanger = IsBandFoodDanger(civ);
+
+            int destination = -1;
+            if (!nearbyThreat && civ.CanFoundMoreCities() && band.Data.canFoundSettlement)
+                destination = ChooseMateriallyBetterCitySite(band, ts, occupancy, dangerMap);
+            if (band.State == BandState.Encamped && !nearbyThreat && (destination < 0 || foodDanger) &&
+                TryFoundBandSettlement(band))
+                continue;
+
+            if (band.State == BandState.Encamped && (nearbyThreat || destination >= 0))
+                band.Pack();
 
             if (band.State == BandState.Packed)
             {
-                int destination = ChooseBandDestination(civ, band, ts, occupancy, dangerMap, foodDanger, nearbyThreat);
-                if (destination >= 0 && TryMoveBandOneStep(band, destination)) continue;
-
-                // Encamp only where the local yields can support the Band, except that a Band
-                // with no reachable improvement must stop travelling before it starves.
-                if (!nearbyThreat && band.CurrentMovePoints >= band.Data.encampMovementCost &&
-                    (IsSustainableBandTile(band, ts, band.CurrentTileIndex) || foodDanger))
-                    band.Encamp();
-                continue;
-            }
-
-            // An encamped first Band is allowed to create the bootstrap city. Prefer a materially
-            // better *reachable* known site, but never wait forever for a perfect one.
-            if (civ.cities != null && civ.cities.Count == 0 && band.CanFoundSettlement(out _))
-            {
-                int betterSite = ChooseMateriallyBetterCitySite(band, ts, occupancy, dangerMap);
-                if (betterSite < 0 || foodDanger)
+                if (destination < 0 || nearbyThreat)
                 {
-                    band.FoundSettlement(out _);
-                    continue;
+                    destination = ChooseBandDestination(band, ts, occupancy, dangerMap, nearbyThreat);
+                    if (!nearbyThreat && destination >= 0 &&
+                        band.CurrentMovePoints >= band.Data.encampMovementCost &&
+                        band.CurrentMovePoints - Band.GetMovementCost(ts.GetTileData(destination)) < band.Data.encampMovementCost)
+                        destination = -1;
                 }
-                if (band.CurrentMovePoints >= band.Data.packMovementCost && band.Pack())
-                    continue; // movement begins next turn; prevents pack/move/encamp oscillation.
+                if (destination >= 0)
+                {
+                    MoveBandTowards(band, destination);
+                    // Continue a real journey next turn rather than paying to pack again.
+                    if (band.CurrentTileIndex != destination && band.CurrentMovePoints == 0) continue;
+                }
+                nearbyThreat = IsBandThreatened(civ, band, ts, occupancy, dangerMap);
+                while (nearbyThreat && band.CurrentMovePoints > 0)
+                {
+                    int escape = ChooseBandDestination(band, ts, occupancy, dangerMap, true);
+                    if (escape < 0 || !band.TryMove(escape)) break;
+                    nearbyThreat = IsBandThreatened(civ, band, ts, occupancy, dangerMap);
+                }
+                // Tile food is not Band income: a safe camp can build its way out of a deficit.
+                if (nearbyThreat || !band.Encamp()) continue;
+                if (TryFoundBandSettlement(band)) continue;
             }
 
-            if ((nearbyThreat || (!IsSustainableBandTile(band, ts, band.CurrentTileIndex) && foodDanger)) &&
-                band.CurrentMovePoints >= band.Data.packMovementCost && band.Pack())
-                continue;
-
+            foodDanger = IsBandFoodDanger(civ);
             if (band.QueuedStructure == null && band.QueuedUnit == null)
             {
-                int desiredGarrison = nearbyThreat ? Mathf.Min(3, band.GarrisonCapacity) : Mathf.Min(1, band.GarrisonCapacity);
-                if (nearbyThreat && band.Garrison.Count < desiredGarrison && !foodDanger)
-                {
-                    var defender = band.Data.allowedMilitaryRecruitment
-                        .Where(x => x != null && band.CanQueueMilitaryUnit(x, out _))
-                        .OrderBy(x => Mathf.Max(1, x.bandProductionCost))
-                        .ThenBy(x => x.goldCost)
-                        .FirstOrDefault();
-                    if (defender != null) { band.QueueMilitaryUnit(defender); continue; }
-                }
-
-                var structure = band.Data.allowedStructures
-                    .Where(x => x != null && band.CanQueueStructure(x, out _))
-                    .OrderByDescending(x => ScoreBandStructure(x, foodDanger, band))
+                // Account for the once-per-turn forage income before adding recurring unit upkeep.
+                int sustainableFood = civ.GetNetFoodPerTurn() +
+                    civ.bands.Where(x => x != null && x.StartingMovePoints >= x.ForageMovementCost).Sum(x => x.ForageFood) -
+                    civ.bands.Where(x => x != null && x.QueuedUnit != null).Sum(x => x.QueuedUnit.foodConsumptionPerTurn);
+                var recruit = band.Data.allowedMilitaryRecruitment
+                    .Where(x => x != null && x.foodConsumptionPerTurn <= sustainableFood && band.CanQueueMilitaryUnit(x, out _))
+                    .OrderBy(x => Mathf.Max(1, x.bandProductionCost))
+                    .ThenBy(x => x.goldCost)
                     .FirstOrDefault();
-                if (structure != null) { band.QueueStructure(structure); continue; }
-
-                if (band.Garrison.Count < desiredGarrison && !foodDanger)
+                if (band.Garrison.Count == 0 && recruit != null)
                 {
-                    var unit = band.Data.allowedMilitaryRecruitment
-                        .Where(x => x != null && band.CanQueueMilitaryUnit(x, out _))
-                        .OrderBy(x => Mathf.Max(1, x.bandProductionCost))
-                        .ThenBy(x => x.goldCost)
+                    band.QueueMilitaryUnit(recruit);
+                }
+                else
+                {
+                    var structure = band.Data.allowedStructures
+                        .Where(x => x != null && band.CanQueueStructure(x, out _))
+                        .OrderByDescending(x => ScoreBandStructure(x, foodDanger || civ.GetNetFoodPerTurn() < 0, band))
                         .FirstOrDefault();
-                    if (unit != null) band.QueueMilitaryUnit(unit);
+                    if (structure != null) band.QueueStructure(structure);
+                    else if (!foodDanger && band.Garrison.Count < Mathf.Min(2, band.GarrisonCapacity) && recruit != null)
+                        band.QueueMilitaryUnit(recruit);
                 }
             }
+            TryExpandBand(civ, band);
         }
     }
 
-    private int ChooseBandDestination(Civilization civ, Band band, TileSystem ts, TileOccupancyManager occupancy,
-        DangerMap dangerMap, bool foodDanger, bool threatened)
+    private static bool IsBandFoodDanger(Civilization civ)
     {
-        // Reuse the bounded city-site cache produced during normal planning. This avoids another
-        // world scan and naturally respects actor-tier scan budgets.
-        if (!foodDanger && !threatened && civ.cities != null && civ.cities.Count == 0 &&
-            currentContext != null && currentContext.CitySites.TryGetValue(band.PlanetIndex, out var sites))
-        {
-            foreach (var site in sites)
-            {
-                // CitySites is score ordered. Once the best viable site is reached, stop roaming
-                // rather than immediately targeting the runner-up.
-                if (site.TileIndex == band.CurrentTileIndex) return -1;
-                if (IsAvailableBandTile(site.TileIndex, ts, occupancy) &&
-                    UnitMovementController.Instance?.FindPathForBand(band, site.TileIndex)?.Count > 0)
-                    return site.TileIndex;
-            }
-        }
+        int deficit = Mathf.Max(0, -civ.GetNetFoodPerTurn());
+        return civ.food <= 0 || civ.food < deficit * 2;
+    }
 
+    private static bool TryFoundBandSettlement(Band band)
+    {
+        if (!band.CanFoundSettlement(out _)) return false;
+        var occupancy = TileOccupancyManager.GetForPlanet(band.PlanetIndex) ?? TileOccupancyManager.Instance;
+        var alongside = occupancy?.GetAllOccupantObjects(band.CurrentTileIndex, TileLayer.Surface)
+            .Select(x => x != null ? x.GetComponent<CombatUnit>() : null).FirstOrDefault(x => x != null);
+        int members = alongside != null ? CampaignArmyService.GetMembers(alongside).Count : 0;
+        if (band.Garrison.Count + members > band.Owner.GetMaxArmySize() ||
+            (alongside != null && band.Garrison.Count + members > band.GarrisonCapacity)) return false;
+        // Settlement conversion releases one army; combine the deployed troops first so the
+        // camp's retained defender is not destroyed behind an occupied army slot.
+        if (alongside != null && !band.TryGarrisonArmy(alongside, out string garrisonReason))
+        {
+            Debug.LogWarning($"[AIPlanner] Could not prepare settlement garrison: {garrisonReason}", band);
+            return false;
+        }
+        if (band.FoundSettlement(out string reason) == null)
+        {
+            Debug.LogWarning($"[AIPlanner] Could not found a settlement: {reason}", band);
+            return false;
+        }
+        return true;
+    }
+
+    private static int ChooseBandDestination(Band band, TileSystem ts, TileOccupancyManager occupancy,
+        DangerMap dangerMap, bool threatened)
+    {
         int best = -1;
         float bestScore = ScoreBandTile(band, ts, band.CurrentTileIndex, dangerMap);
+        float bestDanger = dangerMap?.GetDanger(band.CurrentTileIndex) ?? 0f;
         foreach (int tile in ts.GetNeighbors(band.CurrentTileIndex))
         {
             if (!IsAvailableBandTile(tile, ts, occupancy)) continue;
+            float danger = dangerMap?.GetDanger(tile) ?? 0f;
+            if (threatened && danger > bestDanger) continue;
             float score = ScoreBandTile(band, ts, tile, dangerMap);
-            if (foodDanger) score += Mathf.Max(0, ts.GetTileData(tile).food) * 3f;
-            if (score > bestScore + (threatened ? 0f : 2f)) { bestScore = score; best = tile; }
+            if ((threatened && danger < bestDanger) || score > bestScore + (threatened ? 0f : 2f))
+            { bestScore = score; bestDanger = danger; best = tile; }
         }
         return best;
     }
@@ -268,7 +310,9 @@ public class AIPlanner
         float current = ScoreBandTile(band, ts, band.CurrentTileIndex, dangerMap);
         foreach (var site in sites)
         {
-            if (site.TileIndex == band.CurrentTileIndex || site.Score < current + 8f) continue;
+            if (site.TileIndex == band.CurrentTileIndex ||
+                ScoreBandTile(band, ts, site.TileIndex, dangerMap) < current + 8f ||
+                (dangerMap?.GetDanger(site.TileIndex) ?? 0f) > 0f) continue;
             if (!IsAvailableBandTile(site.TileIndex, ts, occupancy)) continue;
             var path = UnitMovementController.Instance?.FindPathForBand(band, site.TileIndex);
             if (path != null && path.Count > 0 && path.Count <= 6) return site.TileIndex;
@@ -276,12 +320,13 @@ public class AIPlanner
         return -1;
     }
 
-    private static bool TryMoveBandOneStep(Band band, int destination)
+    private static void MoveBandTowards(Band band, int destination)
     {
         var movement = UnitMovementController.Instance;
         var path = movement?.FindPathForBand(band, destination);
-        if (path == null || path.Count == 0) return false;
-        return band.TryMove(path[0]);
+        if (path == null) return;
+        foreach (int tile in path)
+            if (band.CurrentMovePoints <= 0 || !band.TryMove(tile)) break;
     }
 
     private static bool IsAvailableBandTile(int tile, TileSystem ts, TileOccupancyManager occupancy)
@@ -291,12 +336,23 @@ public class AIPlanner
                (occupancy == null || occupancy.GetOccupantObject(tile, TileLayer.Surface) == null);
     }
 
-    private static bool IsSustainableBandTile(Band band, TileSystem ts, int tile)
+    internal bool TryExpandBand(Civilization civ, Band band)
     {
-        var data = ts.GetTileData(tile);
-        if (data == null) return false;
-        var yields = data.GetTotalYield();
-        return yields.Food + band.Data.baseForageFood >= band.FoodRequiredPerTurn;
+        if (band == null || !band.CanSplinterNewBand(out _) || IsBandFoodDanger(civ)) return false;
+        var ts = TileSystem.GetForPlanet(band.PlanetIndex) ?? TileSystem.Instance;
+        if (ts == null) return false;
+        var occupancy = TileOccupancyManager.GetForPlanet(band.PlanetIndex) ?? TileOccupancyManager.Instance;
+        var dangerMap = currentContext?.GetDangerMap(band.PlanetIndex);
+        if (IsBandThreatened(civ, band, ts, occupancy, dangerMap)) return false;
+        foreach (int tile in ts.GetNeighbors(band.CurrentTileIndex)
+            .OrderByDescending(x => ScoreBandTile(band, ts, x, dangerMap)))
+        {
+            if (!band.CanSplinterNewBand(tile, out _) || (dangerMap?.GetDanger(tile) ?? 0f) > 0f) continue;
+            if (band.SplinterNewBand(tile, out string reason) != null) return true;
+            Debug.LogWarning($"[AIPlanner] Could not splinter a Band: {reason}", band);
+            return false;
+        }
+        return false;
     }
 
     private static float ScoreBandTile(Band band, TileSystem ts, int tile, DangerMap dangerMap)
@@ -325,7 +381,7 @@ public class AIPlanner
         foreach (int tile in ts.GetNeighbors(band.CurrentTileIndex))
         {
             var unit = occupancy.GetOccupantObject(tile, TileLayer.Surface)?.GetComponent<CombatUnit>();
-            if (unit != null && unit.owner != civ) return true;
+            if (DangerMap.IsThreateningUnit(unit, civ)) return true;
         }
         return false;
     }
@@ -737,6 +793,14 @@ public class AIPlanner
             foreach (var w in civ.workerUnits)
                 if (w != null && w.planetIndex >= 0 && !perPlanet.ContainsKey(w.planetIndex))
                     GetOrCreateDangerMap(civ, w.planetIndex);
+        if (civ.bands != null)
+            foreach (var band in civ.bands)
+                if (band != null && band.PlanetIndex >= 0 && !perPlanet.ContainsKey(band.PlanetIndex))
+                    GetOrCreateDangerMap(civ, band.PlanetIndex);
+        if (civ.herds != null)
+            foreach (var herd in civ.herds)
+                if (herd != null && herd.planetIndex >= 0 && !perPlanet.ContainsKey(herd.planetIndex))
+                    GetOrCreateDangerMap(civ, herd.planetIndex);
 
         dangerMaps = perPlanet;
     }

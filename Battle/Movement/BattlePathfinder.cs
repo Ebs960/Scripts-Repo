@@ -222,7 +222,7 @@ public sealed class BattlePathfinder
         }
     }
 
-    private int ComputeStepCost(BattleCell from, BattleCell to, BattleUnitState unit, BattleSession session)
+    internal int ComputeStepCost(BattleCell from, BattleCell to, BattleUnitState unit, BattleSession session)
     {
         int cost = 1;
 

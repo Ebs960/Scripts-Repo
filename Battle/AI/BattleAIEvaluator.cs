@@ -2,6 +2,15 @@ using System.Collections.Generic;
 
 public sealed class BattleAIEvaluator
 {
+    private readonly BattleMovementService movement;
+    private readonly BattleLineOfSight lineOfSight = new();
+    private readonly List<BattleUnitState> advanceTargets = new();
+
+    public BattleAIEvaluator(BattleMovementService movement)
+    {
+        this.movement = movement ?? throw new System.ArgumentNullException(nameof(movement));
+    }
+
     public BattleCommand PickBestCommand(BattleSession session, BattleUnitState unit, BattleOccupancy occupancy, BattleDetectionService detection = null)
     {
         var candidates = BuildCandidates(session, unit, occupancy, detection);
@@ -173,10 +182,9 @@ public sealed class BattleAIEvaluator
             }
         }
 
-        // Move toward objective
-        if (session.Objective.CellIndex >= 0 && unit.CurrentMovePoints > 0)
+        if (unit.CurrentMovePoints > 0)
         {
-            var path = FindObjectivePath(session, unit, occupancy);
+            var path = FindAdvancePath(session, unit, occupancy, detection, plan);
             if (path != null && path.Count > 1)
             {
                 candidates.Add(new BattleAICandidate(new BattleMoveCommand
@@ -202,36 +210,77 @@ public sealed class BattleAIEvaluator
         return candidates;
     }
 
-    // Search scratch reused for every activation; only the returned path is allocated.
-    private readonly Queue<int> objectiveQueue = new Queue<int>();
-    private readonly Dictionary<int, int> objectivePrevious = new Dictionary<int, int>();
-
-    private List<int> FindObjectivePath(BattleSession session, BattleUnitState unit, BattleOccupancy occupancy)
+    private List<int> FindAdvancePath(BattleSession session, BattleUnitState unit, BattleOccupancy occupancy,
+        BattleDetectionService detection, BattleTacticalPlan plan)
     {
-        var queue = objectiveQueue; var previous = objectivePrevious;
-        queue.Clear(); previous.Clear();
-        queue.Enqueue(unit.CellIndex); previous[unit.CellIndex] = -1;
-        int best = unit.CellIndex, bestDistance = session.MapDistance(best, session.Objective.CellIndex);
-        while (queue.Count > 0)
+        advanceTargets.Clear();
+        foreach (var enemy in session.Units)
         {
-            int current = queue.Dequeue();
-            var cell = session.Map.GetCell(current);
-            if (cell?.NeighborIndices == null) continue;
-            foreach (int next in cell.NeighborIndices)
+            if (enemy != null && enemy.IsAliveAndActive && enemy.Side != unit.Side
+                && (detection == null || detection.CanDirectlyTarget(unit.Side, enemy)))
+                advanceTargets.Add(enemy);
+        }
+        advanceTargets.Sort((a, b) =>
+        {
+            int distance = session.MapDistance(unit.CellIndex, a.CellIndex)
+                .CompareTo(session.MapDistance(unit.CellIndex, b.CellIndex));
+            if (distance != 0) return distance;
+            bool aFocus = a.UnitId == plan?.FocusTargetUnitId, bFocus = b.UnitId == plan?.FocusTargetUnitId;
+            return aFocus != bFocus ? (aFocus ? -1 : 1) : a.UnitId.CompareTo(b.UnitId);
+        });
+
+        List<int> fallbackPath = null;
+        foreach (var enemy in advanceTargets)
+        {
+            List<int> bestPath = null;
+            int bestCost = int.MaxValue;
+            bool hasFiringPosition = false;
+            foreach (var cell in session.Map.Cells)
             {
-                if (previous.ContainsKey(next) || !occupancy.CanEnter(unit, next, session.Map)) continue;
-                if (unit.Domain == BattleDomain.Land && session.GetBlockingFortification(next, unit.Side) != null) continue;
-                previous[next] = current; queue.Enqueue(next);
-                int distance = session.MapDistance(next, session.Objective.CellIndex);
-                if (distance < bestDistance || distance == bestDistance && next < best)
-                { best = next; bestDistance = distance; }
+                if (!occupancy.CanEnter(unit, cell.BattleIndex, session.Map))
+                    continue;
+                int distance = session.MapDistance(cell.BattleIndex, enemy.CellIndex);
+                int weaponIndex = BattleTargetingService.FindWeaponIndex(unit, enemy, distance);
+                if (weaponIndex < 0) continue;
+                var weapon = BattleTargetingService.GetWeapon(unit, weaponIndex);
+                if (weapon.usesRangedAttack && !weapon.usesIndirectFire
+                    && !lineOfSight.HasLineOfSight(session, cell.BattleIndex, enemy.CellIndex, out _))
+                    continue;
+                if (cell.BattleIndex == unit.CellIndex) return null;
+                hasFiringPosition = true;
+                if (movement.TryGetAdvancePath(session, unit, cell.BattleIndex, occupancy, out var path, out int cost)
+                    && cost < bestCost)
+                {
+                    bestPath = path;
+                    bestCost = cost;
+                }
+            }
+            if (bestPath != null) return bestPath;
+            if (fallbackPath == null && hasFiringPosition)
+                fallbackPath = FindReachableAdvancePath(session, unit, occupancy, enemy.CellIndex);
+        }
+        // An intact wall can prevent a complete route; still approach it to use siege attacks.
+        if (fallbackPath != null) return fallbackPath;
+
+        if (session.Objective.CellIndex >= 0 && occupancy.CanEnter(unit, session.Objective.CellIndex, session.Map)
+            && movement.TryGetAdvancePath(session, unit, session.Objective.CellIndex, occupancy, out var objectivePath, out _))
+            return objectivePath;
+        return null;
+    }
+
+    private List<int> FindReachableAdvancePath(BattleSession session, BattleUnitState unit, BattleOccupancy occupancy, int target)
+    {
+        int best = unit.CellIndex, bestDistance = session.MapDistance(best, target);
+        foreach (var cell in session.Map.Cells)
+        {
+            int distance = session.MapDistance(cell.BattleIndex, target);
+            if (distance < bestDistance && occupancy.CanEnter(unit, cell.BattleIndex, session.Map)
+                && movement.IsReachable(session, unit, cell.BattleIndex, occupancy))
+            {
+                best = cell.BattleIndex;
+                bestDistance = distance;
             }
         }
-        if (best == unit.CellIndex) return null;
-        var reverse = new List<int>();
-        for (int at = best; at >= 0; at = previous[at]) reverse.Add(at);
-        reverse.Reverse();
-        if (reverse.Count > unit.CurrentMovePoints + 1) reverse.RemoveRange(unit.CurrentMovePoints + 1, reverse.Count - unit.CurrentMovePoints - 1);
-        return reverse;
+        return best != unit.CellIndex && movement.TryGetPath(session, unit, best, occupancy, out var path) ? path : null;
     }
 }

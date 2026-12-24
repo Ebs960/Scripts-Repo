@@ -1311,8 +1311,8 @@ MonoBehaviour:
   hoverPopupSprite: {fileID: 21300000, guid: 59cb3c865d92b4c448cf56f154836df1, type: 3}
   useCustomLayout: 1
   layoutJson: {fileID: 4900000, guid: a18b7138504ac864e8c09b280719322b, type: 3}
-  cultureNodeSize: {x: 300, y: 200}
-  gridSpacing: {x: 200, y: 100}
+  cultureNodeSize: {x: 220, y: 110}
+  gridSpacing: {x: 240, y: 120}
   selectedCultureNameText: {fileID: 1248087462533749277}
   selectedCultureDescriptionText: {fileID: 5260571240181670795}
   selectedCultureCostText: {fileID: 5903319316290211811}

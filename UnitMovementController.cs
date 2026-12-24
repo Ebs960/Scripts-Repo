@@ -262,13 +262,15 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         int unitId = unit != null ? unit.GetRuntimeId() : 0;
         int currentTurn = GameManager.Instance != null ? GameManager.Instance.currentTurn : 0;
         var cacheKey = (pIndex, startIndex, endIndex, unitId, requireWalkableLand);
-        if (pathCache.TryGetValue(cacheKey, out var cached) && cached.turn == currentTurn)
+        // Band paths depend on live occupancy, which may change repeatedly within one turn.
+        if (!requireWalkableLand && pathCache.TryGetValue(cacheKey, out var cached) && cached.turn == currentTurn)
         {
             PathCacheHits++;
             return cached.path != null ? new List<int>(cached.path) : null;
         }
 
         bool isOrbit = unit != null && unit.currentLayer == TileLayer.Orbit;
+        var bandOccupancy = requireWalkableLand ? TileOccupancyManager.GetForPlanet(pIndex) ?? TileOccupancyManager.Instance : null;
         int orbitCost = BiomeHelper.DefaultOrbitMovementCost;
         if (isOrbit)
         {
@@ -330,6 +332,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
             {
                 var neighborTile = ts.GetTileData(neighbor);
                 if (neighborTile == null) continue;
+                if (bandOccupancy?.GetOccupantObject(neighbor, TileLayer.Surface) != null) continue;
                 int moveCost;
                 if (isOrbit)
                 {
@@ -387,6 +390,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
 
     private void CacheResult((int, int, int, int, bool) key, List<int> path, int turn)
     {
+        if (key.Item5) return;
         if (pathCache.Count >= PATH_CACHE_MAX) pathCache.Clear();
         pathCache[key] = (path, turn);
     }

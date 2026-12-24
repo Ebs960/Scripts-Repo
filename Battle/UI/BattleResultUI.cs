@@ -88,14 +88,14 @@ public sealed class BattleResultUI : MonoBehaviour
             color = won ? new Color(0.93f, 0.76f, 0.28f) : new Color(0.95f, 0.4f, 0.35f);
         }
 
-        string attackerCiv = BattleUIUtil.CivName(BattleUIUtil.SideOwner(preview, BattleSide.Attacker));
-        string defenderCiv = BattleUIUtil.CivName(BattleUIUtil.SideOwner(preview, BattleSide.Defender));
+        string attackerCiv = BattleUIUtil.SideName(preview, BattleSide.Attacker);
+        string defenderCiv = BattleUIUtil.SideName(preview, BattleSide.Defender);
         string winnerCiv = result.WinningSide == BattleSide.Attacker ? attackerCiv : defenderCiv;
         string resolution = BattleUIUtil.Humanize(result.ResolutionType.ToString()) + (result.WasAutoResolved ? " (auto-resolved)" : string.Empty);
         string commanderExperience = CommanderExperienceSummary(result, preview);
         if (!string.IsNullOrEmpty(commanderExperience)) resolution += $"\n{commanderExperience}";
 
-        panel.Show(title, color, $"Winner: {result.WinningSide} - {winnerCiv}", $"Resolution: {resolution}",
+        panel.Show(title, color, $"{winnerCiv} won as the {result.WinningSide.ToString().ToLowerInvariant()}", resolution,
             $"Final round: {result.FinalRound}", attackerCiv, attacker, defenderCiv, defender);
         panel.gameObject.SetActive(true);
     }

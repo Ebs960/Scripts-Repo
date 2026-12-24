@@ -11,15 +11,14 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: d829dba301d0fda4a97b989185c8de0d, type: 3}
   m_Name: Light Iron Armor
+  m_EditorClassIdentifier: 
   stableId: legacy.equipment.iron.chestplate
-  m_EditorClassIdentifier:
   equipmentName: Light Iron Armor
-  equipmentAge: 4
-  rarity: 0
-  gameplayTags:
-  - legacy
   icon: {fileID: 0}
   equipmentPrefab: {fileID: 0}
+  equipmentAge: 4
+  gameplayTags:
+  - legacy
   equipmentType: 2
   category: 5
   armorModelVisualOverrides:
@@ -291,6 +290,9 @@ MonoBehaviour:
   projectileNockName: ProjectileNock
   useEquipmentProjectileSpawn: 1
   isTwoHanded: 0
+  animationFamily: 0
+  animationProfileOverride: {fileID: 0}
+  backEquipmentPrefab: {fileID: 0}
   attackBonusAgainst: []
   defenseBonusAgainst: []
   combatModifiersAgainst: []
@@ -314,8 +316,9 @@ MonoBehaviour:
   underwaterAttackBonus: 0
   airAttackBonus: 0
   spaceAttackBonus: 0
-  defenseBonus: 2.5
+  defenseBonus: 3
   isProtectiveArmor: 1
+  armorPenetration: 0
   healthBonus: 2
   movementBonus: 0
   rangeBonus: 0

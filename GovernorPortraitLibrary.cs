@@ -23,15 +23,14 @@ public static class GovernorPortraitEraUtility
             case TechAge.CopperAge: return GovernorPortraitEra.Prehistoric;
             case TechAge.BronzeAge:
             case TechAge.IronAge:
-            case TechAge.ClassicalAge:
-            case TechAge.DarkAge: return GovernorPortraitEra.Ancient;
+            case TechAge.ClassicalAge: return GovernorPortraitEra.Ancient;
             case TechAge.FeudalAge:
             case TechAge.CastleAge:
             case TechAge.RenaissanceAge: return GovernorPortraitEra.Medieval;
             case TechAge.ColonialAge:
             case TechAge.EnlightenmentAge:
             case TechAge.SteamAge: return GovernorPortraitEra.Enlightenment;
-            case TechAge.ImperialAge:
+            case TechAge.GildedAge:
             case TechAge.ModernAge:
             case TechAge.InformationAge:
             case TechAge.NanoAge: return GovernorPortraitEra.Modern;

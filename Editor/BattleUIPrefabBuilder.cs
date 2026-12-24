@@ -9,15 +9,16 @@ using UnityEngine.UI;
 /// <summary>
 /// Authors the tactical battle UI prefabs (status bar, command dock, roster card, confrontation, result).
 /// Missing prefabs are created automatically once; existing prefabs are never overwritten except through the
-/// explicit menu command. Placeholder Image backgrounds stand in for final art.
+/// explicit menu commands, which reapply the authored artwork.
 /// </summary>
 [InitializeOnLoad]
-public static class BattleUIPrefabBuilder
+public static partial class BattleUIPrefabBuilder
 {
     private const string Folder = "Assets/Scripts Repo/Battle/UI/Resources/TacticalBattleUI";
     private const string CardPath = Folder + "/TacticalRosterCard.prefab";
     private const string CanvasPath = Folder + "/TacticalBattleCanvas.prefab";
     private const string ConfrontationPath = Folder + "/BattleConfrontationPanel.prefab";
+    private const string SpaceConfrontationPath = Folder + "/BattleSpaceConfrontationPanel.prefab";
     private const string ResultPath = Folder + "/BattleResultPanel.prefab";
 
     private static readonly Color Navy = new(0.035f, 0.06f, 0.12f, 0.96f);
@@ -40,6 +41,7 @@ public static class BattleUIPrefabBuilder
     {
         bool anyExists = AssetDatabase.LoadAssetAtPath<GameObject>(CanvasPath) != null
             || AssetDatabase.LoadAssetAtPath<GameObject>(ConfrontationPath) != null
+            || AssetDatabase.LoadAssetAtPath<GameObject>(SpaceConfrontationPath) != null
             || AssetDatabase.LoadAssetAtPath<GameObject>(ResultPath) != null
             || AssetDatabase.LoadAssetAtPath<GameObject>(CardPath) != null;
         if (anyExists && !EditorUtility.DisplayDialog("Rebuild tactical battle prefabs",
@@ -48,25 +50,27 @@ public static class BattleUIPrefabBuilder
         Build(true);
     }
 
-    [MenuItem("Tools/Battle UI/Rebuild Confrontation Prefab")]
-    private static void RebuildConfrontationPrefab()
+    [MenuItem("Tools/Battle UI/Rebuild Preview and Result Prefabs")]
+    private static void RebuildPreviewAndResult()
     {
-        if (AssetDatabase.LoadAssetAtPath<GameObject>(ConfrontationPath) != null
-            && !EditorUtility.DisplayDialog("Rebuild confrontation prefab",
-                "This regenerates the pre-battle confrontation prefab and discards manual edits to it. Continue?", "Rebuild", "Cancel"))
-            return;
-
-        RebuildConfrontationPrefabAsset();
+        if (EditorUtility.DisplayDialog("Rebuild preview and result prefabs",
+                "This regenerates the pre-battle and battle-result prefabs and discards manual edits to them. Continue?", "Rebuild", "Cancel"))
+            RebuildPreviewAndResultAssets();
     }
 
-    private static void RebuildConfrontationPrefabAsset()
+    private static void RebuildPreviewAndResultAssets()
     {
         var scene = EditorSceneManager.NewPreviewScene();
-        try { BuildConfrontation(scene); }
+        try
+        {
+            BuildConfrontation(scene, false);
+            BuildConfrontation(scene, true);
+            BuildResult(scene);
+        }
         finally { EditorSceneManager.ClosePreviewScene(scene); }
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
-        Debug.Log("[BattleUIPrefabBuilder] Rebuilt " + ConfrontationPath);
+        Debug.Log("[BattleUIPrefabBuilder] Rebuilt the preview and result prefabs in " + Folder);
     }
 
     private static void EnsureMissingPrefabs()
@@ -75,6 +79,7 @@ public static class BattleUIPrefabBuilder
         bool missing = AssetDatabase.LoadAssetAtPath<GameObject>(CardPath) == null
             || AssetDatabase.LoadAssetAtPath<GameObject>(CanvasPath) == null
             || AssetDatabase.LoadAssetAtPath<GameObject>(ConfrontationPath) == null
+            || AssetDatabase.LoadAssetAtPath<GameObject>(SpaceConfrontationPath) == null
             || AssetDatabase.LoadAssetAtPath<GameObject>(ResultPath) == null;
         if (missing) Build(false);
     }
@@ -88,7 +93,8 @@ public static class BattleUIPrefabBuilder
         {
             if (overwrite || Missing(CardPath)) BuildCard(scene);
             if (overwrite || Missing(CanvasPath)) BuildCanvas(scene);
-            if (overwrite || Missing(ConfrontationPath)) BuildConfrontation(scene);
+            if (overwrite || Missing(ConfrontationPath)) BuildConfrontation(scene, false);
+            if (overwrite || Missing(SpaceConfrontationPath)) BuildConfrontation(scene, true);
             if (overwrite || Missing(ResultPath)) BuildResult(scene);
         }
         finally { EditorSceneManager.ClosePreviewScene(scene); }
@@ -226,6 +232,7 @@ public static class BattleUIPrefabBuilder
         {
             case null: p.objectReferenceValue = null; break;
             case bool b: p.boolValue = b; break;
+            case Vector2 v: p.vector2Value = v; break;
             case Object o: p.objectReferenceValue = o; break;
             default: Debug.LogError($"[BattleUIPrefabBuilder] Unsupported value for {field}."); break;
         }
@@ -325,6 +332,7 @@ public static class BattleUIPrefabBuilder
         var barBackground = Node("BattleTopBarArtwork", bar);
         Fill(barBackground);
         Panel(barBackground, Navy, true);
+        Skin(barBackground, TopBar, "Panel Skin").color = new Color(0.78f, 0.78f, 0.78f, 1f);
         var barEdge = Node("BottomEdge", bar);
         Place(barEdge, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), Vector2.zero, new Vector2(0, 3));
         Panel(barEdge, Gold, false, false);
@@ -367,6 +375,7 @@ public static class BattleUIPrefabBuilder
         var dock = Node("BattleBottomBar", root);
         Place(dock, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 10), new Vector2(1200, 180));
         Panel(dock, Navy, true);
+        Skin(dock, BottomBar, "Panel Skin").color = new Color(0.78f, 0.78f, 0.78f, 1f);
         var dockEdge = Node("TopEdge", dock);
         Place(dockEdge, new Vector2(0, 1), Vector2.one, new Vector2(0.5f, 1), Vector2.zero, new Vector2(0, 3));
         Panel(dockEdge, GoldDim, false, false);
@@ -413,6 +422,11 @@ public static class BattleUIPrefabBuilder
             primary[i] = MakeButton(combat, labels[i].Replace(" ", string.Empty) + "Button", labels[i]);
             BL((RectTransform)primary[i].transform, i * 100, 40, 94, 34);
         }
+        AddCommandIcon(primary[0], "Move Button (Tactical Battle).png");
+        AddCommandIcon(primary[1], "Attack Icon.png");
+        AddCommandIcon(primary[2], "Defend Icon.png");
+        AddCommandIcon(primary[3], "Wait Icon.png");
+        AddCommandIcon(primary[4], "Retreat Icon.png");
         var hint = Text(combat, "ContextHint", string.Empty, 14, TextAlignmentOptions.Left, Muted, FontStyles.Italic);
         BL(hint.rectTransform, 0, 2, 480, 32);
         var attackModeSelector = Node("AttackModeSelector", combat);
@@ -427,6 +441,7 @@ public static class BattleUIPrefabBuilder
         BL((RectTransform)weapon.transform, 212, 2, 230, 32);
         var more = MakeButton(combat, "MoreActionsButton", "More...", 13, false, false);
         BL((RectTransform)more.transform, 500, 2, 94, 32);
+        AddCommandIcon(more, "More Options Button (Tactical Battle).png");
 
         // Deployment controls
         var deploy = Node("DeploymentControls", centerColumn);
@@ -662,221 +677,5 @@ public static class BattleUIPrefabBuilder
         Set(view, attacker ? "attackerUnitCount" : "defenderUnitCount", count);
         Set(view, attacker ? "attackerEmblem" : "defenderEmblem", emblemImage);
         Set(view, attacker ? "attackerTip" : "defenderTip", tip);
-    }
-
-    // ------------------------------------------------------- confrontation
-
-    private static void BuildConfrontation(Scene scene)
-    {
-        var root = Root("BattleConfrontationPanel", scene);
-        AddCanvas(root, 500);
-        var view = root.gameObject.AddComponent<BattlePreviewPanel>();
-
-        var backdrop = Node("Backdrop", root);
-        Fill(backdrop);
-        Panel(backdrop, new Color(0.015f, 0.02f, 0.025f, 0.82f));
-        var panel = Node("BattleConfrontationShellArtwork", root);
-        Middle(panel, 1080, 800);
-        Panel(panel, Navy, true);
-
-        var title = Text(panel, "Title", "BATTLE / ENGAGEMENT", 26, TextAlignmentOptions.Center, Gold, FontStyles.Bold);
-        TopCenter(title.rectTransform, 12, 800, 36);
-
-        var attackerView = BuildConfrontationSide(panel, true);
-        var defenderView = BuildConfrontationSide(panel, false);
-
-        var battlefield = Text(panel, "Battlefield", string.Empty, 15, TextAlignmentOptions.Center, TextColor, FontStyles.Normal, true);
-        TopCenter(battlefield.rectTransform, 52, 1000, 34);
-
-        var forecastHeader = Text(panel, "ForecastHeader", "ESTIMATED AUTO-RESOLVE ODDS", 14, TextAlignmentOptions.Center, Gold, FontStyles.Bold);
-        TopCenter(forecastHeader.rectTransform, 442, 900, 20);
-        var odds = Text(panel, "Odds", string.Empty, 28, TextAlignmentOptions.Center, TextColor, FontStyles.Bold);
-        TopCenter(odds.rectTransform, 462, 900, 40);
-        var advantage = Text(panel, "Advantage", string.Empty, 14, TextAlignmentOptions.Center, TextColor);
-        TopCenter(advantage.rectTransform, 502, 900, 20);
-        var losses = Text(panel, "Losses", string.Empty, 13, TextAlignmentOptions.Center, Muted);
-        TopCenter(losses.rectTransform, 522, 1000, 20);
-        var factors = Text(panel, "Factors", string.Empty, 12, TextAlignmentOptions.Top, Muted, FontStyles.Normal, true);
-        TopCenter(factors.rectTransform, 542, 1000, 44);
-
-        var selector = Text(panel, "CommanderSelector", string.Empty, 14, TextAlignmentOptions.Center, TextColor, FontStyles.Normal, true);
-        BottomCenter(selector.rectTransform, 0, 114, 760, 52);
-        var previous = MakeButton(panel, "PreviousCommanderButton", "<", 16, false, false);
-        BottomCenter((RectTransform)previous.transform, -165, 70, 50, 34);
-        var next = MakeButton(panel, "NextCommanderButton", ">", 16, false, false);
-        BottomCenter((RectTransform)next.transform, -105, 70, 50, 34);
-        var role = MakeButton(panel, "RoleButton", "ROLE", 14, false, false);
-        BottomCenter((RectTransform)role.transform, 0, 70, 120, 34);
-        var assign = MakeButton(panel, "AssignButton", "ASSIGN", 14, false, false);
-        BottomCenter((RectTransform)assign.transform, 135, 70, 130, 34);
-
-        var back = MakeButton(panel, "BackButton", "Back", 16, false, false);
-        Place((RectTransform)back.transform, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(28, 14), new Vector2(110, 44));
-        var retreat = MakeButton(panel, "RetreatButton", "RETREAT", 16, false, false);
-        BottomCenter((RectTransform)retreat.transform, -240, 14, 190, 44);
-        var auto = MakeButton(panel, "AutoResolveButton", "AUTO-RESOLVE", 16, false, false);
-        BottomCenter((RectTransform)auto.transform, 0, 14, 220, 44);
-        var fight = MakeButton(panel, "FightButton", "FIGHT", 18, true, false);
-        BottomCenter((RectTransform)fight.transform, 240, 14, 190, 44);
-
-        BuildModalTooltip(root);
-
-        Set(view, "attackerSide", attackerView);
-        Set(view, "defenderSide", defenderView);
-        Set(view, "battlefieldText", battlefield);
-        Set(view, "oddsText", odds);
-        Set(view, "advantageText", advantage);
-        Set(view, "lossesText", losses);
-        Set(view, "factorsText", factors);
-        Set(view, "commanderSelectorText", selector);
-        Set(view, "fightButton", fight);
-        Set(view, "autoResolveButton", auto);
-        Set(view, "retreatButton", retreat);
-        Set(view, "cancelButton", back);
-        Set(view, "previousCommanderButton", previous);
-        Set(view, "nextCommanderButton", next);
-        Set(view, "roleButton", role);
-        Set(view, "assignButton", assign);
-        Save(root, ConfrontationPath);
-    }
-
-    private static BattleConfrontationSideView BuildConfrontationSide(RectTransform panel, bool attacker)
-    {
-        var column = Node(attacker ? "AttackerSide" : "DefenderSide", panel);
-        Place(column, new Vector2(attacker ? 0 : 1, 1), new Vector2(attacker ? 0 : 1, 1), new Vector2(attacker ? 0 : 1, 1),
-            new Vector2(attacker ? 28 : -28, -96), new Vector2(490, 340));
-        Panel(column, NavyLight, false, false);
-        var view = column.gameObject.AddComponent<BattleConfrontationSideView>();
-
-        var sideLabel = Text(column, "SideLabel", string.Empty, 15, TextAlignmentOptions.Left, Muted, FontStyles.Bold);
-        TL((RectTransform)sideLabel.transform, 12, 7, 300, 22);
-        var emblemRect = Node("Emblem", column);
-        TL(emblemRect, 12, 34, 42, 42);
-        var emblem = emblemRect.gameObject.AddComponent<Image>();
-        emblem.preserveAspect = true;
-        emblem.raycastTarget = false;
-        emblem.enabled = false;
-        var civ = Text(column, "CivName", string.Empty, 23, TextAlignmentOptions.Left, Gold, FontStyles.Bold);
-        TL(civ.rectTransform, 64, 34, 410, 42);
-        var commander = Text(column, "Commander", string.Empty, 14, TextAlignmentOptions.TopLeft, TextColor, FontStyles.Normal, true);
-        TL(commander.rectTransform, 12, 82, 466, 62);
-        var soldiers = Text(column, "Soldiers", string.Empty, 22, TextAlignmentOptions.Left, TextColor, FontStyles.Bold);
-        TL(soldiers.rectTransform, 12, 148, 466, 30);
-        var units = Text(column, "Units", string.Empty, 15, TextAlignmentOptions.Left, Muted);
-        TL(units.rectTransform, 12, 179, 466, 22);
-        var compositionHeader = Text(column, "CompositionHeader", "ARMY COMPOSITION", 13, TextAlignmentOptions.Left, Gold, FontStyles.Bold);
-        TL(compositionHeader.rectTransform, 12, 207, 466, 20);
-        var composition = Text(column, "Composition", string.Empty, 14, TextAlignmentOptions.TopLeft, TextColor, FontStyles.Normal, true);
-        TL(composition.rectTransform, 12, 229, 466, 50);
-        var reinforcementsHeader = Text(column, "ReinforcementsHeader", "REINFORCEMENTS", 13, TextAlignmentOptions.Left, Gold, FontStyles.Bold);
-        TL(reinforcementsHeader.rectTransform, 12, 283, 466, 20);
-        var reinforcements = Text(column, "Reinforcements", string.Empty, 14, TextAlignmentOptions.TopLeft, TextColor, FontStyles.Normal, true);
-        TL(reinforcements.rectTransform, 12, 305, 466, 30);
-
-        Set(view, "sideLabel", sideLabel);
-        Set(view, "civName", civ);
-        Set(view, "emblem", emblem);
-        Set(view, "commander", commander);
-        Set(view, "soldiers", soldiers);
-        Set(view, "units", units);
-        Set(view, "composition", composition);
-        Set(view, "reinforcements", reinforcements);
-        return view;
-    }
-
-    // -------------------------------------------------------------- result
-
-    private static void BuildResult(Scene scene)
-    {
-        var root = Root("BattleResultPanel", scene);
-        AddCanvas(root, 530);
-        var view = root.gameObject.AddComponent<BattleResultPanel>();
-
-        var backdrop = Node("Backdrop", root);
-        Fill(backdrop);
-        Panel(backdrop, new Color(0.01f, 0.015f, 0.02f, 0.6f));
-        var panel = Node("BattleResultsShellArtwork", root);
-        Middle(panel, 640, 440);
-        Panel(panel, Navy, true);
-
-        var title = Text(panel, "Title", "BATTLE RESULT", 40, TextAlignmentOptions.Center, Gold, FontStyles.Bold);
-        TopCenter(title.rectTransform, 24, 600, 56);
-        var winner = Text(panel, "Winner", string.Empty, 20, TextAlignmentOptions.Center, TextColor, FontStyles.Bold);
-        TopCenter(winner.rectTransform, 88, 600, 28);
-        var resolution = Text(panel, "Resolution", string.Empty, 18, TextAlignmentOptions.Center, Muted, FontStyles.Normal, true);
-        TopCenter(resolution.rectTransform, 118, 600, 40);
-        var round = Text(panel, "FinalRound", string.Empty, 18, TextAlignmentOptions.Center, Muted);
-        TopCenter(round.rectTransform, 160, 600, 26);
-
-        string[] headers = { "Units Lost", "Retreated", "Survivors" };
-        for (int i = 0; i < headers.Length; i++)
-        {
-            var header = Text(panel, "Header" + headers[i].Replace(" ", string.Empty), headers[i], 15, TextAlignmentOptions.Center, Gold, FontStyles.Bold);
-            TL(header.rectTransform, 260 + i * 120, 190, 110, 26);
-        }
-
-        var attackerName = ResultRow(panel, "Attacker", 226, out var aLost, out var aRetreated, out var aSurvivors);
-        var defenderName = ResultRow(panel, "Defender", 270, out var dLost, out var dRetreated, out var dSurvivors);
-
-        var note = Text(panel, "Note", "Counts are whole tactical units, not individual soldier casualties.", 14, TextAlignmentOptions.Center, Muted, FontStyles.Italic, true);
-        TopCenter(note.rectTransform, 326, 580, 40);
-
-        var continueButton = MakeButton(panel, "ContinueButton", "CONTINUE", 20, true, false);
-        BottomCenter((RectTransform)continueButton.transform, 0, 24, 220, 52);
-        BuildModalTooltip(root);
-
-        Set(view, "titleText", title);
-        Set(view, "winnerText", winner);
-        Set(view, "resolutionText", resolution);
-        Set(view, "roundText", round);
-        Set(view, "attackerName", attackerName);
-        Set(view, "attackerLost", aLost);
-        Set(view, "attackerRetreated", aRetreated);
-        Set(view, "attackerSurvivors", aSurvivors);
-        Set(view, "defenderName", defenderName);
-        Set(view, "defenderLost", dLost);
-        Set(view, "defenderRetreated", dRetreated);
-        Set(view, "defenderSurvivors", dSurvivors);
-        Set(view, "continueButton", continueButton);
-        Save(root, ResultPath);
-    }
-
-    private static void BuildModalTooltip(RectTransform root)
-    {
-        var tooltipPanel = Node("TacticalHoverTooltipArtwork", root);
-        Place(tooltipPanel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0), Vector2.zero, new Vector2(260, 10));
-        Panel(tooltipPanel, Navy, true, false);
-        var layout = tooltipPanel.gameObject.AddComponent<VerticalLayoutGroup>();
-        layout.padding = new RectOffset(10, 10, 6, 6);
-        layout.childControlWidth = layout.childControlHeight = true;
-        layout.childForceExpandWidth = layout.childForceExpandHeight = false;
-        var fitter = tooltipPanel.gameObject.AddComponent<ContentSizeFitter>();
-        fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-        var label = Text(tooltipPanel, "TooltipText", string.Empty, 14, TextAlignmentOptions.TopLeft, TextColor, FontStyles.Normal, true);
-        var tooltip = tooltipPanel.gameObject.AddComponent<BattleTooltipView>();
-        Set(tooltip, "canvasRect", root);
-        Set(tooltip, "panel", tooltipPanel);
-        Set(tooltip, "label", label);
-        tooltipPanel.gameObject.SetActive(false);
-
-        foreach (var tip in root.GetComponentsInChildren<BattleHoverTip>(true))
-        {
-            Set(tip, "tooltip", tooltip);
-            Set(tip, "below", false);
-        }
-    }
-
-    private static TextMeshProUGUI ResultRow(RectTransform panel, string prefix, float y,
-        out TextMeshProUGUI lost, out TextMeshProUGUI retreated, out TextMeshProUGUI survivors)
-    {
-        var name = Text(panel, prefix + "Name", prefix, 18, TextAlignmentOptions.Left, TextColor, FontStyles.Bold);
-        TL(name.rectTransform, 30, y, 220, 36);
-        lost = Text(panel, prefix + "Lost", "0", 20, TextAlignmentOptions.Center, TextColor, FontStyles.Bold);
-        TL(lost.rectTransform, 260, y, 110, 36);
-        retreated = Text(panel, prefix + "Retreated", "0", 20, TextAlignmentOptions.Center, TextColor, FontStyles.Bold);
-        TL(retreated.rectTransform, 380, y, 110, 36);
-        survivors = Text(panel, prefix + "Survivors", "0", 20, TextAlignmentOptions.Center, TextColor, FontStyles.Bold);
-        TL(survivors.rectTransform, 500, y, 110, 36);
-        return name;
     }
 }

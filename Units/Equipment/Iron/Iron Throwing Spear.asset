@@ -14,20 +14,24 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EquipmentData
   stableId: legacy.equipment.iron.throwing.spear
   equipmentName: Iron Throwing Spear
-  equipmentAge: 4
-  rarity: 0
-  gameplayTags:
-  - legacy
   icon: {fileID: 0}
   equipmentPrefab: {fileID: 0}
+  equipmentAge: 4
+  gameplayTags:
+  - legacy
   equipmentType: 0
   category: 5
+  armorModelVisualOverrides: []
   projectileData: {fileID: 0}
   projectileCategory: 0
   usesProjectiles: 0
   projectileSpawnName: ProjectileSpawn
+  projectileNockName: ProjectileNock
   useEquipmentProjectileSpawn: 1
   isTwoHanded: 0
+  animationFamily: 0
+  animationProfileOverride: {fileID: 0}
+  backEquipmentPrefab: {fileID: 0}
   attackBonusAgainst:
   - unitType: 25
     value: 1
@@ -49,11 +53,24 @@ MonoBehaviour:
   substituteResourceGroups: []
   requiredManufacturingCapabilities: []
   attackBonus: 4
+  meleeAttackBonus: 0
+  rangedAttackBonus: 0
+  cityAttackBonus: 0
+  groundAttackBonus: 0
+  underwaterAttackBonus: 0
+  airAttackBonus: 0
+  spaceAttackBonus: 0
   defenseBonus: 0
-  armorPenetration: 1
+  isProtectiveArmor: 0
+  armorPenetration: 3
   healthBonus: 0
   movementBonus: 0
   rangeBonus: 0
+  sightRangeBonus: 0
+  conditionalStatBonuses: []
+  auraBonuses: []
+  grantedAbilities: []
+  onHitEffects: []
   foodPerTurn: 0
   goldPerTurn: 0
   sciencePerTurn: 0
@@ -62,3 +79,6 @@ MonoBehaviour:
   policyPointsPerTurn: 0
   reducesWeatherDamage: 0
   weatherDamageReduction: 0
+  earthquakeDamageReductionPct: 0
+  floodDamageReductionPct: 0
+  stormDamageReductionPct: 0

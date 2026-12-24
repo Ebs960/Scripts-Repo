@@ -16,7 +16,7 @@ MonoBehaviour:
   equipmentName: Two-Headed Axe
   icon: {fileID: 21300000, guid: 664df070e0374e54babd0f038319831e, type: 3}
   equipmentPrefab: {fileID: 0}
-  equipmentAge: 6
+  equipmentAge: 7
   rarity: 0
   gameplayTags:
   - weapon

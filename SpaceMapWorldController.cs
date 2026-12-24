@@ -86,6 +86,12 @@ public class SpaceMapWorldController : MonoBehaviour
     private readonly Dictionary<int, MapMarker> improvementMarkers = new Dictionary<int, MapMarker>();
     private int lastImprovementSignature = int.MinValue;
     private int lastEntitySignature = int.MinValue;
+    private int cachedEntityVersion = -1;
+    private int cachedImprovementVersion = -1;
+    public static int EntityChangeVersion { get; private set; }
+    public static int ImprovementChangeVersion { get; private set; }
+    public static void NotifyEntityChanged() { unchecked { EntityChangeVersion++; } }
+    public static void NotifyImprovementChanged() { unchecked { ImprovementChangeVersion++; } }
     private float nextEntityCheck;
     private float markerZoom = 1f;
     private readonly List<SpaceFleet> fleetBuffer = new List<SpaceFleet>();
@@ -122,9 +128,17 @@ public class SpaceMapWorldController : MonoBehaviour
         {
             nextEntityCheck = Time.unscaledTime + EntityCheckInterval;
             var structures = SpaceWorldManager.Instance?.CurrentSystem?.improvements;
-            if (structures != null && lastImprovementSignature != GetImprovementSignature(structures))
+            if (structures != null && (cachedImprovementVersion != ImprovementChangeVersion ||
+                lastImprovementSignature != GetImprovementSignature(structures)))
+            {
                 RefreshImprovementMarkers(structures);
-            if (GetEntitySignature() != lastEntitySignature) RefreshTravelVisuals();
+                cachedImprovementVersion = ImprovementChangeVersion;
+            }
+            if (cachedEntityVersion != EntityChangeVersion || GetEntitySignature() != lastEntitySignature)
+            {
+                RefreshTravelVisuals();
+                cachedEntityVersion = EntityChangeVersion;
+            }
         }
         if (pendingPath != null && !IsPendingRouteValid()) CancelPendingRoute();
         UpdateMarkerZoom(false);
@@ -163,7 +177,7 @@ public class SpaceMapWorldController : MonoBehaviour
             if (unit != null && unit.currentSpaceTileIndex >= 0) spaceEntities.Register(unit);
             SpaceShipMovementController.Instance.EnsureSingletonFleet(unit);
         }
-        foreach (var unit in FindObjectsByType<BaseUnit>(FindObjectsSortMode.None))
+        foreach (var unit in FindObjectsByType<BaseUnit>())
             if (unit.currentSpaceTileIndex >= 0) spaceEntities.Register(unit);
         bool rebuildHexes = previousGrid != Grid || hexObjects.Count != Grid.tiles.Count;
         if (rebuildHexes)

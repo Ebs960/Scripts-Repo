@@ -9,20 +9,27 @@ public sealed class BattleLineOfSight
         if(session==null||attacker==null||defender==null){reason=BattleLosBlockReason.InvalidTarget;return false;}
         int distance=session.MapDistance(attacker.CellIndex,defender.CellIndex);
         if(distance>Mathf.FloorToInt(Mathf.Max(3f,attacker.Snapshot.Range))){reason=BattleLosBlockReason.OutOfRange;return false;}
+        return HasLineOfSight(session, attacker.CellIndex, defender.CellIndex, out reason);
+    }
 
+    public bool HasLineOfSight(BattleSession session, int fromCell, int toCell, out BattleLosBlockReason reason)
+    {
+        reason = BattleLosBlockReason.None;
+        if (session?.Map.GetCell(fromCell) == null || session.Map.GetCell(toCell) == null)
+        { reason = BattleLosBlockReason.InvalidTarget; return false; }
         // Whether terrain blocks the line depends only on the two cells, so it is remembered
         // per cell pair until the battle state (and with it possibly the cover) changes.
         if(!ReferenceEquals(cacheSession,session)||cacheStateVersion!=session.StateVersion)
         {
             terrainCache.Clear();cacheSession=session;cacheStateVersion=session.StateVersion;
         }
-        long key=((long)attacker.CellIndex<<32)|(uint)defender.CellIndex;
+        long key=((long)fromCell<<32)|(uint)toCell;
         if(terrainCache.TryGetValue(key,out int cached))
         {
             CacheHits++;reason=(BattleLosBlockReason)cached;return reason==BattleLosBlockReason.None;
         }
 
-        BuildLine(session.Map,attacker.CellIndex,defender.CellIndex,lineBuffer);
+        BuildLine(session.Map,fromCell,toCell,lineBuffer);
         for(int i=1;i<lineBuffer.Count-1;i++)
         {
             var cell=session.Map.GetCell(lineBuffer[i]);

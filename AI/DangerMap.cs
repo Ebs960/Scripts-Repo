@@ -83,18 +83,19 @@ public class DangerMap
         {
             foreach (var civ in allCivs)
             {
-                if (civ == perspective || civ.combatUnits == null) continue;
-                foreach (var enemy in civ.combatUnits)
-                {
-                    if (enemy == null || enemy.currentTileIndex < 0 || enemy.planetIndex != planetIndex) continue;
-                    int key = enemy.GetRuntimeId();
-                    MarkThreatRadiusTracked(ts, key, enemy.currentTileIndex, enemy.CurrentAttack,
-                        Mathf.FloorToInt(enemy.CurrentRange), 1f);
-                }
+                if (!AircraftMissionManager.IsHostile(civ, perspective)) continue;
+                if (civ.combatUnits != null)
+                    foreach (var enemy in civ.combatUnits)
+                    {
+                        if (!IsThreateningUnit(enemy, perspective) || enemy.currentTileIndex < 0 || enemy.planetIndex != planetIndex) continue;
+                        int key = enemy.GetRuntimeId();
+                        MarkThreatRadiusTracked(ts, key, enemy.currentTileIndex, enemy.CurrentAttack,
+                            Mathf.FloorToInt(enemy.CurrentRange), 1f);
+                    }
                 if (civ.workerUnits != null)
                     foreach (var w in civ.workerUnits)
                     {
-                        if (w == null || w.currentTileIndex < 0 || w.planetIndex != planetIndex) continue;
+                        if (!IsThreateningUnit(w, perspective) || w.currentTileIndex < 0 || w.planetIndex != planetIndex) continue;
                         MarkThreatRadiusTracked(ts, w.GetRuntimeId(), w.currentTileIndex, w.CurrentAttack, 1, 0.5f);
                     }
             }
@@ -104,9 +105,8 @@ public class DangerMap
         {
             foreach (var animal in AnimalManager.Instance.ActiveAnimals)
             {
-                if (animal == null || animal.data == null || animal.currentTileIndex < 0 || animal.planetIndex != planetIndex) continue;
-                float weight = animal.data.animalBehavior == AnimalBehaviorType.Predator ? 0.7f : 0.15f;
-                MarkThreatRadiusTracked(ts, animal.GetRuntimeId(), animal.currentTileIndex, animal.CurrentAttack, 1, weight);
+                if (!IsThreateningUnit(animal, perspective) || animal.data == null || animal.currentTileIndex < 0 || animal.planetIndex != planetIndex) continue;
+                MarkThreatRadiusTracked(ts, animal.GetRuntimeId(), animal.currentTileIndex, animal.CurrentAttack, 1, 0.7f);
             }
         }
 
@@ -114,7 +114,7 @@ public class DangerMap
         {
             foreach (var civ in allCivs)
             {
-                if (civ == perspective || civ.cities == null) continue;
+                if (!AircraftMissionManager.IsHostile(civ, perspective) || civ.cities == null) continue;
                 foreach (var city in civ.cities)
                 {
                     if (city == null || city.planetIndex != planetIndex) continue;
@@ -181,19 +181,24 @@ public class DangerMap
     {
         var unit = args.Unit as BaseUnit;
         if (unit == null || unit.planetIndex != PlanetIndex) return;
-        // Only care about enemies (not our own units)
-        var owner = GetOwner(unit);
-        if (owner == perspective) return;
+        int key = unit.GetRuntimeId();
+        if (!IsThreateningUnit(unit, perspective))
+        {
+            RemoveThreat(key);
+            return;
+        }
 
         IncrementalUpdateCount++;
-        int key = unit.GetRuntimeId();
         float weight = 1f;
         int range = 1;
         if (unit is CombatUnit cu)
         {
             range = Mathf.FloorToInt(cu.CurrentRange);
             if (cu.data != null && cu.data.unitType == CombatCategory.Animal)
-                weight = cu.data.animalBehavior == AnimalBehaviorType.Predator ? 0.7f : 0.15f;
+            {
+                weight = 0.7f;
+                range = 1;
+            }
         }
         else if (unit is WorkerUnit) { weight = 0.5f; }
 
@@ -261,10 +266,12 @@ public class DangerMap
             dangerValues[tile] = amount;
     }
 
-    private static Civilization GetOwner(BaseUnit unit)
+    internal static bool IsThreateningUnit(BaseUnit unit, Civilization perspective)
     {
-        if (unit is CombatUnit cu) return cu.owner;
-        if (unit is WorkerUnit wu) return wu.owner;
-        return null;
+        if (unit == null || unit.isStored || unit.currentHealth <= 0) return false;
+        Civilization owner = unit is CombatUnit combat ? combat.owner : (unit as WorkerUnit)?.owner;
+        if (owner != null) return AircraftMissionManager.IsHostile(owner, perspective);
+        return unit is CombatUnit wild && (wild.data == null || wild.data.unitType != CombatCategory.Animal ||
+            wild.data.animalBehavior == AnimalBehaviorType.Predator);
     }
 }

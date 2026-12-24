@@ -83,9 +83,15 @@ ceil(population / populationPerFoodUnit)` and is charged to that same stockpile.
 CombatUnits retain their ordinary individual upkeep; it is not included again in population
 upkeep.
 
+The shared Paleolithic Band starts with 25 people and pays 5 population food per turn
+(base 2 plus `ceil(25 / 10)`), down from 7. Its two starting Clubmen still pay their
+own upkeep.
+
 Forage immediately deposits its food into civilization storage, spends at least one movement
-point, and applies the same legacy foraging multiplier as worker resource foraging. It is a
-one-off gain, not recurring income. New and splintered Bands do not create starting food.
+point, and is available once per Band per turn. Its final yield, including structure bonuses
+and the legacy foraging multiplier, is twice the old yield (8 food before bonuses).
+The used-forage flag survives save/load and resets on the Band's next turn.
+It is a one-off gain, not recurring income. New and splintered Bands do not create starting food.
 When loading old saves, any remaining local Band food is transferred to its owner's stockpile;
 new saves write no local food balance.
 
@@ -99,6 +105,23 @@ The Band panel displays civilization food, Band income and population upkeep. Th
 food hover breakdown lists Band food production and Band population upkeep separately;
 garrison upkeep remains under unit consumption. Local food-storage authoring fields and
 structure storage bonuses are retired.
+
+## AI decisions
+
+Before tactical planning, Bands and Herds keep one healthy garrison defender and deploy
+surplus troops as an army, provided their camp has no army already alongside it. The
+deployed troops participate in that turn's ordinary army planning.
+
+Bands can forage, move multiple steps, encamp, and queue development in the same turn
+when movement permits. Safe camps build food/production improvements instead of endlessly
+relocating for tile food, which is not Band income. Recruitment accounts for recurring
+unit upkeep and the once-per-turn forage budget. Threat avoidance considers civilizations
+at war and wild predators, not peaceful neighbors or harmless animals.
+
+Known, reachable city sites use the same score scale as the current tile. Eligible Bands
+can found later cities as well as the first, while respecting city capacity and spacing.
+Splintering is also considered before a civilization has cities, including tribal actors;
+the usual population, food-safety, movement, and destination checks still apply.
 
 ## Band management UI authoring
 
@@ -114,4 +137,4 @@ A Band holds the front occupancy slot of its tile. One friendly army may stand a
 
 ## Band UI play-mode acceptance checklist
 
-Unity play-mode validation is required because command-line source checks cannot execute Unity scenes. In a campaign with a player-owned Band, verify: select through the map and click an adjacent passable tile; reject occupied/non-adjacent movement without changing occupancy or movement; encamp, forage, pack, and observe the panel and single world marker; queue and complete each configured structure and one military unit across turns; save/load both an active queue and an encamped developed Band; select individual/all garrison members, form an army, then garrison an eligible same-tile army; trigger and recover from starvation, then destroy a selected Band; found a settlement and confirm the Band panel closes and City UI opens. Repeat selection/action cycles while watching the Hierarchy to confirm that panels, markers, listeners, and selection indicators do not accumulate.
+Unity play-mode validation is required because command-line source checks cannot execute Unity scenes. In a campaign with a player-owned Band, verify: select through the map and click an adjacent passable tile; reject occupied/non-adjacent movement without changing occupancy or movement; encamp, forage once, reject a second forage (including after save/load), pack, and observe the panel and single world marker; allow foraging again next turn; queue and complete each configured structure and one military unit across turns; save/load both an active queue and an encamped developed Band; select individual/all garrison members, form an army, then garrison an eligible same-tile army; trigger and recover from starvation, then destroy a selected Band; found a settlement and confirm the Band panel closes and City UI opens. Repeat selection/action cycles while watching the Hierarchy to confirm that panels, markers, listeners, and selection indicators do not accumulate.

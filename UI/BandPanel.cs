@@ -174,7 +174,7 @@ public sealed class BandPanel : MonoBehaviour
         var forageTooltip = forageButton != null ? forageButton.GetComponent<SimpleTooltipTarget>() : null;
         if (forageTooltip != null)
             forageTooltip.Bind("Forage", canForage
-                ? $"Add {band.ForageFood} food to civilization storage. Costs {band.ForageMovementCost} movement."
+                ? $"Add {band.ForageFood} food to civilization storage. Once per turn; costs {band.ForageMovementCost} movement."
                 : forageReason);
         bool canFound = band.CanFoundSettlement(out string foundReason); SetAction(foundSettlementButton, canFound);
         bool canSplinter = band.CanSplinterNewBand(out string splinterReason); SetAction(splinterButton, canSplinter);

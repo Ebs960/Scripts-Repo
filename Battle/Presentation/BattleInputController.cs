@@ -1,6 +1,9 @@
 using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.UI;
 
 public enum BattleInteractionMode { Selection, Movement, Attack, Deployment, Retreat, Embark, Disembark, Launch, Recovery, Depth, Detection }
 
@@ -31,18 +34,20 @@ public sealed class BattleInputController : MonoBehaviour
     public void SetAttackSelection(int weaponIndex,bool special){SelectedWeaponIndex=Mathf.Max(0,weaponIndex);UseSpecialAttack=special;SelectionChanged?.Invoke();}
     public void SelectUnit(int unitId) { SelectedUnitId = unitId; SelectionChanged?.Invoke(); }
 
-    public void SelectCell(int cellIndex)
+    public void SelectCell(int cellIndex, PointerEventData.InputButton button)
     {
         if (!IsActive || IsCommandInputLocked || manager?.ActiveBattle == null) return;
-        SelectedCellIndex = cellIndex;
         var clicked = manager.GetUnitAtCell(cellIndex);
-        bool friendlyTargetMode = Mode == BattleInteractionMode.Embark || Mode == BattleInteractionMode.Recovery;
-        if (!friendlyTargetMode && clicked != null && clicked.Side == manager.ActiveBattle.ActiveSide)
+        if (button == PointerEventData.InputButton.Left)
         {
+            if (clicked == null || clicked.Side != manager.ActiveBattle.ActiveSide) return;
+            SelectedCellIndex = cellIndex;
             SelectedUnitId = clicked.UnitId;
             SelectionChanged?.Invoke();
             return;
         }
+        if (button != PointerEventData.InputButton.Right || Mode == BattleInteractionMode.Selection) return;
+        SelectedCellIndex = cellIndex;
         bool ok = true; string reason = string.Empty;
         switch (Mode)
         {
@@ -80,11 +85,29 @@ public sealed class BattleInputController : MonoBehaviour
     private void Update()
     {
         if (!IsActive) return;
-        if (Input.GetKeyDown(KeyCode.Escape) || Input.GetMouseButtonDown(1)) Cancel();
-        Vector2 pan = new(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
-        float rotate = (Input.GetKey(KeyCode.Q) ? -1f : 0f) + (Input.GetKey(KeyCode.E) ? 1f : 0f);
-        bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
-        cameraController?.RouteInput(pan, overUi ? 0f : Input.mouseScrollDelta.y, rotate, Time.unscaledDeltaTime);
+        var keyboard = Keyboard.current;
+        var mouse = Mouse.current;
+        if (keyboard?.escapeKey.wasPressedThisFrame == true) Cancel();
+        Vector2 pan = Vector2.zero;
+        float rotate = 0f;
+        if (keyboard != null)
+        {
+            pan.x = (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed ? 1f : 0f)
+                - (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed ? 1f : 0f);
+            pan.y = (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed ? 1f : 0f)
+                - (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed ? 1f : 0f);
+            rotate = (keyboard.eKey.isPressed ? 1f : 0f) - (keyboard.qKey.isPressed ? 1f : 0f);
+        }
+        bool overUi = false;
+        if (EventSystem.current != null && mouse != null)
+        {
+            if (EventSystem.current.currentInputModule is InputSystemUIInputModule uiInput)
+                overUi = uiInput.GetLastRaycastResult(mouse.deviceId).module is GraphicRaycaster;
+            else
+                overUi = EventSystem.current.IsPointerOverGameObject();
+        }
+        float scroll = mouse != null ? mouse.scroll.ReadValue().y / 120f : 0f;
+        cameraController?.RouteInput(pan, overUi ? 0f : scroll, rotate, Time.unscaledDeltaTime);
     }
 
     private void Submit(bool success, string reason)

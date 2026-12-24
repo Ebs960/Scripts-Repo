@@ -30,6 +30,17 @@ Run them through Unity's EditMode Test Runner. They cover viewport clipping,
 panorama aspect/continuity, stable tree bounds, rejected transitions and
 repeated wrapped picking for all presets and the legacy save dimensions.
 
+## Contextual unit HUD
+
+`UI/UnitUI.prefab` authors a 760 x 340 unit detail window above the bottom army bar:
+portrait and name/status header, three non-overlapping stat rows, army membership,
+two worker dropdowns, and up to two rows of actions. Long descriptions remain in
+the name tooltip. The unit panel and its dynamic action buttons reuse the trimmed,
+nine-sliced blue/gold node frame. `CampaignArmyPanel` displays the formation's
+remaining/minimum movement budget on the right, including support workers.
+`Editor/Tests/HudReadabilityTests.cs` checks panel geometry, every research title,
+and tactical cancellation through the Input System.
+
 ## Performance diagnostics
 
 The existing `PerformanceBenchmarkRunner` report includes cumulative counts

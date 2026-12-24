@@ -18,7 +18,19 @@ public static class BattleElevationResolver
             if(cell.HasRiver||cell.IsWater)level=0;
             cell.ElevationLevel=Mathf.Clamp(level,0,3);
         }
+        SlopeRiverBanks(map);
         ApplyCliffEdges(map);
+    }
+
+    // Hill and mountain rivers would otherwise be walled in by cliffs and split the board in two.
+    private static void SlopeRiverBanks(BattleMap map)
+    {
+        foreach(var cell in map.Cells)
+        {
+            if(!cell.HasRiver)continue;
+            foreach(int n in cell.NeighborIndices??System.Array.Empty<int>())
+                map.Cells[n].ElevationLevel=Mathf.Min(map.Cells[n].ElevationLevel,1);
+        }
     }
 
     private static int Positive(int value)=>value==int.MinValue?0:Mathf.Abs(value);

@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a8e355c3a50fb0e4887a3539abca9b9c, type: 3}
   m_Name: Joy Riding
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
-  cultureName: Classical Music
+  cultureName: Joy Riding
   cultureAge: 11
   description: 
   cultureIcon: {fileID: 21300000, guid: a125459817d368f4288ebb33bfe3b3c9, type: 3}

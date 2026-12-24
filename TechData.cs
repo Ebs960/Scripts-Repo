@@ -2,28 +2,56 @@
 using UnityEngine;
 using System;
 
+// Values are serialized by assets and saves. Never renumber them; 6 belonged to the retired Dark Age.
 public enum TechAge
 {
-    PaleolithicAge,
-    NeolithicAge,
-    CopperAge,
-    BronzeAge,
-    IronAge,
-    ClassicalAge,
-    DarkAge,
-    FeudalAge,
-    CastleAge,
-    RenaissanceAge,
-    ColonialAge,
-    EnlightenmentAge,
-    SteamAge,
-    ImperialAge,
-    ModernAge,
-    InformationAge,
-    NanoAge,
-    SolarAge,
-    InterstellarAge,
-    GalacticAge
+    PaleolithicAge = 0,
+    NeolithicAge = 1,
+    CopperAge = 2,
+    BronzeAge = 3,
+    IronAge = 4,
+    ClassicalAge = 5,
+    FeudalAge = 7,
+    CastleAge = 8,
+    RenaissanceAge = 9,
+    ColonialAge = 10,
+    EnlightenmentAge = 11,
+    SteamAge = 12,
+    GildedAge = 13,
+    ModernAge = 14,
+    InformationAge = 15,
+    NanoAge = 16,
+    SolarAge = 17,
+    InterstellarAge = 18,
+    GalacticAge = 19
+}
+
+public static class TechAges
+{
+    public static readonly TechAge[] Ordered = (TechAge[])Enum.GetValues(typeof(TechAge));
+
+    public static TechAge Next(TechAge age)
+    {
+        foreach (var candidate in Ordered)
+            if (candidate > age) return candidate;
+        return Ordered[Ordered.Length - 1];
+    }
+
+    public static int CountInRange(TechAge start, TechAge end)
+    {
+        int count = 0;
+        foreach (var age in Ordered)
+            if (age >= start && age <= end) count++;
+        return Math.Max(1, count);
+    }
+
+    public static int IndexInRange(TechAge start, TechAge age)
+    {
+        int index = 0;
+        foreach (var candidate in Ordered)
+            if (candidate >= start && candidate < age) index++;
+        return index;
+    }
 }
 
 public enum TechCategory

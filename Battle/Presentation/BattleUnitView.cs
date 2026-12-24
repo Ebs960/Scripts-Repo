@@ -104,7 +104,7 @@ public sealed class BattleUnitView : MonoBehaviour
             selectionRing.transform.localScale = selected
                 ? new Vector3(0.62f, 0.014f, 0.62f)
                 : new Vector3(0.48f, 0.01f, 0.48f);
-        if(healthBar!=null){float ratio=Mathf.Clamp01(state.CurrentHealth/(float)Mathf.Max(1,state.Snapshot?.MaximumHealth??1));healthFill.localScale=new Vector3(ratio,1f,1f);healthFill.localPosition=new Vector3((ratio-1f)*.3f,0f,-.006f);healthBar.gameObject.SetActive(visible);}
+        if(healthBar!=null){float ratio=Mathf.Clamp01(state.CurrentHealth/(float)Mathf.Max(1,state.Snapshot?.MaximumHealth??1));healthFill.localScale=new Vector3(.6f*ratio,.045f,.018f);healthFill.localPosition=new Vector3((ratio-1f)*.3f,0f,-.012f);healthBar.gameObject.SetActive(visible);}
     }
 
     private void CreateHealthBar()

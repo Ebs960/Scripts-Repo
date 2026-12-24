@@ -216,6 +216,12 @@ public class AIContext
         if (civ.cities != null)
             foreach (var c in civ.cities)
                 if (c != null && c.planetIndex >= 0) planets.Add(c.planetIndex);
+        if (civ.bands != null)
+            foreach (var band in civ.bands)
+                if (band != null && band.PlanetIndex >= 0) planets.Add(band.PlanetIndex);
+        if (civ.herds != null)
+            foreach (var herd in civ.herds)
+                if (herd != null && herd.planetIndex >= 0) planets.Add(herd.planetIndex);
         return planets;
     }
 

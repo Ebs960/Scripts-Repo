@@ -657,6 +657,8 @@ public class ResourceManager : MonoBehaviour
             spawnedResources.Add(inst);
             _tileLookup[ResKey(planetIndex, tileIndex)] = inst;
             go.SetActive(IsResourceRevealedForCiv(newResource, GetLocalViewingCiv()));
+            EconomyDirtyVersions.BumpCivilizationResources();
+            UIChangeVersions.BumpEconomy();
 
             // Register resource instance with HexMapChunkManager so it moves during wrap teleport
             try

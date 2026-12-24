@@ -11,6 +11,8 @@ public sealed class BattleAutoResolveForecast
     public int AttackerSimulatedWins;
     public int DefenderSimulatedWins;
     public int SimulationCount;
+    public int DefenderHeldCount;
+    public int InvalidSimulationCount;
     public bool IsProvisional;
     public float ExpectedAttackerCasualtyFraction;
     public float ExpectedDefenderCasualtyFraction;
@@ -41,7 +43,7 @@ public sealed class BattleAutoResolveEstimator
             yield break;
         }
 
-        int attackerWins=0, defenderWins=0, samples=0;
+        int attackerWins=0, defenderWins=0, samples=0, defenderHeld=0, invalidSamples=0;
         long attackerLosses=0, defenderLosses=0;
         var snapshots = BuildSnapshotIndex(preview);
         int attackerTotal=TotalSoldiers(preview.AttackerUnits, preview.Reinforcements, BattleSide.Attacker);
@@ -63,8 +65,10 @@ public sealed class BattleAutoResolveEstimator
                 PerformanceBenchmarkRunner.RecordForecastSample();
 #endif
                 samples++; if(result.WinningSide==BattleSide.Attacker)attackerWins++;else defenderWins++;
+                if (result.ResolutionType == BattleResolutionType.DefenderHeld) defenderHeld++;
                 AccumulateLosses(result, snapshots, ref attackerLosses, ref defenderLosses);
             }
+            else invalidSamples++;
             if (!publishedProvisional && samples >= 8 && i + 1 < requested)
             {
                 completed?.Invoke(BuildForecast(true));
@@ -72,10 +76,15 @@ public sealed class BattleAutoResolveEstimator
             }
             if (i + 1 < requested) yield return null;
         }
-        if(samples==0)yield break;
+        if (samples == 0)
+        {
+            Debug.LogError($"[BattleForecast] seed={preview.RandomSeed}: all {invalidSamples} simulation samples failed; no forecast is available.");
+            yield break;
+        }
         cachedForecast = BuildForecast(false);
         cachedPreview = new WeakReference<EngagementPreview>(preview);
         cachedSignature = signature;
+        manager.LogForecastDiagnostics(preview, cachedForecast);
         completed?.Invoke(cachedForecast);
 
         BattleAutoResolveForecast BuildForecast(bool provisional)
@@ -83,6 +92,7 @@ public sealed class BattleAutoResolveEstimator
             var forecast = new BattleAutoResolveForecast {
                 IsProvisional = provisional,
                 AttackerSimulatedWins=attackerWins, DefenderSimulatedWins=defenderWins, SimulationCount=samples,
+                DefenderHeldCount=defenderHeld, InvalidSimulationCount=invalidSamples,
                 AttackerWinProbability=attackerWins/(float)samples, DefenderWinProbability=defenderWins/(float)samples,
                 EstimatedAttackerSoldierLosses=Mathf.RoundToInt(attackerLosses/(float)samples),
                 EstimatedDefenderSoldierLosses=Mathf.RoundToInt(defenderLosses/(float)samples)
@@ -118,7 +128,7 @@ public sealed class BattleAutoResolveEstimator
             if (preview.FortificationProfile != null)
             {
                 var fort = preview.FortificationProfile;
-                h=h*31+fort.GetInstanceID();h=h*31+fort.fortificationTier;h=h*31+(int)fort.material;
+                h=h*31+fort.GetRuntimeId();h=h*31+fort.fortificationTier;h=h*31+(int)fort.material;
                 h=h*31+fort.wallHitPoints;h=h*31+fort.gateHitPoints;h=h*31+fort.strongpointHitPoints;
                 h=h*31+fort.defense;h=h*31+fort.siegeDamageTakenMultiplier.GetHashCode();
                 h=h*31+fort.autoResolveDefenseMultiplier.GetHashCode();
@@ -167,11 +177,11 @@ public sealed class BattleAutoResolveEstimator
             h=h*31+u.TacticalMovePoints;h=h*31+u.TacticalActionPoints;h=h*31+(int)u.Domain;
             if (commanderService != null)
                 h=h*31+commanderService.GetAttackMultiplierReadOnly(u.FormationId,u.Domain).GetHashCode();
-            h=h*31+(u.UnitData != null ? u.UnitData.GetInstanceID() : 0);
+            h=h*31+(u.UnitData != null ? u.UnitData.GetRuntimeId() : 0);
             if (u.TacticalProfile != null)
             {
                 var profile = u.TacticalProfile;
-                h=h*31+profile.GetInstanceID();h=h*31+(int)profile.role;
+                h=h*31+profile.GetRuntimeId();h=h*31+(int)profile.role;
                 h=h*31+(profile.exertsZoneOfControl?1:0);h=h*31+(profile.ignoresZoneOfControl?1:0);
                 h=h*31+(profile.canMoveAfterAttacking?1:0);h=h*31+(profile.canAttackAfterMoving?1:0);
                 h=h*31+(profile.canCrossCliffs?1:0);h=h*31+(profile.ignoresRiverPenalty?1:0);
@@ -182,26 +192,26 @@ public sealed class BattleAutoResolveEstimator
                 h=h*31+profile.stealth;h=h*31+(profile.isTransport?1:0);
                 h=h*31+(profile.isCarrier?1:0);h=h*31+profile.transportCapacity;
             }
-            h=h*31+(u.SpecialAttackProfile != null ? u.SpecialAttackProfile.GetInstanceID() : 0);
+            h=h*31+(u.SpecialAttackProfile != null ? u.SpecialAttackProfile.GetRuntimeId() : 0);
             h=h*31+u.MeleeAttackBreakdown.GetHashCode();h=h*31+u.RangedAttackBreakdown.GetHashCode();
             h=h*31+u.DefenseBreakdown.GetHashCode();
             for(int w=0;w<u.Weapons.Count;w++)
             {
                 var weapon=u.Weapons[w];
-                h=h*31+(weapon?.equipment != null ? weapon.equipment.GetInstanceID() : 0);
+                h=h*31+(weapon?.equipment != null ? weapon.equipment.GetRuntimeId() : 0);
                 if(weapon==null) continue;
                 h=h*31+(int)weapon.targetDomains;h=h*31+weapon.minimumRange;h=h*31+weapon.maximumRange;
                 h=h*31+(weapon.usesRangedAttack?1:0);h=h*31+weapon.attackMultiplier.GetHashCode();
                 h=h*31+weapon.fortificationDamageMultiplier.GetHashCode();h=h*31+(weapon.usesIndirectFire?1:0);
                 h=h*31+weapon.ammunition;h=h*31+weapon.cooldownRounds;
                 h=h*31+(w<u.WeaponAmmunition.Count && u.WeaponAmmunition[w]!=null
-                    ? u.WeaponAmmunition[w].GetInstanceID() : 0);
+                    ? u.WeaponAmmunition[w].GetRuntimeId() : 0);
             }
             if (u.TacticalSoldierVariants != null)
                 for (int v = 0; v < u.TacticalSoldierVariants.Length; v++)
                 {
                     h=h*31+(u.TacticalSoldierVariants[v].modelPrefab != null
-                        ? u.TacticalSoldierVariants[v].modelPrefab.GetInstanceID() : 0);
+                        ? u.TacticalSoldierVariants[v].modelPrefab.GetRuntimeId() : 0);
                     h=h*31+u.TacticalSoldierVariants[v].weight.GetHashCode();
                 }
         }

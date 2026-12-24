@@ -154,7 +154,7 @@ public class UnitVisionManager : MonoBehaviour
         
         if (grid == null)
         {
-            foreach (var planetGen in FindObjectsByType<PlanetGenerator>(FindObjectsSortMode.None))
+            foreach (var planetGen in FindObjectsByType<PlanetGenerator>())
             {
                 if (planetGen.planetIndex != planetIndex || planetGen.Grid == null) continue;
                 grid = planetGen.Grid;
@@ -478,7 +478,7 @@ public class UnitVisionManager : MonoBehaviour
             int signature = 17;
             signature = signature * 31 + civId;
             signature = signature * 31 + planetIndex;
-            signature = signature * 31 + (tileSystem != null ? tileSystem.GetInstanceID() : 0);
+            signature = signature * 31 + (tileSystem != null ? tileSystem.GetRuntimeId() : 0);
             signature = signature * 31 + citySightRange;
             signature = signature * 31 + hillSightBonus;
             signature = signature * 31 + defaultSightRange;

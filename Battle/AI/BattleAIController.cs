@@ -3,14 +3,17 @@ using System.Collections.Generic;
 
 public sealed class BattleAIController
 {
-    private readonly BattleAIEvaluator evaluator = new();
+    private readonly BattleAIEvaluator evaluator;
     private readonly List<BattleAICandidate> candidateBuffer = new List<BattleAICandidate>(16);
     private readonly BattleDetectionService detection;
     public BattleTacticalPlan CurrentPlan { get; private set; }
+    public int RejectedCommandCount { get; private set; }
+    public string LastRejectedCommand { get; private set; }
     public void RestorePlan(BattleTacticalPlan plan) => CurrentPlan = plan;
 
-    public BattleAIController(BattleDetectionService detection = null)
+    public BattleAIController(BattleMovementService movement, BattleDetectionService detection = null)
     {
+        evaluator = new BattleAIEvaluator(movement);
         this.detection = detection;
     }
 
@@ -50,8 +53,12 @@ public sealed class BattleAIController
                 {
                     var command = candidates[c].Command;
                     onBeforeExecute?.Invoke(command);
-                    if (!executor.Execute(session, occupancy, command, out _))
+                    if (!executor.Execute(session, occupancy, command, out string reason))
+                    {
+                        RejectedCommandCount++;
+                        LastRejectedCommand = $"round={session.CurrentRound} side={session.ActiveSide} unit={unit.UnitId} {command.CommandType}: {reason}";
                         continue;
+                    }
                     onExecuted?.Invoke(command);
                     executedThisPass = true;
                     commandsExecuted++;

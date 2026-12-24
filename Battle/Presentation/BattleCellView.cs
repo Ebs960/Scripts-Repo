@@ -3,14 +3,14 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 
 /// <summary>Raycastable world-space rendering of one authoritative BattleCell.</summary>
-public sealed class BattleCellView : MonoBehaviour
+public sealed class BattleCellView : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler
 {
     private static Mesh sharedHex;
     private Renderer ground;
     private Renderer overlay;
     private MaterialPropertyBlock properties;
     public int CellIndex { get; private set; }
-    public event Action<int> Clicked;
+    public event Action<int, PointerEventData.InputButton> Clicked;
     public event Action<int> PointerEntered;
     public event Action<int> PointerExited;
 
@@ -24,17 +24,19 @@ public sealed class BattleCellView : MonoBehaviour
         groundObject.GetComponent<MeshFilter>().sharedMesh = GetHexMesh(); groundObject.GetComponent<MeshCollider>().sharedMesh = GetHexMesh();
         ground = groundObject.GetComponent<MeshRenderer>(); ground.sharedMaterial = groundMaterial;
         var overlayObject = new GameObject("Overlay", typeof(MeshFilter), typeof(MeshRenderer)); overlayObject.transform.SetParent(transform, false);
-        overlayObject.transform.localPosition = new Vector3(0f, .025f, 0f); overlayObject.transform.localScale = new Vector3(.94f,.02f,.94f);
+        float groundTop = groundObject.transform.localPosition.y + height * .5f;
+        overlayObject.transform.localPosition = new Vector3(0f, groundTop + .015f, 0f); overlayObject.transform.localScale = new Vector3(.94f,.02f,.94f);
         overlayObject.GetComponent<MeshFilter>().sharedMesh = GetHexMesh(); overlay = overlayObject.GetComponent<MeshRenderer>(); overlay.sharedMaterial = overlayMaterial;
         properties = new MaterialPropertyBlock(); SetGroundSurface(cell,surface); SetOverlay(BattlePresenter.CellOverlay.None, false);
         AddTerrainCues(cell);
     }
 
-    private static bool PointerOverUi => EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
-
-    private void OnMouseDown() { if (!PointerOverUi) Clicked?.Invoke(CellIndex); }
-    private void OnMouseEnter() { if (!PointerOverUi) PointerEntered?.Invoke(CellIndex); }
-    private void OnMouseExit() => PointerExited?.Invoke(CellIndex);
+    public void OnPointerClick(PointerEventData eventData)
+    {
+        if (eventData.button != PointerEventData.InputButton.Middle) Clicked?.Invoke(CellIndex, eventData.button);
+    }
+    public void OnPointerEnter(PointerEventData eventData) => PointerEntered?.Invoke(CellIndex);
+    public void OnPointerExit(PointerEventData eventData) => PointerExited?.Invoke(CellIndex);
     private BattlePresenter.CellOverlay appliedOverlay;
     private bool appliedSelected, overlayApplied;
 
@@ -45,14 +47,14 @@ public sealed class BattleCellView : MonoBehaviour
         if (overlayApplied && appliedOverlay == state && appliedSelected == selected) return;
         overlayApplied = true; appliedOverlay = state; appliedSelected = selected;
         Color color = selected ? new Color(1f,.75f,.12f,.75f) : OverlayColor(state);
-        properties.Clear(); properties.SetColor("_BaseColor", color); properties.SetColor("_Color", color); overlay.SetPropertyBlock(properties);
+        properties.Clear(); properties.SetColor("_BaseColor", color); properties.SetColor("_UnlitColor", color); overlay.SetPropertyBlock(properties);
         overlay.enabled = selected || state != BattlePresenter.CellOverlay.None;
     }
     private void SetGroundSurface(BattleCell cell,BattleGroundSurface surface)
     {
         properties.Clear();Color tint=surface.Visual!=null?surface.Visual.tint:FallbackColor(cell);if(surface.Family!=null)tint*=surface.Family.defaultTint;
         if(surface.Visual!=null&&ClimateManager.Instance!=null){BiomeSeasonVisualResponse season=ClimateManager.Instance.currentSeason switch{Season.Spring=>surface.Visual.springResponse,Season.Summer=>surface.Visual.summerResponse,Season.Autumn=>surface.Visual.autumnResponse,Season.Winter=>surface.Visual.winterResponse,_=>default};if(season.tint.a>0f)tint*=season.tint;tint=Color.Lerp(tint,new Color(.9f,.93f,.96f,tint.a),season.snow*.7f);}
-        properties.SetColor("_BaseColor",tint);properties.SetColor("_Color",tint);properties.SetFloat("_Slice",surface.Variant);
+        properties.SetColor("_BaseColor",tint);properties.SetColor("_UnlitColor",tint);properties.SetFloat("_Slice",surface.Variant);
         properties.SetFloat("_Tiling",Mathf.Max(.01f,(surface.Visual?.tiling??1f)*(surface.Family?.defaultTiling??1f)));
         properties.SetFloat("_NormalStrength",surface.Family?.normalStrength??1f);properties.SetFloat("_HasSurface",surface.Albedo!=null?1f:0f);
         if(surface.Albedo!=null)properties.SetTexture("_AlbedoArray",surface.Albedo);if(surface.Normal!=null)properties.SetTexture("_NormalArray",surface.Normal);
@@ -90,6 +92,9 @@ public sealed class BattleCellView : MonoBehaviour
         var vertices = new Vector3[14];var uv=new Vector2[14];var triangles = new int[72];
         for (int i=0;i<6;i++){float a=Mathf.Deg2Rad*(60*i+30);vertices[i]=new Vector3(Mathf.Cos(a)*BattleBoardLayout.HexRadius,.5f,Mathf.Sin(a)*BattleBoardLayout.HexRadius);vertices[i+7]=new Vector3(vertices[i].x,-.5f,vertices[i].z);uv[i]=uv[i+7]=new Vector2(vertices[i].x/BattleBoardLayout.HexRadius*.5f+.5f,vertices[i].z/BattleBoardLayout.HexRadius*.5f+.5f);}vertices[6]=new Vector3(0,.5f,0);vertices[13]=new Vector3(0,-.5f,0);uv[6]=uv[13]=new Vector2(.5f,.5f);
         int t=0;for(int i=0;i<6;i++){int next=(i+1)%6;triangles[t++]=6;triangles[t++]=i;triangles[t++]=next;triangles[t++]=13;triangles[t++]=next+7;triangles[t++]=i+7;triangles[t++]=i;triangles[t++]=i+7;triangles[t++]=next+7;triangles[t++]=i;triangles[t++]=next+7;triangles[t++]=next;}
+        // The XZ ring is ordered clockwise when viewed from above.
+        for (int i = 0; i < triangles.Length; i += 3)
+            (triangles[i + 1], triangles[i + 2]) = (triangles[i + 2], triangles[i + 1]);
         sharedHex = new Mesh { name="Tactical Hex" }; sharedHex.vertices=vertices;sharedHex.uv=uv;sharedHex.triangles=triangles; sharedHex.RecalculateNormals(); sharedHex.RecalculateBounds(); return sharedHex;
     }
 }

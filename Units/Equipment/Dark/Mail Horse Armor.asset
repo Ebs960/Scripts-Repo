@@ -16,7 +16,7 @@ MonoBehaviour:
   equipmentName: Mail Horse Armor
   icon: {fileID: 21300000, guid: ce2761b3e586a354e9d0bec174cefe24, type: 3}
   equipmentPrefab: {fileID: 0}
-  equipmentAge: 6
+  equipmentAge: 7
   rarity: 0
   gameplayTags:
   - body

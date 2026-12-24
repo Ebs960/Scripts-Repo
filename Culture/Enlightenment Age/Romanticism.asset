@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a8e355c3a50fb0e4887a3539abca9b9c, type: 3}
   m_Name: Romanticism
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
-  cultureName: 
+  cultureName: Romanticism
   cultureAge: 11
   description: 
   cultureIcon: {fileID: 0}
@@ -20,9 +20,10 @@ MonoBehaviour:
   category: 3
   cultureColor: {r: 1, g: 1, b: 1, a: 1}
   enablesTradeSystem: 0
-  cultureCost: 0
+  cultureCost: 1000
   requiredTechnologies: []
-  requiredCultures: []
+  requiredCultures:
+  - {fileID: 11400000, guid: 9b425a8f126c237479640ea3f991ccc5, type: 2}
   requiredCityCount: 0
   requiredControlledBiomes: 
   unlockedGovernments: []

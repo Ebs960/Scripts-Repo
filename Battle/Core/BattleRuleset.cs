@@ -8,7 +8,7 @@ public sealed class BattleRuleset : ScriptableObject
     [Min(1f)] public float autoResolveForecastBudgetMs = 6f;
 
     [Header("Rounds")]
-    public int maxRounds = 5;
+    public int maxRounds = 12;
     public BattleSide firstActiveSide = BattleSide.Attacker;
 
     [Header("Deployment")]

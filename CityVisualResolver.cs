@@ -53,9 +53,9 @@ public static class CityVisualResolver
             TechAge.PaleolithicAge or TechAge.NeolithicAge or TechAge.CopperAge => CityVisualPeriod.Prehistoric,
             TechAge.BronzeAge or TechAge.IronAge => CityVisualPeriod.Ancient,
             TechAge.ClassicalAge => CityVisualPeriod.Classical,
-            TechAge.DarkAge or TechAge.FeudalAge or TechAge.CastleAge or TechAge.RenaissanceAge => CityVisualPeriod.Medieval,
+            TechAge.FeudalAge or TechAge.CastleAge or TechAge.RenaissanceAge => CityVisualPeriod.Medieval,
             TechAge.ColonialAge or TechAge.EnlightenmentAge or TechAge.SteamAge => CityVisualPeriod.Enlightenment,
-            TechAge.ImperialAge or TechAge.ModernAge => CityVisualPeriod.Modern,
+            TechAge.GildedAge or TechAge.ModernAge => CityVisualPeriod.Modern,
             TechAge.InformationAge or TechAge.NanoAge => CityVisualPeriod.Information,
             TechAge.SolarAge or TechAge.InterstellarAge or TechAge.GalacticAge => CityVisualPeriod.Futuristic,
             _ => throw new ArgumentOutOfRangeException(nameof(age), age, "Unknown technology age")
@@ -78,9 +78,9 @@ public static class CityVisualResolver
             TechAge.NeolithicAge or TechAge.CopperAge => CityVisualSize.Town,
             TechAge.BronzeAge or TechAge.IronAge => CityVisualSize.City,
             TechAge.ClassicalAge or
-            TechAge.DarkAge or TechAge.FeudalAge or TechAge.CastleAge or TechAge.RenaissanceAge or
+            TechAge.FeudalAge or TechAge.CastleAge or TechAge.RenaissanceAge or
             TechAge.ColonialAge or TechAge.EnlightenmentAge or TechAge.SteamAge or
-            TechAge.ImperialAge or TechAge.ModernAge or
+            TechAge.GildedAge or TechAge.ModernAge or
             TechAge.InformationAge or TechAge.NanoAge or
             TechAge.SolarAge or TechAge.InterstellarAge or TechAge.GalacticAge => CityVisualSize.Metropolis,
             _ => throw new ArgumentOutOfRangeException(nameof(age), age, "Unknown technology age")

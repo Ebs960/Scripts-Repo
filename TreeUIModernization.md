@@ -20,7 +20,7 @@ The shared shell uses nine-slice borders measured from its transparent opening. 
 Import all four as **Sprite (2D and UI)**, Single, **Full Rect**, with alpha transparency enabled and sufficient texture resolution. Preserve alpha in the source files; do not flatten the shell's transparent opening. Keep the existing Canvas/CanvasScaler settings. In Sprite Editor, measure borders from the artwork rather than guessing pixel values:
 
 - Main shell: protect the corner/frame strips and include the WHOLE header band in the top border. The transparent central region is the sliced center. A sliced shell fills its parent; an unsliced shell is aspect-fitted with the viewport inset to its actual visible opening.
-- Node: protect gold frame/corners; only the plain interior should stretch. Unsliced artwork preserves its aspect ratio. Outer node sizes and saved positions remain configurable and unchanged.
+- Node: the existing blue/gold node PNG is trimmed to its frame and nine-sliced (48-pixel borders, 400 pixels/unit), so only the interior stretches. Node hit areas and visible frames are 220 x 110; labels wrap and autosize inside the frame, with a separate 64-unit icon slot.
 - Progress: protect the thin decorative frame. The fill lives in a separate clipped inner channel, never on top of the frame. `TreePanelView.progressChannelInsets` is normalized left/bottom/right/top padding; sliced borders and unsliced aspect fitting are also respected. Adjust these values if the painted channel has extra interior padding.
 - Popup: protect the corners and include the WHOLE title band AND divider in its top border. `titleSectionHeight` can reserve additional room. Unsliced artwork uses a fixed aspect-correct popup size; its text is inset to the painted frame with `unslicedContentInsets` (left, bottom, right, title-band top) and the body starts at `unslicedTitleFraction`. Body content always scrolls below the title/divider.
 
@@ -71,9 +71,17 @@ The campaign prefabs save a `Tree Panorama` Image under the scroll content. A on
 
 ## Active Campaign Murals
 
-Each tree uses its own 8192 x 682 Full Rect sprite and one segment spanning Paleolithic through Galactic. The default and Standalone texture limits are 8192. At a display height of 1024, each mural is about 12,300 layout units wide, preserving the source aspect ratio. Old artwork files are retained but are no longer a runtime fallback.
+Each tree uses its own 8192 x 682 Full Rect sprite and one segment spanning Paleolithic through Galactic. The default and Standalone texture limits are 8192. At a display height of 1360, each mural is about 16,336 layout units wide, preserving the source aspect ratio. Old artwork files are retained but are no longer a runtime fallback.
 
-Saved nodes retain their authored positions. Age-based fallback and optional age navigation use equal-width age slots; these are not alignment markers for painted era transitions. Era markers remain disabled.
+Saved nodes retain their authored positions. Each background asset's `ageRegions` list maps age ranges to normalized mural sections (0-1 of the mural width), matching the painted era transitions: Paleolithic-Neolithic, Copper-Bronze, Iron, Classical, Feudal-Castle, Renaissance-Colonial, Enlightenment, Steam, Gilded, Modern-Information, and Nano-Galactic. Age-based fallback placement and age navigation use these regions, then fall back to equal-width age slots. Era markers remain disabled.
+
+Ages: Dark Age was removed (its techs/cultures moved to Classical and Feudal) and Imperial Age was renamed Gilded Age. `TechAge` values are explicit and must never be renumbered, because assets serialize the numeric value; use `TechAges.Next/CountInRange/IndexInRange` to step over the unused value 6.
+
+## Generating Tree Layouts
+
+Use **Tools > Research Trees > Generate Tech And Culture Layouts** to rewrite `TechTreeLayout.json` and `CultureTreeLayout.json` from the research database. `Editor/TreeLayoutSolver.cs` places each item inside its age region, orders columns by prerequisite depth (a prerequisite is never placed to the right of its dependent), orders nodes vertically toward their prerequisites, and spreads each column over the full mural height. The console report lists any warnings, for example sections whose prerequisite chains are deeper than their available columns and therefore share a column. Nodes are 220 x 110. Rerun the generator after adding research or moving region boundaries; hand edits in the JSON are overwritten.
+
+**Tools > Research Trees > Sync Research Database From Project** refills the research database with every TechData/CultureData asset in the project. Leave `allTechs`/`allCultures` on `Tech_Culture_Improvements.prefab` empty so the managers load the full database.
 
 ## Inspector and Prefab Setup
 

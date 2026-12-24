@@ -1,5 +1,6 @@
 using UnityEngine;
 using System.Collections.Generic;
+using UnityEngine.EventSystems;
 
 /// <summary>Owns the world-space camera while a manual tactical battle is open.</summary>
 public sealed class BattleCameraController : MonoBehaviour
@@ -13,6 +14,7 @@ public sealed class BattleCameraController : MonoBehaviour
     [SerializeField] private Vector2 padding = new(6f, 6f);
 
     private Camera tacticalCamera;
+    private PhysicsRaycaster pointerRaycaster;
     private Camera campaignCamera;
     private AudioListener campaignListener;
     private bool campaignCameraEnabled;
@@ -55,6 +57,7 @@ public sealed class BattleCameraController : MonoBehaviour
         float height = Mathf.Clamp(Mathf.Max(width, depth) * .85f, minimumHeight, maximumHeight);
         tacticalCamera.transform.SetPositionAndRotation(limits.center + new Vector3(0f, height, -height * .55f), Quaternion.Euler(58f, 0f, 0f));
         tacticalCamera.enabled = true;
+        pointerRaycaster.enabled = true;
         IsActive = true;
     }
 
@@ -69,6 +72,7 @@ public sealed class BattleCameraController : MonoBehaviour
         float height = Mathf.Clamp(span * .85f, minimumHeight, maximumHeight);
         tacticalCamera.transform.SetPositionAndRotation(limits.center + new Vector3(0f,height,-height*.55f),Quaternion.Euler(58f,0f,0f));
         tacticalCamera.enabled=true; var listener=tacticalCamera.GetComponent<AudioListener>();if(listener!=null)listener.enabled=true;IsActive=true;
+        pointerRaycaster.enabled = true;
     }
 
     public void RouteInput(Vector2 pan, float zoom, float rotation, float unscaledDeltaTime)
@@ -93,6 +97,7 @@ public sealed class BattleCameraController : MonoBehaviour
     {
         if (!IsActive) return;
         if (tacticalCamera != null) tacticalCamera.enabled = false;
+        if (pointerRaycaster != null) pointerRaycaster.enabled = false;
         var tacticalListener = tacticalCamera != null ? tacticalCamera.GetComponent<AudioListener>() : null;
         if (tacticalListener != null) tacticalListener.enabled = false;
         if (campaignCamera != null)
@@ -148,6 +153,8 @@ public sealed class BattleCameraController : MonoBehaviour
         var go = new GameObject("Tactical Battle Camera");
         go.transform.SetParent(transform, false);
         tacticalCamera = go.AddComponent<Camera>();
+        pointerRaycaster = go.AddComponent<PhysicsRaycaster>();
+        pointerRaycaster.enabled = false;
         tacticalCamera.nearClipPlane = .1f;
         tacticalCamera.farClipPlane = 2000f;
         tacticalCamera.gameObject.AddComponent<AudioListener>().enabled = true;

@@ -320,8 +320,9 @@ public class CivilizationManager : MonoBehaviour
         // Split planning and execution across frames to avoid single-frame freeze.
         aiPlanner.SetBudget(AiBudget.For(aiDifficulty, tier));
         aiPlanner.FrameBudgetMs = aiFrameBudgetMs;
+        AIPlanner.DeployCampArmies(civ);
         // Planning and execution each spread over as many frames as the budget requires.
-        // Nothing executes until the full plan exists, so command order is unchanged.
+        // No tactical command executes until the full plan exists, so command order is unchanged.
         yield return aiPlanner.PlanTurnBudgeted(civ);
         yield return null;
         if (GameManager.Instance?.IsMatchConcluded == true) yield break;
@@ -1939,31 +1940,13 @@ public class CivilizationManager : MonoBehaviour
     }
     
     /// <summary>
-    /// Prioritize expansion by queueing pioneer production
+    /// Ask eligible Bands to expand, including civilizations without a city.
     /// </summary>
     private void PrioritizeExpansion(Civilization civ)
     {
-        if (civ == null || civ.cities == null || civ.cities.Count == 0) return;
-        
-        // Check expansion limits (tribes limited to 3 cities)
-        if (civ.civData != null && civ.civData.isTribe && civ.cities.Count >= 3)
-        {
-            return; // Tribes can't expand beyond 3 cities
-        }
-        
+        if (civ == null) return;
         foreach (var band in (civ.bands ?? new List<Band>()).Where(b => b != null))
-        {
-            if (!band.CanSplinterNewBand(out _)) continue;
-            var tileSystem = TileSystem.GetForPlanet(band.PlanetIndex) ?? TileSystem.Instance;
-            if (tileSystem == null) continue;
-
-            foreach (int tileIndex in tileSystem.GetNeighbors(band.CurrentTileIndex).OrderBy(_ => UnityEngine.Random.value))
-            {
-                if (!band.CanSplinterNewBand(tileIndex, out _)) continue;
-                band.SplinterNewBand(tileIndex, out _);
-                return;
-            }
-        }
+            if (aiPlanner.TryExpandBand(civ, band)) return;
     }
     
     /// <summary>

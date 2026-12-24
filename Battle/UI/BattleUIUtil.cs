@@ -19,6 +19,11 @@ public static class BattleUIUtil
         return data != null ? data.GetIcon(unit.Snapshot.Owner) : null;
     }
 
+    public static string UnitName(BattleUnitSnapshot unit)
+        => unit?.UnitData != null && !string.IsNullOrEmpty(unit.UnitData.unitName) ? unit.UnitData.unitName : "Unknown Unit";
+
+    public static Sprite UnitIcon(BattleUnitSnapshot unit) => unit?.UnitData != null ? unit.UnitData.GetIcon(unit.Owner) : null;
+
     public static string CivName(Civilization civ)
     {
         if (civ == null) return "Unknown Civilization";
@@ -30,6 +35,13 @@ public static class BattleUIUtil
 
     public static Civilization SideOwner(EngagementPreview preview, BattleSide side)
         => side == BattleSide.Attacker ? preview?.Attacker?.owner : preview?.Defender?.owner;
+
+    /// <summary>Display name of a side. Only wild animals fight without an owning civilization.</summary>
+    public static string SideName(EngagementPreview preview, BattleSide side)
+    {
+        var owner = SideOwner(preview, side);
+        return owner is null ? "Wild Animals" : CivName(owner);
+    }
 
     public static string Humanize(string pascalCase)
         => string.IsNullOrEmpty(pascalCase) ? string.Empty : Regex.Replace(pascalCase, "(?<=[a-z])(?=[A-Z])", " ");

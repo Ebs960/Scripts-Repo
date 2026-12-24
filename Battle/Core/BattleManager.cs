@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
 
 public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
@@ -78,6 +79,10 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
     [Tooltip("Milliseconds of auto-resolve simulation allowed per frame when a battle is resolved " +
              "through the coroutine path. 0 simulates the whole battle in one frame.")]
     [SerializeField, Min(0f)] private float autoResolveFrameBudgetMs = 6f;
+
+    [Header("Diagnostics")]
+    [Tooltip("Log tactical previews, final forecasts, and results in the Editor and development builds.")]
+    [SerializeField] private bool logBattleDiagnostics = true;
 
     /// <summary>
     /// While true, an AI-only engagement requested through <see cref="RequestEngagement(CombatUnit, CombatUnit)"/>
@@ -218,6 +223,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         }
 
         pendingPreview = preview;
+        LogPreviewDiagnostics(preview);
 
         // Battles with no human participant are campaign simulation. Resolve
         // them here so every attack entry point gets identical behaviour and
@@ -265,6 +271,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         if (!BattleMapValidator.Validate(preview.Map, deployA, deployD, out string reason))
         { preview.IsValid = false; preview.RejectionReason = reason; return preview; }
         pendingPreview = preview;
+        LogPreviewDiagnostics(preview);
         if (!IsPlayerInvolved(preview)) AutoResolve(preview);
         else
         {
@@ -519,6 +526,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
             if (result != null) result.WasPlayerInvolved = IsPlayerInvolved(pendingPreview);
             resultApplier.Apply(result, pendingPreview);
             AwardCommanderExperience(result);
+            LogResultDiagnostics(result);
             BattleResolved?.Invoke(result);
             RaiseBattleResolved(result);
         }
@@ -1202,6 +1210,80 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         return preview;
     }
 
+    [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
+    private void LogPreviewDiagnostics(EngagementPreview preview)
+    {
+        if (!logBattleDiagnostics) return;
+        var log = new StringBuilder();
+        log.AppendLine($"[BattlePreview] seed={preview.RandomSeed} theater={preview.Theater} planet={preview.PlanetIndex} anchor={preview.AnchorTile} spaceRegion={preview.SpaceRegionId}");
+        log.AppendLine($"cells={preview.Map.CellCount} rounds={ruleset.maxRounds} firstSide={ruleset.firstActiveSide} objective={preview.Objective.Type}@{preview.Objective.CellIndex} siege={preview.SiegeType}");
+        AppendParticipantDiagnostics(log, "Attacker", preview.AttackerUnits);
+        AppendParticipantDiagnostics(log, "Defender", preview.DefenderUnits);
+        foreach (var group in preview.Reinforcements)
+        {
+            log.AppendLine($"Reserve group={group.ReinforcementGroupId} side={group.Side} arrivalRound={group.AvailableFromRound} eligible={group.IsEligible} reason={group.EligibilityReason} delay={group.DelayReason}");
+            AppendParticipantDiagnostics(log, $"{group.Side} reserve", group.Units);
+        }
+        Debug.Log(log.ToString(), this);
+    }
+
+    private static void AppendParticipantDiagnostics(StringBuilder log, string side, IReadOnlyList<BattleUnitSnapshot> units)
+    {
+        log.AppendLine($"{side}: {units.Count} units");
+        foreach (var unit in units)
+        {
+            var melee = unit.MeleeAttackBreakdown;
+            var ranged = unit.RangedAttackBreakdown;
+            var defense = unit.DefenseBreakdown;
+            var source = unit.SourceUnit;
+            log.AppendLine($"  {unit.UnitData?.unitName} runtimeId={unit.CampaignRuntimeId} formation={unit.FormationId} domain={unit.Domain} HP={unit.StartingHealth}/{unit.MaximumHealth} soldiers={unit.SoldierCount} melee={unit.MeleeAttack} ranged={unit.RangedAttack} defense={unit.Defense} range={unit.Range:0.##} MP/AP={unit.TacticalMovePoints}/{unit.TacticalActionPoints}");
+            log.AppendLine($"    melee base/flat/mult={melee.BaseAttack:0.##}/{melee.FlatModifiers:0.##}/{melee.Multiplier:0.###}; ranged={ranged.BaseAttack:0.##}/{ranged.FlatModifiers:0.##}/{ranged.Multiplier:0.###}; defense innate/armor/shield/other/mult={defense.Innate:0.##}/{defense.BodyArmor:0.##}/{defense.Shield:0.##}/{defense.OtherFlat:0.##}/{defense.Multiplier:0.###}");
+            log.AppendLine($"    weapon={unit.VisualWeapon?.equipmentName ?? "none"} projectileWeapon={unit.VisualProjectileWeapon?.equipmentName ?? "none"} shield={unit.VisualShield?.equipmentName ?? "none"} armor={source?.Armor?.equipmentName ?? "none"} fatigue={source?.currentFatigue} resourceUpkeepOK={source?.IsResourceUpkeepSatisfied} goldUpkeepOK={source?.IsGoldMaintenanceSatisfied}");
+            foreach (var weapon in unit.Weapons)
+                log.AppendLine($"    attack={weapon.equipment?.equipmentName ?? "built-in"} ranged={weapon.usesRangedAttack} range={weapon.minimumRange}-{weapon.maximumRange} targets={weapon.targetDomains} multiplier={weapon.attackMultiplier:0.###} ammo={weapon.ammunition} cooldown={weapon.cooldownRounds}");
+        }
+    }
+
+    [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
+    internal void LogForecastDiagnostics(EngagementPreview preview, BattleAutoResolveForecast forecast)
+    {
+        if (!logBattleDiagnostics) return;
+        Debug.Log($"[BattleForecast] seed={preview.RandomSeed} validSamples={forecast.SimulationCount} invalidSamples={forecast.InvalidSimulationCount} attackerWins={forecast.AttackerSimulatedWins} ({forecast.AttackerWinProbability:P1}) defenderWins={forecast.DefenderSimulatedWins} ({forecast.DefenderWinProbability:P1}) roundLimitDefenderHolds={forecast.DefenderHeldCount} expectedSoldierLosses A/D={forecast.EstimatedAttackerSoldierLosses}/{forecast.EstimatedDefenderSoldierLosses}", this);
+    }
+
+    [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
+    private void LogResultDiagnostics(BattleResult result)
+    {
+        if (!logBattleDiagnostics || result == null) return;
+        var state = ActiveBattleState;
+        var session = state.Session;
+        var log = new StringBuilder();
+        log.AppendLine($"[BattleResult] battle={result.BattleId} seed={session.RandomSeed} winner={result.WinningSide} reason={result.ResolutionType} autoResolved={result.WasAutoResolved} rounds={result.FinalRound}/{session.MaximumRounds} campaignApplied={result.CampaignApplied}");
+        if (result.ResolutionType == BattleResolutionType.DefenderHeld)
+            log.AppendLine("  Round limit reached with opposition remaining; this is not an elimination victory.");
+        var commands = new Dictionary<(BattleSide side, BattleCommandType type), int>();
+        if (state.ReplayLog != null)
+            foreach (var command in state.ReplayLog.Commands)
+            {
+                var key = (command.Side, command.Type);
+                commands.TryGetValue(key, out int count);
+                commands[key] = count + 1;
+            }
+        foreach (var entry in commands)
+            log.AppendLine($"  commands {entry.Key.side} {entry.Key.type}={entry.Value}");
+        log.AppendLine($"  AI rejectedCommands={state.AiController.RejectedCommandCount} lastRejection={state.AiController.LastRejectedCommand ?? "none"}");
+        foreach (var outcome in result.UnitOutcomes)
+        {
+            BattleUnitState unit = null;
+            foreach (var candidate in session.Units)
+                if (candidate.Snapshot.CampaignRuntimeId == outcome.CampaignRuntimeId) { unit = candidate; break; }
+            log.AppendLine($"  {outcome.Side} {unit?.Snapshot.UnitData?.unitName} runtimeId={outcome.CampaignRuntimeId} HP={unit?.Snapshot.StartingHealth}->{outcome.FinalHealth}/{unit?.Snapshot.MaximumHealth} cell={unit?.CellIndex} dead={outcome.Died} retreated={outcome.Retreated} participated={outcome.Participated} commanderAtk/Def={unit?.CommanderAttackMultiplier:0.###}/{unit?.CommanderDefenseMultiplier:0.###} withdrawal={outcome.WithdrawalCampaignTile} retreatFailure={outcome.RetreatFailureReason}");
+        }
+        foreach (var failure in result.PlacementFailures)
+            log.AppendLine($"  placementFailure runtimeId={failure.CampaignRuntimeId} original={failure.OriginalTile} requested={failure.RequestedTile}: {failure.Reason}");
+        Debug.Log(log.ToString(), this);
+    }
+
     private BattleState BuildBattleState(EngagementPreview preview)
         => BuildBattleState(preview, preview.RandomSeed, true);
 
@@ -1374,7 +1456,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
             DetectionService = detectionService,
             ReplayLog = replayLog,
             TurnController = new BattleTurnController(ruleset),
-            AiController = new BattleAIController(detectionService),
+            AiController = new BattleAIController(movementService, detectionService),
         };
     }
 
@@ -1626,15 +1708,13 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         }
     }
 
-    private static BattleResult BuildResult(BattleSession session, BattleSide winner, bool wasAutoResolved, BattleResolutionType forcedType = BattleResolutionType.AutoResolved)
+    private static BattleResult BuildResult(BattleSession session, BattleSide winner, bool wasAutoResolved, BattleResolutionType forcedType = BattleResolutionType.Elimination)
     {
         var result = new BattleResult
         {
             BattleId = session.BattleId,
             WinningSide = winner,
-            ResolutionType = forcedType == BattleResolutionType.AutoResolved
-                ? (winner == BattleSide.Attacker ? BattleResolutionType.Elimination : BattleResolutionType.DefenderHeld)
-                : forcedType,
+            ResolutionType = forcedType,
             FinalRound = session.CurrentRound,
             WasAutoResolved = wasAutoResolved,
         };
@@ -1768,6 +1848,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
 
     private static int FindFreeDeploymentCell(BattleMap map, BattleOccupancy occupancy, BattleSide side, BattleUnitState unit)
     {
+        int riverCell = -1;
         for (int i = 0; i < map.Cells.Count; i++)
         {
             var c = map.Cells[i];
@@ -1777,11 +1858,16 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
             if (!c.Supports(unit.Domain))
                 continue;
 
-            if (!occupancy.IsOccupied(i, unit.Domain, unit.OccupancyBand))
+            if (occupancy.IsOccupied(i, unit.Domain, unit.OccupancyBand))
+                continue;
+
+            // Land units start on dry ground while any is left.
+            if (unit.Domain != BattleDomain.Land || !c.HasRiver)
                 return i;
+            if (riverCell < 0) riverCell = i;
         }
 
-        return -1;
+        return riverCell;
     }
 
     public string CaptureStateJson()

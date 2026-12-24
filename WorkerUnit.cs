@@ -121,7 +121,7 @@ public class WorkerUnit : BaseUnit
     {
         var wb = AggregateWorkerBonusesLocal(owner, data);
         float globalFlat = owner != null ? owner.movementBonus : 0f;
-        int baseMove = Mathf.RoundToInt((GetBaseMovePoints() + globalFlat + wb.moveAdd) * (1f + wb.movePct));
+        int baseMove = Mathf.RoundToInt((GetBaseMovePoints() + EquipmentMoveBonus + globalFlat + wb.moveAdd) * (1f + wb.movePct));
         // Winter/trapped penalties are handled centrally in BaseUnit.RestoreMovePointsForNewTurn()
         return baseMove;
     }

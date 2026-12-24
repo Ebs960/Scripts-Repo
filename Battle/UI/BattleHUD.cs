@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 /// <summary>
@@ -497,12 +498,11 @@ public sealed class BattleHUD : MonoBehaviour
             var owner = BattleUIUtil.SideOwner(preview, side);
             var counts = Count(session, side);
             string breakdown = $"<b>Units Remaining: {counts.Remaining}</b>\nOn battlefield: {counts.OnField}\nIn reserve: {counts.Reserve}\nEmbarked: {counts.Embarked}\nLost: {counts.Lost}\nRetreated: {counts.Retreated}";
-            statusBar.SetSide(side, BattleUIUtil.CivName(owner), BattleUIUtil.CivEmblem(owner), $"{counts.Remaining} Units Remaining", breakdown);
+            statusBar.SetSide(side, BattleUIUtil.SideName(preview, side), BattleUIUtil.CivEmblem(owner), $"{counts.Remaining} Units Remaining", breakdown);
         }
 
         string round = $"Round {session.CurrentRound} / {session.MaximumRounds}";
-        var activeOwner = BattleUIUtil.SideOwner(preview, session.ActiveSide);
-        string civ = BattleUIUtil.CivName(activeOwner);
+        string civ = BattleUIUtil.SideName(preview, session.ActiveSide);
         switch (session.Phase)
         {
             case BattlePhase.Deployment:
@@ -657,14 +657,15 @@ public sealed class BattleHUD : MonoBehaviour
 
     private static string HintFor(BattleInteractionMode mode) => mode switch
     {
-        BattleInteractionMode.Movement => "Select a highlighted destination hex.",
-        BattleInteractionMode.Attack => "Select a highlighted detected target.",
-        BattleInteractionMode.Retreat => "Select a highlighted friendly battlefield-edge exit.",
-        BattleInteractionMode.Embark => "Select an adjacent friendly transport.",
-        BattleInteractionMode.Disembark => "Select a beach, port, or valid adjacent destination.",
-        BattleInteractionMode.Launch => "Select an adjacent aircraft launch cell.",
-        BattleInteractionMode.Recovery => "Select an adjacent friendly carrier.",
-        _ => "Choose a command, or select a unit.",
+        BattleInteractionMode.Movement => "Right-click a highlighted destination hex.",
+        BattleInteractionMode.Attack => "Right-click a highlighted detected target.",
+        BattleInteractionMode.Retreat => "Right-click a highlighted friendly battlefield-edge exit.",
+        BattleInteractionMode.Embark => "Right-click an adjacent friendly transport.",
+        BattleInteractionMode.Disembark => "Right-click a beach, port, or valid adjacent destination.",
+        BattleInteractionMode.Launch => "Right-click an adjacent aircraft launch cell.",
+        BattleInteractionMode.Recovery => "Right-click an adjacent friendly carrier.",
+        BattleInteractionMode.Deployment => "Left-click a unit and right-click its deployment hex.",
+        _ => "Choose a command, or left-click a unit.",
     };
 
     private bool HasLegalMoveDestination(BattleUnitState unit)
@@ -897,7 +898,7 @@ public sealed class BattleHUD : MonoBehaviour
         SetFrame(deployedTab, !showReserves);
         SetFrame(reservesTab, showReserves);
         deploymentCount.text = limit > 0 ? $"Deployed <b>{deployedUnits.Count} / {limit}</b>" : $"Deployed <b>{deployedUnits.Count}</b>";
-        deployingSideText.text = $"Deploying: {BattleUIUtil.CivName(BattleUIUtil.SideOwner(manager.PendingPreview, side))}";
+        deployingSideText.text = $"Deploying: {BattleUIUtil.SideName(manager.PendingPreview, side)}";
 
         bool locked = input.IsCommandInputLocked;
         SetButton(resetButton, !locked, "Wait for the current action to finish.", "Reset Deployment: Restore the default deployment.");
@@ -916,7 +917,7 @@ public sealed class BattleHUD : MonoBehaviour
         string message = !string.IsNullOrEmpty(deployment.ValidationMessage) ? deployment.ValidationMessage : transientMessage;
         if (!string.IsNullOrEmpty(message)) { validationMessage.color = WarningColor; validationMessage.text = message; }
         else if (!valid) { validationMessage.color = WarningColor; validationMessage.text = reason; }
-        else { validationMessage.color = ReadyColor; validationMessage.text = "Deployment is valid. Select a unit, then a highlighted hex to reposition it."; }
+        else { validationMessage.color = ReadyColor; validationMessage.text = "Deployment is valid. Left-click a unit, then right-click a highlighted hex to reposition it."; }
     }
 
     private void SetReservesTab(bool reserves)
@@ -1170,10 +1171,11 @@ public sealed class BattleHUD : MonoBehaviour
 
     private Vector2 ScreenPointForCell(int cellIndex, BattleUnitState target)
     {
+        Vector2 pointer = Mouse.current != null ? Mouse.current.position.ReadValue() : new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
         var camera = manager.TacticalCamera;
-        if (camera == null || presenter == null) return Input.mousePosition;
+        if (camera == null || presenter == null) return pointer;
         Vector3 world = presenter.GetBattleCellWorldPosition(cellIndex, target.Domain, target.DepthBand);
         Vector3 screen = camera.WorldToScreenPoint(world);
-        return screen.z > 0f ? new Vector2(screen.x, screen.y) : (Vector2)Input.mousePosition;
+        return screen.z > 0f ? new Vector2(screen.x, screen.y) : pointer;
     }
 }

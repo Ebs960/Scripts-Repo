@@ -148,7 +148,7 @@ MonoBehaviour:
   yieldHoverTarget: {fileID: 0}
   yieldWidget: {fileID: 7749009181651580018}
   yieldPerTurnText: {fileID: 6399233395283878816}
-  positiveYieldColor: {r: 0, g: 1, b: 0, a: 1}
+  positiveYieldColor: {r: 0, g: 0, b: 0, a: 1}
   negativeYieldColor: {r: 1, g: 0, b: 0, a: 1}
   mainButton: {fileID: 806694038118644103}
   breakdownPopoverPrefab: {fileID: 3987088488014610963, guid: c32be61d5f424344c8931aaf97aa474f, type: 3}
@@ -335,7 +335,7 @@ MonoBehaviour:
   allowRuntimeIconOverride: 0
   amountText: {fileID: 0}
   deltaText: {fileID: 6399233395283878816}
-  positiveDeltaColor: {r: 0, g: 1, b: 0, a: 1}
+  positiveDeltaColor: {r: 0, g: 0, b: 0, a: 1}
   negativeDeltaColor: {r: 1, g: 0, b: 0, a: 1}
   breakdownPopoverPrefab: {fileID: 3987088488014610963, guid: c32be61d5f424344c8931aaf97aa474f, type: 3}
   breakdownItemPrefab: {fileID: 0}

@@ -12,6 +12,8 @@ public class CultureTreeBackgroundData : ScriptableObject
     public TreePanoramaSegment[] segments;
     [Min(1)] public float displayHeight = 1024f;
     public bool showEraMarkers;
+    [Tooltip("Mural sections reserved for each age group, as fractions of the full panorama width.")]
+    public TreeAgeRegion[] ageRegions;
 
     public List<TreePanoramaPlacement> GetPlacements()
     {
@@ -78,7 +80,7 @@ public class CultureTreeBackgroundData : ScriptableObject
     /// </summary>
     public float GetWidthForAge(TechAge age)
     {
-        return TreePanorama.AgeWidth(GetPlacements(), age);
+        return TreePanorama.AgeWidth(GetPlacements(), age, ageRegions);
     }
 
     /// <summary>
@@ -94,6 +96,6 @@ public class CultureTreeBackgroundData : ScriptableObject
     /// </summary>
     public float GetAgeStartPosition(TechAge targetAge)
     {
-        return TreePanorama.AgeStart(GetPlacements(), targetAge);
+        return TreePanorama.AgeStart(GetPlacements(), targetAge, ageRegions);
     }
 }

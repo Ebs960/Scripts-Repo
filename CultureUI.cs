@@ -38,7 +38,7 @@ public class CultureUI : MonoBehaviour
     [SerializeField] private CultureTreeBackgroundData backgroundData;
     [SerializeField] private bool useCustomLayout = true;
     [SerializeField] private TextAsset layoutJson;
-    [SerializeField] private Vector2 cultureNodeSize = new Vector2(180, 90);
+    [SerializeField] private Vector2 cultureNodeSize = new Vector2(220, 110);
     [SerializeField] private Vector2 gridSpacing = new Vector2(200, 100);
 
     [Header("Info Panel")]

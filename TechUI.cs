@@ -37,7 +37,7 @@ public class TechUI : MonoBehaviour
     [SerializeField] private TechTreeBackgroundData backgroundData; // Background system
     [SerializeField] private bool useCustomLayout = true; // Use saved layout vs grid layout
     [SerializeField] private TextAsset layoutJson; // Assign this in the inspector
-    [SerializeField] private Vector2 techNodeSize = new Vector2(180, 90); // Size of each tech node
+    [SerializeField] private Vector2 techNodeSize = new Vector2(220, 110); // Size of each tech node
     [SerializeField] private Vector2 gridSpacing = new Vector2(200, 100); // Spacing between nodes
 
     [Header("Info Panel")]

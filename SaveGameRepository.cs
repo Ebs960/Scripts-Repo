@@ -174,7 +174,7 @@ public static class SaveGameRepository
         };
         string json = JsonUtility.ToJson(wrapper, true);
         string path = GetManualSlotPath(slotIndex);
-        return Task.Run(() => WriteJsonAtomically(path, json));
+        return SaveWriteCoordinator.EnqueueAsync(path, () => Task.Run(() => WriteJsonAtomically(path, json)));
     }
 
     public static void WriteAutosave(string fileName, PauseMenuManager.GameSaveData data)
@@ -214,7 +214,7 @@ public static class SaveGameRepository
         };
         string json = JsonUtility.ToJson(wrapper, true);
         string path = Path.Combine(directory, fileName);
-        return Task.Run(() => WriteJsonAtomically(path, json));
+        return SaveWriteCoordinator.EnqueueAsync(path, () => Task.Run(() => WriteJsonAtomically(path, json)));
     }
 
     public static void CleanupAutosaves(int maximumCount)
@@ -253,7 +253,7 @@ public static class SaveGameRepository
         Directory.CreateDirectory(GetSaveDirectory());
         string json = JsonUtility.ToJson(data, true);
         string path = Path.Combine(GetSaveDirectory(), safeName + ".json");
-        return Task.Run(() => WriteJsonAtomically(path, json));
+        return SaveWriteCoordinator.EnqueueAsync(path, () => Task.Run(() => WriteJsonAtomically(path, json)));
     }
 
     public static void Delete(SaveEntry entry)

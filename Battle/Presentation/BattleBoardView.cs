@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
 
 public sealed class BattleBoardView : MonoBehaviour
 {
@@ -8,22 +11,44 @@ public sealed class BattleBoardView : MonoBehaviour
     private Material groundMaterial, overlayMaterial;
     private BattleEnvironmentRenderer environment;
     public BattleBoardLayout Layout { get; private set; }
-    public event Action<int> CellClicked;
+    public event Action<int, PointerEventData.InputButton> CellClicked;
     public event Action<int> CellPointerEntered;
     public event Action<int> CellPointerExited;
     public void Build(BattleSession session,BiomeVisualDatabase campaignVisuals=null,BattleBiomeVisualDatabase battleVisuals=null)
     {
         Clear(); Layout = BattleBoardLayout.Build(session);
-        groundMaterial = CreateGroundMaterial(); overlayMaterial = CreateMaterial(true);
+        groundMaterial = CreateMaterial(false); overlayMaterial = CreateMaterial(true);
         for(int i=0;i<session.Map.CellCount;i++) { var cell=session.Map.Cells[i];var go=new GameObject($"Battle Cell {i}"); go.transform.SetParent(transform,false); var view=go.AddComponent<BattleCellView>();var profile=battleVisuals?.Get(cell.Biome);var surface=BattleGroundSurfaceResolver.Resolve(cell,session.RandomSeed,campaignVisuals,profile);view.Initialize(cell,Layout.GetCellCenter(i),groundMaterial,overlayMaterial,surface); view.Clicked+=OnClicked;view.PointerEntered+=OnPointerEntered;view.PointerExited+=OnPointerExited; cells.Add(view); }
         environment=new GameObject("Battle Environment").AddComponent<BattleEnvironmentRenderer>();environment.transform.SetParent(transform,false);environment.Build(session,Layout,battleVisuals);
     }
     public void SetOverlay(int index, BattlePresenter.CellOverlay state, bool selected) { if(index>=0&&index<cells.Count)cells[index].SetOverlay(state,selected); }
-    private void OnClicked(int index)=>CellClicked?.Invoke(index);
+    private void OnClicked(int index, PointerEventData.InputButton button)=>CellClicked?.Invoke(index, button);
     private void OnPointerEntered(int index)=>CellPointerEntered?.Invoke(index);
     private void OnPointerExited(int index)=>CellPointerExited?.Invoke(index);
     public void Clear(){if(environment!=null)environment.Clear();environment=null;for(int i=transform.childCount-1;i>=0;i--)Destroy(transform.GetChild(i).gameObject);cells.Clear();if(groundMaterial!=null)Destroy(groundMaterial);if(overlayMaterial!=null)Destroy(overlayMaterial); }
-    private static Material CreateGroundMaterial(){var shader=Shader.Find("Battle/Tactical Terrain Array")??Shader.Find("HDRP/Lit")??Shader.Find("Standard");return new Material(shader){name="Shared Tactical Biome Ground"};}
-    private static Material CreateMaterial(bool transparent){ var shader=Shader.Find("Universal Render Pipeline/Lit")??Shader.Find("HDRP/Lit")??Shader.Find("Standard");var m=new Material(shader);if(transparent){m.SetFloat("_Surface",1);m.SetInt("_SrcBlend",(int)UnityEngine.Rendering.BlendMode.SrcAlpha);m.SetInt("_DstBlend",(int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);m.renderQueue=3000;}return m; }
+    private static Material CreateMaterial(bool transparent)
+    {
+        var shader = Resources.Load<Shader>("BattleTerrainArray");
+        if (shader == null || !shader.isSupported)
+        {
+            Debug.LogError("[BattleBoardView] Tactical terrain shader is missing or unsupported; using HDRP Unlit.");
+            var fallbackShader = Shader.Find("HDRP/Unlit");
+            if (fallbackShader == null || !fallbackShader.isSupported)
+                throw new InvalidOperationException("No supported HDRP shader is available for the tactical battlefield.");
+            var fallback = new Material(fallbackShader) { name = "Fallback Tactical Terrain" };
+            fallback.SetFloat("_SurfaceType", transparent ? 1f : 0f);
+            HDMaterial.ValidateMaterial(fallback);
+            return fallback;
+        }
+        var material = new Material(shader) { name = transparent ? "Tactical Cell Overlay" : "Tactical Biome Ground" };
+        if (transparent)
+        {
+            material.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+            material.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+            material.SetInt("_ZWrite", 0);
+            material.renderQueue = (int)RenderQueue.Transparent;
+        }
+        return material;
+    }
     private void OnDestroy()=>Clear();
 }

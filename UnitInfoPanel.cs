@@ -466,39 +466,49 @@ public class UnitInfoPanel : MonoBehaviour
     private void BuildActionRow()
     {
         if (unitInfoPanel == null) return;
-        var rowObject = new GameObject("Unit Action Row", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+        var rowObject = new GameObject("Unit Action Row", typeof(RectTransform), typeof(GridLayoutGroup));
         rowObject.transform.SetParent(unitInfoPanel.transform, false);
         var row = (RectTransform)rowObject.transform;
         row.anchorMin = new Vector2(0f, 0f);
         row.anchorMax = new Vector2(1f, 0f);
         row.pivot = new Vector2(0.5f, 0f);
-        row.anchoredPosition = new Vector2(0f, 10f);
-        row.sizeDelta = new Vector2(-32f, 38f);
+        row.anchoredPosition = new Vector2(0f, 16f);
+        row.sizeDelta = new Vector2(-48f, 66f);
 
-        var layout = rowObject.GetComponent<HorizontalLayoutGroup>();
-        layout.padding = new RectOffset(8, 8, 2, 2);
-        layout.spacing = 6f;
+        var layout = rowObject.GetComponent<GridLayoutGroup>();
+        layout.cellSize = new Vector2(94f, 30f);
+        layout.spacing = new Vector2(6f, 6f);
+        layout.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+        layout.constraintCount = 7;
         layout.childAlignment = TextAnchor.MiddleCenter;
-        layout.childControlWidth = true;
-        layout.childControlHeight = true;
-        layout.childForceExpandWidth = false;
-        layout.childForceExpandHeight = false;
 
         var buttons = new[]
         {
             equipmentButton, settleCityButton, forageButton, fortifyButton, startBuildButton,
-            captureButton, upgradeButton, missileButton, enterOrbitButton, exitOrbitButton, buildHerdButton
+            captureButton, upgradeButton, missileButton, enterOrbitButton, exitOrbitButton, buildHerdButton, unstackButton
         };
         foreach (var button in buttons)
         {
             if (button == null) continue;
             button.transform.SetParent(row, false);
-            var element = button.GetComponent<LayoutElement>();
-            if (element == null) element = button.gameObject.AddComponent<LayoutElement>();
-            element.minWidth = 76f;
-            element.preferredWidth = 100f;
-            element.minHeight = 30f;
-            element.preferredHeight = 34f;
+            var background = button.GetComponent<Image>();
+            var panelBackground = unitInfoPanel.GetComponent<Image>();
+            if (background != null && panelBackground != null && panelBackground.sprite != null)
+            {
+                background.sprite = panelBackground.sprite;
+                background.type = Image.Type.Sliced;
+                background.preserveAspect = false;
+            }
+            var label = button.GetComponentInChildren<TMP_Text>(true);
+            if (label == null) continue;
+            label.enableAutoSizing = true;
+            label.fontSizeMin = 12f;
+            label.fontSizeMax = 15f;
+            label.textWrappingMode = TextWrappingModes.Normal;
+            label.rectTransform.anchorMin = Vector2.zero;
+            label.rectTransform.anchorMax = Vector2.one;
+            label.rectTransform.offsetMin = new Vector2(4f, 2f);
+            label.rectTransform.offsetMax = new Vector2(-4f, -2f);
         }
     }
 

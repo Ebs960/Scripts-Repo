@@ -557,6 +557,13 @@ public class HexMapChunkManager : MonoBehaviour
         public bool isRightGhost;
     }
     private readonly Dictionary<GameObject, List<GhostObjectEntry>> _ghostObjects = new Dictionary<GameObject, List<GhostObjectEntry>>();
+    private readonly HashSet<GameObject> _dynamicGhostSources = new HashSet<GameObject>();
+    private readonly HashSet<GameObject> _staticGhostSources = new HashSet<GameObject>();
+    private readonly Dictionary<GameObject, Vector3> _staticGhostPositions = new Dictionary<GameObject, Vector3>();
+    private readonly Dictionary<GameObject, Quaternion> _staticGhostRotations = new Dictionary<GameObject, Quaternion>();
+    private readonly HashSet<GameObject> _dirtyStaticGhostSources = new HashSet<GameObject>();
+    public static long GhostTransformWrites;
+    public void NotifyWrapObjectMoved(GameObject source) { if (source != null && _staticGhostSources.Contains(source)) _dirtyStaticGhostSources.Add(source); }
     private readonly HashSet<int> _ghostLeftSourceCols = new HashSet<int>();
     private readonly HashSet<int> _ghostRightSourceCols = new HashSet<int>();
     private Transform _ghostObjectContainer;

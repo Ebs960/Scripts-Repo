@@ -15,6 +15,10 @@ public sealed class BattleResultApplier
         var byId = BuildUnitLookup(preview);
         var deferredCargo = new List<BattleUnitOutcome>();
         var fleetPlacements = new Dictionary<SpaceFleet, int>();
+        var victor = result.WinningSide == BattleSide.Attacker
+            ? preview.AttackerParty?.Owner ?? preview.Attacker?.owner
+            : preview.DefenderParty?.Owner ?? preview.Defender?.owner;
+        int harvestedFood = 0;
 
         for (int i = 0; i < result.UnitOutcomes.Count; i++)
         {
@@ -40,6 +44,10 @@ public sealed class BattleResultApplier
 
             if (outcome.Died)
             {
+                if (result.ResolutionType != BattleResolutionType.Invalid &&
+                    outcome.Side != result.WinningSide && unit.owner == null &&
+                    unit.data != null && unit.data.unitType == CombatCategory.Animal)
+                    harvestedFood += Mathf.Max(0, unit.data.foodOnKill);
                 unit.KillFromBattle();
                 continue;
             }
@@ -94,6 +102,7 @@ public sealed class BattleResultApplier
         ApplyHerdObjectiveResult(result, preview);
         ApplySiegeObjectiveResult(result, preview);
         result.CampaignApplied = true;
+        if (harvestedFood > 0) victor?.AddFood(harvestedFood);
     }
 
     private static void ApplySiegeObjectiveResult(BattleResult result, EngagementPreview preview)

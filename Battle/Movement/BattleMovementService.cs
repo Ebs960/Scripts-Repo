@@ -80,4 +80,24 @@ public sealed class BattleMovementService
 
         return cost <= unit.CurrentMovePoints;
     }
+
+    public bool TryGetAdvancePath(BattleSession session, BattleUnitState unit, int destination,
+        BattleOccupancy occupancy, out List<int> path, out int totalCost)
+    {
+        if (!pathfinder.TryFindPath(session, unit, destination, occupancy, out path, out totalCost))
+            return false;
+
+        // Plan the full route, but submit only the affordable part of this activation.
+        int cost = 0;
+        for (int i = 1; i < path.Count; i++)
+        {
+            cost += pathfinder.ComputeStepCost(session.Map.GetCell(path[i - 1]), session.Map.GetCell(path[i]), unit, session);
+            if (cost > unit.CurrentMovePoints)
+            {
+                path.RemoveRange(i, path.Count - i);
+                break;
+            }
+        }
+        return path.Count > 1;
+    }
 }

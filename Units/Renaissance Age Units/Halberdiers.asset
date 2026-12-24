@@ -193,7 +193,7 @@ MonoBehaviour:
   baseUnderwaterAttack: 0
   baseAirAttack: 0
   baseSpaceAttack: 0
-  baseMovePoints: 2
+  baseMovePoints: 3
   baseDefense: 18
   baseHealth: 80
   baseRange: 1

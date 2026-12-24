@@ -1822,7 +1822,7 @@ public class CombatUnit : BaseUnit
         if (baseMove <= 0 && data != null)
             baseMove = data.animalMovePoints;
 
-        float move = baseMove;
+        float move = baseMove + EquipmentMoveBonus;
         if (owner != null) move += owner.movementBonus; // legacy/global movement is flat points
         if (data != null)
         {

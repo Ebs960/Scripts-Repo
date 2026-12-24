@@ -24,7 +24,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: b13ae3e3b7d16bd4aa7e33b77d1278fe, type: 2}
   faithCost: 40
   useMinimumAge: 1
-  minimumAge: 6
+  minimumAge: 7
   enhancerBeliefs: []
   tileYieldBonuses: []
   buildingYieldBonuses: []

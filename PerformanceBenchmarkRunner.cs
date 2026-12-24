@@ -4,6 +4,57 @@ using UnityEngine;
 using Unity.Profiling;
 #endif
 
+public static class OptimizationBenchmarks
+{
+    public static long SpatialQueries;
+    public static long AuraCacheHits;
+    public static long AuraCacheMisses;
+    public static long FormationIndexRebuilds;
+    public static long FormationIndexQueries;
+    public static long VisionContributionUpdates;
+    public static long VisualLodChanges;
+    public static long BattleReachabilityFloods;
+    public static long BattleDamagePreviewCacheHits;
+    public static long SaveQueueMerges;
+    public static long SpaceMarkerRefreshes;
+    public static long EquipmentPoolReuses;
+    public static long EquipmentVisualRebuilds;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics()
+    {
+        SpatialQueries = 0;
+        AuraCacheHits = 0;
+        AuraCacheMisses = 0;
+        FormationIndexRebuilds = 0;
+        FormationIndexQueries = 0;
+        VisionContributionUpdates = 0;
+        VisualLodChanges = 0;
+        BattleReachabilityFloods = 0;
+        BattleDamagePreviewCacheHits = 0;
+        SaveQueueMerges = 0;
+        SpaceMarkerRefreshes = 0;
+        EquipmentPoolReuses = 0;
+        EquipmentVisualRebuilds = 0;
+    }
+
+    public static void Sample()
+    {
+        SpatialQueries = WorldSpatialIndex.QueryCount;
+        AuraCacheHits = AuraSystem.RecipientCacheHits;
+        AuraCacheMisses = AuraSystem.RecipientRecomputes;
+        FormationIndexRebuilds = CampaignArmyService.IndexRebuilds;
+        FormationIndexQueries = CampaignArmyService.IndexedQueries;
+        VisionContributionUpdates = UnitVisionManager.ContributionUpdates;
+        VisualLodChanges = UnitVisualLodSystem.LevelChanges;
+        BattleReachabilityFloods = BattlePathfinder.ReachabilityFloods;
+        BattleDamagePreviewCacheHits = BattleManager.DamagePreviewCacheHits;
+        SaveQueueMerges = SaveWriteCoordinator.WriteQueueMerges;
+        EquipmentPoolReuses = EquipmentVisualPool.Reuses;
+        EquipmentVisualRebuilds = BaseUnit.EquipmentVisualRebuilds;
+    }
+}
+
 /// <summary>
 /// Development-only performance instrumentation. Aggregates frame time, memory, world-size
 /// counters, and AI/DangerMap diagnostics into a single human-readable report so regressions can
@@ -149,6 +200,9 @@ public sealed class PerformanceBenchmarkRunner : MonoBehaviour
         var sb = new StringBuilder(512);
         sb.AppendLine("=== Performance Benchmark Report ===");
         sb.AppendLine($"Scenario: {activeScenario}");
+        OptimizationBenchmarks.Sample();
+        sb.AppendLine($"Optimization indexes: spatialQueries={OptimizationBenchmarks.SpatialQueries} auraHits={OptimizationBenchmarks.AuraCacheHits} auraMisses={OptimizationBenchmarks.AuraCacheMisses} formationRebuilds={OptimizationBenchmarks.FormationIndexRebuilds} formationQueries={OptimizationBenchmarks.FormationIndexQueries}");
+        sb.AppendLine($"Optimization visuals/simulation: visionUpdates={OptimizationBenchmarks.VisionContributionUpdates} lodChanges={OptimizationBenchmarks.VisualLodChanges} battleReachability={OptimizationBenchmarks.BattleReachabilityFloods} damagePreviewHits={OptimizationBenchmarks.BattleDamagePreviewCacheHits} saveQueueMerges={OptimizationBenchmarks.SaveQueueMerges} equipmentPoolReuses={OptimizationBenchmarks.EquipmentPoolReuses} equipmentRebuilds={OptimizationBenchmarks.EquipmentVisualRebuilds}");
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         double avgFrameMs = AverageFrameTimeMs();

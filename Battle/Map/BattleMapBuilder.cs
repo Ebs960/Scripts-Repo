@@ -84,11 +84,12 @@ public sealed class BattleMapBuilder
             {
                 c.Features|=BattleTerrainFeature.River|BattleTerrainFeature.ShallowWater; c.HasRiver=true;
                 c.IsWater=true; c.WaterDepthLevel=1; c.SupportsNavalSurface=true; c.SupportsUnderwater=true;
-                c.SupportsLand=false;
+                // The river spans the whole board, so land units must be able to wade it (at riverEnterCost).
+                c.SupportsLand=true;
             }
             if (road && river && c.LocalQ==0 && c.LocalR==0)
             {
-                c.Features|=BattleTerrainFeature.Bridge; c.SupportsLand=true; c.IsWater=false;
+                c.Features|=BattleTerrainFeature.Bridge; c.IsWater=false;
             }
             c.HasHardCover=c.HasFeature(BattleTerrainFeature.HardCover);
         }

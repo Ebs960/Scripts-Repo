@@ -24,7 +24,7 @@ public class TreeNodeVisual : MonoBehaviour
         Sprite sprite = backgroundSprite != null ? backgroundSprite : state == 1 ? completedSprite : state == 2 ? activeSprite : state == 0 ? availableSprite : lockedSprite;
         background.sprite = sprite;
         background.type = sprite != null && sprite.border != Vector4.zero ? Image.Type.Sliced : Image.Type.Simple;
-        background.preserveAspect = sprite != null && background.type == Image.Type.Simple;
+        background.preserveAspect = false;
         background.color = sprite != null ? state == 3 ? new Color(0.4f, 0.43f, 0.48f) : state == 1 ? new Color(0.65f, 0.7f, 0.76f) : Color.white : fill;
         var outline = background.GetComponent<Outline>();
         if (outline == null) outline = background.gameObject.AddComponent<Outline>();
@@ -40,11 +40,12 @@ public class TreeNodeVisual : MonoBehaviour
             label.fontSizeMax = 16;
             label.characterSpacing = 0;
             label.textWrappingMode = TextWrappingModes.Normal;
+            label.overflowMode = TextOverflowModes.Truncate;
             if (label.transform.parent == background.transform)
             {
-                label.rectTransform.anchorMin = new Vector2(icon != null && icon.sprite != null ? 0.32f : 0, 0);
+                label.rectTransform.anchorMin = Vector2.zero;
                 label.rectTransform.anchorMax = Vector2.one;
-                label.rectTransform.offsetMin = new Vector2(8, 8);
+                label.rectTransform.offsetMin = new Vector2(icon != null && icon.sprite != null ? 84 : 10, 10);
                 label.rectTransform.offsetMax = new Vector2(-10, -8);
                 label.alignment = TextAlignmentOptions.MidlineLeft;
             }
@@ -57,7 +58,7 @@ public class TreeNodeVisual : MonoBehaviour
             icon.gameObject.SetActive(icon.sprite != null);
             if (icon.transform.parent == background.transform)
             {
-                float size = Mathf.Max(1, Mathf.Min(background.rectTransform.rect.height - 16, background.rectTransform.rect.width * 0.25f));
+                float size = Mathf.Max(1, Mathf.Min(background.rectTransform.rect.height - 20, 64));
                 icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(0, 0.5f);
                 icon.rectTransform.pivot = new Vector2(0.5f, 0.5f);
                 icon.rectTransform.sizeDelta = new Vector2(size, size);

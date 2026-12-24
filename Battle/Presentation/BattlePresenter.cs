@@ -20,7 +20,7 @@ public sealed class BattlePresenter : MonoBehaviour
     public bool IsPresenting=>queueRoutine!=null||presentationQueue.Count>0;
     public event Action PresentationQueueDrained;
     private BattleDomain? visibleDomain;
-    public event Action<int> CellClicked;
+    public event Action<int, UnityEngine.EventSystems.PointerEventData.InputButton> CellClicked;
     public event Action<int> CellPointerEntered;
     public event Action<int> CellPointerExited;
     public string VisibleLayerName=>visibleDomain?.ToString()??"All";
@@ -152,7 +152,7 @@ public sealed class BattlePresenter : MonoBehaviour
         foreach(var effect in pooledEffects.Keys)if(effect!=null)Destroy(effect);
         pooledEffects.Clear();prefabEffectPools.Clear();beamPool.Clear();spherePool.Clear();
     }
-    private void Build(){if(root!=null)return;root=new GameObject("Tactical Battlefield");root.transform.SetParent(transform,false);board=new GameObject("Hex Board").AddComponent<BattleBoardView>();board.transform.SetParent(root.transform,false);board.CellClicked+=i=>CellClicked?.Invoke(i);board.CellPointerEntered+=i=>CellPointerEntered?.Invoke(i);board.CellPointerExited+=i=>CellPointerExited?.Invoke(i);unitsRoot=new GameObject("Tactical Unit Visuals").transform;unitsRoot.SetParent(root.transform,false);root.SetActive(false);}
+    private void Build(){if(root!=null)return;root=new GameObject("Tactical Battlefield");root.transform.SetParent(transform,false);board=new GameObject("Hex Board").AddComponent<BattleBoardView>();board.transform.SetParent(root.transform,false);board.CellClicked+=(i,button)=>CellClicked?.Invoke(i,button);board.CellPointerEntered+=i=>CellPointerEntered?.Invoke(i);board.CellPointerExited+=i=>CellPointerExited?.Invoke(i);unitsRoot=new GameObject("Tactical Unit Visuals").transform;unitsRoot.SetParent(root.transform,false);root.SetActive(false);}
     private void ClearUnits(){StopAllCoroutines();queueRoutine=null;presentationQueue.Clear();manager?.TacticalInput?.SetCommandInputLocked(false);foreach(var effect in temporaryEffects)if(effect!=null)Destroy(effect);temporaryEffects.Clear();ClearEffectPools();foreach(var p in unitViews)if(p.Value!=null)Destroy(p.Value.gameObject);unitViews.Clear();}
     private void Hide(){ClearUnits();if(board!=null)board.Clear();battleId=-1;if(root!=null)root.SetActive(false);}
 }

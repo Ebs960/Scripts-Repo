@@ -130,7 +130,18 @@ public class GameManager : MonoBehaviour
     private string pendingLoadFailure;
     private bool loadTransitionActive;
 
-    public int currentPlanetIndex = 0;
+    [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("currentPlanetIndex")]
+    private int _currentPlanetIndex = 0;
+    public int currentPlanetIndex
+    {
+        get => _currentPlanetIndex;
+        set
+        {
+            if (_currentPlanetIndex == value) return;
+            _currentPlanetIndex = value;
+            PlanetVisualResourceManager.OnPlanetBecameActive(value);
+        }
+    }
     public PlanetGenerator GetPlanetGenerator(int planetIndex) => planetGenerators.TryGetValue(planetIndex, out var gen) ? gen : null;
     public ClimateManager GetClimateManager(int planetIndex) => planetClimateManagers.TryGetValue(planetIndex, out var cm) ? cm : ClimateManager.Instance;
     public Dictionary<int, PlanetData> GetPlanetData() => planetData;
@@ -3124,6 +3135,7 @@ public class GameManager : MonoBehaviour
                             tileIndex = band.CurrentTileIndex,
                             state = band.State,
                             movementPoints = band.CurrentMovePoints,
+                            hasForagedThisTurn = band.HasForagedThisTurn,
                             moveOrderDestination = band.MoveOrderDestination,
                             moveOrderPath = new List<int>(band.MoveOrderPath),
                             moveOrderNextStep = band.MoveOrderNextStep,
@@ -4194,7 +4206,8 @@ public class GameManager : MonoBehaviour
             structureLookup.TryGetValue(saved.queuedStructureId ?? string.Empty, out var queuedStructure);
             combatUnitDataLookup.TryGetValue(saved.queuedCombatUnitDataId ?? string.Empty, out var queuedUnit);
             band.RestoreState(saved.persistentId, saved.state, saved.population, saved.foodReserve,
-                saved.consecutiveStarvationTurns, saved.movementPoints, structures, queuedStructure, queuedUnit, saved.productionProgress);
+                saved.consecutiveStarvationTurns, saved.movementPoints, structures, queuedStructure, queuedUnit, saved.productionProgress,
+                saved.hasForagedThisTurn);
             if (saved.state == BandState.Packed && saved.moveOrderPath != null &&
                 saved.moveOrderNextStep >= 0 && saved.moveOrderNextStep < saved.moveOrderPath.Count)
                 band.SetMoveOrder(saved.moveOrderDestination, saved.moveOrderPath, saved.moveOrderNextStep);

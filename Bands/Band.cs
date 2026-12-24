@@ -35,6 +35,7 @@ public sealed class Band : MonoBehaviour
     [SerializeField] private int population;
     [SerializeField] private int consecutiveStarvationTurns;
     [SerializeField] private int currentMovePoints;
+    [SerializeField] private bool hasForagedThisTurn;
     [SerializeField] private int moveOrderDestination = -1;
     [SerializeField] private List<int> moveOrderPath = new List<int>();
     [SerializeField] private int moveOrderNextStep;
@@ -72,6 +73,7 @@ public sealed class Band : MonoBehaviour
     public int Population => population;
     public int ConsecutiveStarvationTurns => consecutiveStarvationTurns;
     public int CurrentMovePoints => currentMovePoints;
+    public bool HasForagedThisTurn => hasForagedThisTurn;
     public int StartingMovePoints => data == null ? 0 : Mathf.Max(0, data.movementPoints + builtStructures.Where(x => x != null).Sum(x => x.movementBonus));
     public int MoveOrderDestination => moveOrderDestination;
     public IReadOnlyList<int> MoveOrderPath => moveOrderPath;
@@ -87,7 +89,7 @@ public sealed class Band : MonoBehaviour
     public int FoodRequiredPerTurn => data == null ? 0 : Mathf.Max(0, data.baseFoodConsumptionPerTurn) + Mathf.CeilToInt(population / (float)Mathf.Max(1, data.populationPerFoodUnit));
     public int FoodPerTurn => data == null || owner == null ? 0 : Mathf.RoundToInt(GetCurrentYields().food * (1f + owner.foodModifier));
     public int ForageMovementCost => data == null ? 1 : Mathf.Max(1, data.forageMovementCost);
-    public int ForageFood => data == null ? 0 : Mathf.Max(0, Mathf.RoundToInt(
+    public int ForageFood => data == null ? 0 : 2 * Mathf.Max(0, Mathf.RoundToInt(
         (data.baseForageFood + builtStructures.Where(x => x != null).Sum(x => x.forageBonus)) *
         (1f + (owner != null ? owner.ActiveLegacyHuntingForagingYieldModifier : 0f))));
     public int GarrisonCapacity => Mathf.Max(0, data != null ? data.baseGarrisonCapacity : 0) + builtStructures.Where(x => x != null).Sum(x => x.garrisonCapacityBonus);
@@ -101,6 +103,7 @@ public sealed class Band : MonoBehaviour
         WorldSpatialIndex.Bands.Set(this, planetIndex, currentTileIndex);
         state = BandState.Packed; population = Mathf.Max(1, startingPopulationOverride ?? data.startingPopulation);
         consecutiveStarvationTurns = 0; currentMovePoints = Mathf.Max(0, data.movementPoints);
+        hasForagedThisTurn = false;
         owner?.RegisterBand(this);
         UnitRegistry.Register(gameObject);
         PositionVisual(); RegisterOccupancy(); RefreshVisual();
@@ -114,7 +117,8 @@ public sealed class Band : MonoBehaviour
     /// <summary>Restores Band-owned state after ordinary CombatUnits/formations have loaded.</summary>
     public void RestoreState(string savedId, BandState savedState, int savedPopulation, int savedFood,
         int savedStarvationTurns, int savedMovePoints, IEnumerable<BandStructureData> structures,
-        BandStructureData savedQueuedStructure, CombatUnitData savedQueuedUnit, int savedProgress)
+        BandStructureData savedQueuedStructure, CombatUnitData savedQueuedUnit, int savedProgress,
+        bool savedHasForagedThisTurn = false)
     {
         if (!string.IsNullOrEmpty(savedId)) persistentId = savedId;
         state = savedState;
@@ -124,6 +128,7 @@ public sealed class Band : MonoBehaviour
         if (savedFood > 0) owner?.AddFood(savedFood);
         consecutiveStarvationTurns = Mathf.Max(0, savedStarvationTurns);
         currentMovePoints = Mathf.Max(0, savedMovePoints);
+        hasForagedThisTurn = savedHasForagedThisTurn;
         queuedStructure = savedQueuedStructure;
         queuedUnit = savedQueuedUnit;
         productionProgress = Mathf.Max(0, savedProgress);
@@ -147,6 +152,7 @@ public sealed class Band : MonoBehaviour
 
     public void ResetForNewTurn()
     {
+        hasForagedThisTurn = false;
         currentMovePoints = Mathf.Max(0, data.movementPoints + builtStructures.Where(x => x != null).Sum(x => x.movementBonus));
         if (this != null && state == BandState.Encamped) ProcessProduction(GetProductionYield());
         if (this != null) NotifyChanged();
@@ -274,6 +280,7 @@ public sealed class Band : MonoBehaviour
     {
         reason = string.Empty;
         if (data == null || owner == null) { reason = "This Band has no food-producing owner or data."; return false; }
+        if (hasForagedThisTurn) { reason = "This Band has already foraged this turn."; return false; }
         if (currentMovePoints < ForageMovementCost) { reason = "Not enough movement to forage."; return false; }
         if (ForageFood <= 0) { reason = "This Band cannot gather food."; return false; }
         return true;
@@ -289,6 +296,7 @@ public sealed class Band : MonoBehaviour
         int gathered = amount >= 0 ? amount : ForageFood;
         if (gathered == 0) return 0;
         currentMovePoints -= ForageMovementCost;
+        hasForagedThisTurn = true;
         owner.AddFood(gathered);
         NotifyChanged();
         return gathered;

@@ -167,12 +167,12 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: 972fee32cd9afe244907ad784d8af510, type: 3}
       insertIndex: -1
       addedObject: {fileID: 4357484317290333966}
-    - targetCorrespondingSourceObject: {fileID: 2412161367050800168, guid: 972fee32cd9afe244907ad784d8af510, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 3576348550518105637}
     - targetCorrespondingSourceObject: {fileID: 6734931530170869177, guid: 972fee32cd9afe244907ad784d8af510, type: 3}
       insertIndex: -1
       addedObject: {fileID: 7411223344556677882}
+    - targetCorrespondingSourceObject: {fileID: 2412161367050800168, guid: 972fee32cd9afe244907ad784d8af510, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3576348550518105637}
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 972fee32cd9afe244907ad784d8af510, type: 3}
       insertIndex: -1
@@ -181,11 +181,6 @@ PrefabInstance:
 --- !u!4 &2030331523185594440 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 6734931530170869177, guid: 972fee32cd9afe244907ad784d8af510, type: 3}
-  m_PrefabInstance: {fileID: 4709189921412806129}
-  m_PrefabAsset: {fileID: 0}
---- !u!4 &6927610122572347865 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 2412161367050800168, guid: 972fee32cd9afe244907ad784d8af510, type: 3}
   m_PrefabInstance: {fileID: 4709189921412806129}
   m_PrefabAsset: {fileID: 0}
 --- !u!4 &5102822697077150234 stripped
@@ -234,7 +229,7 @@ MonoBehaviour:
   attackPointsPerTurn: 1
   crisisActorTags: 0
   crisisOriginalOwnerCivIndex: -1
-  currentTileIndex: -1
+  _currentTileIndex: -1
   currentLayer: 0
   spaceLocation:
     locationType: 0
@@ -253,7 +248,7 @@ MonoBehaviour:
   spaceFleetId: -1
   isPackedInSpaceFleet: 0
   hasUsedSpaceReactionThisTurn: 0
-  planetIndex: -1
+  _planetIndex: -1
   moveSpeed: 2
   useAnimationEventForProjectiles: 1
   persistentId: 
@@ -286,3 +281,8 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   storedMissiles: []
+--- !u!4 &6927610122572347865 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 2412161367050800168, guid: 972fee32cd9afe244907ad784d8af510, type: 3}
+  m_PrefabInstance: {fileID: 4709189921412806129}
+  m_PrefabAsset: {fileID: 0}

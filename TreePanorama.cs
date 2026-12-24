@@ -14,6 +14,19 @@ public class TreePanoramaSegment
     [Min(0)] public float displayWidth;
 }
 
+[Serializable]
+public class TreeAgeRegion
+{
+    public TechAge startAge;
+    public TechAge endAge;
+    [Tooltip("Left edge as a fraction of the full panorama width.")]
+    [Range(0, 1)] public float xStart;
+    [Tooltip("Right edge as a fraction of the full panorama width.")]
+    [Range(0, 1)] public float xEnd = 1;
+
+    public bool Contains(TechAge age) => age >= startAge && age <= endAge;
+}
+
 public struct TreePanoramaPlacement
 {
     public Sprite sprite;
@@ -58,23 +71,41 @@ public static class TreePanorama
         return size;
     }
 
-    public static float AgeStart(IList<TreePanoramaPlacement> placements, TechAge age)
+    public static TreeAgeRegion FindRegion(IList<TreeAgeRegion> regions, TechAge age)
     {
+        if (regions == null) return null;
+        foreach (var region in regions)
+            if (region != null && region.Contains(age) && region.xEnd > region.xStart) return region;
+        return null;
+    }
+
+    public static float AgeStart(IList<TreePanoramaPlacement> placements, TechAge age, IList<TreeAgeRegion> regions = null)
+    {
+        var region = FindRegion(regions, age);
+        if (region != null && placements.Count > 0)
+        {
+            float width = Size(placements).x;
+            float ageFraction = (float)TechAges.IndexInRange(region.startAge, age) / TechAges.CountInRange(region.startAge, region.endAge);
+            return width * Mathf.Lerp(region.xStart, region.xEnd, ageFraction);
+        }
         foreach (var placement in placements)
         {
-            if ((int)age < (int)placement.startAge) return placement.rect.x;
-            if ((int)age <= (int)placement.endAge)
-                return placement.rect.x + placement.rect.width * ((int)age - (int)placement.startAge) /
-                    ((int)placement.endAge - (int)placement.startAge + 1);
+            if (age < placement.startAge) return placement.rect.x;
+            if (age <= placement.endAge)
+                return placement.rect.x + placement.rect.width * TechAges.IndexInRange(placement.startAge, age) /
+                    TechAges.CountInRange(placement.startAge, placement.endAge);
         }
         return Size(placements).x;
     }
 
-    public static float AgeWidth(IList<TreePanoramaPlacement> placements, TechAge age)
+    public static float AgeWidth(IList<TreePanoramaPlacement> placements, TechAge age, IList<TreeAgeRegion> regions = null)
     {
+        var region = FindRegion(regions, age);
+        if (region != null && placements.Count > 0)
+            return Size(placements).x * (region.xEnd - region.xStart) / TechAges.CountInRange(region.startAge, region.endAge);
         foreach (var placement in placements)
-            if ((int)age >= (int)placement.startAge && (int)age <= (int)placement.endAge)
-                return placement.rect.width / ((int)placement.endAge - (int)placement.startAge + 1);
+            if (age >= placement.startAge && age <= placement.endAge)
+                return placement.rect.width / TechAges.CountInRange(placement.startAge, placement.endAge);
         return 300;
     }
 
