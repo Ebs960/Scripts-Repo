@@ -15,7 +15,7 @@ MonoBehaviour:
   stableId: equipment.copper.spear
   equipmentName: Copper Spear
   icon: {fileID: 21300000, guid: dd9aa15f534584f478e84b4a4c198936, type: 3}
-  equipmentPrefab: {fileID: 0}
+  equipmentPrefab: {fileID: 7584326232635147634, guid: 8f6366c62ea24c8fbcbb45b7b9987cda, type: 3}
   equipmentAge: 2
   rarity: 2
   gameplayTags:

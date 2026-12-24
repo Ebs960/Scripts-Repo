@@ -290,129 +290,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1001 &960602721
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: 5175980348783982629, guid: 3bc6d50ab65d12e40ac13201a9efe2dc, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0.83832353
-      objectReference: {fileID: 0}
-    - target: {fileID: 5175980348783982629, guid: 3bc6d50ab65d12e40ac13201a9efe2dc, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0.1390812
-      objectReference: {fileID: 0}
-    - target: {fileID: 5175980348783982629, guid: 3bc6d50ab65d12e40ac13201a9efe2dc, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0.9513098
-      objectReference: {fileID: 0}
-    - target: {fileID: 5175980348783982629, guid: 3bc6d50ab65d12e40ac13201a9efe2dc, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 5175980348783982629, guid: 3bc6d50ab65d12e40ac13201a9efe2dc, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5175980348783982629, guid: 3bc6d50ab65d12e40ac13201a9efe2dc, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5175980348783982629, guid: 3bc6d50ab65d12e40ac13201a9efe2dc, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5175980348783982629, guid: 3bc6d50ab65d12e40ac13201a9efe2dc, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5175980348783982629, guid: 3bc6d50ab65d12e40ac13201a9efe2dc, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5175980348783982629, guid: 3bc6d50ab65d12e40ac13201a9efe2dc, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5521155963720802975, guid: 3bc6d50ab65d12e40ac13201a9efe2dc, type: 3}
-      propertyPath: m_Name
-      value: Obsidian Club
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 3bc6d50ab65d12e40ac13201a9efe2dc, type: 3}
---- !u!1001 &1302030386
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: 782013111807748723, guid: cf33965e57c2da445ab91f49a83863c4, type: 3}
-      propertyPath: _equippedShield
-      value: 
-      objectReference: {fileID: 0}
-    - target: {fileID: 5102822697077150234, guid: cf33965e57c2da445ab91f49a83863c4, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0.5074898
-      objectReference: {fileID: 0}
-    - target: {fileID: 5102822697077150234, guid: cf33965e57c2da445ab91f49a83863c4, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0.000000037974345
-      objectReference: {fileID: 0}
-    - target: {fileID: 5102822697077150234, guid: cf33965e57c2da445ab91f49a83863c4, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0.2659992
-      objectReference: {fileID: 0}
-    - target: {fileID: 5102822697077150234, guid: cf33965e57c2da445ab91f49a83863c4, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 5102822697077150234, guid: cf33965e57c2da445ab91f49a83863c4, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5102822697077150234, guid: cf33965e57c2da445ab91f49a83863c4, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5102822697077150234, guid: cf33965e57c2da445ab91f49a83863c4, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5102822697077150234, guid: cf33965e57c2da445ab91f49a83863c4, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5102822697077150234, guid: cf33965e57c2da445ab91f49a83863c4, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5102822697077150234, guid: cf33965e57c2da445ab91f49a83863c4, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5102822697077150234, guid: cf33965e57c2da445ab91f49a83863c4, type: 3}
-      propertyPath: m_ConstrainProportionsScale
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 5592079415181166752, guid: cf33965e57c2da445ab91f49a83863c4, type: 3}
-      propertyPath: m_Name
-      value: Clubman West African
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: cf33965e57c2da445ab91f49a83863c4, type: 3}
---- !u!84 &1637693824
+--- !u!84 &1295946047
 RenderTexture:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1731,7 +1609,7 @@ PrefabInstance:
     - target: {fileID: 5433544173430284001, guid: 49ad300d259139945a574903fcefaa22, type: 3}
       propertyPath: m_TargetTexture
       value: 
-      objectReference: {fileID: 1637693824}
+      objectReference: {fileID: 1295946047}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -1760,5 +1638,3 @@ SceneRoots:
   - {fileID: 14373223}
   - {fileID: 3273326647497482507}
   - {fileID: 1717094720}
-  - {fileID: 1302030386}
-  - {fileID: 960602721}

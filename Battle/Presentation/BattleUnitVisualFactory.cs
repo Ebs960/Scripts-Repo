@@ -309,7 +309,8 @@ public static class BattleUnitVisualFactory
         var rig = UnitAnimationRigBinding.Find(figure);
         var driver = new UnitAnimationDriver(figure);
         var shield = snapshot.VisualShield != null;
-        var civ = snapshot.Owner != null ? snapshot.Owner.civData : null;
+        var culture = snapshot.Owner != null && snapshot.Owner.civData != null
+            ? snapshot.Owner.civData.cultureGroup : (CultureGroup?)null;
         Attach(snapshot.VisualWeapon, rig?.weaponHolder, driver.Resolve(snapshot.VisualWeapon, shield), "WeaponHolder", "Weapon Holder", "weaponHolder");
         Attach(snapshot.VisualProjectileWeapon, rig?.projectileWeaponHolder, driver.Resolve(snapshot.VisualProjectileWeapon, shield), "ProjectileWeaponHolder", "Projectile Weapon Holder", "projectileWeaponHolder");
         Attach(snapshot.VisualShield, rig?.shieldHolder, null, "ShieldHolder", "Shield Holder", "shieldHolder");
@@ -323,7 +324,7 @@ public static class BattleUnitVisualFactory
 
         void Attach(EquipmentData data, Transform holder, UnitAnimationProfile pose, params string[] holderNames)
         {
-            var prefab = data != null ? data.ResolveEquipmentPrefab(civ) : null;
+            var prefab = data != null ? data.ResolveEquipmentPrefab(culture) : null;
             if (prefab == null) return;
             holder ??= FindHolder(figure.transform, holderNames);
             if (holder == null) return;

@@ -86,13 +86,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7411223344556677881}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: -0.0275989, z: 0, w: 0.9996191}
+  m_LocalPosition: {x: -0.0061485, y: 0.0444717, z: 0.0185739}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 2030331523185594440}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: -3.163, z: 0}
 --- !u!1001 &4709189921412806129
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -218,6 +218,7 @@ MonoBehaviour:
   _equippedMiscellaneous: {fileID: 0}
   _equippedTool: {fileID: 0}
   updateEquipmentInEditor: 1
+  equipmentPreviewCulture: 0
   _activeProjectile: {fileID: 0}
   unitLabelPrefab: {fileID: 2985757512682955238, guid: 34179e55795ab524d985e7c20dba34dd, type: 3}
   healthPopupVerticalOffset: 1.5

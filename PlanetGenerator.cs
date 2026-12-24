@@ -330,9 +330,11 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
     [Range(1, 6), Tooltip("Upper bound on major ranges generated on one landmass.")]
     public int mountainRangesPerLandmassMaximum = 4;
     [Range(8, 24), Tooltip("Minimum preferred length of a major mountain spine.")]
-    public int mountainRangeMinimumLength = 10;
+    public int mountainRangeMinimumLength = 8;
     [Range(16, 64), Tooltip("Maximum preferred length of a major mountain spine.")]
-    public int mountainRangeMaximumLength = 38;
+    public int mountainRangeMaximumLength = 18;
+    [Range(0f, 0.8f), Tooltip("Random per-tile height spread along a range (0 = smooth envelope, 0.6 = clearly distinct peaks and saddles).")]
+    public float mountainTileHeightVariation = 0.6f;
     [Range(1, 5), Tooltip("Land-tile radius influenced by foothills around range cores.")]
     public int mountainFoothillRadius = 3;
     [Range(0f, 1f), Tooltip("Chance for a sufficiently long range to grow one short, non-recursive side spur.")]
@@ -1809,7 +1811,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                         if (score > startScore) { startScore = score; start = candidate; }
                     }
 
-                    int preferredLength = Mathf.RoundToInt(Mathf.Sqrt(component.Count) * 1.45f * roughness + deepest * 0.75f);
+                    int preferredLength = Mathf.RoundToInt(Mathf.Sqrt(component.Count) * 0.85f * roughness + deepest * 0.45f);
                     preferredLength = Mathf.Clamp(preferredLength, mountainRangeMinimumLength, mountainRangeMaximumLength);
                     int[] fromStart = DistancesWithinLandmass(start, membership);
                     int anchor = -1;
@@ -1830,7 +1832,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                     int current = start;
                     Vector2 previousDirection = Vector2.zero;
                     int safety = mountainRangeMaximumLength * 2;
-                    while (current != anchor && spine.Count < preferredLength + 5 && safety-- > 0)
+                    while (current != anchor && spine.Count < preferredLength + 2 && safety-- > 0)
                     {
                         int best = -1;
                         float bestScore = float.NegativeInfinity;
@@ -1887,7 +1889,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                     }
 
                     // Protected Hill passes occur only away from endpoints and remain authoritative.
-                    int desiredPasses = spine.Count >= 27 ? 2 : (spine.Count >= 15 && rangeRandom.NextDouble() < 0.7 ? 1 : 0);
+                    int desiredPasses = spine.Count >= 19 ? 2 : (spine.Count >= 12 && rangeRandom.NextDouble() < 0.7 ? 1 : 0);
                     int lastPassStep = -10;
                     for (int passIndex = 0; passIndex < desiredPasses; passIndex++)
                     {
@@ -1907,7 +1909,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                     int primaryPeakStep = Mathf.Clamp(Mathf.RoundToInt((0.44f + (float)rangeRandom.NextDouble() * 0.18f) * (spine.Count - 1)), 2, spine.Count - 3);
                     int secondaryPeakStep = -1;
                     float secondaryProminence = 0f;
-                    float secondaryChance = spine.Count >= 31 ? 0.40f : (spine.Count >= 21 ? 0.25f : 0f);
+                    float secondaryChance = spine.Count >= 22 ? 0.40f : (spine.Count >= 15 ? 0.25f : 0f);
                     if (rangeRandom.NextDouble() < secondaryChance)
                     {
                         var candidates = new List<int>();
@@ -1938,15 +1940,17 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                         float shoulder = 0.18f + 0.16f * Mathf.Sin(Mathf.PI * t);
                         float primaryWidth = Mathf.Max(3.5f, spine.Count * 0.22f);
                         float primaryDistance = (step - primaryPeakStep) / primaryWidth;
-                        float profile = shoulder + 0.72f * Mathf.Exp(-2f * primaryDistance * primaryDistance);
+                        // Peak amplitude stays below the clamp so summit tiles don't flatten into equal-height plateaus.
+                        float profile = shoulder + 0.52f * Mathf.Exp(-2f * primaryDistance * primaryDistance);
                         if (secondaryPeakStep >= 0)
                         {
                             float secondaryWidth = Mathf.Max(3.5f, spine.Count * 0.18f);
                             float secondaryDistance = (step - secondaryPeakStep) / secondaryWidth;
                             profile += secondaryProminence * Mathf.Exp(-2f * secondaryDistance * secondaryDistance);
                         }
-                        // Low-amplitude correlated variation avoids symmetry without producing saw teeth.
                         profile += Mathf.Sin(step * 0.73f + rangeId * 1.91f) * 0.025f;
+                        // Seeded per-tile variation so neighboring peaks and saddles differ in height.
+                        profile += ((float)rangeRandom.NextDouble() - 0.5f) * mountainTileHeightVariation;
                         for (int passStep = 0; passStep < spine.Count; passStep++)
                         {
                             if (!mountainPass[spine[passStep]]) continue;
@@ -1966,7 +1970,8 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                     {
                         int tile = widenedOwner.Key;
                         int ownerStep = widenedOwner.Value;
-                        mountainRangeProfile[tile] = Mathf.Clamp01(mountainRangeProfile[spine[ownerStep]] * 0.84f);
+                        float flankScale = Mathf.Lerp(0.84f - mountainTileHeightVariation * 0.5f, 0.9f, (float)rangeRandom.NextDouble());
+                        mountainRangeProfile[tile] = Mathf.Clamp(mountainRangeProfile[spine[ownerStep]] * flankScale, 0.16f, 1f);
                         mountainRidgeDirection[tile] = mountainRidgeDirection[spine[ownerStep]];
                         mountainRangeId[tile] = rangeId;
                     }

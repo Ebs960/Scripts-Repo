@@ -231,8 +231,8 @@ MonoBehaviour:
   mountainNoiseCutoff: 0.855
   mountainRangeMinimumLandmassTiles: 48
   mountainRangesPerLandmassMaximum: 4
-  mountainRangeMinimumLength: 10
-  mountainRangeMaximumLength: 38
+  mountainRangeMinimumLength: 8
+  mountainRangeMaximumLength: 18
   mountainFoothillRadius: 3
   mountainSpurChance: 0.28
   isolatedMountainFrequency: 0.035

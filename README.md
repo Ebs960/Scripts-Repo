@@ -51,8 +51,11 @@ pivot-based attachment, and explicit animation profile poses still take preceden
 
 Hide and Wood Shields use culture-group prefab overrides on their existing
 equipment assets. The campaign unit, formation soldiers, and tactical figures
-all use the owning civilization's culture group; ownerless previews use the
-default prefab. Each shield prefab authors its own scale and mount offset.
+all use the owning civilization's culture group. In Edit mode, ownerless
+units use the prefab's Equipment Preview Culture. Shields attach like clubs:
+each shield prefab has a direct `Grip_L` child at the middle of the shield,
+which is aligned to the unit's `Shield Holder`. On clubmen, that holder sits in
+the left palm. Size and facing are authored on each shield's mesh child.
 
 ## Performance diagnostics
 

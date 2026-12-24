@@ -45,6 +45,12 @@ public abstract class BaseUnit : MonoBehaviour
     [Header("Editor Equipment")]
     [Tooltip("If true, changing equipment in the Inspector will update visuals immediately in Edit mode.")]
     [SerializeField] protected bool updateEquipmentInEditor = true;
+    [Tooltip("Culture used to preview equipment when this unit has no owner in Edit mode.")]
+    [SerializeField] private CultureGroup equipmentPreviewCulture;
+
+    protected CultureGroup? EquipmentVisualCulture =>
+        owner != null && owner.civData != null ? owner.civData.cultureGroup :
+        Application.isPlaying ? (CultureGroup?)null : equipmentPreviewCulture;
 
     [Header("Active Projectile")]
     [Tooltip("The projectile type this unit will use when firing ranged weapons")]
@@ -1001,7 +1007,7 @@ public abstract class BaseUnit : MonoBehaviour
             _equippedArmor,
             _equippedMiscellaneous,
             ResolveArmorModelVisualPrefab(),
-            owner != null ? owner.civData : null);
+            EquipmentVisualCulture);
     }
 
     #endregion
@@ -2271,7 +2277,7 @@ public abstract class BaseUnit : MonoBehaviour
     protected virtual void UpdateEquipmentSlot(EquipmentType type, EquipmentData itemData, Transform holder)
     {
         if (holder == null || itemData == null) return;
-        var prefab = itemData.ResolveEquipmentPrefab(owner != null ? owner.civData : null);
+        var prefab = itemData.ResolveEquipmentPrefab(EquipmentVisualCulture);
         if (prefab == null) return;
 
         // Acquire equipment visual (pooled in play mode, instantiated in edit mode).

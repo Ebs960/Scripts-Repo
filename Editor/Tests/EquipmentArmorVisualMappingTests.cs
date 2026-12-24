@@ -16,7 +16,6 @@ public sealed class EquipmentArmorVisualMappingTests
         const string folder = "Assets/Scripts Repo/Units/Equipment/Neolithic/";
         var data = AssetDatabase.LoadAssetAtPath<EquipmentData>(folder + assetName + ".asset");
         Assert.That(data, Is.Not.Null);
-        var civ = CreateAsset<CivData>();
         var variants = new Dictionary<CultureGroup, string>
         {
             { CultureGroup.WesternHellenic, "Western (Hellenic)" },
@@ -32,9 +31,8 @@ public sealed class EquipmentArmorVisualMappingTests
 
         foreach (var pair in variants)
         {
-            civ.cultureGroup = pair.Key;
             var path = folder + modelName + " " + pair.Value;
-            var prefab = data.ResolveEquipmentPrefab(civ);
+            var prefab = data.ResolveEquipmentPrefab(pair.Key);
             Assert.That(prefab, Is.Not.Null, path);
             Assert.That(AssetDatabase.GetAssetPath(prefab), Is.EqualTo(path + ".prefab"));
             var renderer = prefab.GetComponentInChildren<MeshRenderer>();
@@ -48,6 +46,20 @@ public sealed class EquipmentArmorVisualMappingTests
 
         Assert.That(AssetDatabase.GetAssetPath(data.ResolveEquipmentPrefab(null)),
             Is.EqualTo(folder + modelName + " Western (Hellenic).prefab"));
+    }
+
+    [TestCase("East African", CultureGroup.EastAfrican)]
+    [TestCase("West African", CultureGroup.WestAfrican)]
+    public void OwnerlessClubmanUsesItsRegionalEquipmentPreview(string region, CultureGroup expected)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+            $"Assets/Scripts Repo/Units/{region} Models/Clubman {region}.prefab");
+        Assert.That(prefab, Is.Not.Null);
+        var unit = prefab.GetComponent<CombatUnit>();
+        Assert.That(unit, Is.Not.Null);
+        Assert.That(unit.owner, Is.Null);
+        var property = typeof(BaseUnit).GetProperty("EquipmentVisualCulture", BindingFlags.Instance | BindingFlags.NonPublic);
+        Assert.That(property.GetValue(unit), Is.EqualTo(expected));
     }
 
     [TearDown]
@@ -97,6 +109,71 @@ public sealed class EquipmentArmorVisualMappingTests
                 meshToUnit.MultiplyVector(Vector3.up * size.y).magnitude,
                 meshToUnit.MultiplyVector(Vector3.forward * size.z).magnitude);
             Assert.That(length, Is.InRange(0.35f, 0.45f));
+        }
+
+        [TestCase("Copper/Copper Axe", "Copper/Copper Axe")]
+        [TestCase("Copper/Copper Spear", "Copper/Copper Spear")]
+        [TestCase("Copper/Copper Sword", "Copper/Copper Sword")]
+        [TestCase("Bronze/Bronze Axe", "Bronze/Bronze Axe")]
+        [TestCase("Bronze/Bronze Curved Sword", "Bronze/Bronze Curved Sword")]
+        [TestCase("Bronze/Bronze Throwing Spear", "Bronze/Bronze Javelin")]
+        [TestCase("Bronze/Bronze Lance", "Bronze/Bronze Lance")]
+        [TestCase("Bronze/Bronze Mace", "Bronze/Bronze Mace")]
+        [TestCase("Bronze/Bronze Spear", "Bronze/Bronze Spear")]
+        [TestCase("Bronze/Bronze Sword", "Bronze/Bronze Sword")]
+        [TestCase("Bronze/Bronze Two-Handed Axe", "Bronze/Bronze Two Handed Axe")]
+        public void NewWeaponVisualUsesItsModelTexturesAndHandGrip(string dataPath, string modelPath)
+        {
+            var data = AssetDatabase.LoadAssetAtPath<EquipmentData>(EquipmentRoot + dataPath + ".asset");
+            Assert.That(data, Is.Not.Null);
+            Assert.That(data.equipmentPrefab, Is.Not.Null, dataPath);
+            Assert.That(AssetDatabase.GetAssetPath(data.equipmentPrefab), Is.EqualTo(EquipmentRoot + modelPath + ".prefab"));
+            var holder = CreateHolder();
+            var item = Object.Instantiate(data.equipmentPrefab, holder, false).transform;
+            var grip = item.Find("Grip_R");
+            Assert.That(grip, Is.Not.Null, modelPath);
+            EquipmentVisualAttachment.Attach(item, holder, EquipmentType.Weapon);
+            Assert.That(Vector3.Distance(grip.position, holder.position), Is.LessThan(0.0001f), modelPath);
+            Assert.That(Quaternion.Angle(grip.rotation, holder.rotation), Is.LessThan(0.1f), modelPath);
+
+            var renderer = item.GetComponentInChildren<MeshRenderer>();
+            Assert.That(renderer, Is.Not.Null, modelPath);
+            var material = renderer.sharedMaterial;
+            Assert.That(material, Is.Not.Null, modelPath);
+            Assert.That(AssetDatabase.GetAssetPath(material), Is.EqualTo(EquipmentRoot + modelPath + " Material.mat"));
+            var extension = modelPath.EndsWith("Bronze Lance") || modelPath.EndsWith("Bronze Sword") ? ".png" : ".jpg";
+            Assert.That(AssetDatabase.GetAssetPath(material.GetTexture("_BaseColorMap")), Is.EqualTo(EquipmentRoot + modelPath + " Texture" + extension));
+            Assert.That(AssetDatabase.GetAssetPath(material.GetTexture("_NormalMap")), Is.EqualTo(EquipmentRoot + modelPath + " Normal" + extension));
+            Assert.That(((TextureImporter)AssetImporter.GetAtPath(EquipmentRoot + modelPath + " Normal" + extension)).textureType,
+                Is.EqualTo(TextureImporterType.NormalMap));
+        }
+
+        [TestCase("Neolithic/Hide Shield")]
+        [TestCase("Neolithic/Wood Shield")]
+        public void EquippedShieldAttachesTheMiddleOfEachCultureVariantToTheHolder(string path)
+        {
+            var data = AssetDatabase.LoadAssetAtPath<EquipmentData>(EquipmentRoot + path + ".asset");
+            Assert.That(data, Is.Not.Null);
+            var prefabs = new List<GameObject> { data.equipmentPrefab };
+            foreach (var visual in data.cultureGroupVisualOverrides) prefabs.Add(visual.prefab);
+
+            foreach (var prefab in prefabs)
+            {
+                Assert.That(prefab, Is.Not.Null, path);
+                var holder = CreateHolder();
+                var item = Object.Instantiate(prefab, holder, false).transform;
+                var grip = item.Find("Grip_L");
+                Assert.That(grip, Is.Not.Null, prefab.name);
+
+                EquipmentVisualAttachment.Attach(item, holder, data.equipmentType);
+
+                var mesh = item.GetComponentInChildren<MeshFilter>();
+                var middle = mesh.transform.TransformPoint(mesh.sharedMesh.bounds.center);
+                Assert.That(Vector3.Distance(grip.position, holder.position), Is.LessThan(0.0001f), prefab.name);
+                Assert.That(Quaternion.Angle(grip.rotation, holder.rotation), Is.LessThan(0.1f), prefab.name);
+                Assert.That(Vector3.Distance(middle, holder.position), Is.LessThan(0.003f), prefab.name);
+                Object.DestroyImmediate(unit);
+            }
         }
 
         [Test]

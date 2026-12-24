@@ -87,12 +87,12 @@ public class EquipmentData : ScriptableObject
     [Tooltip("Optional held model overrides by the owner's culture group. Unmatched units use the default prefab.")]
     public CultureGroupEquipmentVisual[] cultureGroupVisualOverrides;
 
-    public GameObject ResolveEquipmentPrefab(CivData civ)
+    public GameObject ResolveEquipmentPrefab(CultureGroup? cultureGroup)
     {
-        if (civ != null && cultureGroupVisualOverrides != null)
+        if (cultureGroup.HasValue && cultureGroupVisualOverrides != null)
         {
             foreach (var visual in cultureGroupVisualOverrides)
-                if (visual.cultureGroup == civ.cultureGroup && visual.prefab != null)
+                if (visual.cultureGroup == cultureGroup.Value && visual.prefab != null)
                     return visual.prefab;
         }
         return equipmentPrefab;

@@ -15,7 +15,7 @@ MonoBehaviour:
   stableId: equipment.bronze.mace
   equipmentName: Bronze Mace
   icon: {fileID: 21300000, guid: 5fd2efe51327d7c44801fb5f94351c93, type: 3}
-  equipmentPrefab: {fileID: 0}
+  equipmentPrefab: {fileID: 7584326232635147634, guid: 4652f4c5abe2411eb54bf93f625d5d6b, type: 3}
   equipmentAge: 3
   rarity: 2
   gameplayTags:

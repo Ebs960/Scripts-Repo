@@ -127,7 +127,7 @@ MonoBehaviour:
   hillHeightAboveSea: 1.75
   mountainHeightAboveSea: 5
   hillHeightVariation: 0.45
-  mountainHeightVariation: 1.25
+  mountainHeightVariation: 3
   minimumFlatToHillStep: 0.6
   minimumHillToMountainStep: 1
   riverMinimumDepthBelowBank: 0.1

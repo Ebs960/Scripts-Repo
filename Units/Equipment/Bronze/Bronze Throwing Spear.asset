@@ -19,7 +19,7 @@ MonoBehaviour:
   gameplayTags:
   - legacy
   icon: {fileID: 0}
-  equipmentPrefab: {fileID: 0}
+  equipmentPrefab: {fileID: 7584326232635147634, guid: 8c89f6413c0c460f91c7f361e34e14ad, type: 3}
   equipmentType: 0
   category: 5
   projectileData: {fileID: 0}

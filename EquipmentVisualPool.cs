@@ -166,7 +166,8 @@ public static class EquipmentVisualAttachment
             return;
         }
 
-        var grip = type == EquipmentType.Weapon ? item.Find("Grip_R") : null;
+        var gripName = type == EquipmentType.Weapon ? "Grip_R" : type == EquipmentType.Shield ? "Grip_L" : null;
+        var grip = gripName != null ? item.Find(gripName) : null;
         if (grip == null)
         {
             item.localPosition = Vector3.zero;

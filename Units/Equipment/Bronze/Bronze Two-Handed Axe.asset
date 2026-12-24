@@ -15,7 +15,7 @@ MonoBehaviour:
   stableId: equipment.bronze.two.handed.axe
   equipmentName: Bronze Two-Handed Axe
   icon: {fileID: 21300000, guid: a7bf70515b470f948aa8ba479f0a28e9, type: 3}
-  equipmentPrefab: {fileID: 0}
+  equipmentPrefab: {fileID: 7584326232635147634, guid: faf9d72caf9e43c98a1679a868492e95, type: 3}
   equipmentAge: 3
   rarity: 0
   gameplayTags:

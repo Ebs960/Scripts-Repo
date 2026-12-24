@@ -46,7 +46,7 @@ public class SoldierGroup : MonoBehaviour
         public Animator baseLeadAnimator;
         public UnitVisualModelController visualModelController;
         public GameObject armorModelPrefab;
-        public CivData equipmentVisualCulture;
+        public CultureGroup? equipmentVisualCulture;
         public EquipmentData[] currentEquipment;
         public int lifeRevision;
 
@@ -512,7 +512,7 @@ public class SoldierGroup : MonoBehaviour
         EquipmentData armor,
         EquipmentData misc,
         GameObject armorModelPrefab,
-        CivData equipmentVisualCulture)
+        CultureGroup? equipmentVisualCulture)
     {
         foreach (var si in soldiers)
         {

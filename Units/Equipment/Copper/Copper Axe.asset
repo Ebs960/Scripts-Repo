@@ -15,7 +15,7 @@ MonoBehaviour:
   stableId: equipment.copper.axe
   equipmentName: Copper Axe
   icon: {fileID: 21300000, guid: f0218d12e9dcfad4199ee098dc416722, type: 3}
-  equipmentPrefab: {fileID: 0}
+  equipmentPrefab: {fileID: 7584326232635147634, guid: eb266c905ed54c77886edfa781582f68, type: 3}
   equipmentAge: 2
   rarity: 0
   gameplayTags:

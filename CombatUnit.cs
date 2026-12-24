@@ -3048,7 +3048,7 @@ public class CombatUnit : BaseUnit
     protected override void UpdateEquipmentSlot(EquipmentType type, EquipmentData itemData, Transform holder)
     {
         if (holder == null || itemData == null) return;
-        var prefab = itemData.ResolveEquipmentPrefab(owner != null ? owner.civData : null);
+        var prefab = itemData.ResolveEquipmentPrefab(EquipmentVisualCulture);
         if (prefab == null) return;
 
         // Acquire (pooled in play mode)

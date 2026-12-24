@@ -220,7 +220,7 @@ public class HexMapChunkManager : MonoBehaviour
     [Header("Mountain Shape")]
     [SerializeField] private bool enableMountainShape = true;
     [SerializeField, Range(0f, 2f)] private float mountainPeakHeightShoulder = 0.22f;
-    [SerializeField, Range(0f, 2.5f)] private float mountainPeakHeightSummit = 1.15f;
+    [SerializeField, Range(0f, 2.5f)] private float mountainPeakHeightSummit = 1.6f;
     [SerializeField, Range(0.2f, 1f)] private float mountainRidgeLengthShoulder = 0.72f;
     [SerializeField, Range(0.2f, 1f)] private float mountainRidgeLengthSummit = 0.50f;
     [SerializeField, Range(0.1f, 0.8f)] private float mountainRidgeWidthShoulder = 0.42f;

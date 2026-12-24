@@ -15,7 +15,7 @@ MonoBehaviour:
   stableId: equipment.bronze.curved.sword
   equipmentName: Bronze Curved Sword
   icon: {fileID: 21300000, guid: a86b138200922944498b11427aa75a3e, type: 3}
-  equipmentPrefab: {fileID: 0}
+  equipmentPrefab: {fileID: 7584326232635147634, guid: 10cbcd18729341af8524e6b5418c36d4, type: 3}
   equipmentAge: 3
   rarity: 0
   gameplayTags:
