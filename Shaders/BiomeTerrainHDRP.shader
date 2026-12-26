@@ -152,6 +152,12 @@ Shader "Custom/BiomeTerrainHDRP"
         _CampaignAmbientFloor ("Campaign Ambient Floor", Range(0,1)) = 0.64
         _CampaignDirectionalStrength ("Campaign Directional Strength", Range(0,1)) = 0.36
         _CampaignAOStrength ("Campaign AO Strength", Range(0,1)) = 0.30
+        _CampaignSkyAmbientColor ("Campaign Sky Ambient", Color) = (1,1,1,1)
+        _CampaignGroundAmbientColor ("Campaign Ground Bounce Ambient", Color) = (1,1,1,1)
+        _CampaignWrapLighting ("Campaign Wrap Lighting", Range(0,1)) = 0
+        _CampaignSpecularStrength ("Campaign Specular Strength", Range(0,1)) = 0
+        _CampaignHeightRange ("Height Shading (seaY, mountainY, strength, flat01)", Vector) = (0, 1, 0, 0)
+        _CampaignMacroVariation ("Macro Variation (brightness, saturation, cellsX, cellsY)", Vector) = (0, 0, 16, 8)
 
         [Header(Campaign Terrain Style)]
         _CampaignStyleEnabled ("Campaign Style Enabled", Float) = 0
@@ -291,6 +297,44 @@ Shader "Custom/BiomeTerrainHDRP"
     float _CampaignAmbientFloor;
     float _CampaignDirectionalStrength;
     float _CampaignAOStrength;
+    float4 _CampaignSkyAmbientColor;
+    float4 _CampaignGroundAmbientColor;
+    float _CampaignWrapLighting;
+    float _CampaignSpecularStrength;
+    float4 _CampaignHeightRange;     // x=sea Y, y=mountain Y, z=strength, w=flat height as 0-1
+    float4 _CampaignMacroVariation;  // x=brightness, y=saturation, z/w=noise cells across map UV
+
+    // Value noise over map UV with an integer X period, so it tiles across the wrapped map seam.
+    float CampaignHash21(float2 p)
+    {
+        p = frac(p * float2(0.1031, 0.1030));
+        p += dot(p, p.yx + 33.33);
+        return frac((p.x + p.y) * p.x);
+    }
+
+    float CampaignWrappedValueNoise(float2 p, float periodX)
+    {
+        float2 i = floor(p);
+        float2 f = frac(p);
+        float2 u = f * f * (3.0 - 2.0 * f);
+        float x0 = i.x - periodX * floor(i.x / periodX);
+        float x1 = x0 + 1.0 >= periodX ? 0.0 : x0 + 1.0;
+        float a = CampaignHash21(float2(x0, i.y));
+        float b = CampaignHash21(float2(x1, i.y));
+        float c = CampaignHash21(float2(x0, i.y + 1.0));
+        float d = CampaignHash21(float2(x1, i.y + 1.0));
+        return lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
+    }
+
+    // Two octaves in [-0.5, 0.5]; seed offsets Y only so the X period is preserved.
+    float CampaignMacroNoise(float2 uv, float2 cells, float seed)
+    {
+        float periodX = max(round(cells.x), 1.0);
+        float2 p = uv * float2(periodX, max(cells.y, 1.0)) + float2(0.0, seed);
+        float n = CampaignWrappedValueNoise(p, periodX) * 0.65
+                + CampaignWrappedValueNoise(p * 3.0, periodX * 3.0) * 0.35;
+        return n - 0.5;
+    }
 
     // Per-biome arrays (set via SetVectorArray from C#, max 64 biomes)
     float4 _BiomeParams[64];
@@ -1236,6 +1280,19 @@ Shader "Custom/BiomeTerrainHDRP"
 
                 float3 materialColor = seasonalAlbedo;
 
+                // Large-scale tonal variation breaks up uniform biome fields at strategic zoom.
+                float macroLandMask = 1.0 - saturate(isWaterBiome);
+                if (macroLandMask > 0.001 && (_CampaignMacroVariation.x > 0.0001 || _CampaignMacroVariation.y > 0.0001))
+                {
+                    float2 macroCells = _CampaignMacroVariation.zw;
+                    float macroBrightness = CampaignMacroNoise(uv, macroCells, 0.0);
+                    float macroSaturation = CampaignMacroNoise(uv, macroCells, 57.0);
+                    materialColor *= 1.0 + macroBrightness * 2.0 * _CampaignMacroVariation.x * macroLandMask;
+                    float macroLuma = dot(materialColor, float3(0.2126, 0.7152, 0.0722));
+                    materialColor = max(0.0, lerp(macroLuma.xxx, materialColor,
+                        1.0 + macroSaturation * 2.0 * _CampaignMacroVariation.y * macroLandMask));
+                }
+
                 // Debug 8-11 are intentionally evaluated after the full custom
                 // surface path above so those modes are visibly connected to the
                 // runtime shader branch rather than bypassing it early.
@@ -1300,21 +1357,41 @@ Shader "Custom/BiomeTerrainHDRP"
                 // bounded to one, so ordinary lighting can darken authored terrain but can
                 // never wash it brighter than its material color.
                 float3 campaignLightDir = normalize(_CampaignLightDirectionWS.xyz);
-                float campaignNdotL = saturate(dot(finalSurfaceNormalWS, campaignLightDir));
-                // Ambient and directional terms are complementary controls. The previous
-                // nested lerp applied directional strength twice in practice, compressing
-                // the full normal response into a very narrow, flat-looking value range.
-                float campaignShade = saturate(_CampaignAmbientFloor)
-                    + campaignNdotL * saturate(_CampaignDirectionalStrength);
-                campaignShade = clamp(campaignShade, saturate(_CampaignAmbientFloor), 1.0);
+                // Wrapped diffuse softens the terminator so relief reads as rounded volume.
+                float campaignWrap = saturate(_CampaignWrapLighting);
+                float campaignNdotL = saturate((dot(finalSurfaceNormalWS, campaignLightDir) + campaignWrap)
+                    / (1.0 + campaignWrap));
+                // Hemispherical ambient: sky light from above, warmer and darker ground bounce on
+                // walls and shaded slopes. Directional light carries the sun tint.
+                float campaignHemi = saturate(finalSurfaceNormalWS.y * 0.5 + 0.5);
+                float3 campaignAmbient = saturate(_CampaignAmbientFloor)
+                    * lerp(saturate(_CampaignGroundAmbientColor.rgb), saturate(_CampaignSkyAmbientColor.rgb), campaignHemi);
+                float3 campaignDirect = campaignNdotL * saturate(_CampaignDirectionalStrength)
+                    * saturate(_CampaignLightColor.rgb);
+                float3 campaignShade = min(campaignAmbient + campaignDirect, 1.0);
                 // Add restrained geometry occlusion to the authored AO. This makes stepped
                 // bevels and walls readable even when a surface family's AO map is white.
-                float geometryAO = lerp(0.82, 1.0, saturate(meshNormal.y));
+                float geometryAO = lerp(0.62, 1.0, saturate(meshNormal.y));
                 float campaignAO = lerp(1.0, min(saturate(ao), geometryAO),
                     saturate(_CampaignAOStrength));
-                float3 campaignTint = lerp(1.0.xxx, saturate(_CampaignLightColor.rgb),
-                    saturate(_CampaignDirectionalStrength));
-                float3 simpleCampaignLit = materialColor * campaignShade * campaignAO * campaignTint;
+                // Height shading: channels and low coasts sink, uplands lift slightly.
+                float heightSpan = max(_CampaignHeightRange.y - _CampaignHeightRange.x, 0.001);
+                float height01 = (worldPos.y - _CampaignHeightRange.x) / heightSpan;
+                float heightStrength = saturate(_CampaignHeightRange.z);
+                float heightShade = clamp(1.0 + (height01 - _CampaignHeightRange.w) * heightStrength * 1.5,
+                    1.0 - heightStrength, 1.0 + heightStrength * 0.6);
+                float3 simpleCampaignLit = materialColor * campaignShade * campaignAO * heightShade;
+
+                // Restrained sun specular; only smooth surfaces (snow, wet ground, ice) get a visible glint.
+                if (_CampaignSpecularStrength > 0.0001)
+                {
+                    float3 campaignH = normalize(campaignLightDir + V);
+                    float campaignGloss = exp2(smoothness * 10.0 + 1.0);
+                    float campaignSpec = pow(saturate(dot(finalSurfaceNormalWS, campaignH)), campaignGloss)
+                        * smoothness * saturate(dot(finalSurfaceNormalWS, campaignLightDir));
+                    simpleCampaignLit += campaignSpec * saturate(_CampaignSpecularStrength)
+                        * saturate(_CampaignLightColor.rgb) * campaignAO;
+                }
 
                 if (terrainDebugMode == 4)
                 {

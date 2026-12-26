@@ -110,10 +110,10 @@ MonoBehaviour:
   mountainBiomeColorInfluence: 0.3
   cliffRockColor: {r: 0.5, g: 0.46, b: 0.4, a: 1}
   cliffBiomeColorInfluence: 0.35
-  groundTextureContribution: 0.2
-  groundNormalContribution: 0.2
-  mountainTextureContribution: 0.4
-  mountainNormalContribution: 0.5
+  groundTextureContribution: 0.45
+  groundNormalContribution: 0.65
+  mountainTextureContribution: 0.6
+  mountainNormalContribution: 0.85
   detailRatioMin: 0.5
   detailRatioMax: 1.5
   groundSmoothness: 0.15
@@ -121,26 +121,26 @@ MonoBehaviour:
   seasonalColorStrength: 0.04
   maximumWetnessDarkening: 0.04
   detailFadeStartHexes: 14
-  detailFadeEndHexes: 45
-  farDetailMultiplier: 0.15
+  detailFadeEndHexes: 60
+  farDetailMultiplier: 0.35
   flatHeightAboveSea: 0.45
-  hillHeightAboveSea: 1.75
-  mountainHeightAboveSea: 5
-  hillHeightVariation: 0.45
+  hillHeightAboveSea: 2
+  mountainHeightAboveSea: 5.5
+  hillHeightVariation: 0.55
   mountainHeightVariation: 3
   minimumFlatToHillStep: 0.6
   minimumHillToMountainStep: 1
   riverMinimumDepthBelowBank: 0.18
   riverMaximumDepthBelowBank: 0.3
   enableHillCrown: 1
-  hillCrownHeight: 0.2
+  hillCrownHeight: 0.4
   hillCrownSharpness: 1.25
   hillHeightVariationWorldScale: 24
   hillHeightVariationSecondaryStrength: 0.05
   hillHeightVariationSecondaryScale: 8
   hillLocalReliefInfluence: 0.2
-  surfaceUndulationStrength: 0.05
-  surfaceUndulationSecondaryStrength: 0
+  surfaceUndulationStrength: 0.12
+  surfaceUndulationSecondaryStrength: 0.04
   groundVariantMode: 2
   mountainVariantMode: 2
   singleVariantIndex: 0
@@ -151,8 +151,16 @@ MonoBehaviour:
   topSubdivision: 2
   mountainTopSubdivision: 3
   smoothTopNormals: 1
-  campaignAmbientFloor: 0.6
-  campaignDirectionalStrength: 0.4
-  campaignAOStrength: 0.2
+  campaignAmbientFloor: 0.4
+  campaignDirectionalStrength: 0.6
+  campaignAOStrength: 0.55
+  skyAmbientColor: {r: 0.93, g: 0.97, b: 1, a: 1}
+  groundAmbientColor: {r: 0.66, g: 0.58, b: 0.5, a: 1}
+  wrapLighting: 0.3
+  specularStrength: 0.35
+  heightShadingStrength: 0.12
+  macroBrightnessVariation: 0.09
+  macroSaturationVariation: 0.12
+  macroVariationScaleHexes: 7
   overrideSunColor: 1
   sunColor: {r: 1, g: 0.97, b: 0.91, a: 1}

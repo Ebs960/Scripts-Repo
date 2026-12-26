@@ -664,6 +664,9 @@ public class HexMapChunkManager : MonoBehaviour
         public float hexTopScale, bevelWidth, bevelDrop;
         public int topSubdivision, mountainTopSubdivision;
         public float ambientFloor, directionalStrength, aoStrength;
+        public Color skyAmbientColor, groundAmbientColor;
+        public float wrapLighting, specularStrength, heightShadingStrength;
+        public float macroBrightnessVariation, macroSaturationVariation, macroVariationScaleHexes;
         public float seasonalColorStrength, wetAlbedoDarkenMaximum;
     }
 
@@ -773,6 +776,15 @@ public class HexMapChunkManager : MonoBehaviour
             ambientFloor = lighting ? p.campaignAmbientFloor : campaignAmbientFloor,
             directionalStrength = lighting ? p.campaignDirectionalStrength : campaignDirectionalStrength,
             aoStrength = lighting ? p.campaignAOStrength : campaignAOStrength,
+            // Without a profile these stay neutral, preserving the legacy campaign look.
+            skyAmbientColor = lighting ? p.skyAmbientColor : Color.white,
+            groundAmbientColor = lighting ? p.groundAmbientColor : Color.white,
+            wrapLighting = lighting ? p.wrapLighting : 0f,
+            specularStrength = lighting ? p.specularStrength : 0f,
+            heightShadingStrength = lighting ? p.heightShadingStrength : 0f,
+            macroBrightnessVariation = lighting ? p.macroBrightnessVariation : 0f,
+            macroSaturationVariation = lighting ? p.macroSaturationVariation : 0f,
+            macroVariationScaleHexes = lighting ? Mathf.Max(1f, p.macroVariationScaleHexes) : 7f,
             seasonalColorStrength = seasonal ? p.seasonalColorStrength : seasonalColorStrength,
             wetAlbedoDarkenMaximum = seasonal ? p.maximumWetnessDarkening : wetAlbedoDarkenMaximum,
         };
@@ -868,6 +880,8 @@ public class HexMapChunkManager : MonoBehaviour
         float edgeMask = 1f - SmoothStep(1f - Mathf.Clamp01(surfaceEdgeFalloff), 1f, radial01);
         float micro = enableSurfaceUndulation ? SampleSurfaceUndulation(center.x + localX, worldZ) * edgeMask : 0f;
         float carve = SampleRiverCarve(tileIndex, localX, localZ, landY, out float riverInfluence);
+        // Undulation must never lift a river bed back above its water surface.
+        micro *= 1f - riverInfluence;
         float mountainPeak = hasTile
             ? SampleMountainPeak(tile, tileIndex, new Vector2(localX, localZ), innerRadius, radial01) * (1f - riverInfluence)
             : 0f;
@@ -3061,6 +3075,24 @@ public class HexMapChunkManager : MonoBehaviour
         material.SetFloat("_CampaignAmbientFloor", s.ambientFloor);
         material.SetFloat("_CampaignDirectionalStrength", s.directionalStrength);
         material.SetFloat("_CampaignAOStrength", s.aoStrength);
+        material.SetColor("_CampaignSkyAmbientColor", s.skyAmbientColor);
+        material.SetColor("_CampaignGroundAmbientColor", s.groundAmbientColor);
+        material.SetFloat("_CampaignWrapLighting", s.wrapLighting);
+        material.SetFloat("_CampaignSpecularStrength", s.specularStrength);
+
+        float seaY = planetGenerator != null ? planetGenerator.SeaLevelWorldY : 0f;
+        float mountainSpan = Mathf.Max(0.001f, s.mountainHeightAboveSea);
+        material.SetVector("_CampaignHeightRange", new Vector4(
+            seaY, seaY + mountainSpan, s.heightShadingStrength, Mathf.Clamp01(s.flatHeightAboveSea / mountainSpan)));
+
+        float hexRadius = grid != null && grid.IsBuilt ? grid.GetLookupData().s : _hexRadius;
+        float macroCell = Mathf.Max(0.001f, hexRadius * s.macroVariationScaleHexes);
+        float periodX = _gridPeriodX > 0.001f ? _gridPeriodX : mapWidth;
+        material.SetVector("_CampaignMacroVariation", new Vector4(
+            s.macroBrightnessVariation,
+            s.macroSaturationVariation,
+            Mathf.Max(1f, Mathf.Round(periodX / macroCell)),
+            Mathf.Max(1f, mapHeight / macroCell)));
 
         if (!terrainLightingAuditLogged)
         {

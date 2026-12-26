@@ -164,11 +164,33 @@ public class CampaignTerrainStyleProfile : ScriptableObject
     public bool dynamicMountainSnow = true;
 
     [Header("Campaign Lighting")]
-    [Range(0f, 1f)] public float campaignAmbientFloor = 0.60f;
-    [Range(0f, 1f)] public float campaignDirectionalStrength = 0.40f;
+    [Range(0f, 1f)] public float campaignAmbientFloor = 0.40f;
+    [Range(0f, 1f)] public float campaignDirectionalStrength = 0.60f;
     [Range(0f, 1f)]
     [Tooltip("Terrain AO strength.")]
-    public float campaignAOStrength = 0.20f;
+    public float campaignAOStrength = 0.55f;
+    [Tooltip("Ambient tint for upward-facing surfaces.")]
+    public Color skyAmbientColor = new Color(0.93f, 0.97f, 1f, 1f);
+    [Tooltip("Ambient tint for walls and shaded slopes (warm ground bounce). Darker values deepen cliffs.")]
+    public Color groundAmbientColor = new Color(0.66f, 0.58f, 0.50f, 1f);
+    [Range(0f, 1f)]
+    [Tooltip("Softens the light/shadow terminator so relief reads as rounded volume.")]
+    public float wrapLighting = 0.30f;
+    [Range(0f, 1f)]
+    [Tooltip("Sun highlight on smooth surfaces such as snow, wet ground and ice.")]
+    public float specularStrength = 0.35f;
+    [Range(0f, 0.4f)]
+    [Tooltip("Darkens river channels and low coasts and lifts uplands, relative to flat land.")]
+    public float heightShadingStrength = 0.12f;
+    [Range(0f, 0.3f)]
+    [Tooltip("Large-scale brightness variation that breaks up uniform biome color fields.")]
+    public float macroBrightnessVariation = 0.09f;
+    [Range(0f, 0.5f)]
+    [Tooltip("Large-scale saturation variation that breaks up uniform biome color fields.")]
+    public float macroSaturationVariation = 0.12f;
+    [Min(1f)]
+    [Tooltip("Size of one macro variation cell, in hex radii.")]
+    public float macroVariationScaleHexes = 7f;
     [Tooltip("When off, the campaign sun keeps its own color.")]
     public bool overrideSunColor = true;
     [Tooltip("Neutral, slightly warm sunlight used while Override Sun Color is on.")]
