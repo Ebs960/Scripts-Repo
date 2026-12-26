@@ -15,7 +15,26 @@ MonoBehaviour:
   stableId: equipment.iron.tower.shield
   equipmentName: Iron Tower Shield
   icon: {fileID: 21300000, guid: 77d9e65c80a11db42a070dc0a3595fd4, type: 3}
-  equipmentPrefab: {fileID: 0}
+  equipmentPrefab: {fileID: 4771503000000000011, guid: 6c141acfcac046e985941a3011a0b79c, type: 3}
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    prefab: {fileID: 4771503000000000011, guid: 6c141acfcac046e985941a3011a0b79c, type: 3}
+  - cultureGroup: 1
+    prefab: {fileID: 4771503000000000011, guid: 0873b121582142f2b4c7e162b4948bb3, type: 3}
+  - cultureGroup: 2
+    prefab: {fileID: 4771503000000000011, guid: c4174922b01d49c3ba8ddf4f24d04e70, type: 3}
+  - cultureGroup: 3
+    prefab: {fileID: 4771503000000000011, guid: 21fad71d484f4bad8bbdfebd035ee41e, type: 3}
+  - cultureGroup: 4
+    prefab: {fileID: 4771503000000000011, guid: 7bbbd5bbc038469abc0e59807de1bff8, type: 3}
+  - cultureGroup: 9
+    prefab: {fileID: 4771503000000000011, guid: ce4b5ef70d7140babf2e9f2ce4f95e90, type: 3}
+  - cultureGroup: 10
+    prefab: {fileID: 4771503000000000011, guid: 9bd1c7dd722b44af8d472b4b88173b15, type: 3}
+  - cultureGroup: 12
+    prefab: {fileID: 4771503000000000011, guid: fd93461f7308420b80aa90cabfefab53, type: 3}
+  - cultureGroup: 13
+    prefab: {fileID: 4771503000000000011, guid: fe5dfa1db3974036b269d177b6469a79, type: 3}
   equipmentAge: 4
   gameplayTags:
   - shield

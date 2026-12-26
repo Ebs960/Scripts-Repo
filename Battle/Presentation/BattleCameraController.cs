@@ -68,7 +68,8 @@ public sealed class BattleCameraController : MonoBehaviour
         limits = new Bounds(new Vector3(0f, (minY + maxY) * .5f, 0f),
             new Vector3(width + padding.x * 2f, Mathf.Max(4f * s, maxY - minY + 4f * s), depth + padding.y * 2f));
         float height = Mathf.Clamp(Mathf.Max(width, depth) * .85f, minimumHeight, Mathf.Min(maximumHeight, initialMaximumHeight));
-        tacticalCamera.transform.SetPositionAndRotation(limits.center + new Vector3(0f, height, -height * .55f), Quaternion.Euler(58f, 0f, 0f));
+        tacticalCamera.transform.rotation = Quaternion.Euler(58f, 0f, 0f);
+        PlaceCamera(limits.center, height);
         tacticalCamera.enabled = true;
         tacticalVolume.enabled = true;
         pointerRaycaster.enabled = true;
@@ -95,17 +96,30 @@ public sealed class BattleCameraController : MonoBehaviour
     {
         if (!IsActive || tacticalCamera == null) return;
         Transform t = tacticalCamera.transform;
+        float height = t.position.y - limits.center.y;
+        Vector3 focus = t.position + t.forward * (height / -t.forward.y);
+        float heightFactor = Mathf.Max(.25f, height / 40f);
+
+        t.Rotate(Vector3.up, rotation * rotationSpeed * unscaledDeltaTime, Space.World);
         Vector3 right = Vector3.ProjectOnPlane(t.right, Vector3.up).normalized;
         Vector3 forward = Vector3.ProjectOnPlane(t.forward, Vector3.up).normalized;
-        float heightFactor = Mathf.Max(.25f, t.position.y / 40f);
-        t.position += (right * pan.x + forward * pan.y) * panSpeed * heightFactor * unscaledDeltaTime;
-        t.RotateAround(limits.center, Vector3.up, rotation * rotationSpeed * unscaledDeltaTime);
-        t.position += t.forward * zoom * zoomSpeed * heightFactor * unscaledDeltaTime;
-        Vector3 p = t.position;
-        p.y = Mathf.Clamp(p.y, minimumHeight, maximumHeight);
-        p.x = Mathf.Clamp(p.x, limits.min.x, limits.max.x);
-        p.z = Mathf.Clamp(p.z, limits.min.z - maximumHeight, limits.max.z + maximumHeight);
-        t.position = p;
+        focus += (right * pan.x + forward * pan.y) * panSpeed * heightFactor * unscaledDeltaTime;
+        height += t.forward.y * zoom * zoomSpeed * heightFactor * unscaledDeltaTime;
+        PlaceCamera(focus, height);
+    }
+
+    /// <summary>
+    /// Limits the ground point being looked at rather than the camera itself, so every edge of
+    /// the board can be centered at any rotation and zoom.
+    /// </summary>
+    private void PlaceCamera(Vector3 focus, float height)
+    {
+        Transform t = tacticalCamera.transform;
+        focus.x = Mathf.Clamp(focus.x, limits.min.x, limits.max.x);
+        focus.y = limits.center.y;
+        focus.z = Mathf.Clamp(focus.z, limits.min.z, limits.max.z);
+        height = Mathf.Clamp(height, minimumHeight, maximumHeight);
+        t.position = focus - t.forward * (height / -t.forward.y);
     }
 
     public void NudgeZoom(float direction) => RouteInput(Vector2.zero, direction, 0f, .1f);
@@ -213,7 +227,10 @@ public sealed class BattleCameraController : MonoBehaviour
         tacticalVolume.priority = 100f;
         tacticalVolumeProfile = ScriptableObject.CreateInstance<VolumeProfile>();
         tacticalVolumeProfile.name = "Runtime Tactical Image Treatment";
-        tacticalVolumeProfile.Add<Tonemapping>().mode.Override(TonemappingMode.ACES);
+        // The campaign volume supplies exposure and grading. These guarantee a clear board even in a
+        // scene without it: no haze, blur or hue-shifting tonemapping between the player and the units.
+        tacticalVolumeProfile.Add<Tonemapping>().mode.Override(TonemappingMode.Neutral);
+        tacticalVolumeProfile.Add<Fog>().enabled.Override(false);
         tacticalVolumeProfile.Add<DepthOfField>().focusMode.Override(DepthOfFieldMode.Off);
         tacticalVolumeProfile.Add<MotionBlur>().intensity.Override(0f);
         tacticalVolume.sharedProfile = tacticalVolumeProfile;

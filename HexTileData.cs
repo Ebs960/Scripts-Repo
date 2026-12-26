@@ -79,10 +79,16 @@ public class HexTileData
     /// <summary>Pre-displacement water surface elevation (world units above flat plane). Used by water mesh builder.</summary>
     public float waterElevation = 0f;
     /// <summary>
-    /// Hydrology-derived river surface position normalized from coast to the generated
-    /// mountain ceiling. The campaign renderer explicitly maps this into its world-Y contract.
+    /// River surface level along its course: 1 at lake level, 0 at the sea, never rising downstream.
+    /// The campaign renderer maps this onto its allowed water depth below the river bank.
     /// </summary>
     [Range(0f, 1f)] public float renderedRiverSurface01 = 0f;
+    /// <summary>The river, lake or sea tile this river tile flows into. -1 when it is not a generated river.</summary>
+    public int riverDownstreamTile = -1;
+    /// <summary>The lake tile that feeds this river tile, set only where a river leaves a lake.</summary>
+    public int riverSourceLakeTile = -1;
+    /// <summary>Surrounding land biome, used only to texture the banks of a river tile.</summary>
+    public Biome riverBankBiome = Biome.River;
     /// <summary>Normalized XZ flow direction for rivers (used by water shader for UV scrolling).</summary>
     public Vector2 riverFlowDirXZ = Vector2.zero;
 

@@ -130,7 +130,7 @@ MonoBehaviour:
   mountainHeightVariation: 3
   minimumFlatToHillStep: 0.6
   minimumHillToMountainStep: 1
-  riverMinimumDepthBelowBank: 0.1
+  riverMinimumDepthBelowBank: 0.18
   riverMaximumDepthBelowBank: 0.3
   enableHillCrown: 1
   hillCrownHeight: 0.2

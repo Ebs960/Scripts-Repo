@@ -62,8 +62,10 @@ public sealed class BattleBoardLayout
 
     private void CalculateBounds()
     {
-        Bounds = centers.Length == 0 ? new Bounds(Vector3.zero, Vector3.one) : new Bounds(centers[0], Vector3.zero);
-        for (int i = 0; i < centers.Length; i++) Bounds.Encapsulate(centers[i]);
-        Bounds.Expand(new Vector3(HexRadius * 2f, ElevationStep * 2f, HexRadius * 2f));
+        // Bounds is a struct: growing it through the property would only change a temporary copy.
+        var bounds = centers.Length == 0 ? new Bounds(Vector3.zero, Vector3.one) : new Bounds(centers[0], Vector3.zero);
+        for (int i = 0; i < centers.Length; i++) bounds.Encapsulate(centers[i]);
+        bounds.Expand(new Vector3(HexRadius * 2f, ElevationStep * 2f, HexRadius * 2f));
+        Bounds = bounds;
     }
 }

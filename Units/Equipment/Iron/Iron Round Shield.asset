@@ -15,7 +15,26 @@ MonoBehaviour:
   stableId: equipment.iron.round.shield
   equipmentName: Iron Round Shield
   icon: {fileID: 21300000, guid: 17c3efd34f0841641b747015dd9e4531, type: 3}
-  equipmentPrefab: {fileID: 0}
+  equipmentPrefab: {fileID: 4771503000000000011, guid: b007b01d93494bd9ac77baf56c896f45, type: 3}
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    prefab: {fileID: 4771503000000000011, guid: b007b01d93494bd9ac77baf56c896f45, type: 3}
+  - cultureGroup: 1
+    prefab: {fileID: 4771503000000000011, guid: a87b933fa7704b82997fb3b825add0c6, type: 3}
+  - cultureGroup: 2
+    prefab: {fileID: 4771503000000000011, guid: fb3f5211b8674ba8ab1c33475370bd32, type: 3}
+  - cultureGroup: 3
+    prefab: {fileID: 4771503000000000011, guid: 9a3b06f20ae94511ac4be7a58729b959, type: 3}
+  - cultureGroup: 4
+    prefab: {fileID: 4771503000000000011, guid: 441febc63691458b9a030db915fb659e, type: 3}
+  - cultureGroup: 9
+    prefab: {fileID: 4771503000000000011, guid: f266080bfdb74e98be17def3a9eed894, type: 3}
+  - cultureGroup: 10
+    prefab: {fileID: 4771503000000000011, guid: b0b256b2653b4fa6b63dbce3833583db, type: 3}
+  - cultureGroup: 12
+    prefab: {fileID: 4771503000000000011, guid: 66a6db25f45d49599c2652e117ef3c40, type: 3}
+  - cultureGroup: 13
+    prefab: {fileID: 4771503000000000011, guid: d9ed8064483047a5929b34618b78e302, type: 3}
   equipmentAge: 4
   gameplayTags:
   - shield

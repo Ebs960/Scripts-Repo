@@ -427,7 +427,9 @@ public class HexMapChunk : MonoBehaviour
         float chunkOriginX = -manager.MapWidth * 0.5f + chunkX * (manager.MapWidth / Mathf.Max(1, manager.GridChunkCountX));
         float chunkOriginZ = -manager.MapHeight * 0.5f + chunkZ * (manager.MapHeight / Mathf.Max(1, manager.GridChunkCountZ));
 
-        int maximumSubdivision = manager.MaximumTopSubdivision;
+        int maximumSubdivision = 1;
+        foreach (int tileIndex in tileIndices)
+            maximumSubdivision = Mathf.Max(maximumSubdivision, manager.GetTopSubdivision(tileIndex));
         int topVertexEstimate = 1 + 3 * maximumSubdivision * (maximumSubdivision + 1);
         var vertices = new List<Vector3>(tileIndices.Count * (topVertexEstimate + 48));
         var uvs = new List<Vector2>(tileIndices.Count * (topVertexEstimate + 48));
@@ -607,7 +609,9 @@ public class HexMapChunk : MonoBehaviour
         float chunkOriginX = -manager.MapWidth * 0.5f + chunkX * (manager.MapWidth / Mathf.Max(1, manager.GridChunkCountX));
         float chunkOriginZ = -manager.MapHeight * 0.5f + chunkZ * (manager.MapHeight / Mathf.Max(1, manager.GridChunkCountZ));
 
-        int maximumSubdivision = manager.MaximumTopSubdivision;
+        int maximumSubdivision = 1;
+        foreach (int tileIndex in tileIndices)
+            maximumSubdivision = Mathf.Max(maximumSubdivision, manager.GetTopSubdivision(tileIndex));
         int vertexEstimate = tileIndices.Count * (1 + 3 * maximumSubdivision * (maximumSubdivision + 1) + 12 * (maximumSubdivision + 1) + 24);
         var vertices = new List<Vector3>(vertexEstimate);
         var uvs = new List<Vector2>(vertexEstimate);

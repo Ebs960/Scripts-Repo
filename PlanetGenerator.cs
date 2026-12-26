@@ -449,14 +449,11 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
     [Tooltip("Elevation drop applied along river tiles (world units subtracted from terrain height).")]
     public float riverDepth = 0.15f;
     [Range(0f, 0.4f)]
-    [Tooltip("How far rivers are allowed to meander sideways away from the direct source-to-coast line.")]
+    [Tooltip("How far rivers wander from the shortest way down to the sea.")]
     public float riverMeanderAmplitude = 0.18f;
     [Range(0.5f, 3f)]
-    [Tooltip("How many broad bends a river prefers along its route. Higher values create more wiggles.")]
+    [Tooltip("How closely spaced the bends are. Higher values create more wiggles.")]
     public float riverMeanderFrequency = 1.15f;
-    [Range(0f, 3f)]
-    [Tooltip("Penalty against abrupt river turns. Higher values produce smoother sweeping bends instead of zig-zags.")]
-    public float riverTurnResistance = 0.8f;
     [SerializeField, Min(1f)] private float riverGenerationBudgetMs = 6f;
     [Header("Floodplains")]
     [Tooltip("When enabled, low river-adjacent land is flattened and enriched into fertile floodplain belts.")]
@@ -3415,11 +3412,32 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                 Debug.Log($"[PlanetGenerator] Floodplains applied to {floodplainTiles} river-adjacent tiles (range={range}, moistureBoost={floodplainMoistureBoost:F2}).");
         }
 
+        void AssignRiverBankBiomes()
+        {
+            var counts = new Dictionary<Biome, int>();
+            for (int i = 0; i < tileCount; i++)
+            {
+                if (!data.TryGetValue(i, out var td) || !td.isRiver) continue;
+                counts.Clear();
+                int bestCount = 0;
+                foreach (int neighbor in grid.neighbors[i])
+                {
+                    if (!data.TryGetValue(neighbor, out var ntd) || !ntd.isLand || ntd.isLake || ntd.isRiver) continue;
+                    counts.TryGetValue(ntd.biome, out int count);
+                    counts[ntd.biome] = ++count;
+                    if (count <= bestCount) continue;
+                    bestCount = count;
+                    td.riverBankBiome = ntd.biome;
+                }
+            }
+        }
+
         // ---------- 6.5 River Generation Pass (after coasts are defined) ----
         if (mapType != MapType.Demonic && enableRivers && allowOceansThisRun && GameSetupData.riverCount > 0)
-            yield return StartCoroutine(GenerateRivers(isLandTile, data, lakeCenters));
+            yield return StartCoroutine(GenerateRivers(isLandTile, data));
 
         ApplyFloodplainBehavior();
+        AssignRiverBankBiomes();
 
         // ---------- 6.55 Compute Water Metadata for chunk-based water mesh system ----------
         ComputeWaterMetadata(data, grid, tileCount);
@@ -3488,530 +3506,79 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
         }
 
         // --------------------------- River Generation ----------------------------
-        IEnumerator GenerateRivers(bool[] isLandTile, Dictionary<int, HexTileData> tileData, List<Vector2Int> lakeCenters)
+        IEnumerator GenerateRivers(bool[] isLandTile, Dictionary<int, HexTileData> tileData)
         {
-            int targetRiverCount;
             System.Random riverRand = new System.Random(unchecked((int)(seed ^ 0xBADF00D)));
-            HashSet<int> riverTiles = new HashSet<int>();
-            // Timing counters for diagnostics
-            int aStarCalls = 0;
-            int maxRouteExpansions = 0;
-            int failedRoutes = 0;
             long sliceStart = System.Diagnostics.Stopwatch.GetTimestamp();
             double sliceBudget = System.Diagnostics.Stopwatch.Frequency * (Mathf.Max(1f, riverGenerationBudgetMs) / 1000.0);
             bool SliceExpired() => System.Diagnostics.Stopwatch.GetTimestamp() - sliceStart >= sliceBudget;
             float riverGenerationStart = Time.realtimeSinceStartup;
 
-            HashSet<int> lakeEdgeSources = new HashSet<int>();
-            // Map each lake-edge source tile to its lake id (index into lakeCenters)
-            Dictionary<int, int> sourceToLakeId = new Dictionary<int, int>();
-            if (lakeCenters != null && lakeCenters.Count > 0)
+            float meanderFrequency = elevFreqPeriodic * 5f * riverMeanderFrequency;
+            var router = new RiverRouter(grid, tileData, tileIdx =>
             {
-                // For each stamped lake, flood-fill the connected lake tiles and collect perimeter land neighbors
-                for (int i = 0; i < lakeCenters.Count; i++)
+                Vector2Int coord = tileCoords[tileIdx];
+                float bend = noise.GetElevationPeriodic(new Vector2(coord.x + 1000f, coord.y + 1000f), mapWidth, mapHeight, meanderFrequency);
+                return Mathf.Clamp01((bend - 0.3f) * 2.5f) * riverMeanderAmplitude * 10f;
+            });
+            yield return null;
+            sliceStart = System.Diagnostics.Stopwatch.GetTimestamp();
+
+            // Every lake overflows through one river, which overrides the preset count.
+            // Without lakes, the preset number of rivers rises in the remote interior.
+            const int minimumHeadwaterRiverLength = 4;
+            var sources = new List<RiverRouter.LakeOutlet>(router.LakeOutlets);
+            int targetRiverCount = sources.Count;
+            if (sources.Count == 0)
+            {
+                targetRiverCount = Mathf.Clamp(GameSetupData.riverCount, 0, 200);
+                List<int> headwaters = router.GetHeadwaters();
+                for (int remaining = Mathf.CeilToInt(headwaters.Count * 0.4f); remaining > 0; remaining--)
                 {
-                    var center = lakeCenters[i];
-                    int centerIdx = center.y * grid.Width + center.x;
-                    if (!tileData.ContainsKey(centerIdx)) continue;
-
-                    var queue = new Queue<int>();
-                    var lakeSet = new HashSet<int>();
-                    if (tileData[centerIdx].isLake) queue.Enqueue(centerIdx);
-                    else
-                    {
-                        foreach (int n in grid.neighbors[centerIdx]) if (n >= 0 && n < tileCount && tileData.ContainsKey(n) && tileData[n].isLake) { queue.Enqueue(n); break; }
-                    }
-
-                    while (queue.Count > 0)
-                    {
-                        if (SliceExpired())
-                        {
-                            yield return null;
-                            sliceStart = System.Diagnostics.Stopwatch.GetTimestamp();
-                        }
-                        int idx = queue.Dequeue();
-                        if (lakeSet.Contains(idx)) continue;
-                        if (!tileData.ContainsKey(idx) || !tileData[idx].isLake) continue;
-                        lakeSet.Add(idx);
-                        foreach (int n in grid.neighbors[idx]) if (n >= 0 && n < tileCount && !lakeSet.Contains(n) && tileData.ContainsKey(n) && tileData[n].isLake) queue.Enqueue(n);
-                    }
-
-                    foreach (int lakeTile in lakeSet)
-                    {
-                        foreach (int neighbor in grid.neighbors[lakeTile])
-                        {
-                            if (neighbor < 0 || neighbor >= tileCount) continue;
-                            if (!tileData.TryGetValue(neighbor, out var nTile)) continue;
-                            if (!nTile.isLand || nTile.isLake || nTile.isRiver) continue;
-                            if (nTile.biome == Biome.Coast || nTile.biome == Biome.Ocean || nTile.biome == Biome.Seas) continue;
-                            lakeEdgeSources.Add(neighbor);
-                            if (!sourceToLakeId.ContainsKey(neighbor)) sourceToLakeId[neighbor] = i;
-                        }
-                    }
+                    int pick = riverRand.Next(remaining);
+                    sources.Add(new RiverRouter.LakeOutlet(headwaters[pick], -1));
+                    headwaters[pick] = headwaters[remaining - 1];
                 }
-            }
-
-            List<int> riverSources = lakeEdgeSources.ToList();
-            if (riverSources.Count == 0)
-            {
-                foreach (var kvp in tileData)
-                {
-                    var td = kvp.Value;
-                    if (!td.isLand || td.isLake || td.isRiver) continue;
-                    if (td.biome == Biome.Coast || td.biome == Biome.Ocean || td.biome == Biome.Seas) continue;
-
-                    bool adjacentToOcean = false;
-                    foreach (int neighbor in grid.neighbors[kvp.Key])
-                    {
-                        if (!tileData.TryGetValue(neighbor, out var nTile)) continue;
-                        if (nTile.biome == Biome.Ocean || nTile.biome == Biome.Seas || nTile.biome == Biome.Coast)
-                        {
-                            adjacentToOcean = true;
-                            break;
-                        }
-                    }
-
-                    if (!adjacentToOcean)
-                    {
-                        riverSources.Add(kvp.Key);
-                    }
-                }
-            }
-
-            if (riverSources.Count == 0)
-            {
-                yield break;
             }
 
             int riversGenerated = 0;
-            int attempts = 0;
-
-            // Group lake-edge sources by lake id to enforce one river per lake
-            Dictionary<int, List<int>> lakeSourcesDict = new Dictionary<int, List<int>>();
-            foreach (var kvp in sourceToLakeId)
+            var stampedPath = new List<int>(); // ordered from source to mouth
+            foreach (RiverRouter.LakeOutlet source in sources)
             {
-                if (!lakeSourcesDict.TryGetValue(kvp.Value, out var list)) { list = new List<int>(); lakeSourcesDict[kvp.Value] = list; }
-                list.Add(kvp.Key);
-            }
-            List<int> unusedLakeIds = lakeSourcesDict.Keys.ToList();
-
-            // Coast tiles cache used for reachability + continent coast targeting.
-            // NOTE: This is local to GenerateRivers (the earlier coastline pass has its own local coastTiles).
-            var coastTiles = new HashSet<int>();
-            foreach (var kvp in tileData)
-            {
-                if (kvp.Value.biome == Biome.Coast)
-                    coastTiles.Add(kvp.Key);
-            }
-
-            // Precompute caches: continent index per tile, coast lists per continent, and reachability to any coast
-            var tileContinent = new int[tileCount];
-            for (int ti = 0; ti < tileCount; ti++)
-            {
-                if ((ti & 127) == 0 && SliceExpired())
-                {
-                    yield return null;
-                    sliceStart = System.Diagnostics.Stopwatch.GetTimestamp();
-                }
-                tileContinent[ti] = GetContinentIndexForTile(ti);
-            }
-
-            var coastByContinent = new Dictionary<int, List<int>>();
-            foreach (int ct in coastTiles)
-            {
-                int cidx = (ct >= 0 && ct < tileCount) ? tileContinent[ct] : -1;
-                if (!coastByContinent.TryGetValue(cidx, out var lst)) { lst = new List<int>(); coastByContinent[cidx] = lst; }
-                lst.Add(ct);
-            }
-
-            // Multi-source BFS from all coast tiles to mark tiles that can reach a coast via land (not through lakes)
-            var reachesCoast = new bool[tileCount];
-            var q2 = new Queue<int>();
-            foreach (int ct in coastTiles)
-            {
-                if (ct < 0 || ct >= tileCount) continue;
-                if (!tileData.TryGetValue(ct, out var ctTile)) continue;
-                q2.Enqueue(ct);
-                reachesCoast[ct] = true;
-            }
-            while (q2.Count > 0)
-            {
+                if (riversGenerated >= targetRiverCount) break;
                 if (SliceExpired())
                 {
                     yield return null;
                     sliceStart = System.Diagnostics.Stopwatch.GetTimestamp();
                 }
-                int idx = q2.Dequeue();
-                foreach (int n in grid.neighbors[idx])
-                {
-                    if (n < 0 || n >= tileCount) continue;
-                    if (reachesCoast[n]) continue;
-                    if (!tileData.TryGetValue(n, out var nt)) continue;
-                    if (!nt.isLand) continue;
-                    if (nt.isLake) continue;
-                    reachesCoast[n] = true;
-                    q2.Enqueue(n);
-                }
-            }
 
-            // Eligible lake groups override the preset count, with one outlet per group.
-            targetRiverCount = (lakeSourcesDict.Count > 0) ? lakeSourcesDict.Count : Mathf.Clamp(GameSetupData.riverCount, 0, 200);
-
-            // Helper: determine which continent a tile belongs to (returns -1 when none)
-            int GetContinentIndexForTile(int idx)
-            {
-                if (continents == null) return -1;
-                Vector2Int coord = tileCoords[idx];
-                int width = tilesX;
-                for (int ci = 0; ci < continents.Count; ci++)
-                {
-                    var c = continents[ci];
-                    float halfW = Mathf.Max(0.5f, c.widthTiles * 0.5f);
-                    float halfH = Mathf.Max(0.5f, c.heightTiles * 0.5f);
-                    float dx = WrappedDelta(coord.x, c.center.x, width) / halfW;
-                    float dy = (coord.y - c.center.y) / halfH;
-                    if ((dx * dx + dy * dy) <= 1f) return ci;
-                }
-                return -1;
-            }
-
-            var openSet = new UnitMovementController.MinHeap();
-            var gScore = new Dictionary<int, float>();
-            var openPriorities = new Dictionary<int, float>();
-            var cameFrom = new Dictionary<int, int>();
-            List<int> pathFound = null;
-            IEnumerator FindPathAStar(int startIdx, int goalIdx, System.Random rand, int maxSteps = 2000)
-            {
-                pathFound = null;
-                aStarCalls++;
-                if (!tileData.ContainsKey(startIdx) || !tileData.ContainsKey(goalIdx)) yield break;
-
-                openSet.Clear();
-                gScore.Clear();
-                openPriorities.Clear();
-                cameFrom.Clear();
-
-                float Heuristic(int a, int b)
-                {
-                    return HexDistanceWrapped(tileCoords[a], tileCoords[b], tilesX);
-                }
-
-                Vector2Int sourceCoord = tileCoords[startIdx];
-                Vector2Int goalCoord = tileCoords[goalIdx];
-                Vector2 sourceToGoal = new Vector2(WrappedDelta(goalCoord.x, sourceCoord.x, tilesX), goalCoord.y - sourceCoord.y);
-                float pathLength = Mathf.Max(1f, sourceToGoal.magnitude);
-                Vector2 pathDir = sourceToGoal / pathLength;
-                Vector2 pathNormal = new Vector2(-pathDir.y, pathDir.x);
-                var riverShapeRand = new System.Random(unchecked(seed ^ (startIdx * 73856093) ^ (goalIdx * 19349663)));
-                float meanderPhase = (float)(riverShapeRand.NextDouble() * Mathf.PI * 2.0);
-                float meanderAmplitudeTiles = Mathf.Clamp(pathLength * riverMeanderAmplitude, 1f, 6.5f);
-                float meanderCycles = Mathf.Max(0.4f, Mathf.Lerp(0.8f, 2.4f, Mathf.Clamp01(pathLength / 60f)) * riverMeanderFrequency);
-                float corridorStrength = 0.18f + riverMeanderAmplitude * 1.8f;
-
-                gScore[startIdx] = 0f;
-                float startPriority = Heuristic(startIdx, goalIdx);
-                openPriorities[startIdx] = startPriority;
-                openSet.Enqueue(startIdx, startPriority);
-
-                int steps = 0;
-                while (openSet.Count > 0 && steps < maxSteps)
-                {
-                    if (SliceExpired())
-                    {
-                        yield return null;
-                        sliceStart = System.Diagnostics.Stopwatch.GetTimestamp();
-                    }
-
-                    int current = openSet.Dequeue(out float priority);
-                    if (!openPriorities.TryGetValue(current, out float bestPriority) || priority != bestPriority)
-                        continue;
-                    openPriorities.Remove(current);
-                    steps++;
-                    if (steps > maxRouteExpansions) maxRouteExpansions = steps;
-
-                    if (current == goalIdx)
-                    {
-                        var path = new List<int>();
-                        int cur = current;
-                        while (cameFrom.TryGetValue(cur, out int parent))
-                        {
-                            path.Add(cur);
-                            cur = parent;
-                        }
-                        path.Add(startIdx);
-                        path.Reverse();
-                        pathFound = path;
-                        yield break;
-                    }
-
-                    if (!tileData.TryGetValue(current, out var curTile)) continue;
-                    float currentCost = gScore[current];
-                    foreach (int n in grid.neighbors[current])
-                    {
-                        if (n < 0 || n >= tileCount) continue;
-                        if (!tileData.TryGetValue(n, out var nt)) continue;
-                        // Allow stepping into coast (goal) but otherwise require land and not lake/ocean
-                        if (n != goalIdx)
-                        {
-                            if (!nt.isLand) continue;
-                            if (nt.isLake) continue;
-                            if (nt.biome == Biome.Ocean || nt.biome == Biome.Seas) continue;
-                        }
-
-                        float tentativeG = currentCost + 1f;
-                        float elevCur = curTile.elevation;
-                        float elevN = nt.elevation;
-                        float uphill = Mathf.Clamp((elevN - elevCur) * 6f, 0f, 5f);
-                        tentativeG += uphill;
-                        Vector2Int nCoord = tileCoords[n];
-                        Vector2 sourceToCandidate = new Vector2(WrappedDelta(nCoord.x, sourceCoord.x, tilesX), nCoord.y - sourceCoord.y);
-                        float along01 = Mathf.Clamp01(Vector2.Dot(sourceToCandidate, pathDir) / pathLength);
-                        float lateral = Vector2.Dot(sourceToCandidate, pathNormal);
-                        float meanderNoise = noise.GetElevationPeriodic(
-                            new Vector2(nCoord.x + 1000f, nCoord.y + 1000f),
-                            mapWidth, mapHeight, elevFreqPeriodic * 1.85f);
-                        float desiredLateral = Mathf.Sin(along01 * Mathf.PI * 2f * meanderCycles + meanderPhase) * meanderAmplitudeTiles;
-                        desiredLateral += (meanderNoise - 0.5f) * meanderAmplitudeTiles * 0.7f;
-                        tentativeG += Mathf.Abs(lateral - desiredLateral) * corridorStrength;
-
-                        if (cameFrom.TryGetValue(current, out int previous))
-                        {
-                            Vector2Int prevCoord = tileCoords[previous];
-                            Vector2 incoming = new Vector2(WrappedDelta(tileCoords[current].x, prevCoord.x, tilesX), tileCoords[current].y - prevCoord.y);
-                            Vector2 outgoing = new Vector2(WrappedDelta(nCoord.x, tileCoords[current].x, tilesX), nCoord.y - tileCoords[current].y);
-                            if (incoming.sqrMagnitude > 0.001f && outgoing.sqrMagnitude > 0.001f)
-                            {
-                                incoming.Normalize();
-                                outgoing.Normalize();
-                                float turnPenalty = 1f - Mathf.Clamp01((Vector2.Dot(incoming, outgoing) + 1f) * 0.5f);
-                                tentativeG += turnPenalty * riverTurnResistance;
-                            }
-                        }
-
-                        tentativeG += (float)(rand.NextDouble() * 0.05);
-
-                        if (!gScore.TryGetValue(n, out float previousCost) || tentativeG < previousCost)
-                        {
-                            cameFrom[n] = current;
-                            gScore[n] = tentativeG;
-                            float f = tentativeG + Heuristic(n, goalIdx);
-                            if (!openPriorities.TryGetValue(n, out float previousPriority) || previousPriority != f)
-                            {
-                                openPriorities[n] = f;
-                                openSet.Enqueue(n, f);
-                            }
-                        }
-                    }
-                }
-
-            }
-
-            var distanceCandidates = new List<(int idx, int dist)>();
-            var weights = new List<float>();
-            while (riversGenerated < targetRiverCount && (unusedLakeIds.Count > 0 || riverSources.Count > 0))
-            {
-                if (SliceExpired())
-                {
-                    yield return null;
-                    sliceStart = System.Diagnostics.Stopwatch.GetTimestamp();
-                }
-                attempts++;
-
-                int sourceIndex = -1;
-                bool sourceFromLake = false;
-
-                // Prefer one river per lake when lake sources exist
-                if (lakeSourcesDict.Count > 0 && unusedLakeIds.Count > 0)
-                {
-                    // Pick a random unused lake
-                    int pickLakeIdx = riverRand.Next(unusedLakeIds.Count);
-                    int lakeId = unusedLakeIds[pickLakeIdx];
-                    unusedLakeIds.RemoveAt(pickLakeIdx);
-                    var sourcesForLake = lakeSourcesDict[lakeId];
-
-                    // Try a few random sources from this lake before giving up on the lake
-                    bool foundValidSource = false;
-                    int triesForLake = 0;
-                    int maxTriesForLake = Math.Max(3, sourcesForLake.Count * 2);
-                    while (triesForLake++ < maxTriesForLake)
-                    {
-                        int candidate = sourcesForLake[riverRand.Next(sourcesForLake.Count)];
-                        if (!tileData.TryGetValue(candidate, out var candTile)) continue;
-                        if (!candTile.isLand || candTile.isLake || candTile.isRiver) continue;
-                        sourceIndex = candidate;
-                        sourceFromLake = true;
-                        foundValidSource = true;
-                        break;
-                    }
-
-                    if (!foundValidSource)
-                    {
-                        continue;
-                    }
-                }
-                else
-                {
-                    // No lakes - pick a random inland source
-                    if (riverSources.Count == 0)
-                    {
-                        break;
-                    }
-                    int pick = riverRand.Next(riverSources.Count);
-                    sourceIndex = riverSources[pick];
-                    // Remove it to avoid trying the same failing source repeatedly
-                    riverSources.RemoveAt(pick);
-                }
-
-                if (sourceIndex == -1) continue;
-
-                // Skip sources that cannot reach a coast tile to reduce dead-ends
-                if (!reachesCoast[sourceIndex])
-                    continue;
-                // STEP 2: choose a coast target on the same continent (exclude closest ~30%)
-                List<int> chosenPath = null;
-                int sourceContinent = tileContinent[sourceIndex];
-                if (!coastByContinent.TryGetValue(sourceContinent, out var coastCandidates))
-                    continue;
-
-                {
-                    distanceCandidates.Clear();
-                    foreach (int ct in coastCandidates) distanceCandidates.Add((ct, HexDistanceWrapped(tileCoords[sourceIndex], tileCoords[ct], tilesX)));
-                    distanceCandidates.Sort((a,b) => a.dist.CompareTo(b.dist));
-                    int discard = Mathf.FloorToInt(distanceCandidates.Count * 0.30f);
-                    distanceCandidates.RemoveRange(0, discard);
-
-                    float totalW = 0f;
-                    weights.Clear();
-                    foreach (var p in distanceCandidates)
-                    {
-                        float w = Mathf.Pow(Mathf.Max(1, p.dist), 1.5f);
-                        weights.Add(w); totalW += w;
-                    }
-
-                    int triesTarget = 0;
-                    int maxTargetTries = distanceCandidates.Count;
-                    while (triesTarget++ < maxTargetTries && chosenPath == null && weights.Count > 0)
-                    {
-                        float roll = (float)(riverRand.NextDouble() * totalW);
-                        int pickIdx = 0;
-                        for (int i = 0; i < weights.Count; i++) { roll -= weights[i]; if (roll <= 0f) { pickIdx = i; break; } }
-                        int targetIdx = distanceCandidates[pickIdx].idx;
-
-                        var search = FindPathAStar(sourceIndex, targetIdx, riverRand);
-                        while (search.MoveNext()) yield return search.Current;
-                        if (pathFound != null && pathFound.Count >= 3)
-                        {
-                            chosenPath = pathFound;
-                            break;
-                        }
-                        else
-                        {
-                            failedRoutes++;
-                            totalW -= weights[pickIdx];
-                            weights.RemoveAt(pickIdx);
-                            distanceCandidates.RemoveAt(pickIdx);
-                            if (weights.Count == 0) break;
-                        }
-                    }
-
-                    if (chosenPath == null) continue;
-                }
-
-                List<int> path = chosenPath;
-                if (path == null || path.Count <= 1)
-                {
-                    // Failed to build a usable path; if from lake, try other sources from same lake next loop
-                    continue;
-                }
-
-                // Apply river tiles (do NOT include termination tiles)
+                if (!router.TryTrace(source.riverTile, stampedPath, out int terminal)) continue;
+                if (source.lakeTile < 0 && stampedPath.Count < minimumHeadwaterRiverLength) continue;
                 riversGenerated++;
-                var stampedPath = new List<int>(); // ordered list of tiles actually stamped as river
-                foreach (int tileIdx in path)
-                {
-                    if (!tileData.TryGetValue(tileIdx, out var td)) continue;
-                    if (td.isLake || td.isRiver) continue;
-                    if (td.biome == Biome.Coast || td.biome == Biome.Ocean || td.biome == Biome.Seas) continue;
 
+                bool reachesSea = RiverRouter.IsSea(tileData[terminal]);
+                float terminalLevel = reachesSea ? 0f : tileData[terminal].isRiver ? tileData[terminal].renderedRiverSurface01 : 1f;
+                for (int si = 0; si < stampedPath.Count; si++)
+                {
+                    int tileIdx = stampedPath[si];
+                    var td = tileData[tileIdx];
                     td.biome = Biome.River;
                     td.isLand = true;
                     td.isLake = false;
                     td.isRiver = true;
+                    // A river tile is a valley floor. Keeping a Hill or Mountain tier would render the
+                    // water on top of the upland instead of in a cut through it.
                     td.isHill = false;
-                    // Don't carve yet — erosion pass will set final elevations
+                    td.isMountain = false;
+                    td.elevationTier = ElevationTier.Flat;
+                    td.riverDownstreamTile = si + 1 < stampedPath.Count ? stampedPath[si + 1] : terminal;
+                    td.riverSourceLakeTile = si == 0 ? source.lakeTile : -1;
+                    td.renderedRiverSurface01 = Mathf.Lerp(1f, terminalLevel, (si + 0.5f) / stampedPath.Count);
+                    // Don't carve yet: the erosion pass sets the final elevations.
                     tileData[tileIdx] = td;
                     baseData[tileIdx] = td;
-                    riverTiles.Add(tileIdx);
                     isLandTile[tileIdx] = true;
                     isRiverTile[tileIdx] = true;
-                    stampedPath.Add(tileIdx);
-                }
-
-                // --- Oxbow Lake Detection ---
-                // Scan the river path for sharp bends (tight U-turns). Where the river
-                // curves sharply, convert a land tile on the inside of the bend into a
-                // small lake — simulating meander cutoff / oxbow lake formation.
-                if (stampedPath.Count >= 6)
-                {
-                    int oxbowsCreated = 0;
-                    int maxOxbows = Mathf.Max(1, stampedPath.Count / 12); // ~1 per 12 tiles
-                    for (int si = 2; si < stampedPath.Count - 2 && oxbowsCreated < maxOxbows; si++)
-                    {
-                        // Measure bend angle at tile si using tiles si-2 and si+2
-                        Vector2Int prev2 = tileCoords[stampedPath[si - 2]];
-                        Vector2Int curr = tileCoords[stampedPath[si]];
-                        Vector2Int next2 = tileCoords[stampedPath[si + 2]];
-                        Vector2 dirIn = new Vector2(curr.x - prev2.x, curr.y - prev2.y);
-                        Vector2 dirOut = new Vector2(next2.x - curr.x, next2.y - curr.y);
-                        if (dirIn.sqrMagnitude < 0.001f || dirOut.sqrMagnitude < 0.001f) continue;
-                        dirIn.Normalize();
-                        dirOut.Normalize();
-                        float dot = Vector2.Dot(dirIn, dirOut);
-                        // Sharp bend: dot < 0.1 means >~84 degree turn
-                        if (dot > 0.1f) continue;
-
-                        // Find the inside of the bend: perpendicular to the average direction, on the turning side
-                        Vector2 avgDir = (dirIn + dirOut);
-                        if (avgDir.sqrMagnitude < 0.001f) avgDir = dirIn;
-                        avgDir.Normalize();
-                        // Cross product sign tells us turning direction (2D: perp = (-y, x) or (y, -x))
-                        float cross = dirIn.x * dirOut.y - dirIn.y * dirOut.x;
-                        Vector2 insideDir = cross > 0f ? new Vector2(-avgDir.y, avgDir.x) : new Vector2(avgDir.y, -avgDir.x);
-
-                        // Find a neighbor in that direction that's land (not river/lake)
-                        int bendTile = stampedPath[si];
-                        int bestOxbow = -1;
-                        float bestOxbowScore = float.NegativeInfinity;
-                        foreach (int n in grid.neighbors[bendTile])
-                        {
-                            if (n < 0 || n >= tileCount) continue;
-                            if (!tileData.TryGetValue(n, out var ntd)) continue;
-                            if (ntd.isRiver || ntd.isLake || !ntd.isLand) continue;
-                            if (ntd.biome == Biome.Coast || ntd.biome == Biome.Ocean) continue;
-
-                            Vector2 toN = new Vector2(tileCoords[n].x - tileCoords[bendTile].x, tileCoords[n].y - tileCoords[bendTile].y);
-                            if (toN.sqrMagnitude > 0.001f) toN.Normalize();
-                            float score = Vector2.Dot(toN, insideDir);
-                            if (score > bestOxbowScore) { bestOxbowScore = score; bestOxbow = n; }
-                        }
-
-                        if (bestOxbow >= 0 && bestOxbowScore > 0.2f)
-                        {
-                            var otd = tileData[bestOxbow];
-                            otd.biome = Biome.Lake;
-                            otd.isLand = false;
-                            otd.isLake = true;
-                            otd.isRiver = false;
-                            otd.isHill = false;
-                            otd.isMountain = false;
-                            tileData[bestOxbow] = otd;
-                            baseData[bestOxbow] = otd;
-                            isLandTile[bestOxbow] = false;
-                            isLakeTile[bestOxbow] = true;
-                            oxbowsCreated++;
-                            si += 4; // skip ahead to avoid overlapping oxbows
-                        }
-                    }
                 }
 
                 // --- Erosion Simulation ---
@@ -4026,25 +3593,13 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                     // Step 1: Determine anchor elevations
                     // Source anchor: if from a lake, match the lake bed elevation; otherwise use terrain
                     float sourceAnchor = tileData[stampedPath[0]].elevation;
-                    if (sourceFromLake && sourceToLakeId.ContainsKey(sourceIndex))
-                    {
-                        // Find the lowest adjacent lake tile elevation to pin the river start
-                        float lowestLakeBed = float.MaxValue;
-                        foreach (int n in grid.neighbors[stampedPath[0]])
-                        {
-                            if (n < 0 || n >= tileCount) continue;
-                            if (!tileData.TryGetValue(n, out var ntd)) continue;
-                            if (ntd.isLake && ntd.elevation < lowestLakeBed)
-                                lowestLakeBed = ntd.elevation;
-                        }
-                        if (lowestLakeBed < float.MaxValue * 0.5f)
-                            sourceAnchor = lowestLakeBed;
-                    }
+                    if (source.lakeTile >= 0)
+                        sourceAnchor = tileData[source.lakeTile].elevation;
                     // Apply initial carve to source anchor, but respect floor
                     sourceAnchor = Mathf.Max(sourceAnchor - riverDepth, riverBedFloor);
 
-                    // Mouth anchor: slightly above coast elevation (river flows INTO coast, not below it)
-                    float mouthAnchor = Mathf.Max(coastElevation + 0.05f, riverBedFloor);
+                    // Mouth anchor: slightly above the coast, or the bed of the lake or river being joined
+                    float mouthAnchor = Mathf.Max(reachesSea ? coastElevation + 0.05f : tileData[terminal].elevation, riverBedFloor);
 
                     // Step 2: Initialize river bed elevations with terrain-aware baseline
                     // Each tile starts at its natural terrain minus riverDepth, 
@@ -4165,7 +3720,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                     loadingPanelController.SetStatus($"Carving rivers... ({riversGenerated}/{targetRiverCount})");
                 }
                 if (ShouldLogDiagnostics())
-                    Debug.Log($"[PlanetGenerator] Rivers: requested={targetRiverCount}, generated={riversGenerated}, failedSources={attempts - riversGenerated}, failedRoutes={failedRoutes}/{aStarCalls}, maxExpansions={maxRouteExpansions}, elapsed={Time.realtimeSinceStartup - riverGenerationStart:F2}s");
+                    Debug.Log($"[PlanetGenerator] Rivers: requested={targetRiverCount}, generated={riversGenerated}, lakeOutlets={router.LakeOutlets.Count}, elapsed={Time.realtimeSinceStartup - riverGenerationStart:F2}s");
             }
         }
 
@@ -6604,21 +6159,10 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
             // River surface sits above the carved river bed
             td.waterElevation = td.elevation + (riverDepth * 0.75f);
 
-            // Flow direction: toward the neighboring river tile with the lowest elevation.
+            // Flow direction: along the generated course.
             Vector3 myCenter = hexGrid.tileCenters[i];
             float lowestElev = float.MaxValue;
-            int lowestNeighbor = -1;
-
-            foreach (int n in hexGrid.neighbors[i])
-            {
-                if (n < 0 || n >= tileCount) continue;
-                if (!tileData.TryGetValue(n, out var ntd)) continue;
-                if (ntd.isRiver && ntd.elevation < lowestElev)
-                {
-                    lowestElev = ntd.elevation;
-                    lowestNeighbor = n;
-                }
-            }
+            int lowestNeighbor = td.riverDownstreamTile;
 
             // Fallback: any lowest neighbor (river flows toward ocean/lake)
             if (lowestNeighbor < 0)
@@ -6639,6 +6183,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
             {
                 Vector3 nbrCenter = hexGrid.tileCenters[lowestNeighbor];
                 Vector3 dir3 = (nbrCenter - myCenter);
+                dir3.x -= hexGrid.HorizontalPeriod * Mathf.Round(dir3.x / hexGrid.HorizontalPeriod);
                 dir3.y = 0f;
                 if (dir3.sqrMagnitude > 0.0001f)
                 {
@@ -6740,11 +6285,6 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                     td.elevation = td.waterElevation - margin;
                     tileData[ri] = td;
                 }
-                // Store an explicit render-space input while retaining waterElevation in
-                // simulation units. Monotonic hydrology therefore survives tier rendering.
-                td.renderedRiverSurface01 = Mathf.Clamp01(Mathf.InverseLerp(
-                    coastElevation, Mathf.Max(coastElevation + 0.001f, mountainElevationMax), td.waterElevation));
-                tileData[ri] = td;
             }
         }
 

@@ -21,18 +21,18 @@ MonoBehaviour:
   softCoverPrefabs: []
   hardCoverPrefabs: []
   portPrefabs: []
-  treeDensity: 0.3
-  grassDensity: 0.6
-  bushDensity: 0.4
-  rockDensity: 0.1
+  treeDensity: 0.05
+  grassDensity: 0.45
+  bushDensity: 0.12
+  rockDensity: 0.06
   propDensity: .01
-  maximumTrees: 4
-  maximumGrassClumps: 24
-  maximumBushes: 4
+  maximumTrees: 3
+  maximumGrassClumps: 14
+  maximumBushes: 2
   maximumRocks: 2
   maximumProps: 1
-  forestTreeMultiplier: 3
-  forestBushMultiplier: 2
+  forestTreeMultiplier: 12
+  forestBushMultiplier: 4
   mountainRockMultiplier: 2
   mountainVegetationMultiplier: .4
   treeScaleRange: {x: .85, y: 1.15}
@@ -40,6 +40,6 @@ MonoBehaviour:
   bushScaleRange: {x: .8, y: 1.2}
   rockScaleRange: {x: .75, y: 1.25}
   propScaleRange: {x: .9, y: 1.1}
-  unitClearRadius: .65
-  edgePadding: .14
+  unitClearRadius: 0.85
+  edgePadding: 0.06
   riverClearHalfWidth: .24

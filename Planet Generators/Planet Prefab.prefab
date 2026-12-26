@@ -267,7 +267,6 @@ MonoBehaviour:
   riverDepth: 0.83
   riverMeanderAmplitude: 0.18
   riverMeanderFrequency: 1.15
-  riverTurnResistance: 0.58
   enableFloodplains: 1
   floodplainRange: 1
   floodplainFlattenStrength: 0.155

@@ -1,0 +1,221 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+using UnityEngine;
+
+public sealed class RiverNetworkTests
+{
+    private const int Columns = 24, Rows = 16;
+
+    private static HexGrid BuildGrid()
+    {
+        var grid = new HexGrid();
+        grid.GenerateFlatGrid(Columns, Rows, 240f, 200f);
+        return grid;
+    }
+
+    /// <summary>An island of flat land with a one-tile coast on the top and bottom rows.</summary>
+    private static Dictionary<int, HexTileData> BuildLand(HexGrid grid)
+    {
+        var tiles = new Dictionary<int, HexTileData>();
+        for (int i = 0; i < grid.TileCount; i++)
+        {
+            int row = i / Columns;
+            bool sea = row == 0 || row == Rows - 1;
+            tiles[i] = new HexTileData
+            {
+                biome = sea ? Biome.Coast : Biome.Plains,
+                isLand = !sea,
+                elevation = sea ? 0f : 1f,
+                waterType = sea ? TileWaterType.Ocean : TileWaterType.None
+            };
+        }
+        return tiles;
+    }
+
+    private static void MakeLake(Dictionary<int, HexTileData> tiles, int tile)
+    {
+        tiles[tile].biome = Biome.Lake;
+        tiles[tile].isLand = false;
+        tiles[tile].isLake = true;
+        tiles[tile].waterType = TileWaterType.Lake;
+    }
+
+    private static void Stamp(Dictionary<int, HexTileData> tiles, List<int> path, int terminal, int lake = -1)
+    {
+        for (int i = 0; i < path.Count; i++)
+        {
+            HexTileData tile = tiles[path[i]];
+            tile.biome = Biome.River;
+            tile.isRiver = true;
+            tile.waterType = TileWaterType.River;
+            tile.riverDownstreamTile = i + 1 < path.Count ? path[i + 1] : terminal;
+            tile.riverSourceLakeTile = i == 0 ? lake : -1;
+            tile.renderedRiverSurface01 = 1f - (i + 0.5f) / path.Count;
+        }
+    }
+
+    private static int Tile(int column, int row) => row * Columns + column;
+
+    [Test]
+    public void LakeDrainsToTheSeaThroughConnectedTilesWithoutTouchingTheLakeAgain()
+    {
+        HexGrid grid = BuildGrid();
+        var tiles = BuildLand(grid);
+        int[] lake = { Tile(10, 7), Tile(11, 7), Tile(10, 8) };
+        foreach (int tile in lake) MakeLake(tiles, tile);
+
+        var router = new RiverRouter(grid, tiles, tile => (tile * 7 % 5) * 0.4f);
+        Assert.That(router.LakeOutlets.Count, Is.EqualTo(1));
+        var path = new List<int>();
+        Assert.That(router.TryTrace(router.LakeOutlets[0].riverTile, path, out int terminal), Is.True);
+
+        Assert.That(RiverRouter.IsSea(tiles[terminal]), Is.True);
+        Assert.That(grid.neighbors[path[0]], Has.Member(router.LakeOutlets[0].lakeTile));
+        for (int i = 0; i < path.Count; i++)
+        {
+            Assert.That(tiles[path[i]].isLand, Is.True);
+            Assert.That(grid.neighbors[path[i]], Has.Member(i + 1 < path.Count ? path[i + 1] : terminal));
+            // Only consecutive tiles may touch, otherwise the course doubles back beside itself.
+            for (int j = i + 2; j < path.Count; j++)
+                Assert.That(grid.neighbors[path[i]], Has.No.Member(path[j]));
+        }
+    }
+
+    [Test]
+    public void RiversGoAroundMountainsAndTributariesJoinInsteadOfCrossing()
+    {
+        HexGrid grid = BuildGrid();
+        var tiles = BuildLand(grid);
+        for (int column = 4; column <= 14; column++)
+        {
+            tiles[Tile(column, 4)].elevationTier = ElevationTier.Mountain;
+            tiles[Tile(column, 12)].elevationTier = ElevationTier.Mountain;
+        }
+        var router = new RiverRouter(grid, tiles, _ => 0f);
+        var first = new List<int>();
+        Assert.That(router.TryTrace(Tile(6, 7), first, out int mouth), Is.True);
+        Assert.That(first, Has.None.Matches<int>(tile => tiles[tile].elevationTier == ElevationTier.Mountain));
+        Stamp(tiles, first, mouth);
+
+        int beside = -1;
+        foreach (int neighbor in grid.neighbors[first[1]])
+            if (!tiles[neighbor].isRiver && tiles[neighbor].isLand) beside = neighbor;
+        var second = new List<int>();
+        Assert.That(router.TryTrace(beside, second, out int junction), Is.True);
+        Assert.That(second, Is.EqualTo(new[] { beside }));
+        Assert.That(tiles[junction].isRiver, Is.True);
+        Assert.That(router.TryTrace(first[0], second, out _), Is.False, "An existing river tile is not a new source.");
+    }
+
+    [Test]
+    public void CourseIsContinuousAcrossTilesAndTheMapSeamAndNeverRisesDownstream()
+    {
+        HexGrid grid = BuildGrid();
+        var tiles = BuildLand(grid);
+        int lake = Tile(3, 7);
+        MakeLake(tiles, lake);
+        // Runs left across the horizontal seam, then down to the coast.
+        var path = new List<int> { Tile(2, 7), Tile(1, 7), Tile(0, 7), Tile(Columns - 1, 7) };
+        while (path[path.Count - 1] / Columns > 1)
+        {
+            int next = -1;
+            foreach (int neighbor in grid.neighbors[path[path.Count - 1]])
+                if (neighbor / Columns == path[path.Count - 1] / Columns - 1) next = Mathf.Max(next, neighbor);
+            path.Add(next);
+        }
+        int sea = -1;
+        foreach (int neighbor in grid.neighbors[path[path.Count - 1]])
+            if (tiles[neighbor].biome == Biome.Coast) sea = neighbor;
+        Stamp(tiles, path, sea, lake);
+
+        var courses = new RiverCourseMap(grid, tiles,
+            (_, tile) => tile.isRiver ? tile.renderedRiverSurface01 : tile.isLake ? 1f : 0f, true);
+        float radius = grid.GetLookupData().s;
+        float previousY = float.PositiveInfinity;
+        for (int i = 0; i < path.Count; i++)
+        {
+            int next = i + 1 < path.Count ? path[i + 1] : sea;
+            Vector3 raw = grid.tileCenters[next] - grid.tileCenters[path[i]];
+            raw.x -= grid.HorizontalPeriod * Mathf.Round(raw.x / grid.HorizontalPeriod);
+            var delta = new Vector2(raw.x, raw.z);
+            Assert.That(delta.magnitude, Is.LessThan(radius * 2f));
+
+            Assert.That(courses.TrySample(path[i], Vector2.zero, out RiverCourseMap.Sample middle), Is.True);
+            Assert.That(middle.distance, Is.LessThan(radius * 0.36f));
+            Assert.That(middle.waterY, Is.LessThanOrEqualTo(previousY + 0.0001f));
+            previousY = middle.waterY;
+
+            // Both tiles must describe their shared edge identically, or the channel would have a step in it.
+            Vector2 tangent = new Vector2(-delta.y, delta.x).normalized;
+            for (int k = -4; k <= 4; k++)
+            {
+                Vector2 point = delta * 0.5f + tangent * (k * 0.125f * radius);
+                Assert.That(courses.TrySample(path[i], point, out RiverCourseMap.Sample here), Is.True);
+                Assert.That(courses.TrySample(next, point - delta, out RiverCourseMap.Sample there), Is.True);
+                Assert.That(here.distance, Is.EqualTo(there.distance).Within(0.001f));
+                Assert.That(here.waterY, Is.EqualTo(there.waterY).Within(0.001f));
+            }
+        }
+        Assert.That(previousY, Is.GreaterThanOrEqualTo(0f));
+    }
+
+    [Test]
+    public void ShoreFieldMeasuresTheCoastAndLeavesRiverMouthsOpen()
+    {
+        HexGrid grid = BuildGrid();
+        var tiles = BuildLand(grid);
+        for (int i = Columns * 5; i < tiles.Count; i++)
+        {
+            tiles[i].isLand = false;
+            tiles[i].biome = Biome.Ocean;
+            tiles[i].waterType = TileWaterType.Ocean;
+        }
+        int mouthTile = Tile(10, 4), sea = -1;
+        foreach (int neighbor in grid.neighbors[mouthTile])
+            if (tiles[neighbor].waterType == TileWaterType.Ocean) sea = neighbor;
+        Stamp(tiles, new List<int> { Tile(10, 3), mouthTile }, sea);
+        var courses = new RiverCourseMap(grid, tiles, (_, tile) => 0f, true);
+        float radius = grid.GetLookupData().s;
+        const int width = 480, height = 320;
+        float[] field = WaterShoreField.Build(grid, tiles, courses, radius * 0.4f, width, height);
+        float left = grid.tileCenters[0].x - radius * 0.8660254f;
+        float bottom = grid.GetLookupData().minZCorner, top = grid.GetLookupData().maxZCorner;
+        float At(Vector3 world)
+        {
+            int x = Mathf.Clamp(Mathf.FloorToInt(Mathf.Repeat((world.x - left) / grid.HorizontalPeriod, 1f) * width), 0, width - 1);
+            int y = Mathf.Clamp(Mathf.FloorToInt((world.z - bottom) / (top - bottom) * height), 0, height - 1);
+            return field[y * width + x];
+        }
+
+        Assert.That(At(grid.tileCenters[Tile(3, 3)]), Is.Zero, "land");
+        Assert.That(At(grid.tileCenters[Tile(3, 5)]), Is.EqualTo(0.8660254f).Within(0.08f), "coast");
+        Assert.That(At(grid.tileCenters[Tile(3, 11)]), Is.EqualTo(WaterShoreField.MaximumDistance), "open sea");
+
+        Vector3 gate = (grid.tileCenters[mouthTile] + grid.tileCenters[sea]) * 0.5f;
+        Vector3 along = (grid.tileCenters[sea] - grid.tileCenters[mouthTile]).normalized;
+        float closed = At((grid.tileCenters[Tile(3, 4)] + grid.tileCenters[Tile(3, 5)]) * 0.5f);
+        Assert.That(closed, Is.LessThan(0.1f), "ordinary shoreline");
+        for (float step = -0.4f; step <= 0.4f; step += 0.1f)
+        {
+            float best = 0f;
+            for (float side = -0.2f; side <= 0.2f; side += 0.05f)
+                best = Mathf.Max(best, At(gate + (along * step + new Vector3(-along.z, 0f, along.x) * side) * radius));
+            Assert.That(best, Is.GreaterThan(0.25f), $"river mouth at {step}");
+        }
+    }
+    [Test]
+    public void BattleBoardBoundsEncloseEveryCell()
+    {
+        var map = new BattleMap();
+        for (int i = 0; i < 40; i++)
+            map.AddCell(new BattleCell { BattleIndex = i, LocalQ = i % 8, LocalR = i / 8, NeighborIndices = new int[0] });
+        BattleBoardLayout layout = BattleBoardLayout.Build(new BattleSession(
+            1, 0, 0, 12, 12345, map, new List<BattleUnitState>(), default, new List<BattleReinforcementGroup>()));
+        for (int i = 0; i < map.CellCount; i++)
+        {
+            Vector3 center = layout.GetCellCenter(i);
+            Assert.That(center.x, Is.InRange(layout.Bounds.min.x, layout.Bounds.max.x), $"cell {i}");
+            Assert.That(center.z, Is.InRange(layout.Bounds.min.z, layout.Bounds.max.z), $"cell {i}");
+        }
+    }
+}

@@ -22,21 +22,22 @@ public sealed class BattleBiomeVisualProfile : ScriptableObject
     public GameObject[] softCoverPrefabs;
     public GameObject[] hardCoverPrefabs;
     public GameObject[] portPrefabs;
-    [Header("Base Density")]
-    [Range(0f,1f)] public float treeDensity=.08f;
+    [Header("Base Density (times the maximum = average per open cell)")]
+    [Range(0f,1f)] public float treeDensity=.05f;
     [Range(0f,1f)] public float grassDensity=.5f;
-    [Range(0f,1f)] public float bushDensity=.12f;
-    [Range(0f,1f)] public float rockDensity=.08f;
+    [Range(0f,1f)] public float bushDensity=.08f;
+    [Range(0f,1f)] public float rockDensity=.12f;
     [Range(0f,1f)] public float propDensity=.04f;
     [Header("Maximum Instances Per Cell")]
-    [Min(0)] public int maximumTrees=5;
-    [Min(0)] public int maximumGrassClumps=28;
-    [Min(0)] public int maximumBushes=6;
-    [Min(0)] public int maximumRocks=6;
-    [Min(0)] public int maximumProps=3;
+    [Min(0)] public int maximumTrees=3;
+    [Min(0)] public int maximumGrassClumps=14;
+    [Min(0)] public int maximumBushes=2;
+    [Min(0)] public int maximumRocks=2;
+    [Min(0)] public int maximumProps=1;
     [Header("Feature Multipliers")]
-    [Min(0f)] public float forestTreeMultiplier=4f;
-    [Min(0f)] public float forestBushMultiplier=2f;
+    [Tooltip("Forest cells should clearly read as forest while open ground stays clean, so this is large.")]
+    [Min(0f)] public float forestTreeMultiplier=14f;
+    [Min(0f)] public float forestBushMultiplier=4f;
     [Min(0f)] public float mountainRockMultiplier=2f;
     [Min(0f)] public float mountainVegetationMultiplier=.5f;
     [Header("Scale Variation")]
@@ -46,8 +47,8 @@ public sealed class BattleBiomeVisualProfile : ScriptableObject
     public Vector2 rockScaleRange=new(.75f,1.25f);
     public Vector2 propScaleRange=new(.9f,1.1f);
     [Header("Placement")]
-    [Min(0f)] public float unitClearRadius=.55f;
-    [Range(0f,.9f)] public float edgePadding=.12f;
+    [Min(0f)] public float unitClearRadius=.85f;
+    [Range(0f,.9f)] public float edgePadding=.06f;
     [Range(0f,1f)] public float riverClearHalfWidth=.2f;
     [Header("Elevation (x = elevation 0..3)")]
     public AnimationCurve vegetationByElevation=AnimationCurve.Linear(0f,1f,3f,.25f);

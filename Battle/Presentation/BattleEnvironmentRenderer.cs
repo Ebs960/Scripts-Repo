@@ -82,10 +82,11 @@ public sealed class BattleEnvironmentRenderer : MonoBehaviour
     // Board-unit (pre-Scale) height and footprint targets so art authored at any size reads consistently.
     private static (float height,float width) SizeTarget(BattleDecorationKind kind)=>kind switch
     {
-        BattleDecorationKind.Tree=>(2.3f,1.6f),
+        // Trees stay low and narrow enough not to hide the unit in their own or the next cell.
+        BattleDecorationKind.Tree=>(1.55f,1.05f),
         BattleDecorationKind.Grass=>(.16f,.45f),
-        BattleDecorationKind.Bush=>(.4f,.75f),
-        BattleDecorationKind.Rock=>(.3f,.8f),
+        BattleDecorationKind.Bush=>(.32f,.55f),
+        BattleDecorationKind.Rock=>(.26f,.6f),
         BattleDecorationKind.SoftCover=>(.45f,1f),
         BattleDecorationKind.HardCover=>(.5f,1f),
         _=>(.35f,.8f),
@@ -304,9 +305,8 @@ public sealed class BattleEnvironmentRenderer : MonoBehaviour
         Vector3 origin=transform.position;
         material.SetVector("_LocalWaterOrigin",new Vector4(origin.x,origin.y,origin.z,1f));
         material.SetFloat("_WaveAmplitude",.008f*S);
-        material.SetFloat("_AlphaBase",.92f);
-        material.SetFloat("_CausticsIntensity",0f);
-        material.SetFloat("_FlowSpeed",.08f);
+        material.SetFloat("_ShallowAlpha",.88f);
+        material.SetFloat("_FlowSpeed",.8f);
         return material;
     }
     public void Clear(){foreach(var go in spawned)DestroyTrackedObject(go);spawned.Clear();grassInstances.Clear();grassBatches.Clear();foreach(var material in instancedMaterials.Values)DestroyTrackedObject(material);instancedMaterials.Clear();foreach(var mesh in surfaceMeshes)DestroyTrackedObject(mesh);surfaceMeshes.Clear();DestroyTrackedObject(waterMaterial);waterMaterial=null;DestroyTrackedObject(featureMaterial);featureMaterial=null;}

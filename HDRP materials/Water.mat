@@ -46,10 +46,6 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
-    - _CausticsTex:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
     - _CoatMaskMap:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
@@ -95,11 +91,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _NormalMapA:
-        m_Texture: {fileID: 2800000, guid: c53bb787d8cee434ea62dd29ccd53e11, type: 3}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _NormalMapB:
-        m_Texture: {fileID: 2800000, guid: c53bb787d8cee434ea62dd29ccd53e11, type: 3}
+        m_Texture: {fileID: 2800000, guid: 62d40b2428e845ada6d8447dd2e20807, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _NormalMapOS:
@@ -153,7 +145,6 @@ Material:
     - _ATDistance: 1
     - _AddPrecomputedVelocity: 0
     - _AlbedoAffectEmissive: 0
-    - _AlphaBase: 0.77
     - _AlphaCutoff: 0.5
     - _AlphaCutoffEnable: 0
     - _AlphaCutoffPostpass: 0.5
@@ -165,9 +156,6 @@ Material:
     - _AlphaSrcBlend: 1
     - _Anisotropy: 0
     - _BlendMode: 0
-    - _CausticsIntensity: 0.35
-    - _CausticsSpeed: 0.08
-    - _CausticsTiling: 0.3
     - _CoatMask: 0
     - _CullMode: 2
     - _CullModeForward: 2
@@ -194,14 +182,21 @@ Material:
     - _EnableFogOnTransparent: 1
     - _EnableGeometricSpecularAA: 0
     - _EnergyConservingSpecularColor: 1
-    - _FlowSpeed: 0.28
-    - _ReflectionStrength: 0.28
-    - _ShoreWidth: 0.22
-    - _ShoreStrength: 0.22
+    - _FlowSpeed: 1.6
+    - _ReflectionStrength: 0.35
+    - _ShoreWidth: 0.11
+    - _ShoreStrength: 0.55
     - _DebugWaterDepth: 0
     - _FreezeOpaqueThreshold: 0.9
     - _FreezeProgress: 0
-    - _FresnelPower: 2.84
+    - _FresnelPower: 4
+    - _DepthFalloff: 2.6
+    - _ShallowAlpha: 0.72
+    - _DeepAlpha: 0.95
+    - _ColorVariation: 0.12
+    - _RippleShading: 0.55
+    - _RippleScale: 9
+    - _SunGlint: 0.05
     - _HeightAmplitude: 0.02
     - _HeightCenter: 0.5
     - _HeightMapParametrization: 0
@@ -225,7 +220,7 @@ Material:
     - _MetallicRemapMin: 0
     - _NormalMapSpace: 0
     - _NormalScale: 1
-    - _NormalStrength: 0.42
+    - _NormalStrength: 0.55
     - _ObjectSpaceUVMapping: 0
     - _ObjectSpaceUVMappingEmissive: 0
     - _OpaqueCullMode: 2
@@ -240,7 +235,7 @@ Material:
     - _ReceivesSSRTransparent: 0
     - _RefractionModel: 0
     - _RiverIceTiling: 12
-    - _Smoothness: 0.72
+    - _Smoothness: 0.9
     - _SmoothnessRemapMax: 1
     - _SmoothnessRemapMin: 0
     - _SpecularAAScreenSpaceVariance: 0.1
@@ -275,7 +270,7 @@ Material:
     - _UVEmissive: 0
     - _UseEmissiveIntensity: 0
     - _UseShadowThreshold: 0
-    - _WaveAmplitude: 0.012
+    - _WaveAmplitude: 0
     - _WaveFrequency: 4.52
     - _ZTestDepthEqualForOpaque: 3
     - _ZTestGBuffer: 4
@@ -284,7 +279,7 @@ Material:
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
-    - _DeepColor: {r: 0.025, g: 0.16, b: 0.34, a: 1}
+    - _DeepColor: {r: 0.06, g: 0.31, b: 0.48, a: 1}
     - _DiffusionProfileAsset: {r: 0, g: 0, b: 0, a: 0}
     - _DoubleSidedConstants: {r: 1, g: 1, b: -1, a: 0}
     - _EmissionColor: {r: 1, g: 1, b: 1, a: 1}
@@ -293,16 +288,14 @@ Material:
     - _InvPrimScale: {r: 1, g: 1, b: 0, a: 0}
     - _IridescenceThicknessRemap: {r: 0, g: 1, b: 0, a: 0}
     - _LakeIceTint: {r: 1, g: 1, b: 1, a: 1}
-    - _RiverDeepColor: {r: 0.079999976, g: 0.23999995, b: 0.35999998, a: 1}
     - _RiverIceTint: {r: 1, g: 1, b: 1, a: 1}
-    - _RiverShallowColor: {r: 0.19999996, g: 0.56, b: 0.86, a: 1}
-    - _ReflectionTint: {r: 0.42, g: 0.67, b: 0.82, a: 1}
-    - _ShoreColor: {r: 0.68, g: 0.91, b: 0.92, a: 1}
+    - _ReflectionTint: {r: 0.55, g: 0.74, b: 0.86, a: 1}
+    - _ShoreColor: {r: 0.86, g: 0.95, b: 0.95, a: 1}
     - _SunDirection: {r: 0.35, g: 0.8, b: 0.25, a: 0}
     - _SunSpecularColor: {r: 1, g: 0.94, b: 0.78, a: 1}
-    - _ScrollSpeedA: {r: 0.018, g: 0.011, b: 0, a: 0}
-    - _ScrollSpeedB: {r: -0.012, g: 0.017, b: 0, a: 0}
-    - _ShallowColor: {r: 0.18, g: 0.56, b: 0.64, a: 1}
+    - _ScrollSpeedA: {r: 0.3, g: 0.18, b: 0, a: 0}
+    - _ScrollSpeedB: {r: -0.2, g: 0.27, b: 0, a: 0}
+    - _ShallowColor: {r: 0.21, g: 0.57, b: 0.63, a: 1}
     - _SpecularColor: {r: 1, g: 1, b: 1, a: 1}
     - _ThicknessRemap: {r: 0, g: 1, b: 0, a: 0}
     - _TransmittanceColor: {r: 1, g: 1, b: 1, a: 1}

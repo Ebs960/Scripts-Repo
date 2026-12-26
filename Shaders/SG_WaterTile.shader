@@ -1,50 +1,43 @@
 Shader "Custom/SG_WaterTile"
 {
+    // One surface for every sea, lake and river. Appearance depends on a single input, the distance to
+    // the nearest shore in hex radii, so all water bodies share one palette and blend where they meet.
     Properties
     {
         [Header(Water Color)]
-        _ShallowColor ("Shallow Color", Color) = (0.2, 0.5, 0.7, 0.8)
-        _DeepColor ("Deep Color", Color) = (0.05, 0.15, 0.35, 0.95)
-        _FresnelPower ("Fresnel Power", Range(0.5, 10)) = 3.0
-        _ReflectionTint ("Sky Reflection Tint", Color) = (0.42, 0.67, 0.82, 1)
-        _ReflectionStrength ("Reflection Strength", Range(0, 1)) = 0.28
-        _Smoothness ("Stylized Smoothness", Range(0, 1)) = 0.72
+        _ShallowColor ("Shallow Color", Color) = (0.21, 0.57, 0.63, 1)
+        _DeepColor ("Deep Color", Color) = (0.06, 0.31, 0.48, 1)
+        _DepthFalloff ("Depth Falloff (per hex radius)", Range(0.2, 6)) = 2.6
+        _ShallowAlpha ("Shallow Alpha", Range(0, 1)) = 0.72
+        _DeepAlpha ("Deep Alpha", Range(0, 1)) = 0.95
+        _ColorVariation ("Large Scale Color Variation", Range(0, 0.4)) = 0.12
+
+        [Header(Lighting)]
+        _FresnelPower ("Fresnel Power", Range(0.5, 10)) = 4.0
+        _ReflectionTint ("Sky Reflection Tint", Color) = (0.55, 0.74, 0.86, 1)
+        _ReflectionStrength ("Reflection Strength", Range(0, 1)) = 0.35
+        _RippleShading ("Ripple Shading", Range(0, 1)) = 0.55
+        _Smoothness ("Smoothness", Range(0, 1)) = 0.9
+        _SunGlint ("Sun Glint", Range(0, 1)) = 0.05
         _SunDirection ("Sun Direction", Vector) = (0.35, 0.8, 0.25, 0)
         _SunSpecularColor ("Sun Specular Color", Color) = (1, 0.94, 0.78, 1)
 
         [Header(Shoreline)]
-        _ShoreColor ("Shore Color", Color) = (0.68, 0.91, 0.92, 1)
-        _ShoreWidth ("Shore Width", Range(0.01, 1)) = 0.22
-        _ShoreStrength ("Shore Strength", Range(0, 1)) = 0.22
-        [Toggle] _DebugWaterDepth ("Debug Water Depth", Float) = 0
+        _ShoreColor ("Foam Color", Color) = (0.86, 0.95, 0.95, 1)
+        _ShoreWidth ("Foam Width (hex radii)", Range(0.01, 0.5)) = 0.11
+        _ShoreStrength ("Foam Strength", Range(0, 1)) = 0.55
+        [Toggle] _DebugWaterDepth ("Debug Shore Distance", Float) = 0
 
-        [Header(Normal Maps)]
-        _NormalMapA ("Normal Map A", 2D) = "bump" {}
-        _NormalMapB ("Normal Map B", 2D) = "bump" {}
-        _NormalStrength ("Normal Strength", Range(0, 2)) = 0.5
-        _ScrollSpeedA ("Scroll Speed A", Vector) = (0.03, 0.02, 0, 0)
-        _ScrollSpeedB ("Scroll Speed B", Vector) = (-0.02, 0.03, 0, 0)
-
-        [Header(Wave Animation)]
-        _WaveAmplitude ("Wave Amplitude", Range(0, 0.1)) = 0.02
-        _WaveFrequency ("Wave Frequency", Range(0.5, 10)) = 2.0
-
-        [Header(Flow)]
-        _FlowSpeed ("Flow Speed (rivers)", Range(0, 2)) = 0.5
+        [Header(Ripples)]
+        _NormalMapA ("Ripple Normal Map", 2D) = "bump" {}
+        _NormalStrength ("Ripple Strength", Range(0, 2)) = 0.55
+        _RippleScale ("Ripple Size (world units)", Range(1, 60)) = 9
+        _ScrollSpeedA ("Drift A (world units per second)", Vector) = (0.30, 0.18, 0, 0)
+        _ScrollSpeedB ("Drift B (world units per second)", Vector) = (-0.20, 0.27, 0, 0)
+        _FlowSpeed ("River Flow (world units per second)", Range(0, 6)) = 1.6
+        _WaveAmplitude ("Vertex Wave Amplitude", Range(0, 0.1)) = 0.0
+        _WaveFrequency ("Vertex Wave Frequency", Range(0.5, 10)) = 2.0
         [HideInInspector] _LocalWaterOrigin ("Local Water Origin (w enables)", Vector) = (0, 0, 0, 0)
-
-        [Header(Caustics)]
-        _CausticsTex ("Caustics Texture", 2D) = "black" {}
-        _CausticsTiling ("Caustics Tiling", Range(0.01, 2)) = 0.3
-        _CausticsSpeed ("Caustics Scroll Speed", Range(0, 1)) = 0.08
-        _CausticsIntensity ("Caustics Intensity", Range(0, 2)) = 0.6
-
-        [Header(Transparency)]
-        _AlphaBase ("Base Alpha", Range(0, 1)) = 0.70
-
-        [Header(River Color)]
-        _RiverShallowColor ("River Shallow Color", Color) = (0.20, 0.56, 0.86, 1)
-        _RiverDeepColor ("River Deep Color", Color) = (0.08, 0.24, 0.36, 1)
 
         [Header(Freeze)]
         _FreezeProgress ("Freeze Progress", Range(0, 1)) = 0
@@ -57,6 +50,10 @@ Shader "Custom/SG_WaterTile"
         _LakeIceTiling ("Lake Ice Tiling", Float) = 8
         _RiverIceTiling ("River Ice Tiling", Float) = 12
         _IceNormalStrength ("Ice Normal Strength", Range(0, 3)) = 1
+
+        // Bound per renderer by HexMapChunkManager.
+        [HideInInspector] _ShoreDistanceTex ("Shore Distance", 2D) = "black" {}
+        [HideInInspector] _ShoreDistanceArea ("Shore Area (left, bottom, 1/width, 1/height)", Vector) = (0, 0, 0, 0)
     }
 
     SubShader
@@ -90,8 +87,11 @@ Shader "Custom/SG_WaterTile"
             struct Attributes
             {
                 float3 positionOS : POSITION;
-                float2 uv : TEXCOORD0;
+                // x: target freeze, y: current freeze, z: ice variant, w: distance to shore in hex radii.
                 float4 freezeData : TEXCOORD1;
+                // x: how far a river mouth has dissolved into the sea. Meshes without it read zero.
+                float2 mouthFade : TEXCOORD2;
+                // a: water type, 1/3 ocean, 2/3 lake, 1 river. rg: river flow direction. rgb: lava color.
                 float4 color : COLOR;
                 float3 normalOS : NORMAL;
             };
@@ -99,20 +99,17 @@ Shader "Custom/SG_WaterTile"
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
-                float2 uv : TEXCOORD0;
-                float3 positionWS : TEXCOORD1;
-                float3 normalWS : TEXCOORD2;
-                float3 viewDirWS : TEXCOORD3;
-                float4 vertexColor : TEXCOORD4;
-                float4 freezeData : TEXCOORD5;
+                float3 positionWS : TEXCOORD0;
+                float3 normalWS : TEXCOORD1;
+                float4 vertexColor : TEXCOORD2;
+                float4 freezeData : TEXCOORD3;
+                float mouthFade : TEXCOORD4;
             };
 
             TEXTURE2D(_NormalMapA);
             SAMPLER(sampler_NormalMapA);
-            TEXTURE2D(_NormalMapB);
-            SAMPLER(sampler_NormalMapB);
-            TEXTURE2D(_CausticsTex);
-            SAMPLER(sampler_CausticsTex);
+            TEXTURE2D(_ShoreDistanceTex);
+            SAMPLER(sampler_ShoreDistanceTex);
             TEXTURE2D_ARRAY(_IceAlbedoArray);
             SAMPLER(sampler_IceAlbedoArray);
             TEXTURE2D_ARRAY(_IceNormalArray);
@@ -120,10 +117,16 @@ Shader "Custom/SG_WaterTile"
 
             float4 _ShallowColor;
             float4 _DeepColor;
+            float _DepthFalloff;
+            float _ShallowAlpha;
+            float _DeepAlpha;
+            float _ColorVariation;
             float _FresnelPower;
             float4 _ReflectionTint;
             float _ReflectionStrength;
+            float _RippleShading;
             float _Smoothness;
+            float _SunGlint;
             float4 _SunDirection;
             float4 _SunSpecularColor;
             float4 _ShoreColor;
@@ -131,18 +134,13 @@ Shader "Custom/SG_WaterTile"
             float _ShoreStrength;
             float _DebugWaterDepth;
             float _NormalStrength;
+            float _RippleScale;
             float4 _ScrollSpeedA;
             float4 _ScrollSpeedB;
+            float _FlowSpeed;
             float _WaveAmplitude;
             float _WaveFrequency;
-            float _FlowSpeed;
             float4 _LocalWaterOrigin;
-            float _CausticsTiling;
-            float _CausticsSpeed;
-            float _CausticsIntensity;
-            float _AlphaBase;
-            float4 _RiverShallowColor;
-            float4 _RiverDeepColor;
             float _FreezeProgress;
             float _FreezeOpaqueThreshold;
             float _IceSliceCount;
@@ -151,181 +149,154 @@ Shader "Custom/SG_WaterTile"
             float _LakeIceTiling;
             float _RiverIceTiling;
             float _IceNormalStrength;
+            float4 _ShoreDistanceArea;
 
-            float Hash11(float value)
-            {
-                return frac(sin(value * 12.9898 + 78.233) * 43758.5453);
-            }
-
+            // Camera-relative positions would make every pattern slide along with the camera.
+            // Tactical boards are offset far from the campaign, so they subtract a local origin.
             float3 WaterPatternPosition(float3 positionRWS)
             {
-                // Tactical boards are offset far from the campaign; opt into stable board-relative patterns.
-                return _LocalWaterOrigin.w > 0.5 ? GetAbsolutePositionWS(positionRWS) - _LocalWaterOrigin.xyz : positionRWS;
+                float3 origin = _LocalWaterOrigin.w > 0.5 ? _LocalWaterOrigin.xyz : float3(0.0, 0.0, 0.0);
+                return GetAbsolutePositionWS(positionRWS) - origin;
             }
 
-            float3 SampleIceNormal(TEXTURE2D_ARRAY_PARAM(tex, samp), float2 uv, float slice)
+            float Hash21(float2 p)
             {
-                float3 sampled = UnpackNormal(SAMPLE_TEXTURE2D_ARRAY(tex, samp, uv, slice));
-                sampled.xy *= _IceNormalStrength;
-                sampled.z = sqrt(saturate(1.0 - dot(sampled.xy, sampled.xy)));
-                return sampled;
+                p = frac(p * float2(123.34, 456.21));
+                p += dot(p, p + 45.32);
+                return frac(p.x * p.y);
+            }
+
+            float ValueNoise(float2 p)
+            {
+                float2 cell = floor(p);
+                float2 f = frac(p);
+                f = f * f * (3.0 - 2.0 * f);
+                return lerp(lerp(Hash21(cell), Hash21(cell + float2(1, 0)), f.x),
+                            lerp(Hash21(cell + float2(0, 1)), Hash21(cell + float2(1, 1)), f.x), f.y);
+            }
+
+            // Slope of two drifting ripple layers. The second is finer and turned, which hides the tiling.
+            float2 RippleSlope(float2 position, float2 flow, float2 dx, float2 dy)
+            {
+                float2 a = (position - _ScrollSpeedA.xy * _Time.y - flow) / _RippleScale;
+                float2 b = (position - _ScrollSpeedB.xy * _Time.y - flow) / (_RippleScale * 0.43);
+                b = float2(b.x * 0.8 - b.y * 0.6, b.x * 0.6 + b.y * 0.8);
+                float scaleB = 1.0 / (_RippleScale * 0.43);
+                float2 slopeA = UnpackNormal(SAMPLE_TEXTURE2D_GRAD(_NormalMapA, sampler_NormalMapA, a, dx / _RippleScale, dy / _RippleScale)).xy;
+                float2 slopeB = UnpackNormal(SAMPLE_TEXTURE2D_GRAD(_NormalMapA, sampler_NormalMapA, b, dx * scaleB, dy * scaleB)).xy;
+                slopeB = float2(slopeB.x * 0.8 + slopeB.y * 0.6, -slopeB.x * 0.6 + slopeB.y * 0.8);
+                return slopeA + slopeB * 0.7;
             }
 
             Varyings vert(Attributes input)
             {
                 Varyings output;
-
                 float3 posOS = input.positionOS;
-                float3 tint = saturate(input.color.rgb);
-                float waterType = round(saturate(input.color.a) * 3.0);
-                bool isRiver = waterType >= 2.5;
-                bool isLava = !isRiver && tint.r > 0.75 && tint.g < 0.4 && tint.b < 0.2;
-                float freezeAmount = saturate(max(input.freezeData.x * _FreezeProgress, input.freezeData.y));
-
-                // Small sine bob based on world-space XZ
-                float3 posWS = WaterPatternPosition(TransformObjectToWorld(posOS));
-                float wave = sin(posWS.x * _WaveFrequency + _Time.y * 2.0)
-                           * cos(posWS.z * _WaveFrequency * 0.7 + _Time.y * 1.5);
-                posOS.y += wave * (isLava ? 0.0 : _WaveAmplitude * (1.0 - freezeAmount));
+                if (_WaveAmplitude > 0.0)
+                {
+                    float3 pattern = WaterPatternPosition(TransformObjectToWorld(posOS));
+                    float wave = sin(pattern.x * _WaveFrequency + _Time.y * 2.0)
+                               * cos(pattern.z * _WaveFrequency * 0.7 + _Time.y * 1.5);
+                    float freeze = saturate(max(input.freezeData.x * _FreezeProgress, input.freezeData.y));
+                    posOS.y += wave * _WaveAmplitude * (1.0 - freeze);
+                }
 
                 output.positionWS = TransformObjectToWorld(posOS);
                 output.positionCS = TransformWorldToHClip(output.positionWS);
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
-                output.viewDirWS = GetWorldSpaceNormalizeViewDir(output.positionWS);
-                output.uv = input.uv;
                 output.vertexColor = input.color;
                 output.freezeData = input.freezeData;
-
+                output.mouthFade = input.mouthFade.x;
                 return output;
             }
 
             float4 frag(Varyings input) : SV_Target
             {
-                float3 patternPosition = WaterPatternPosition(input.positionWS);
-                // Vertex alpha encodes water type: 1/3 ocean, 2/3 lake, 1 river.
+                float2 position = WaterPatternPosition(input.positionWS).xz;
+                float2 positionDx = ddx(position);
+                float2 positionDy = ddy(position);
                 float waterType = round(saturate(input.vertexColor.a) * 3.0);
                 bool isRiver = waterType >= 2.5;
-                bool isLake = !isRiver && waterType >= 1.5;
-                float3 stillTint = saturate(input.vertexColor.rgb);
-                bool isLava = !isRiver && stillTint.r > 0.75 && stillTint.g < 0.4 && stillTint.b < 0.2;
-                float freezeTarget = saturate(input.freezeData.x);
-                float persistedFreeze = saturate(input.freezeData.y);
-                float freezeVariant = frac(input.freezeData.z + Hash11(patternPosition.x + patternPosition.z));
-                float freezeAmount = saturate(max(freezeTarget * _FreezeProgress, persistedFreeze));
-                float solidIceBlend = saturate((freezeAmount - _FreezeOpaqueThreshold) / max(1.0 - _FreezeOpaqueThreshold, 0.001));
+                bool isLava = !isRiver && input.vertexColor.r > 0.75 && input.vertexColor.g < 0.4 && input.vertexColor.b < 0.2;
 
-                // Rivers use RG as flow direction. Still water uses RGB as a tint hint.
-                float2 flowDir = isRiver ? input.vertexColor.rg * 2.0 - 1.0 : float2(0.0, 0.0);
-                float dirLen2 = dot(flowDir, flowDir);
-                float2 dirN = (dirLen2 > 1e-4) ? normalize(flowDir) : float2(0.0, 0.0);
-                float flowFactor = (dirLen2 > 1e-4) ? 1.0 : 0.0; // zero dir => still water
-                float2 flowOffset = dirN * (_FlowSpeed * _Time.y * flowFactor);
-
-                // Scroll UVs for two normal maps
-                float2 worldUV = patternPosition.xz * 0.1;
-                float2 stillScrollA = _ScrollSpeedA.xy * _Time.y;
-                float2 stillScrollB = _ScrollSpeedB.xy * _Time.y;
-                float2 uvA = worldUV + stillScrollA + (isRiver ? flowOffset : float2(0.0, 0.0));
-                float2 uvB = worldUV + stillScrollB + (isRiver ? flowOffset * 0.5 : float2(0.0, 0.0));
-
-                // Sample and blend normals
-                float3 normalA = UnpackNormal(SAMPLE_TEXTURE2D(_NormalMapA, sampler_NormalMapA, uvA));
-                float3 normalB = UnpackNormal(SAMPLE_TEXTURE2D(_NormalMapB, sampler_NormalMapB, uvB));
-                float3 blendedNormal = normalize(float3(
-                    (normalA.xy + normalB.xy) * _NormalStrength,
-                    1.0
-                ));
-
-                float3 shallowColor = _ShallowColor.rgb;
-                float3 deepColor = _DeepColor.rgb;
-
-                if (isRiver)
-                {
-                    // Rivers use dedicated shallow/deep colors to match lake appearance
-                    shallowColor = _RiverShallowColor.rgb;
-                    deepColor = _RiverDeepColor.rgb;
-                }
-                else if (!isLava)
-                {
-                    shallowColor = lerp(_ShallowColor.rgb, stillTint, 0.88);
-                    deepColor = lerp(_DeepColor.rgb, stillTint * 0.42, 0.92);
-                }
-
-                // SDF water stores center-to-bank depth in TEXCOORD1.w. The cheap ocean
-                // plane defaults to deep water, while inland bank proximity is geometric SDF data.
-                float depth01 = (isRiver || isLake) ? saturate(input.freezeData.w) : 0.82;
-                float shallow01 = 1.0 - depth01;
-                float4 color = float4(lerp(shallowColor, deepColor, depth01), 1.0);
-
-                float3 viewDir = normalize(input.viewDirWS);
-                float3 worldNormal = normalize(input.normalWS + float3(blendedNormal.x, 0, blendedNormal.y));
-
-                if (!isLava && (isRiver || isLake) && freezeAmount > 0.001 && _IceSliceCount > 0.5)
-                {
-                    bool useRiverIce = isRiver;
-                    float slice = max(0.0, floor(freezeVariant * max(_IceSliceCount, 1.0)));
-                    slice = min(slice, max(_IceSliceCount - 1.0, 0.0));
-                    float tiling = max(useRiverIce ? _RiverIceTiling : _LakeIceTiling, 0.01);
-                    float2 iceUV = patternPosition.xz * tiling;
-                    float3 tint = useRiverIce ? _RiverIceTint.rgb : _LakeIceTint.rgb;
-
-                    float3 iceAlbedo = SAMPLE_TEXTURE2D_ARRAY(_IceAlbedoArray, sampler_IceAlbedoArray, iceUV, slice).rgb * tint;
-                    float3 iceNormalTS = SampleIceNormal(TEXTURE2D_ARRAY_ARGS(_IceNormalArray, sampler_IceNormalArray), iceUV, slice);
-                    float3 iceWorldNormal = normalize(input.normalWS + float3(iceNormalTS.x, 0, iceNormalTS.y));
-
-                    float finalFreezeBlend = saturate(max(freezeAmount, solidIceBlend));
-                    color.rgb = lerp(color.rgb, iceAlbedo, finalFreezeBlend);
-                    worldNormal = normalize(lerp(worldNormal, iceWorldNormal, finalFreezeBlend));
-                }
-
-                float fresnel = pow(1.0 - saturate(dot(viewDir, worldNormal)), _FresnelPower);
                 if (isLava)
-                    color.rgb = lerp(shallowColor, deepColor, fresnel);
-                else
                 {
-                    color.rgb = lerp(color.rgb, _ReflectionTint.rgb, fresnel * _ReflectionStrength);
-                    float3 lightDir = normalize(_SunDirection.xyz);
-                    float3 halfDir = normalize(lightDir + viewDir);
-                    float specPower = lerp(18.0, 120.0, _Smoothness);
-                    float specular = pow(saturate(dot(worldNormal, halfDir)), specPower) * lerp(0.08, 0.45, _Smoothness);
-                    color.rgb += _SunSpecularColor.rgb * specular;
-                    float shore = 1.0 - smoothstep(0.0, max(_ShoreWidth, 0.001), depth01);
-                    shore *= isRiver ? 0.18 : (isLake ? 0.45 : 1.0);
-                    color.rgb = lerp(color.rgb, _ShoreColor.rgb, shore * _ShoreStrength);
+                    float crust = ValueNoise(position * 0.6 + _Time.y * 0.05) * 0.6 + ValueNoise(position * 1.7 - _Time.y * 0.08) * 0.4;
+                    return float4(input.vertexColor.rgb * lerp(0.25, 1.5, smoothstep(0.3, 0.75, crust)), 1.0);
                 }
 
-                // --- Caustics ---
-                // Two layers scrolling at different speeds/angles for a shimmering effect.
-                // Uses world-space XZ so the pattern is seamless across hex tiles.
-                float2 causticsUV_base = patternPosition.xz * _CausticsTiling;
-                float t = _Time.y * _CausticsSpeed;
+                // Rivers and tactical boards carry their shore distance in the mesh. Campaign seas and
+                // lakes read the baked field.
+                float shoreDistance = max(input.freezeData.w, 0.0);
+                if (!isRiver && _ShoreDistanceArea.z > 0.0)
+                {
+                    float2 shoreUV = (position - _ShoreDistanceArea.xy) * _ShoreDistanceArea.zw;
+                    shoreDistance = SAMPLE_TEXTURE2D_LOD(_ShoreDistanceTex, sampler_ShoreDistanceTex, shoreUV, 0).r;
+                }
+                if (_DebugWaterDepth > 0.5)
+                    return float4(saturate(shoreDistance / 2.5).xxx, 1.0);
 
-                // Layer A: scroll diagonally
-                float2 causticsUV_A = causticsUV_base + (isLava ? float2(0.0, 0.0) : float2(t * 0.7, t * 0.5));
-                // Layer B: scroll in a different direction, slightly rotated
-                float2 causticsUV_B = causticsUV_base * 1.15 + (isLava ? float2(0.0, 0.0) : float2(-t * 0.5, t * 0.8));
-
-                float causticsA = SAMPLE_TEXTURE2D(_CausticsTex, sampler_CausticsTex, causticsUV_A).r;
-                float causticsB = SAMPLE_TEXTURE2D(_CausticsTex, sampler_CausticsTex, causticsUV_B).r;
-
-                // Multiply the two layers for a more organic, shifting pattern
-                float caustics = causticsA * causticsB * 4.0; // *4 because multiplying two 0-1 values dims it
-                caustics = saturate(caustics);
-
-                // Attenuate caustics by the inverse of fresnel — stronger at shallow/top-down view,
-                // fading at glancing angles where you'd see more reflection than refraction.
-                float causticsAtten = (1.0 - fresnel * 0.7);
-                if (isLava)
-                    color.rgb += caustics * _CausticsIntensity * causticsAtten * shallowColor;
+                // Ripples. The flow direction varies along a river, so an ever-growing offset would shear
+                // the pattern apart. Two short offsets are cross-faded, each resetting while invisible.
+                float2 flowDirection = isRiver ? input.vertexColor.rg * 2.0 - 1.0 : float2(0.0, 0.0);
+                float2 slope;
+                if (dot(flowDirection, flowDirection) > 0.01)
+                {
+                    const float period = 2.5;
+                    float2 travel = normalize(flowDirection) * _FlowSpeed * period;
+                    float phase = frac(_Time.y / period);
+                    float otherPhase = frac(phase + 0.5);
+                    float2 current = RippleSlope(position, travel * (phase - 0.5), positionDx, positionDy);
+                    float2 other = RippleSlope(position + _RippleScale * 0.37, travel * (otherPhase - 0.5), positionDx, positionDy);
+                    slope = lerp(current, other, abs(phase * 2.0 - 1.0));
+                }
                 else
-                    color.rgb += caustics * (_CausticsIntensity * 0.12) * causticsAtten * shallow01 * shallowColor;
+                    slope = RippleSlope(position, float2(0.0, 0.0), positionDx, positionDy);
+                slope *= _NormalStrength;
+                float3 normal = normalize(input.normalWS + float3(slope.x, 0.0, slope.y));
 
-                // Lava should render fully opaque while frozen water becomes opaque as it solidifies.
-                color.a = isLava ? 1.0 : lerp(saturate(max(_AlphaBase, 0.70)), 1.0, solidIceBlend);
+                // Color and opacity follow the distance to shore alone.
+                float depth = 1.0 - exp(-shoreDistance * _DepthFalloff);
+                float3 color = lerp(_ShallowColor.rgb, _DeepColor.rgb, depth);
+                float broad = ValueNoise(position * 0.035) * 0.65 + ValueNoise(position * 0.11 + 7.3) * 0.35;
+                color *= 1.0 + (broad - 0.5) * 2.0 * _ColorVariation * depth;
+                float alpha = lerp(_ShallowAlpha, _DeepAlpha, depth);
 
-                if (_DebugWaterDepth > 0.5 && !isLava)
-                    color.rgb = depth01.xxx;
-                return color;
+                float3 lightDirection = normalize(_SunDirection.xyz);
+                float3 viewDirection = GetWorldSpaceNormalizeViewDir(input.positionWS);
+                color *= 1.0 + dot(slope, lightDirection.xz) * _RippleShading;
+
+                // Foam hugs the shore and breaks up into drifting patches. Narrow water gets less of it.
+                float breakup = ValueNoise(position * 1.3 + _Time.y * float2(0.22, -0.17)) * 0.6
+                              + ValueNoise(position * 3.1 - _Time.y * float2(0.13, 0.25)) * 0.4;
+                float surge = 1.0 + 0.25 * sin(_Time.y * 0.9 + broad * 12.0);
+                float foamWidth = _ShoreWidth * surge * (isRiver ? 0.5 : 1.0);
+                float foam = 1.0 - smoothstep(foamWidth * 0.35, foamWidth, shoreDistance + (breakup - 0.5) * foamWidth);
+                foam *= _ShoreStrength * lerp(0.45, 1.0, breakup) * (isRiver ? 0.6 : 1.0);
+
+                float fresnel = pow(1.0 - saturate(dot(viewDirection, normal)), _FresnelPower);
+                color = lerp(color, _ReflectionTint.rgb, fresnel * _ReflectionStrength);
+                float3 halfDirection = normalize(lightDirection + viewDirection);
+                float glint = pow(saturate(dot(normal, halfDirection)), lerp(32.0, 400.0, _Smoothness));
+                color += _SunSpecularColor.rgb * (glint * _SunGlint);
+                color = lerp(color, _ShoreColor.rgb, foam);
+                alpha = max(alpha, foam);
+
+                float freezeAmount = saturate(max(input.freezeData.x * _FreezeProgress, input.freezeData.y));
+                if (waterType >= 1.5 && freezeAmount > 0.001 && _IceSliceCount > 0.5)
+                {
+                    float slice = min(floor(frac(input.freezeData.z) * _IceSliceCount), _IceSliceCount - 1.0);
+                    float2 iceUV = position * max(isRiver ? _RiverIceTiling : _LakeIceTiling, 0.01);
+                    float3 tint = isRiver ? _RiverIceTint.rgb : _LakeIceTint.rgb;
+                    float3 ice = SAMPLE_TEXTURE2D_ARRAY(_IceAlbedoArray, sampler_IceAlbedoArray, iceUV, slice).rgb * tint;
+                    float2 iceSlope = UnpackNormal(SAMPLE_TEXTURE2D_ARRAY(_IceNormalArray, sampler_IceNormalArray, iceUV, slice)).xy * _IceNormalStrength;
+                    ice *= 1.0 + dot(iceSlope, lightDirection.xz) * 0.5;
+                    color = lerp(color, ice, freezeAmount);
+                    // Frozen water turns opaque as it solidifies.
+                    alpha = lerp(alpha, 1.0, saturate((freezeAmount - _FreezeOpaqueThreshold) / max(1.0 - _FreezeOpaqueThreshold, 0.001)));
+                }
+
+                return float4(color, alpha * (1.0 - saturate(input.mouthFade)));
             }
             ENDHLSL
         }

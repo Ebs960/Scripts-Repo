@@ -129,6 +129,25 @@ public sealed class BattlePreviewPrefabTests
     }
 
     [Test]
+    public void OpenGroundStaysMostlyClearWhileForestReadsAsForest()
+    {
+        var profile=ScriptableObject.CreateInstance<BattleBiomeVisualProfile>();objects.Add(profile);
+        profile.grassDensity=0f;
+        int open=0,openCellsWithProps=0,forestTrees=0;const int cells=400;
+        for(int i=0;i<cells;i++)
+        {
+            var cell=new BattleCell { BattleIndex=i,LocalQ=i%20,LocalR=i/20 };
+            int count=BattleEnvironmentLayout.Generate(cell,profile,777,BattleBoardLayout.HexRadius).Count;
+            open+=count;if(count>0)openCellsWithProps++;
+            cell.IsForest=true;
+            foreach(var placement in BattleEnvironmentLayout.Generate(cell,profile,777,BattleBoardLayout.HexRadius))
+                if(placement.Kind==BattleDecorationKind.Tree)forestTrees++;
+        }
+        Assert.That(open,Is.GreaterThan(0));
+        Assert.That(openCellsWithProps,Is.LessThan(cells/2));
+        Assert.That(forestTrees,Is.GreaterThan(cells*3/2));
+    }
+    [Test]
     public void AuthoredPropBasesSitOnTheGroundWithRotatedScaledRoots()
     {
         var prefab=new GameObject("Offset Tree");objects.Add(prefab);

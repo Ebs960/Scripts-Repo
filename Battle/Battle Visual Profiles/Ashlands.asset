@@ -30,12 +30,12 @@ MonoBehaviour:
   treeDensity: 0
   grassDensity: 0
   bushDensity: 0
-  rockDensity: 0.45
+  rockDensity: 0.18
   propDensity: 0.01
   maximumTrees: 0
   maximumGrassClumps: 0
   maximumBushes: 0
-  maximumRocks: 4
+  maximumRocks: 2
   maximumProps: 1
   forestTreeMultiplier: 3
   forestBushMultiplier: 2
@@ -46,8 +46,8 @@ MonoBehaviour:
   bushScaleRange: {x: 0.8, y: 1.2}
   rockScaleRange: {x: 0.75, y: 1.25}
   propScaleRange: {x: 0.9, y: 1.1}
-  unitClearRadius: 0.65
-  edgePadding: 0.14
+  unitClearRadius: 0.85
+  edgePadding: 0.06
   riverClearHalfWidth: 0.24
   vegetationByElevation:
     serializedVersion: 2

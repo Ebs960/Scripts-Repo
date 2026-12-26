@@ -111,10 +111,10 @@ public class CampaignTerrainStyleProfile : ScriptableObject
     [Min(0.1f)] public float minimumFlatToHillStep = 0.60f;
     [Min(0.1f)] public float minimumHillToMountainStep = 1.00f;
     [Min(0f)]
-    [Tooltip("River surfaces stay at least this far below their own tile's rendered ground, so they never float.")]
-    public float riverMinimumDepthBelowBank = 0.10f;
+    [Tooltip("Depth of lake surfaces, and of rivers at their source, below flat ground. Keep above the bevel drop so water never overtops its bank.")]
+    public float riverMinimumDepthBelowBank = 0.18f;
     [Min(0f)]
-    [Tooltip("River surfaces stay at most this far below their own tile's rendered ground, so they never sink out of sight.")]
+    [Tooltip("Depth of river surfaces below flat ground where they reach the sea.")]
     public float riverMaximumDepthBelowBank = 0.30f;
 
     [Header("Hill Shape")]

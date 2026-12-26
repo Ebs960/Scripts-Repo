@@ -423,16 +423,12 @@ public class HexMapChunkManager : MonoBehaviour
     [SerializeField] private int riverSdfWidth = 512;
     [Tooltip("Resolution of the SDF field (higher = smoother edges, more CPU time).")]
     [SerializeField] private int riverSdfHeight = 256;
-    [Tooltip("River half-width multiplier relative to hex size (computed from map).")]
-    [SerializeField] private float riverHalfWidthMultiplier = 0.55f;
-    [Tooltip("Lake half-width multiplier relative to hex size (computed from map). Usually larger than rivers.")]
-    [SerializeField] private float lakeHalfWidthMultiplier = 1.25f;
-    [Tooltip("Ocean half-width multiplier relative to hex size. Should be >= 1 to fully cover hex tiles.")]
-    [SerializeField] private float oceanHalfWidthMultiplier = 1.25f;
+    [Tooltip("River half-width in hex radii. The visible water is slightly wider or narrower depending on its depth below the bank.")]
+    [SerializeField] private float riverHalfWidthMultiplier = 0.36f;
     [Tooltip("Extra Y lift above sampled terrain height to avoid z-fighting.")]
     [SerializeField] private float riverSurfaceLift = 0.02f;
     [Min(0f)]
-    [Tooltip("Clearance above the authoritative stepped tile top for rivers and lakes.")]
+    [Tooltip("Small lift applied to every river and lake surface. Bank depth itself comes from the terrain style.")]
     [SerializeField] private float steppedInlandWaterSurfaceOffset = 0.04f;
 
     [Header("Inland Water Volume (3D Fill)")]
@@ -440,7 +436,7 @@ public class HexMapChunkManager : MonoBehaviour
     [SerializeField] private bool extrudeInlandWaterToVolume = false;
     [Header("River Terrain Channel")]
     [SerializeField, Min(0f)] private float riverChannelCarveDepth = 0.45f;
-    [SerializeField, Min(1f)] private float riverBankWidthMultiplier = 1.45f;
+    [SerializeField, Min(1f)] private float riverBankWidthMultiplier = 1.5f;
     [SerializeField, Range(0.05f, 1f)] private float riverBankSoftness = 0.55f;
     [Tooltip("How far downward (world units) to extrude the inland water mesh to create a filled volume.")]
     [SerializeField] private float inlandWaterVolumeDepth = 12f;
@@ -592,7 +588,6 @@ public class HexMapChunkManager : MonoBehaviour
     internal float BevelDrop => Style.bevelDrop;
     internal float SeamDepth => seamDepth;
     internal int TopSubdivision => Mathf.Clamp(Style.topSubdivision, 1, 4);
-    internal int MaximumTopSubdivision => Mathf.Max(TopSubdivision, Mathf.Clamp(Style.mountainTopSubdivision, 2, 4));
     internal Transform GetColumnParentForTile(int tileIndex)
     {
         if (columnParents == null || grid == null || tileIndex < 0 || tileIndex >= grid.TileCount ||
@@ -604,12 +599,18 @@ public class HexMapChunkManager : MonoBehaviour
         return columnParents[column];
     }
 
+    /// <summary>Finer tops around rivers, so the carved channel and its waterline are smooth curves.</summary>
+    private const int RiverTopSubdivision = 6;
+
     internal int GetTopSubdivision(int tileIndex)
     {
+        int subdivision = TopSubdivision;
         if (planetGenerator != null && planetGenerator.data != null &&
             planetGenerator.data.TryGetValue(tileIndex, out HexTileData tile) && tile.elevationTier == ElevationTier.Mountain)
-            return Mathf.Clamp(Style.mountainTopSubdivision, 2, 4);
-        return TopSubdivision;
+            subdivision = Mathf.Clamp(Style.mountainTopSubdivision, 2, 4);
+        return RiverCourses != null && RiverCourses.IsNearRiver(tileIndex)
+            ? Mathf.Max(subdivision, RiverTopSubdivision)
+            : subdivision;
     }
     public float MapHeight => mapHeight;
     public bool IsBuilt => chunks != null;
@@ -671,8 +672,22 @@ public class HexMapChunkManager : MonoBehaviour
     private CampaignTerrainStyleProfile _activeStyle;
     private float _hexRadius = 1f;
     private float _gridPeriodX;
-    private bool[] _riverNeighborhood;
-    private readonly Dictionary<int, float> _styledRiverSurfaceCache = new Dictionary<int, float>();
+    private RiverCourseMap _riverCourses;
+
+    /// <summary>River centerlines shared by terrain carving and the water mesh. Reset to null when tiles change.</summary>
+    private RiverCourseMap RiverCourses
+    {
+        get
+        {
+            if (_riverCourses == null && grid != null && grid.IsBuilt && planetGenerator != null && planetGenerator.data != null)
+                _riverCourses = new RiverCourseMap(grid, planetGenerator.data, (index, tile) => GetTileWaterSurfaceY(index, tile), enableWrap);
+            return _riverCourses;
+        }
+    }
+
+    /// <summary>Distance from a river centerline at which its channel meets undisturbed ground.</summary>
+    private float RiverChannelRadius =>
+        grid.GetLookupData().s * Mathf.Min(0.8f, Mathf.Max(0.01f, riverHalfWidthMultiplier) * riverBankWidthMultiplier);
 
     // Per-biome style data pushed through dedicated uniforms (never through _BiomeParams).
     private Vector4[] campaignBiomeBaseColors;
@@ -743,8 +758,8 @@ public class HexMapChunkManager : MonoBehaviour
             mountainHeightVariation = heights ? p.mountainHeightVariation : mountainHeightVariation,
             minimumFlatToHillStep = heights ? Mathf.Max(0.1f, p.minimumFlatToHillStep) : minimumFlatToHillStep,
             minimumHillToMountainStep = heights ? Mathf.Max(0.1f, p.minimumHillToMountainStep) : minimumHillToMountainStep,
-            riverMinimumDepth = p != null ? p.riverMinimumDepthBelowBank : 0f,
-            riverMaximumDepth = p != null ? Mathf.Max(p.riverMaximumDepthBelowBank, p.riverMinimumDepthBelowBank) : 0f,
+            riverMinimumDepth = p != null ? p.riverMinimumDepthBelowBank : 0.18f,
+            riverMaximumDepth = p != null ? Mathf.Max(p.riverMaximumDepthBelowBank, p.riverMinimumDepthBelowBank) : 0.3f,
             hillVariationWorldScale = hills ? Mathf.Max(1f, p.hillHeightVariationWorldScale) : hillHeightVariationWorldScale,
             hillVariationSecondaryStrength = hills ? p.hillHeightVariationSecondaryStrength : hillHeightVariationSecondaryStrength,
             hillVariationSecondaryScale = hills ? Mathf.Max(1f, p.hillHeightVariationSecondaryScale) : hillHeightVariationSecondaryScale,
@@ -762,8 +777,7 @@ public class HexMapChunkManager : MonoBehaviour
             wetAlbedoDarkenMaximum = seasonal ? p.maximumWetnessDarkening : wetAlbedoDarkenMaximum,
         };
         _styleResolved = true;
-        _styledRiverSurfaceCache.Clear();
-        _riverNeighborhood = null;
+        _riverCourses = null;
         if (grid != null && grid.IsBuilt)
         {
             _hexRadius = grid.GetLookupData().s;
@@ -853,7 +867,7 @@ public class HexMapChunkManager : MonoBehaviour
 
         float edgeMask = 1f - SmoothStep(1f - Mathf.Clamp01(surfaceEdgeFalloff), 1f, radial01);
         float micro = enableSurfaceUndulation ? SampleSurfaceUndulation(center.x + localX, worldZ) * edgeMask : 0f;
-        float carve = SampleStyledRiverCarve(tileIndex, localX, localZ, landY, out float riverInfluence);
+        float carve = SampleRiverCarve(tileIndex, localX, localZ, landY, out float riverInfluence);
         float mountainPeak = hasTile
             ? SampleMountainPeak(tile, tileIndex, new Vector2(localX, localZ), innerRadius, radial01) * (1f - riverInfluence)
             : 0f;
@@ -861,86 +875,18 @@ public class HexMapChunkManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Carves one continuous channel along river tiles: the distance is measured to river tile
-    /// centers and to the half-segments joining them to neighboring river or open-water tiles.
-    /// Purely position-based, so both tiles of a shared edge compute the same depth.
+    /// Depth of the river channel at a tile-relative position. It is always deep enough to put the
+    /// bed below the water. Purely position-based, so both tiles of an edge compute the same depth.
     /// </summary>
-    private float SampleStyledRiverCarve(int tileIndex, float localX, float localZ, float landY, out float influence)
+    private float SampleRiverCarve(int tileIndex, float localX, float localZ, float landY, out float influence)
     {
         influence = 0f;
-        if (_riverNeighborhood == null) BuildRiverNeighborhood();
-        if (tileIndex >= _riverNeighborhood.Length || !_riverNeighborhood[tileIndex]) return 0f;
-
-        float radius = Mathf.Min(_hexRadius * Mathf.Max(0.01f, riverHalfWidthMultiplier) * riverBankWidthMultiplier, _hexRadius * 1.5f);
-        Vector3 origin = grid.tileCenters[tileIndex];
-        var point = new Vector2(localX, localZ);
-        float best = float.MaxValue;
-        int bestTile = -1;
-
-        void Consider(int candidate)
-        {
-            if (!TryGetTile(candidate, out HexTileData river) || !river.isRiver) return;
-            Vector3 c = grid.tileCenters[candidate];
-            var riverCenter = new Vector2(WrapLocalX(c.x - origin.x), c.z - origin.z);
-            float distance = Vector2.Distance(point, riverCenter);
-            var links = grid.neighbors[candidate];
-            for (int i = 0; links != null && i < links.Count; i++)
-            {
-                if (!TryGetTile(links[i], out HexTileData linked) || (!linked.isRiver && linked.isLand)) continue;
-                Vector3 lc = grid.tileCenters[links[i]];
-                var toEdge = new Vector2(WrapLocalX(lc.x - c.x), lc.z - c.z) * 0.5f;
-                float t = Mathf.Clamp01(Vector2.Dot(point - riverCenter, toEdge) / Mathf.Max(0.0001f, toEdge.sqrMagnitude));
-                distance = Mathf.Min(distance, Vector2.Distance(point, riverCenter + toEdge * t));
-            }
-            if (distance < best - 0.0001f || (distance <= best + 0.0001f && candidate < bestTile))
-            {
-                best = distance;
-                bestTile = candidate;
-            }
-        }
-
-        Consider(tileIndex);
-        var neighbors = grid.neighbors[tileIndex];
-        for (int i = 0; neighbors != null && i < neighbors.Count; i++)
-            if (neighbors[i] >= 0) Consider(neighbors[i]);
-        if (bestTile < 0) return 0f;
-
-        influence = 1f - SmoothStep(radius * (1f - riverBankSoftness), radius, best);
+        if (RiverCourses == null || !RiverCourses.TrySample(tileIndex, new Vector2(localX, localZ), out RiverCourseMap.Sample river))
+            return 0f;
+        float radius = RiverChannelRadius;
+        influence = 1f - SmoothStep(radius * (1f - riverBankSoftness), radius, river.distance);
         if (influence <= 0f) return 0f;
-        float waterY = GetTileWaterSurfaceY(bestTile, planetGenerator.data[bestTile]);
-        return Mathf.Max(riverChannelCarveDepth, landY - waterY + 0.08f) * influence;
-    }
-
-    private void BuildRiverNeighborhood()
-    {
-        int count = grid != null ? grid.TileCount : 0;
-        _riverNeighborhood = new bool[count];
-        for (int i = 0; i < count; i++)
-        {
-            if (!TryGetTile(i, out HexTileData tile) || !tile.isRiver) continue;
-            _riverNeighborhood[i] = true;
-            var neighbors = grid.neighbors[i];
-            for (int n = 0; neighbors != null && n < neighbors.Count; n++)
-                if (neighbors[n] >= 0 && neighbors[n] < count) _riverNeighborhood[neighbors[n]] = true;
-        }
-    }
-
-    /// <summary>
-    /// Keeps the hydrology-derived river height inside a band just below the rendered ground
-    /// of its own tile and same-tier neighbors, so a river neither floats nor sinks out of sight.
-    /// </summary>
-    private float FitRiverSurfaceToBanks(int tileIndex, float hydrologyY)
-    {
-        if (_styledRiverSurfaceCache.TryGetValue(tileIndex, out float cached)) return cached;
-        float bankY = GetRenderedTerrainWorldY(tileIndex);
-        var neighbors = grid != null ? grid.neighbors[tileIndex] : null;
-        for (int i = 0; neighbors != null && i < neighbors.Count; i++)
-            if (neighbors[i] >= 0 && IsSameTerrainTier(tileIndex, neighbors[i]))
-                bankY = Mathf.Min(bankY, GetRenderedTerrainWorldY(neighbors[i]));
-        ref readonly TerrainStyleValues s = ref Style;
-        float fitted = Mathf.Clamp(hydrologyY, bankY - s.riverMaximumDepth, bankY - s.riverMinimumDepth);
-        _styledRiverSurfaceCache[tileIndex] = fitted;
-        return fitted;
+        return Mathf.Max(riverChannelCarveDepth, landY - river.waterY + 0.08f) * influence;
     }
 
     /// <summary>
@@ -1743,6 +1689,7 @@ public class HexMapChunkManager : MonoBehaviour
 
         // Build cheap ocean plane last (ensures "water everywhere" even if SDF is inland-only)
         BuildOceanPlane();
+        BuildShoreDistanceField();
 
         // Create picking collider for WorldPicker
         CreatePickingCollider();
@@ -2160,16 +2107,15 @@ public class HexMapChunkManager : MonoBehaviour
         if (tile.waterType == TileWaterType.Ocean)
             return GetOceanWaterSurfaceY(additionalOffset);
 
-        if (tile.waterType == TileWaterType.River)
-        {
-            float sea = planetGenerator != null ? planetGenerator.SeaLevelWorldY : 0f;
-            // Explicitly translate the normalized hydrology contract into campaign world Y.
-            float riverY = Mathf.Lerp(sea, sea + Style.mountainHeightAboveSea, Mathf.Clamp01(tile.renderedRiverSurface01));
-            if (Style.profileActive)
-                riverY = FitRiverSurfaceToBanks(tileIndex, riverY);
-            return riverY + steppedInlandWaterSurfaceOffset + additionalOffset;
-        }
-        return GetRenderedTerrainWorldY(tileIndex) + steppedInlandWaterSurfaceOffset + additionalOffset;
+        // Inland water lies in a cut below flat ground: lakes at the top of the allowed depth range,
+        // rivers falling from there toward the sea. Neither may drop under the ocean plane.
+        ref readonly TerrainStyleValues s = ref Style;
+        float inlandY;
+        if (tile.isRiver)
+            inlandY = GetRenderedTerrainWorldY(tileIndex) - Mathf.Lerp(s.riverMaximumDepth, s.riverMinimumDepth, tile.renderedRiverSurface01);
+        else
+            inlandY = (planetGenerator != null ? planetGenerator.SeaLevelWorldY : 0f) + s.flatHeightAboveSea - s.riverMinimumDepth;
+        return Mathf.Max(inlandY + steppedInlandWaterSurfaceOffset + riverSurfaceLift, GetOceanWaterSurfaceY()) + additionalOffset;
     }
 
     /// <summary>
@@ -2401,7 +2347,7 @@ public class HexMapChunkManager : MonoBehaviour
         if (planetGenerator != null && planetGenerator.data != null &&
             planetGenerator.data.TryGetValue(tileIndex, out HexTileData tile))
             mountainPeak = SampleMountainPeak(tile, tileIndex, local, innerRadius, radial01);
-        return stitchedY + micro + mountainPeak - SampleRiverCarveDepth(tileIndex, worldX, worldZ, stitchedY);
+        return stitchedY + micro + mountainPeak - SampleRiverCarve(tileIndex, WrapLocalX(local.x), local.y, stitchedY, out _);
     }
 
     private float SampleMountainPeak(HexTileData tile, int tileIndex, Vector2 local, float innerRadius, float radial01)
@@ -2456,49 +2402,7 @@ public class HexMapChunkManager : MonoBehaviour
         float radius = grid.GetLookupData().s;
         float angle = Mathf.Deg2Rad * (corner * 60f - 30f);
         Vector3 p = center + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * (radius * Style.hexTopScale);
-        return shared - SampleRiverCarveDepth(tileIndex, p.x, p.z, shared);
-    }
-
-    public float SampleRiverCarveInfluence(int tileIndex, float worldX, float worldZ)
-    {
-        if (planetGenerator == null || planetGenerator.data == null || grid == null) return 0f;
-        float radius = grid.GetLookupData().s * Mathf.Max(0.01f, riverHalfWidthMultiplier) * riverBankWidthMultiplier;
-        float best = float.MaxValue;
-        void Consider(int index)
-        {
-            if (!planetGenerator.data.TryGetValue(index, out HexTileData td) || !td.isRiver) return;
-            Vector3 c = grid.tileCenters[index];
-            float dx = Mathf.Abs(worldX - c.x);
-            if (enableWrap && mapWidth > 0f) dx = Mathf.Min(dx, mapWidth - dx);
-            best = Mathf.Min(best, Mathf.Sqrt(dx * dx + (worldZ - c.z) * (worldZ - c.z)));
-        }
-        int owner = grid.GetTileAtPosition(new Vector3(worldX, 0f, worldZ));
-        if (owner < 0) owner = tileIndex;
-        Consider(owner);
-        if (owner >= 0 && grid.neighbors[owner] != null)
-            foreach (int neighbor in grid.neighbors[owner]) if (neighbor >= 0) Consider(neighbor);
-        if (best == float.MaxValue) return 0f;
-        float inner = radius * (1f - riverBankSoftness);
-        return 1f - SmoothStep(inner, radius, best);
-    }
-
-    private float SampleRiverCarveDepth(int tileIndex, float worldX, float worldZ, float landY)
-    {
-        float influence = SampleRiverCarveInfluence(tileIndex, worldX, worldZ);
-        if (influence <= 0f || !planetGenerator.data.TryGetValue(tileIndex, out HexTileData td)) return 0f;
-        float waterY = landY - riverChannelCarveDepth;
-        int owner = grid.GetTileAtPosition(new Vector3(worldX, 0f, worldZ));
-        if (owner >= 0)
-        {
-            if (planetGenerator.data.TryGetValue(owner, out HexTileData ownerTile) && ownerTile.isRiver)
-                waterY = GetTileWaterSurfaceY(owner, ownerTile);
-            else if (grid.neighbors[owner] != null)
-                foreach (int neighbor in grid.neighbors[owner])
-                    if (neighbor >= 0 && planetGenerator.data.TryGetValue(neighbor, out HexTileData river) && river.isRiver)
-                    { waterY = GetTileWaterSurfaceY(neighbor, river); break; }
-        }
-        float required = Mathf.Max(riverChannelCarveDepth, landY - waterY + 0.08f);
-        return required * influence;
+        return shared - SampleRiverCarve(tileIndex, p.x - center.x, p.z - center.z, shared, out _);
     }
 
     public Vector3 GetRenderedSurfacePosition(int tileIndex, Vector3 worldPosition, float verticalOffset = 0f)
@@ -2694,7 +2598,7 @@ public class HexMapChunkManager : MonoBehaviour
                 return frozenVisual;
         }
 
-        var visual = biomeVisualDatabase.Get(tile.biome);
+        var visual = biomeVisualDatabase.Get(tile.isRiver ? tile.riverBankBiome : tile.biome);
 
         if (tile.underwaterBiome != Biome.Ocean && tile.underwaterBiome != tile.biome)
         {
@@ -3118,10 +3022,8 @@ public class HexMapChunkManager : MonoBehaviour
         ApplyIceSurfaceSettingsToMaterial(waterMaterial);
     }
 
-    private void BindCampaignLighting(Material material)
+    private Light ResolveCampaignSun()
     {
-        if (material == null) return;
-
         Light sun = campaignDirectionalLight != null && campaignDirectionalLight.isActiveAndEnabled
             ? campaignDirectionalLight
             : RenderSettings.sun;
@@ -3137,6 +3039,14 @@ public class HexMapChunkManager : MonoBehaviour
                 bestIntensity = candidate.intensity;
             }
         }
+        return sun;
+    }
+
+    private void BindCampaignLighting(Material material)
+    {
+        if (material == null) return;
+
+        Light sun = ResolveCampaignSun();
 
         // Direction is surface-to-light. With no sun, a straight-up neutral light leaves
         // authored albedo intact and can never produce the old white-terrain failure.
@@ -4374,11 +4284,127 @@ public class HexMapChunkManager : MonoBehaviour
     // =====================================================================================
     //  Continuous River Surface Mesh (SDF + Marching Squares) — batched coroutine
     // =====================================================================================
+    /// <summary>One grid sample of the unified water field. The water covers the area where field is at or below zero.</summary>
+    private struct WaterFieldPoint
+    {
+        public float field;
+        public float waterY;
+        /// <summary>Distance to the visible shoreline in hex radii, the measure all water is shaded by.</summary>
+        public float shoreDistance;
+        public float mouthFade;
+        public Vector2 flow;
+        public int tileIndex;
+        public TileWaterType type;
+    }
+
+    private const float OutsideWaterField = 1000f;
+
+    /// <summary>
+    /// Water type of every tile that shows liquid water in the unified mesh, plus which tiles
+    /// have such water on or beside them.
+    /// </summary>
+    private void CollectUnifiedWater(out TileWaterType[] visibleWater, out bool[] nearWater)
+    {
+        visibleWater = new TileWaterType[grid.TileCount];
+        nearWater = new bool[grid.TileCount];
+        for (int i = 0; i < grid.TileCount; i++)
+        {
+            if (!TryGetTile(i, out HexTileData tile) || ShouldHideLiquidWater(tile)) continue;
+            if (tile.waterType == TileWaterType.None ||
+                (tile.waterType == TileWaterType.Lake && !continuousWaterIncludesLakes) ||
+                (tile.waterType == TileWaterType.Ocean && !continuousWaterIncludesOcean)) continue;
+            visibleWater[i] = tile.waterType;
+            nearWater[i] = true;
+            foreach (int neighbor in grid.neighbors[i]) nearWater[neighbor] = true;
+        }
+    }
+
+    /// <summary>Distance from the centerline at which the carved bank rises through the water surface.</summary>
+    private float GetRiverWaterlineRadius(float waterY)
+    {
+        float bankY = (planetGenerator != null ? planetGenerator.SeaLevelWorldY : 0f) + Style.flatHeightAboveSea;
+        float depth = Mathf.Max(0f, bankY - waterY);
+        float submerged = Mathf.Clamp01(depth / Mathf.Max(0.001f, Mathf.Max(riverChannelCarveDepth, depth + 0.08f)));
+        // Inverse of the smoothstep that shapes the bank in SampleRiverCarve.
+        float along = 0.5f - Mathf.Sin(Mathf.Asin(1f - 2f * (1f - submerged)) / 3f);
+        return RiverChannelRadius * Mathf.Lerp(1f - riverBankSoftness, 1f, along);
+    }
+
+    /// <summary>
+    /// Rivers follow the same centerlines as the carved channel. Their mesh reaches the outer edge of
+    /// the channel, so the bank itself cuts the visible waterline. Lakes and seas fill whole hexes.
+    /// </summary>
+    private WaterFieldPoint SampleWaterField(float worldX, float worldZ, float riverRadius, TileWaterType[] visibleWater, bool[] nearWater)
+    {
+        var result = new WaterFieldPoint { field = OutsideWaterField, tileIndex = -1 };
+        int tileIndex = grid.GetTileAtPosition(new Vector3(worldX, 0f, worldZ));
+        if (tileIndex < 0 || !nearWater[tileIndex]) return result;
+
+        Vector3 center = grid.tileCenters[tileIndex];
+        var local = new Vector2(WrapLocalX(worldX - center.x), worldZ - center.z);
+        if (RiverCourses.TrySample(tileIndex, local, out RiverCourseMap.Sample river) && visibleWater[river.riverTile] == TileWaterType.River)
+        {
+            float across = river.distance / riverRadius;
+            result.field = river.distance - riverRadius;
+            result.waterY = river.waterY;
+            result.shoreDistance = Mathf.Max(0f, GetRiverWaterlineRadius(river.waterY) - river.distance) / grid.GetLookupData().s;
+            result.flow = river.flow;
+            result.tileIndex = river.riverTile;
+            result.type = TileWaterType.River;
+            // Nothing hides the edge of the mesh once it has left the banks, so it fades out instead.
+            if (TryGetTile(tileIndex, out HexTileData ground) && ground.waterType == TileWaterType.Ocean)
+                result.mouthFade = Mathf.Max(river.mouthFade, SmoothStep(0.5f, 1f, across));
+        }
+
+        // Signed distance to the boundary of the still-water hexes, which is exact inside this tile.
+        float apothem = grid.GetLookupData().s * 0.8660254f;
+        TileWaterType ownType = visibleWater[tileIndex] == TileWaterType.River ? TileWaterType.None : visibleWater[tileIndex];
+        float boundary = apothem, shore = apothem;
+        int stillTile = ownType != TileWaterType.None ? tileIndex : -1;
+        foreach (int neighbor in grid.neighbors[tileIndex])
+        {
+            Vector3 neighborCenter = grid.tileCenters[neighbor];
+            var outward = new Vector2(WrapLocalX(neighborCenter.x - center.x), neighborCenter.z - center.z).normalized;
+            float edgeDistance = apothem - Vector2.Dot(local, outward);
+            TileWaterType type = visibleWater[neighbor];
+            bool isStill = type == TileWaterType.Lake || type == TileWaterType.Ocean;
+            if (ownType != TileWaterType.None)
+            {
+                if (type != ownType) boundary = Mathf.Min(boundary, edgeDistance);
+                if (TryGetTile(neighbor, out HexTileData beside) && beside.waterType == TileWaterType.None) shore = Mathf.Min(shore, edgeDistance);
+            }
+            else if (isStill && (stillTile < 0 || edgeDistance < boundary))
+            {
+                boundary = edgeDistance;
+                stillTile = neighbor;
+            }
+        }
+        if (stillTile < 0) return result;
+
+        // Tuck the edge slightly under the surrounding land so no gap shows along the shore.
+        float overlap = grid.GetLookupData().s * 0.08f;
+        float stillField = (ownType != TileWaterType.None ? -boundary : boundary) - overlap;
+        if (stillField >= result.field)
+        {
+            // Where a river meets a lake, take on the lake's depth so no pale rim outlines the mouth.
+            if (ownType == TileWaterType.Lake) result.shoreDistance = Mathf.Max(result.shoreDistance, shore / grid.GetLookupData().s);
+            return result;
+        }
+        return new WaterFieldPoint
+        {
+            field = stillField,
+            waterY = GetTileWaterSurfaceY(stillTile, planetGenerator.data[stillTile]),
+            shoreDistance = ownType != TileWaterType.None ? shore / grid.GetLookupData().s : 0f,
+            tileIndex = stillTile,
+            type = visibleWater[stillTile]
+        };
+    }
+
     private System.Collections.IEnumerator BuildContinuousRiverSurfaceMeshCoroutine()
     {
         if (!enableContinuousRiverSurface) { DestroyRiverSurface(); if (debugWaterVerbose) Debug.Log("[HexMapChunkManager][SDF] Skipped: enableContinuousRiverSurface=false"); yield break; }
-        if (planetGenerator == null || grid == null || !grid.IsBuilt) { DestroyRiverSurface(); Debug.LogWarning("[HexMapChunkManager][SDF] Skipped: missing planetGenerator, grid, or grid not built"); yield break; }
-        if (waterMaterial == null || bakeResult.lut == null || bakeResult.lut.Length == 0) { DestroyRiverSurface(); Debug.LogWarning("[HexMapChunkManager][SDF] Skipped: missing waterMaterial or LUT"); yield break; }
+        if (planetGenerator == null || planetGenerator.data == null || grid == null || !grid.IsBuilt) { DestroyRiverSurface(); Debug.LogWarning("[HexMapChunkManager][SDF] Skipped: missing planetGenerator, grid, or grid not built"); yield break; }
+        if (waterMaterial == null) { DestroyRiverSurface(); Debug.LogWarning("[HexMapChunkManager][SDF] Skipped: missing waterMaterial"); yield break; }
 
         int wCells = Mathf.Clamp(riverSdfWidth, 64, 4096);
         int hCells = Mathf.Clamp(riverSdfHeight, 32, 4096);
@@ -4398,333 +4424,52 @@ public class HexMapChunkManager : MonoBehaviour
             if (c.z > maxZ) maxZ = c.z;
         }
 
-        EnsureHexCorners();
         float hexSize = ComputeHexSize();
-        minX -= hexSize; maxX += hexSize;
+        minX -= hexSize * 0.8660254f; maxX += hexSize * 0.8660254f;
         minZ -= hexSize; maxZ += hexSize;
-        float worldW = Mathf.Max(0.001f, maxX - minX);
+        // A wrapped map is covered exactly once, otherwise water would be drawn twice along the seam.
+        float worldW = enableWrap ? grid.HorizontalPeriod : Mathf.Max(0.001f, maxX - minX);
         float worldH = Mathf.Max(0.001f, maxZ - minZ);
         Vector3 mgrPos = transform.position;
 
         float dx = worldW / wCells;
         float dz = worldH / hCells;
-        float diag = Mathf.Sqrt(dx * dx + dz * dz);
+        // Never narrower than the grid can represent.
+        float riverRadius = Mathf.Max(RiverChannelRadius, Mathf.Max(dx, dz) * 0.75f);
 
-        // EnsureHexCorners + hexSize already computed above
-        float isoRiver = Mathf.Max(0.05f, hexSize * Mathf.Max(0.01f, riverHalfWidthMultiplier));
-        float isoLake = Mathf.Max(0.05f, hexSize * Mathf.Max(0.01f, lakeHalfWidthMultiplier));
-        float isoOcean = Mathf.Max(0.05f, hexSize * Mathf.Max(0.01f, oceanHalfWidthMultiplier));
-        // Prevent sub-cell widths which alias into hairline strands at a given SDF resolution.
-        // Use a smaller multiplier so coarse-resolution inflation is reduced, and
-        // also rely on seeding multiple grid cells around each tile center so
-        // the iso behaves consistently when resolution changes.
-        float minIso = Mathf.Max(dx, dz) * 0.5f;
-        isoRiver = Mathf.Max(isoRiver, minIso);
-        isoLake = Mathf.Max(isoLake, minIso);
-        isoOcean = Mathf.Max(isoOcean, minIso);
+        CollectUnifiedWater(out TileWaterType[] visibleWater, out bool[] nearWater);
 
-
-
-        // --- Build seed grids for rivers, lakes, and ocean ---
-        var seedRiver = ArrayPoolUtils.RentBool(wPts * hPts);
-        var seedLake = continuousWaterIncludesLakes ? ArrayPoolUtils.RentBool(wPts * hPts) : null;
-        var seedOcean = continuousWaterIncludesOcean ? ArrayPoolUtils.RentBool(wPts * hPts) : null;
-        var ownerRiver = ArrayPoolUtils.RentInt(wPts * hPts);
-        for (int i = 0; i < wPts * hPts; i++) ownerRiver[i] = -1;
-        int[] ownerLake = null;
-        if (seedLake != null)
+        const int rowsPerBatch = 32;
+        var points = ArrayPoolUtils.Rent<WaterFieldPoint>(wPts * hPts, false);
+        int riverPoints = 0, lakePoints = 0, oceanPoints = 0;
+        for (int y = 0; y < hPts; y++)
         {
-            ownerLake = ArrayPoolUtils.RentInt(wPts * hPts);
-            for (int i = 0; i < wPts * hPts; i++) ownerLake[i] = -1;
-        }
-        int[] ownerOcean = null;
-        if (seedOcean != null)
-        {
-            ownerOcean = ArrayPoolUtils.RentInt(wPts * hPts);
-            for (int i = 0; i < wPts * hPts; i++) ownerOcean[i] = -1;
-        }
-
-        // Helper: mark a seed at UV (0..1)
-        void MarkSeed(bool[] seed, int[] owner, float u, float v, int tileIndex, float isoRadius)
-        {
-            u = Mathf.Repeat(u, 1f);
-            v = Mathf.Clamp01(v);
-            int px = Mathf.Clamp(Mathf.RoundToInt(u * wCells), 0, wCells);
-            int py = Mathf.Clamp(Mathf.RoundToInt(v * hCells), 0, hCells);
-
-            // Compute a radius in grid cells that covers the world-space iso radius.
-            // This makes seeding resolution-independent: increasing SDF resolution
-            // simply increases the number of seeded cells rather than changing
-            // whether anything is seeded at all.
-            int radius = 0;
-            float minCell = Mathf.Min(dx, dz);
-            if (minCell > 0f)
-                radius = Mathf.CeilToInt(Mathf.Max(0.001f, isoRadius) / minCell);
-
-            for (int oy = py - radius; oy <= py + radius; oy++)
+            if (y > 0 && y % rowsPerBatch == 0) yield return null;
+            for (int x = 0; x < wPts; x++)
             {
-                if (oy < 0 || oy > hPts - 1) continue;
-                for (int ox = px - radius; ox <= px + radius; ox++)
-                {
-                    if (ox < 0 || ox > wPts - 1) continue;
-                    int idx = oy * wPts + ox;
-                    seed[idx] = true;
-                    if (owner != null && owner[idx] < 0) owner[idx] = tileIndex; // keep first owner
-                }
+                WaterFieldPoint point = SampleWaterField(minX + x * dx, minZ + y * dz, riverRadius, visibleWater, nearWater);
+                points[y * wPts + x] = point;
+                if (point.field > 0f) continue;
+                if (point.type == TileWaterType.River) riverPoints++;
+                else if (point.type == TileWaterType.Lake) lakePoints++;
+                else oceanPoints++;
             }
         }
 
-        // Mark tile centers and some segment samples so rivers don't appear "dotted"
-        for (int ti = 0; ti < grid.TileCount; ti++)
+        if (riverPoints + lakePoints + oceanPoints == 0)
         {
-            if (!planetGenerator.data.TryGetValue(ti, out var td)) continue;
-            Vector3 c = grid.tileCenters[ti];
-            float u0 = (c.x - minX) / worldW;
-            float v0 = (c.z - minZ) / worldH;
-
-            if (ShouldHideLiquidWater(td))
-            {
-                continue;
-            }
-
-            if (td.waterType == TileWaterType.River)
-            {
-                MarkSeed(seedRiver, ownerRiver, u0, v0, ti, isoRiver);
-
-                // Sample toward river neighbors for continuity
-                var nbrs = grid.neighbors[ti];
-                if (nbrs != null)
-                {
-                    foreach (int n in nbrs)
-                    {
-                        if (n < 0 || n >= grid.TileCount) continue;
-                        if (!planetGenerator.data.TryGetValue(n, out var nd) || nd.waterType != TileWaterType.River) continue;
-                        Vector3 nc = grid.tileCenters[n];
-                        // 2 samples along the segment
-                        for (int s = 1; s <= 2; s++)
-                        {
-                            float t = s / 3f;
-                            Vector3 p = Vector3.Lerp(c, nc, t);
-                            float uu = (p.x - minX) / worldW;
-                            float vv = (p.z - minZ) / worldH;
-                            MarkSeed(seedRiver, ownerRiver, uu, vv, ti, isoRiver);
-                        }
-                    }
-                }
-            }
-            else if (continuousWaterIncludesLakes && td.waterType == TileWaterType.Lake)
-            {
-                // Lakes: seed center + corners so the lake area fills the whole hex reliably.
-                MarkSeed(seedLake, ownerLake, u0, v0, ti, isoLake);
-                for (int k = 0; k < 6; k++)
-                {
-                    Vector3 p = c + new Vector3(hexSize * HexCornerCos[k], 0f, hexSize * HexCornerSin[k]);
-                    float uu = (p.x - minX) / worldW;
-                    float vv = (p.z - minZ) / worldH;
-                    MarkSeed(seedLake, ownerLake, uu, vv, ti, isoLake);
-                }
-            }
-            else if (continuousWaterIncludesOcean && td.waterType == TileWaterType.Ocean)
-            {
-                // Ocean: seed center + corners so the SDF fully covers each ocean hex (prevents holes between tile centers).
-                MarkSeed(seedOcean, ownerOcean, u0, v0, ti, isoOcean);
-                for (int k = 0; k < 6; k++)
-                {
-                    Vector3 p = c + new Vector3(hexSize * HexCornerCos[k], 0f, hexSize * HexCornerSin[k]);
-                    float uu = (p.x - minX) / worldW;
-                    float vv = (p.z - minZ) / worldH;
-                    MarkSeed(seedOcean, ownerOcean, uu, vv, ti, isoOcean);
-                }
-            }
-        }
-
-        // If no water seeds at all, remove mesh
-        int sdfLen = wPts * hPts;
-        int seedRiverCount = 0, seedLakeCount = 0, seedOceanCount = 0;
-        for (int i = 0; i < sdfLen; i++) if (seedRiver[i]) seedRiverCount++;
-        if (seedLake != null) for (int i = 0; i < sdfLen; i++) if (seedLake[i]) seedLakeCount++;
-        if (seedOcean != null) for (int i = 0; i < sdfLen; i++) if (seedOcean[i]) seedOceanCount++;
-        bool anySeed = seedRiverCount > 0 || seedLakeCount > 0 || seedOceanCount > 0;
-
-
-
-        if (!anySeed)
-        {
-            // Return pooled arrays before early exit
-            ArrayPoolUtils.ReturnBool(seedRiver);
-            if (seedLake != null) ArrayPoolUtils.ReturnBool(seedLake);
-            if (seedOcean != null) ArrayPoolUtils.ReturnBool(seedOcean);
-            ArrayPoolUtils.ReturnInt(ownerRiver);
-            if (ownerLake != null) ArrayPoolUtils.ReturnInt(ownerLake);
-            if (ownerOcean != null) ArrayPoolUtils.ReturnInt(ownerOcean);
+            ArrayPoolUtils.Return(points);
             DestroyRiverSurface();
-            Debug.LogWarning("[HexMapChunkManager][SDF] No water seeds — unified water mesh not built. Check waterType on tiles.");
+            if (ShouldRunDiagnostics() || debugWaterVerbose)
+                Debug.Log("[HexMapChunkManager][SDF] No visible inland water; unified water mesh not built.");
             yield break;
         }
 
-        // --- Approximate Euclidean distance transform (2-pass chamfer) in WORLD units ---
-        float INF = 1e20f;
-        var distRiver = ArrayPoolUtils.RentFloat(wPts * hPts);
-        for (int i = 0; i < wPts * hPts; i++) distRiver[i] = seedRiver[i] ? 0f : INF;
-        float[] distLake = null;
-        if (seedLake != null)
-        {
-            distLake = ArrayPoolUtils.RentFloat(wPts * hPts);
-            for (int i = 0; i < wPts * hPts; i++) distLake[i] = seedLake[i] ? 0f : INF;
-        }
-        float[] distOcean = null;
-        if (seedOcean != null)
-        {
-            distOcean = ArrayPoolUtils.RentFloat(wPts * hPts);
-            for (int i = 0; i < wPts * hPts; i++) distOcean[i] = seedOcean[i] ? 0f : INF;
-        }
-
-        void DistanceTransformInPlace(float[] distArr, int[] ownerArr)
-        {
-            // Forward pass
-            for (int y = 0; y < hPts; y++)
-            {
-                int row = y * wPts;
-                for (int x = 0; x < wPts; x++)
-                {
-                    int idx = row + x;
-                    float d = distArr[idx];
-                    int bestOwner = ownerArr != null ? ownerArr[idx] : -1;
-
-                    if (x > 0)
-                    {
-                        int n = idx - 1;
-                        float nd = distArr[n] + dx;
-                        if (nd < d && (ownerArr == null || ownerArr[n] >= 0)) { d = nd; if (ownerArr != null) bestOwner = ownerArr[n]; }
-                    }
-                    if (y > 0)
-                    {
-                        int n = idx - wPts;
-                        float nd = distArr[n] + dz;
-                        if (nd < d && (ownerArr == null || ownerArr[n] >= 0)) { d = nd; if (ownerArr != null) bestOwner = ownerArr[n]; }
-                    }
-                    if (x > 0 && y > 0)
-                    {
-                        int n = idx - wPts - 1;
-                        float nd = distArr[n] + diag;
-                        if (nd < d && (ownerArr == null || ownerArr[n] >= 0)) { d = nd; if (ownerArr != null) bestOwner = ownerArr[n]; }
-                    }
-                    if (x < wPts - 1 && y > 0)
-                    {
-                        int n = idx - wPts + 1;
-                        float nd = distArr[n] + diag;
-                        if (nd < d && (ownerArr == null || ownerArr[n] >= 0)) { d = nd; if (ownerArr != null) bestOwner = ownerArr[n]; }
-                    }
-                    distArr[idx] = d;
-                    if (ownerArr != null) ownerArr[idx] = bestOwner;
-                }
-            }
-            // Backward pass
-            for (int y = hPts - 1; y >= 0; y--)
-            {
-                int row = y * wPts;
-                for (int x = wPts - 1; x >= 0; x--)
-                {
-                    int idx = row + x;
-                    float d = distArr[idx];
-                    int bestOwner = ownerArr != null ? ownerArr[idx] : -1;
-
-                    if (x < wPts - 1)
-                    {
-                        int n = idx + 1;
-                        float nd = distArr[n] + dx;
-                        if (nd < d && (ownerArr == null || ownerArr[n] >= 0)) { d = nd; if (ownerArr != null) bestOwner = ownerArr[n]; }
-                    }
-                    if (y < hPts - 1)
-                    {
-                        int n = idx + wPts;
-                        float nd = distArr[n] + dz;
-                        if (nd < d && (ownerArr == null || ownerArr[n] >= 0)) { d = nd; if (ownerArr != null) bestOwner = ownerArr[n]; }
-                    }
-                    if (x < wPts - 1 && y < hPts - 1)
-                    {
-                        int n = idx + wPts + 1;
-                        float nd = distArr[n] + diag;
-                        if (nd < d && (ownerArr == null || ownerArr[n] >= 0)) { d = nd; if (ownerArr != null) bestOwner = ownerArr[n]; }
-                    }
-                    if (x > 0 && y < hPts - 1)
-                    {
-                        int n = idx + wPts - 1;
-                        float nd = distArr[n] + diag;
-                        if (nd < d && (ownerArr == null || ownerArr[n] >= 0)) { d = nd; if (ownerArr != null) bestOwner = ownerArr[n]; }
-                    }
-                    distArr[idx] = d;
-                    if (ownerArr != null) ownerArr[idx] = bestOwner;
-                }
-            }
-        }
-
-        DistanceTransformInPlace(distRiver, ownerRiver);
-        if (distLake != null) DistanceTransformInPlace(distLake, ownerLake);
-        if (distOcean != null) DistanceTransformInPlace(distOcean, ownerOcean);
-        yield return null; // Yield after distance transform (heavy)
-
-        int lutW = bakeResult.width > 0 ? bakeResult.width : textureWidth;
-        int lutH = bakeResult.height > 0 ? bakeResult.height : textureHeight;
-
-        // Scalar field: f = min(distRiver - isoRiver, distLake - isoLake, distOcean - isoOcean). Inside when f <= 0.
-        float FAt(int ix, int iy)
-        {
-            int idx = iy * wPts + ix;
-            float f = distRiver[idx] - isoRiver;
-            if (distLake != null) f = Mathf.Min(f, distLake[idx] - isoLake);
-            if (distOcean != null) f = Mathf.Min(f, distOcean[idx] - isoOcean);
-
-            // Hard-clip the continuous water mesh to tiles that are actually marked as water.
-            // Check a 2x2 LUT neighborhood to tolerate rounding mismatches between
-            // the SDF grid and the LUT pixel grid at tile boundaries.
-            float u = (float)ix / wCells;
-            float v = (float)iy / hCells;
-            u = Mathf.Repeat(u, 1f);
-            v = Mathf.Clamp01(v);
-            int px0 = Mathf.Clamp(Mathf.FloorToInt(u * lutW), 0, lutW - 1);
-            int py0 = Mathf.Clamp(Mathf.FloorToInt(v * lutH), 0, lutH - 1);
-            int px1 = Mathf.Min(px0 + 1, lutW - 1);
-            int py1 = Mathf.Min(py0 + 1, lutH - 1);
-
-            bool anyWater = false;
-            for (int py = py0; py <= py1 && !anyWater; py++)
-            {
-                for (int px = px0; px <= px1 && !anyWater; px++)
-                {
-                    int pixelIndex = py * lutW + px;
-                    if (pixelIndex >= 0 && pixelIndex < bakeResult.lut.Length)
-                    {
-                        int tileIndex = bakeResult.lut[pixelIndex];
-                        if (tileIndex >= 0 && planetGenerator.data.TryGetValue(tileIndex, out var tileAtUv) && tileAtUv.waterType != TileWaterType.None)
-                            anyWater = true;
-                    }
-                }
-            }
-
-            if (!anyWater)
-                return Mathf.Max(f, 0.001f);
-
-            return f;
-        }
-
-        // Helper: classify which water type "wins" at a grid point (closest SDF).
-        // 0 = river, 1 = lake, 2 = ocean
-        int WaterTypeAt(int ix, int iy)
-        {
-            int idx = iy * wPts + ix;
-            float fR = distRiver[idx] - isoRiver;
-            float best = fR;
-            int type = 0;
-            if (distLake != null) { float fL = distLake[idx] - isoLake; if (fL < best) { best = fL; type = 1; } }
-            if (distOcean != null) { float fO = distOcean[idx] - isoOcean; if (fO < best) { best = fO; type = 2; } }
-            return type;
-        }
-
-        // --- Marching squares filled mesh for inside region (dist <= iso) ---
+        // --- Marching squares filled mesh for the inside region (field <= 0) ---
         var verts = new System.Collections.Generic.List<Vector3>(65536);
         var cols = new System.Collections.Generic.List<Color>(65536);
         var freezeVerts = new System.Collections.Generic.List<Vector4>(65536);
+        var fadeVerts = new System.Collections.Generic.List<Vector2>(65536);
         var norms = new System.Collections.Generic.List<Vector3>(65536);
         var tris = new System.Collections.Generic.List<int>(131072);
 
@@ -4736,189 +4481,73 @@ public class HexMapChunkManager : MonoBehaviour
         for (int i = 0; i < wCells * (hCells + 1); i++) horizEdge[i] = -1;
         for (int i = 0; i < (wCells + 1) * hCells; i++) vertEdge[i] = -1;
 
+        float FAt(int ix, int iy) => points[iy * wPts + ix].field;
 
-
-        // Classify the water type at a UV using the SDF (not the LUT).
-        // Returns: 0=river, 1=lake, 2=ocean
-        int ClassifyWaterAt(float u, float v)
+        // Alpha encodes the water type: 1/3 ocean, 2/3 lake, 1 river.
+        Color GetWaterColor(WaterFieldPoint point)
         {
-            u = Mathf.Repeat(u, 1f);
-            v = Mathf.Clamp01(v);
-            int ix = Mathf.Clamp(Mathf.RoundToInt(u * wCells), 0, wCells);
-            int iy = Mathf.Clamp(Mathf.RoundToInt(v * hCells), 0, hCells);
-            return WaterTypeAt(ix, iy);
+            if (point.type == TileWaterType.River)
+                return new Color(point.flow.x * 0.5f + 0.5f, point.flow.y * 0.5f + 0.5f, 0f, 1f);
+            if (point.type == TileWaterType.Lake)
+                return planetGenerator.data[point.tileIndex].biome == Biome.Lava
+                    ? new Color(0.92f, 0.24f, 0.04f, 2f / 3f)
+                    : new Color(0.20f, 0.56f, 0.86f, 2f / 3f);
+            return planetGenerator.mapType == MapType.Demonic
+                ? new Color(0.38f, 0.43f, 0.47f, 1f / 3f)
+                : new Color(0.10f, 0.40f, 0.72f, 1f / 3f);
         }
 
-        Color SampleWaterColor(float u, float v)
+        int AddWaterVertex(WaterFieldPoint point, float wx, float wz)
         {
-            int wType = ClassifyWaterAt(u, v);
-
-            u = Mathf.Repeat(u, 1f);
-            v = Mathf.Clamp01(v);
-            int ix = Mathf.Clamp(Mathf.RoundToInt(u * wCells), 0, wCells);
-            int iy = Mathf.Clamp(Mathf.RoundToInt(v * hCells), 0, hCells);
-            int idx = iy * wPts + ix;
-
-            if (wType == 1) // lake
-            {
-                int lakeTileIndex = ownerLake != null ? ownerLake[idx] : -1;
-                if (lakeTileIndex >= 0 && planetGenerator.data.TryGetValue(lakeTileIndex, out var lakeTile) && lakeTile.biome == Biome.Lava)
-                    return new Color(0.92f, 0.24f, 0.04f, 2f / 3f);
-
-                return new Color(0.20f, 0.56f, 0.86f, 2f / 3f);
-            }
-
-            if (wType == 2) // ocean — encode as ocean alpha (1/3)
-            {
-                if (planetGenerator != null && planetGenerator.mapType == MapType.Demonic)
-                    return new Color(0.38f, 0.43f, 0.47f, 1f / 3f);
-
-                return new Color(0.10f, 0.40f, 0.72f, 1f / 3f);
-            }
-
-            // River: pick flow direction from nearest propagated river seed tile.
-            int tIndex = (ownerRiver != null) ? ownerRiver[idx] : -1;
-            if (tIndex >= 0 && planetGenerator.data.TryGetValue(tIndex, out var td) && td.waterType == TileWaterType.River)
-                return new Color(td.riverFlowDirXZ.x * 0.5f + 0.5f, td.riverFlowDirXZ.y * 0.5f + 0.5f, 0f, 1f);
-
-            return new Color(0.5f, 0.5f, 0f, 1f);
-        }
-
-        Vector4 SampleWaterFreezeData(float u, float v)
-        {
-            int wType = ClassifyWaterAt(u, v);
-            if (wType == 2)
-                return Vector4.zero;
-
-            u = Mathf.Repeat(u, 1f);
-            v = Mathf.Clamp01(v);
-            int ix = Mathf.Clamp(Mathf.RoundToInt(u * wCells), 0, wCells);
-            int iy = Mathf.Clamp(Mathf.RoundToInt(v * hCells), 0, hCells);
-            int idx = iy * wPts + ix;
-
-            int tileIndex = wType == 1 && ownerLake != null
-                ? ownerLake[idx]
-                : ownerRiver != null ? ownerRiver[idx] : -1;
-
-            Vector4 result = tileIndex >= 0 && planetGenerator.data.TryGetValue(tileIndex, out var tile)
-                ? GetWaterFreezeVertexData(tile, tileIndex)
-                : Vector4.zero;
-            float distance = wType == 1 && distLake != null ? distLake[idx] : distRiver[idx];
-            float halfWidth = wType == 1 ? isoLake : isoRiver;
-            // W is cached water depth/shore distance: zero at the SDF bank and one at
-            // the center of a sufficiently broad body. It costs nothing per frame.
-            result.w = 1f - Mathf.Clamp01(distance / Mathf.Max(0.001f, halfWidth));
-            return result;
-        }
-
-        // Resolve a water vertex from its owning tile and the rendered terrain contract.
-        float OwnerWaterYAt(int gx, int gy, int wt)
-        {
-            int ci = gy * wPts + gx;
-            int tIdx = (wt == 1 && ownerLake != null) ? ownerLake[ci]
-                     : (ownerRiver != null) ? ownerRiver[ci] : -1;
-            if (tIdx >= 0 && planetGenerator.data.TryGetValue(tIdx, out var t)
-                && (t.waterType == TileWaterType.River || t.waterType == TileWaterType.Lake))
-                return GetTileWaterSurfaceY(tIdx, t, riverSurfaceLift);
-            // Ownership fields are propagated from valid seeds. If a boundary point
-            // has no owner, search nearby valid water owners.
-            for (int radius = 1; radius <= 3; radius++)
-            for (int oy = -radius; oy <= radius; oy++)
-            for (int ox = -radius; ox <= radius; ox++)
-            {
-                int nx = Mathf.Clamp(gx + ox, 0, wCells);
-                int ny = Mathf.Clamp(gy + oy, 0, hCells);
-                int ni = ny * wPts + nx;
-                int nearTile = (wt == 1 && ownerLake != null) ? ownerLake[ni]
-                    : (ownerRiver != null ? ownerRiver[ni] : -1);
-                if (nearTile >= 0 && planetGenerator.data.TryGetValue(nearTile, out var nearWater) &&
-                    (nearWater.waterType == TileWaterType.River || nearWater.waterType == TileWaterType.Lake))
-                    return GetTileWaterSurfaceY(nearTile, nearWater, riverSurfaceLift);
-            }
-            return GetOceanWaterSurfaceY(riverSurfaceLift);
-        }
-
-        float SampleWaterY(float u, float v)
-        {
-            u = Mathf.Repeat(u, 1f);
-            v = Mathf.Clamp01(v);
-            int waterType = ClassifyWaterAt(u, v);
-            if (waterType == 2)
-                return GetOceanWaterSurfaceY(riverSurfaceLift);
-            int nearestX = Mathf.Clamp(Mathf.RoundToInt(u * wCells), 0, wCells);
-            int nearestY = Mathf.Clamp(Mathf.RoundToInt(v * hCells), 0, hCells);
-            return OwnerWaterYAt(nearestX, nearestY, waterType);
+            Vector4 freeze = point.type == TileWaterType.Ocean
+                ? Vector4.zero
+                : GetWaterFreezeVertexData(planetGenerator.data[point.tileIndex], point.tileIndex);
+            freeze.w = point.shoreDistance;
+            verts.Add(new Vector3(wx - mgrPos.x, point.waterY - mgrPos.y, wz - mgrPos.z));
+            cols.Add(GetWaterColor(point));
+            freezeVerts.Add(freeze);
+            fadeVerts.Add(new Vector2(point.mouthFade, 0f));
+            norms.Add(Vector3.up);
+            return verts.Count - 1;
         }
 
         int GetCorner(int x, int y)
         {
             int idx = y * wPts + x;
-            int vi = cornerVert[idx];
-            if (vi >= 0) return vi;
+            if (cornerVert[idx] < 0)
+                cornerVert[idx] = AddWaterVertex(points[idx], minX + x * dx, minZ + y * dz);
+            return cornerVert[idx];
+        }
 
-            float u = (float)x / wCells;
-            float v = (float)y / hCells;
-            float wx = minX + u * worldW;
-            float wz = minZ + v * worldH;
-            float wy = SampleWaterY(u, v);
-
-            vi = verts.Count;
-            verts.Add(new Vector3(wx - mgrPos.x, wy - mgrPos.y, wz - mgrPos.z));
-            cols.Add(SampleWaterColor(u, v));
-            freezeVerts.Add(SampleWaterFreezeData(u, v));
-            norms.Add(Vector3.up);
-            cornerVert[idx] = vi;
-            return vi;
+        // Boundary vertex between two grid points, exactly one of which is inside the water.
+        int AddBoundaryVertex(int x0, int y0, int x1, int y1)
+        {
+            WaterFieldPoint a = points[y0 * wPts + x0], b = points[y1 * wPts + x1];
+            float t = Mathf.Clamp01(a.field / (a.field - b.field));
+            bool aInside = a.field <= 0f;
+            WaterFieldPoint point = aInside ? a : b;
+            WaterFieldPoint outside = aInside ? b : a;
+            if (outside.tileIndex >= 0 && outside.type == point.type)
+            {
+                point.waterY = Mathf.Lerp(a.waterY, b.waterY, t);
+                point.shoreDistance = Mathf.Lerp(a.shoreDistance, b.shoreDistance, t);
+                point.mouthFade = Mathf.Lerp(a.mouthFade, b.mouthFade, t);
+            }
+            return AddWaterVertex(point, minX + Mathf.Lerp(x0, x1, t) * dx, minZ + Mathf.Lerp(y0, y1, t) * dz);
         }
 
         int GetHoriz(int x, int y) // between (x,y) and (x+1,y), x in [0..wCells-1], y in [0..hCells]
         {
             int ei = y * wCells + x;
-            int vi = horizEdge[ei];
-            if (vi >= 0) return vi;
-
-            float f0 = FAt(x, y);
-            float f1 = FAt(x + 1, y);
-            float t = (Mathf.Abs(f1 - f0) < 1e-6f) ? 0.5f : Mathf.Clamp01((0f - f0) / (f1 - f0));
-
-            float u = (x + t) / wCells;
-            float v = (float)y / hCells;
-            float wx = minX + u * worldW;
-            float wz = minZ + v * worldH;
-            float wy = SampleWaterY(u, v);
-
-            vi = verts.Count;
-            verts.Add(new Vector3(wx - mgrPos.x, wy - mgrPos.y, wz - mgrPos.z));
-            cols.Add(SampleWaterColor(u, v));
-            freezeVerts.Add(SampleWaterFreezeData(u, v));
-            norms.Add(Vector3.up);
-            horizEdge[ei] = vi;
-            return vi;
+            if (horizEdge[ei] < 0) horizEdge[ei] = AddBoundaryVertex(x, y, x + 1, y);
+            return horizEdge[ei];
         }
 
         int GetVert(int x, int y) // between (x,y) and (x,y+1), x in [0..wCells], y in [0..hCells-1]
         {
             int ei = y * (wCells + 1) + x;
-            int vi = vertEdge[ei];
-            if (vi >= 0) return vi;
-
-            float f0 = FAt(x, y);
-            float f1 = FAt(x, y + 1);
-            float t = (Mathf.Abs(f1 - f0) < 1e-6f) ? 0.5f : Mathf.Clamp01((0f - f0) / (f1 - f0));
-
-            float u = (float)x / wCells;
-            float v = (y + t) / hCells;
-            float wx = minX + u * worldW;
-            float wz = minZ + v * worldH;
-            float wy = SampleWaterY(u, v);
-
-            vi = verts.Count;
-            verts.Add(new Vector3(wx - mgrPos.x, wy - mgrPos.y, wz - mgrPos.z));
-            cols.Add(SampleWaterColor(u, v));
-            freezeVerts.Add(SampleWaterFreezeData(u, v));
-            norms.Add(Vector3.up);
-            vertEdge[ei] = vi;
-            return vi;
+            if (vertEdge[ei] < 0) vertEdge[ei] = AddBoundaryVertex(x, y, x, y + 1);
+            return vertEdge[ei];
         }
 
         void AddTri(int a, int b, int c3)
@@ -4941,23 +4570,18 @@ public class HexMapChunkManager : MonoBehaviour
         // Only needed for ambiguous cases (5/10) to avoid concave fan triangles.
         int GetCenter(int x, int y)
         {
-            float u = (x + 0.5f) / wCells;
-            float v = (y + 0.5f) / hCells;
-            float wx = minX + u * worldW;
-            float wz = minZ + v * worldH;
-            float wy = SampleWaterY(u, v);
-            int vi = verts.Count;
-            verts.Add(new Vector3(wx - mgrPos.x, wy - mgrPos.y, wz - mgrPos.z));
-            cols.Add(SampleWaterColor(u, v));
-            freezeVerts.Add(SampleWaterFreezeData(u, v));
-            norms.Add(Vector3.up);
-            return vi;
+            float wx = minX + (x + 0.5f) * dx, wz = minZ + (y + 0.5f) * dz;
+            WaterFieldPoint point = SampleWaterField(wx, wz, riverRadius, visibleWater, nearWater);
+            if (point.tileIndex < 0)
+            {
+                WaterFieldPoint corner = points[y * wPts + x];
+                point = corner.field <= 0f ? corner : points[y * wPts + x + 1];
+            }
+            return AddWaterVertex(point, wx, wz);
         }
-
-        const int marchingSquaresRowsPerBatch = 32;
         for (int y = 0; y < hCells; y++)
         {
-            if (y > 0 && y % marchingSquaresRowsPerBatch == 0)
+            if (y > 0 && y % rowsPerBatch == 0)
                 yield return null; // Batch marching squares to avoid frame freeze
 
             for (int x = 0; x < wCells; x++)
@@ -5042,42 +4666,17 @@ public class HexMapChunkManager : MonoBehaviour
             }
         }
 
+        ArrayPoolUtils.Return(points);
+        ArrayPoolUtils.ReturnInt(cornerVert);
+        ArrayPoolUtils.ReturnInt(horizEdge);
+        ArrayPoolUtils.ReturnInt(vertEdge);
+
         if (tris.Count < 3)
         {
-            if (ShouldRunDiagnostics() || debugWaterVerbose)
-            {
-                Debug.LogWarning($"[HexMapChunkManager][SDF] Marching squares produced < 3 triangles (tris={tris.Count}). iso: river={isoRiver:F3}, lake={isoLake:F3}, ocean={isoOcean:F3}, minIso={minIso:F4}, dx={dx:F4}, dz={dz:F4}, cells={wCells}x{hCells}, seeds: river={seedRiverCount}, lake={seedLakeCount}, ocean={seedOceanCount}");
-            }
-            // Return all pooled arrays before early exit
-            ArrayPoolUtils.ReturnBool(seedRiver);
-            if (seedLake != null) ArrayPoolUtils.ReturnBool(seedLake);
-            if (seedOcean != null) ArrayPoolUtils.ReturnBool(seedOcean);
-            ArrayPoolUtils.ReturnFloat(distRiver);
-            if (distLake != null) ArrayPoolUtils.ReturnFloat(distLake);
-            if (distOcean != null) ArrayPoolUtils.ReturnFloat(distOcean);
-            ArrayPoolUtils.ReturnInt(ownerRiver);
-            if (ownerLake != null) ArrayPoolUtils.ReturnInt(ownerLake);
-            if (ownerOcean != null) ArrayPoolUtils.ReturnInt(ownerOcean);
-            ArrayPoolUtils.ReturnInt(cornerVert);
-            ArrayPoolUtils.ReturnInt(horizEdge);
-            ArrayPoolUtils.ReturnInt(vertEdge);
             DestroyRiverSurface();
-            Debug.LogWarning($"[HexMapChunkManager][SDF] Marching squares produced < 3 triangles (tris={tris.Count}) — unified water mesh not built. Check iso values or seed distribution.");
+            Debug.LogWarning($"[HexMapChunkManager][SDF] Marching squares produced no triangles; unified water mesh not built. riverRadius={riverRadius:F3}, cells={wCells}x{hCells}, points: river={riverPoints}, lake={lakePoints}, ocean={oceanPoints}");
             yield break;
         }
-        // Release SDF grid arrays — marching squares is done, only the vert/tri lists matter now.
-        ArrayPoolUtils.ReturnBool(seedRiver); seedRiver = null;
-        if (seedLake != null) { ArrayPoolUtils.ReturnBool(seedLake); seedLake = null; }
-        if (seedOcean != null) { ArrayPoolUtils.ReturnBool(seedOcean); seedOcean = null; }
-        ArrayPoolUtils.ReturnFloat(distRiver); distRiver = null;
-        if (distLake != null) { ArrayPoolUtils.ReturnFloat(distLake); distLake = null; }
-        if (distOcean != null) { ArrayPoolUtils.ReturnFloat(distOcean); distOcean = null; }
-        ArrayPoolUtils.ReturnInt(ownerRiver); ownerRiver = null;
-        if (ownerLake != null) { ArrayPoolUtils.ReturnInt(ownerLake); ownerLake = null; }
-        if (ownerOcean != null) { ArrayPoolUtils.ReturnInt(ownerOcean); ownerOcean = null; }
-        ArrayPoolUtils.ReturnInt(cornerVert); cornerVert = null;
-        ArrayPoolUtils.ReturnInt(horizEdge); horizEdge = null;
-        ArrayPoolUtils.ReturnInt(vertEdge); vertEdge = null;
 
         yield return null;
 
@@ -5095,6 +4694,7 @@ public class HexMapChunkManager : MonoBehaviour
             v2.AddRange(verts);
             c2.AddRange(cols);
             f2.AddRange(freezeVerts);
+            fadeVerts.AddRange(fadeVerts.GetRange(0, nTop));
 
             for (int i = 0; i < nTop; i++)
             {
@@ -5181,6 +4781,7 @@ public class HexMapChunkManager : MonoBehaviour
         _riverSurfaceMesh.SetVertices(verts);
         _riverSurfaceMesh.SetColors(cols);
         _riverSurfaceMesh.SetUVs(1, freezeVerts);
+        _riverSurfaceMesh.SetUVs(2, fadeVerts);
         _riverSurfaceMesh.SetTriangles(tris, 0);
         if (norms != null && norms.Count == verts.Count) _riverSurfaceMesh.SetNormals(norms);
         else _riverSurfaceMesh.RecalculateNormals();
@@ -5190,11 +4791,12 @@ public class HexMapChunkManager : MonoBehaviour
         mf.sharedMesh = _riverSurfaceMesh;
 
         if (ShouldRunDiagnostics() || debugWaterVerbose)
-            Debug.Log($"[WaterBuild] OceanMode={(enableOceanPlane ? "Plane" : (continuousWaterIncludesOcean ? "SDF" : "Tile"))} InlandMode=SDF InlandVerts={verts.Count} InlandTris={tris.Count / 3} RiverSeeds={seedRiverCount} LakeSeeds={seedLakeCount} OceanSeeds={seedOceanCount} extruded={extrudeInlandWaterToVolume} cells={wCells}x{hCells}");
+            Debug.Log($"[WaterBuild] OceanMode={(enableOceanPlane ? "Plane" : (continuousWaterIncludesOcean ? "SDF" : "Tile"))} InlandMode=SDF InlandVerts={verts.Count} InlandTris={tris.Count / 3} RiverPoints={riverPoints} LakePoints={lakePoints} OceanPoints={oceanPoints} extruded={extrudeInlandWaterToVolume} cells={wCells}x{hCells}");
 
         // Ensure ghosts are updated immediately after rebuild.
         if (enableWrap)
             UpdateGlobalWaterGhostPositions(_riverSurfaceObj.transform.localPosition.x);
+        ApplyWaterProperties();
 
         ApplyViewLayer(currentViewLayer);
     }
@@ -5218,6 +4820,8 @@ public class HexMapChunkManager : MonoBehaviour
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;
             mr.allowOcclusionWhenDynamic = false;
+            // Both surfaces are transparent and overlap in every channel, so fix their order.
+            mr.rendererPriority = 1;
             mr.enabled = currentViewLayer == GameManager.PlanetLayerType.Surface;
         }
         else
@@ -5259,6 +4863,77 @@ public class HexMapChunkManager : MonoBehaviour
     private GameObject _riverSurfaceGhostL;
     private GameObject _riverSurfaceGhostR;
 
+    private Texture2D _shoreDistanceTex;
+    private MaterialPropertyBlock _waterProperties;
+    private static readonly int ShoreDistanceTexId = Shader.PropertyToID("_ShoreDistanceTex");
+    private static readonly int ShoreDistanceAreaId = Shader.PropertyToID("_ShoreDistanceArea");
+    private static readonly int WaterSunDirectionId = Shader.PropertyToID("_SunDirection");
+    private static readonly int WaterShallowColorId = Shader.PropertyToID("_ShallowColor");
+    private static readonly int WaterDeepColorId = Shader.PropertyToID("_DeepColor");
+
+    /// <summary>Bakes the coastline distance that colors every sea and lake of this planet.</summary>
+    private void BuildShoreDistanceField()
+    {
+        DestroyShoreDistanceField();
+        if (grid == null || !grid.IsBuilt || planetGenerator == null || planetGenerator.data == null) return;
+
+        int width = Mathf.Clamp(grid.Width * 8, 256, 2048);
+        int height = Mathf.Clamp(grid.Height * 7, 128, 2048);
+        float seaRiverHalfWidth = GetRiverWaterlineRadius(GetOceanWaterSurfaceY());
+        float[] distances = WaterShoreField.Build(grid, planetGenerator.data, RiverCourses, seaRiverHalfWidth, width, height);
+        _shoreDistanceTex = new Texture2D(width, height, TextureFormat.RFloat, false, true)
+        {
+            name = "WaterShoreDistance",
+            filterMode = FilterMode.Bilinear,
+            wrapModeU = enableWrap ? TextureWrapMode.Repeat : TextureWrapMode.Clamp,
+            wrapModeV = TextureWrapMode.Clamp
+        };
+        _shoreDistanceTex.SetPixelData(distances, 0);
+        _shoreDistanceTex.Apply(false, true);
+        ApplyWaterProperties();
+    }
+
+    private void DestroyShoreDistanceField()
+    {
+        if (_shoreDistanceTex == null) return;
+        DestroyImmediate(_shoreDistanceTex);
+        _shoreDistanceTex = null;
+    }
+
+    /// <summary>
+    /// Per-planet water inputs. They go through a property block because the material asset is shared
+    /// by every planet and by tactical battles.
+    /// </summary>
+    private void ApplyWaterProperties()
+    {
+        _waterProperties ??= new MaterialPropertyBlock();
+        _waterProperties.Clear();
+        if (_shoreDistanceTex != null)
+        {
+            HexGridLookupData lookup = grid.GetLookupData();
+            _waterProperties.SetTexture(ShoreDistanceTexId, _shoreDistanceTex);
+            _waterProperties.SetVector(ShoreDistanceAreaId, new Vector4(
+                lookup.offsetX - lookup.s * 0.8660254f, lookup.minZCorner,
+                1f / grid.HorizontalPeriod, 1f / (lookup.maxZCorner - lookup.minZCorner)));
+        }
+        Light sun = ResolveCampaignSun();
+        if (sun != null) _waterProperties.SetVector(WaterSunDirectionId, -sun.transform.forward);
+        if (planetGenerator != null && planetGenerator.mapType == MapType.Demonic)
+        {
+            _waterProperties.SetColor(WaterShallowColorId, new Color(0.46f, 0.47f, 0.47f));
+            _waterProperties.SetColor(WaterDeepColorId, new Color(0.20f, 0.22f, 0.25f));
+        }
+
+        ApplyTo(_oceanPlaneObj); ApplyTo(_oceanPlaneGhostL); ApplyTo(_oceanPlaneGhostR);
+        ApplyTo(_riverSurfaceObj); ApplyTo(_riverSurfaceGhostL); ApplyTo(_riverSurfaceGhostR);
+
+        void ApplyTo(GameObject target)
+        {
+            if (target != null && target.TryGetComponent(out MeshRenderer renderer))
+                renderer.SetPropertyBlock(_waterProperties);
+        }
+    }
+
     private GameObject EnsureGhostMeshObject(GameObject source, ref GameObject ghostObj, string ghostName, Transform parent, int layer)
     {
         if (source == null) return null;
@@ -5286,6 +4961,7 @@ public class HexMapChunkManager : MonoBehaviour
             dstMR.shadowCastingMode = srcMR.shadowCastingMode;
             dstMR.receiveShadows = srcMR.receiveShadows;
             dstMR.allowOcclusionWhenDynamic = srcMR.allowOcclusionWhenDynamic;
+            dstMR.rendererPriority = srcMR.rendererPriority;
             dstMR.enabled = currentViewLayer == GameManager.PlanetLayerType.Surface;
         }
 
@@ -5357,6 +5033,13 @@ public class HexMapChunkManager : MonoBehaviour
         float pad = Mathf.Max(0f, oceanPlanePaddingHex) * hexSize;
         minX -= pad; maxX += pad;
         minZ -= pad; maxZ += pad;
+        if (enableWrap)
+        {
+            // The copies on either side must meet edge to edge, otherwise water is drawn twice at the seam.
+            HexGridLookupData lookup = grid.GetLookupData();
+            minX = lookup.offsetX - hexSize * 0.8660254f;
+            maxX = minX + grid.HorizontalPeriod;
+        }
 
         float y = GetOceanWaterSurfaceY();
         Vector3 mgrPos = transform.position;
@@ -5409,6 +5092,7 @@ public class HexMapChunkManager : MonoBehaviour
         // Ensure ghosts are updated immediately after build.
         if (enableWrap)
             UpdateGlobalWaterGhostPositions(_oceanPlaneObj.transform.localPosition.x);
+        ApplyWaterProperties();
 
         ApplyViewLayer(currentViewLayer);
     }
@@ -6684,8 +6368,7 @@ public class HexMapChunkManager : MonoBehaviour
     /// </summary>
     public void MarkTileDirty(int tileIndex)
     {
-        _styledRiverSurfaceCache.Clear();
-        _riverNeighborhood = null;
+        _riverCourses = null;
         UpdateTerrainDataTexturesForTile(tileIndex);
 
         if (tileToChunk.TryGetValue(tileIndex, out HexMapChunk chunk))
@@ -6734,6 +6417,7 @@ public class HexMapChunkManager : MonoBehaviour
         if (!tileToChunk.TryGetValue(tileIndex, out HexMapChunk chunk) || chunk == null) return;
 
         BuildWaterMeshForChunk(chunk, out _, out _, out _);
+        BuildShoreDistanceField();
         // Foam removed
         // Rivers are rendered as a single continuous mesh when enabled.
         // Rebuild the whole river surface if a river tile changed (cheap at low SDF resolution).
@@ -6759,8 +6443,7 @@ public class HexMapChunkManager : MonoBehaviour
     public void MarkTilesDirty(IEnumerable<int> tileIndices)
     {
         var tileList = tileIndices as IList<int> ?? tileIndices.ToList();
-        _styledRiverSurfaceCache.Clear();
-        _riverNeighborhood = null;
+        _riverCourses = null;
         UpdateTerrainDataTexturesForTiles(tileList);
 
         HashSet<HexMapChunk> affectedChunks = new HashSet<HexMapChunk>();
@@ -6981,6 +6664,7 @@ public class HexMapChunkManager : MonoBehaviour
         }
 
         DestroyAllChunks();
+        DestroyShoreDistanceField();
     }
 
 #if UNITY_EDITOR

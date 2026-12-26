@@ -49,8 +49,8 @@ match the unit's hand socket (+Z toward the head for the clubs). Size the model
 in its prefab; it scales with the unit. A weapon without `Grip_R` retains
 pivot-based attachment, and explicit animation profile poses still take precedence.
 
-Hide and Wood Shields use culture-group prefab overrides on their existing
-equipment assets. The campaign unit, formation soldiers, and tactical figures
+Hide, Wood, Bronze, and Iron Shields use culture-group prefab overrides on their
+existing equipment assets. The campaign unit, formation soldiers, and tactical figures
 all use the owning civilization's culture group. In Edit mode, ownerless
 units use the prefab's Equipment Preview Culture. Shields attach like clubs:
 each shield prefab has a direct `Grip_L` child at the middle of the shield,

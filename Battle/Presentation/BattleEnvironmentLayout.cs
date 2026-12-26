@@ -18,17 +18,23 @@ public static class BattleEnvironmentLayout
         bool reserved=cell.HasPort||cell.HasHardCover;
         float vegetation=Mathf.Max(0f,profile.vegetationByElevation?.Evaluate(cell.ElevationLevel)??1f);if(cell.ElevationLevel>=2)vegetation*=profile.mountainVegetationMultiplier;
         float rocks=Mathf.Max(0f,profile.rockByElevation?.Evaluate(cell.ElevationLevel)??1f);if(cell.ElevationLevel>=2)rocks*=profile.mountainRockMultiplier;
-        Add(result,cell,profile,battleSeed,radius,BattleDecorationKind.Tree,profile.treePrefabs,reserved?0:Count(profile.treeDensity*vegetation*(cell.IsForest?profile.forestTreeMultiplier:1f),profile.maximumTrees),profile.treeScaleRange,true,riverDirection,coastNormal);
-        Add(result,cell,profile,battleSeed,radius,BattleDecorationKind.Grass,profile.grassPrefabs,Count(profile.grassDensity*vegetation,profile.maximumGrassClumps),profile.grassScaleRange,false,riverDirection,coastNormal);
-        Add(result,cell,profile,battleSeed,radius,BattleDecorationKind.Bush,profile.bushPrefabs,reserved?0:Count(profile.bushDensity*vegetation*(cell.IsForest?profile.forestBushMultiplier:1f),profile.maximumBushes),profile.bushScaleRange,true,riverDirection,coastNormal);
-        Add(result,cell,profile,battleSeed,radius,BattleDecorationKind.Rock,profile.rockPrefabs,reserved?0:Count(profile.rockDensity*rocks,profile.maximumRocks),profile.rockScaleRange,true,riverDirection,coastNormal);
-        Add(result,cell,profile,battleSeed,radius,BattleDecorationKind.Prop,profile.environmentalPropPrefabs,reserved?0:Count(profile.propDensity,profile.maximumProps),profile.propScaleRange,true,riverDirection,coastNormal);
+        Add(result,cell,profile,battleSeed,radius,BattleDecorationKind.Tree,profile.treePrefabs,reserved?0:Count(profile.treeDensity*vegetation*(cell.IsForest?profile.forestTreeMultiplier:1f),profile.maximumTrees,Hash(battleSeed,cell.BattleIndex,(int)BattleDecorationKind.Tree,7919)),profile.treeScaleRange,true,riverDirection,coastNormal);
+        Add(result,cell,profile,battleSeed,radius,BattleDecorationKind.Grass,profile.grassPrefabs,Count(profile.grassDensity*vegetation,profile.maximumGrassClumps,Hash(battleSeed,cell.BattleIndex,(int)BattleDecorationKind.Grass,7919)),profile.grassScaleRange,false,riverDirection,coastNormal);
+        Add(result,cell,profile,battleSeed,radius,BattleDecorationKind.Bush,profile.bushPrefabs,reserved?0:Count(profile.bushDensity*vegetation*(cell.IsForest?profile.forestBushMultiplier:1f),profile.maximumBushes,Hash(battleSeed,cell.BattleIndex,(int)BattleDecorationKind.Bush,7919)),profile.bushScaleRange,true,riverDirection,coastNormal);
+        Add(result,cell,profile,battleSeed,radius,BattleDecorationKind.Rock,profile.rockPrefabs,reserved?0:Count(profile.rockDensity*rocks,profile.maximumRocks,Hash(battleSeed,cell.BattleIndex,(int)BattleDecorationKind.Rock,7919)),profile.rockScaleRange,true,riverDirection,coastNormal);
+        Add(result,cell,profile,battleSeed,radius,BattleDecorationKind.Prop,profile.environmentalPropPrefabs,reserved?0:Count(profile.propDensity,profile.maximumProps,Hash(battleSeed,cell.BattleIndex,(int)BattleDecorationKind.Prop,7919)),profile.propScaleRange,true,riverDirection,coastNormal);
         if(cell.HasSoftCover)Add(result,cell,profile,battleSeed,radius,BattleDecorationKind.SoftCover,profile.softCoverPrefabs,1,profile.bushScaleRange,true,riverDirection,coastNormal);
         if(cell.HasHardCover)Add(result,cell,profile,battleSeed,radius,BattleDecorationKind.HardCover,profile.hardCoverPrefabs,1,profile.rockScaleRange,true,riverDirection,coastNormal);
         if(cell.HasPort)Add(result,cell,profile,battleSeed,radius,BattleDecorationKind.Port,profile.portPrefabs,1,profile.propScaleRange,true,riverDirection,coastNormal);
         return result;
     }
-    private static int Count(float density,int maximum)=>Mathf.Clamp(Mathf.RoundToInt(Mathf.Max(0f,density)*maximum),0,maximum);
+    // Density times maximum is the average per cell. Rounding the fraction by chance leaves most open
+    // cells bare instead of putting the same few props on every one of them.
+    private static int Count(float density,int maximum,int seed)
+    {
+        float expected=Mathf.Clamp(Mathf.Max(0f,density)*maximum,0f,maximum);int whole=Mathf.FloorToInt(expected);
+        return new LocalRng(seed).Value()<expected-whole?whole+1:whole;
+    }
     private static void Add(List<BattleDecorationPlacement> output,BattleCell cell,BattleBiomeVisualProfile profile,int seed,float radius,BattleDecorationKind kind,GameObject[] prefabs,int count,Vector2 scaleRange,bool clearCenter,Vector2 riverDirection,Vector2 coastNormal)
     {
         int valid=ValidPrefabCount(prefabs);if(valid==0&&!profile.allowProceduralFallback)return;float outer=radius*(1f-profile.edgePadding);
@@ -54,8 +60,9 @@ public static class BattleEnvironmentLayout
             bool crowded=false;
             foreach(var existing in output)
             {
-                if(existing.Kind!=kind)continue;
-                if((existing.LocalPosition-p).sqrMagnitude<spacing*spacing*BattleBoardLayout.Scale*BattleBoardLayout.Scale){crowded=true;break;}
+                // Solid props of different kinds must not pile up into one clump either.
+                float gap=existing.Kind==kind?spacing:kind==BattleDecorationKind.Grass||existing.Kind==BattleDecorationKind.Grass?0f:.35f;
+                if((existing.LocalPosition-p).sqrMagnitude<gap*gap*BattleBoardLayout.Scale*BattleBoardLayout.Scale){crowded=true;break;}
             }
             if(crowded)continue;
             int selected=valid>0?SelectValidPrefab(prefabs,rng.Range(valid)):-1;float scale=Mathf.Lerp(scaleRange.x,scaleRange.y,rng.Value())*BattleBoardLayout.Scale;output.Add(new BattleDecorationPlacement(kind,selected,p,rng.Value()*360f,scale));break;
