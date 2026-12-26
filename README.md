@@ -60,14 +60,14 @@ the left palm. Size and facing are authored on each shield's mesh child.
 ## Cultural unit models
 
 Citizen Spearmen, Divine Spearmen, Royal Guard, Sacred Swordsmen, Noble Swordsmen,
-and Sacred Chariot use nine culture-specific prefab addresses on their existing unit data.
+Patrician Phalanx, and Sacred Chariot use nine culture-specific prefab addresses on their existing unit data.
 Models, HDRP materials, and textures live in the matching regional model folders.
 Normal textures use the Normal Map importer with sRGB disabled.
 Armor replacements are visual-only prefabs with `UnitAnimationRigBinding`,
 mapped by unit data and civilization on the existing armor equipment assets.
 
-Royal Guard and Divine Spearmen use their heavy-bronze art as the base appearance
-because no unarmored exports were supplied; this does not grant armor stats.
+Royal Guard, Divine Spearmen, and Patrician Phalanx use their heavy-bronze art as
+the base appearance because no unarmored exports were supplied; this does not grant armor stats.
 Sacred Chariots combine the existing chassis, culturally matching combatant, and
 animated War Horse prefab. Crew placement is estimated from mesh geometry and
 needs a Unity fit check; the chassis does not have animated wheels or reins.
