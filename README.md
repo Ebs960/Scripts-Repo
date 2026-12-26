@@ -59,8 +59,8 @@ the left palm. Size and facing are authored on each shield's mesh child.
 
 ## Cultural unit models
 
-Citizen Spearmen, Divine Spearmen, Royal Guard, Sacred Swordsmen, and Sacred
-Chariot use nine culture-specific prefab addresses on their existing unit data.
+Citizen Spearmen, Divine Spearmen, Royal Guard, Sacred Swordsmen, Noble Swordsmen,
+and Sacred Chariot use nine culture-specific prefab addresses on their existing unit data.
 Models, HDRP materials, and textures live in the matching regional model folders.
 Normal textures use the Normal Map importer with sRGB disabled.
 Armor replacements are visual-only prefabs with `UnitAnimationRigBinding`,
