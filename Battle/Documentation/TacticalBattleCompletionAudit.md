@@ -22,7 +22,24 @@ battles. Animals that escape do not grant food.
 
 `BattleTerrainFeature` is authoritative gameplay state. Deterministic local clusters distinguish broad biome from forest, marsh, and rough ground. Roads and rivers form crossing corridors and their intersection becomes a bridge. A river spans the whole board, so land units can wade it at `riverEnterCost`, its banks never rise above level 1 (no cliffs beside water), and land units deploy on dry cells first. Strategic flat terrain produces only level/depression cells, hills produce coherent high ground, and mountains produce peak/ridge structure. Presentation hashes include tactical identity so repeated anchor provenance does not duplicate every prop or surface variant.
 
+## Tactical visual quality
+
+- Terrain tops and cliff walls use separate vertices/normals, removing per-hex lighting seams on flat ground without changing the authoritative elevation steps or colliders.
+- Ground uses board-relative triplanar textures, shared biome variants, macro variation, and height-aware blending. Normal, occlusion, and emissive maps follow the same blend; normal decoding/reorientation follows the campaign terrain shader, and HDRP mask occlusion uses the green channel.
+- Trees, bushes, rocks, and grass retain the authored root orientation/scale and are grounded using their mesh bounds. Deterministic world-space vegetation patches and minimum same-kind spacing avoid uniform confetti placement; the existing unit-center and river clearances remain.
+- Instanced grass includes every mesh/submesh in the prefab. LOD and skinned prefabs retain their normal GameObject rendering instead of losing parts. Runtime instance materials and generated river/water meshes are released when the board clears.
+- Water covers full hex footprints rather than inset boxes, with matching depth values at shared corners for smooth shallow/deep transitions. Curved river ribbons meet at exact shared-edge midpoints, include shallow banks, and add no input-blocking colliders. The battle biome database references the existing campaign water material, retaining its normal textures and reflection treatment. A runtime clone enables board-relative water patterns; the shared shader's default campaign path is unchanged.
+- Tactical cameras use high-quality SMAA and a battle-only ACES volume. Depth of field and motion blur are disabled to preserve unit/overlay readability. The volume is disabled on return to the campaign; campaign camera settings and shared material assets are not modified.
+
+These choices follow Unity's [HDRP antialiasing guidance](https://docs.unity3d.com/Packages/com.unity.render-pipelines.high-definition@17.0/manual/Anti-Aliasing.html), [tonemapping guidance](https://docs.unity3d.com/Packages/com.unity.render-pipelines.high-definition@17.0/manual/Post-Processing-Tonemapping.html), and [GPU instancing guidance](https://docs.unity3d.com/6000.0/Documentation/Manual/GPUInstancing.html).
+
+This is a presentation polish pass, not a complete AAA lighting pipeline: tactical ground still uses the existing custom directional shading rather than HDRP Lit's full shadow/GI integration. SSAO requires HDRP asset and camera support plus compatible depth/normal output, so this pass does not blindly enable it; see [Unity's SSAO requirements](https://docs.unity3d.com/Packages/com.unity.render-pipelines.high-definition@17.0/manual/Override-Ambient-Occlusion.html). Port/building art is still optional and is not fabricated.
+
+Focused editor regressions cover flat terrain normals, repeatable/cleared/spaced decoration, grounded transformed props, full water coverage/river joins, and complete multi-mesh grass instancing. They were added but not run; no Unity build or batch tests were performed. In Unity, compare flat and elevated temperate/desert maps, forest readability, river joins, shallow/deep water, camera panning, and return-to-campaign rendering. Use the Profiler/Frame Debugger to check the additional optional texture samples and actual grass draw calls on the target hardware.
+
 ## Deployment, withdrawal, and objectives
+
+Starting a manual battle reuses the regular startup loading screen and historical artwork. It opens before battlefield construction and stays visible for at least five real-time seconds before deployment input is enabled. Auto-resolve does not use this screen.
 
 Deployment uses opposing bands in tactical axial space while leaving ordinary environmental decoration intact. Boundary metadata and strategic exit fields are serialized for withdrawal. Generic capture objectives have been retired: compatibility objectives are `Elimination` with cell `-1`, the preview describes rout/destruction, and standing on a former objective cannot resolve a battle. The max-round defender-held safeguard remains (`BattleRuleset.maxRounds`, 12 by default).
 

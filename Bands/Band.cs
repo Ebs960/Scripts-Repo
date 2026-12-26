@@ -25,7 +25,9 @@ public sealed class Band : MonoBehaviour
     [Min(1), SerializeField] private int packedIdleVariantCount = 1;
     [Min(1), SerializeField] private int packedWalkVariantCount = 1;
     [SerializeField] private Vector2 packedAnimatorSpeedRange = new Vector2(.95f, 1.05f);
-    [Min(0.01f), SerializeField] private float visualMoveDuration = .4f;
+    [Min(0.01f), SerializeField] private float visualMoveDuration = 1f;
+    private Quaternion packedTargetFacing;
+    private bool hasPackedTargetFacing;
 
     [SerializeField] private BandData data;
     [SerializeField] private string persistentId;
@@ -217,7 +219,7 @@ public sealed class Band : MonoBehaviour
 
     public static int GetMovementCost(HexTileData tile)
     {
-        return tile != null && tile.isLand && tile.isPassable
+        return tile != null && tile.isLand && tile.isPassable && !tile.isMountain
             ? BiomeHelper.GetMovementCost(tile)
             : 99;
     }
@@ -476,7 +478,7 @@ public sealed class Band : MonoBehaviour
         if (!CanSplinterNewBand(out reason)) return false;
         var ts = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
         var tile = ts != null ? ts.GetTileData(targetTileIndex) : null;
-        if (tile == null || !tile.isPassable || !tile.isLand) { reason = "Target tile is not passable land."; return false; }
+        if (GetMovementCost(tile) >= 99) { reason = "Target tile is not passable land."; return false; }
         if (currentTileIndex < 0 || ts.GetWrappedHexDistance(currentTileIndex, targetTileIndex) != 1) { reason = "Target tile must be adjacent."; return false; }
         var occ = TileOccupancyManager.GetForPlanet(planetIndex) ?? TileOccupancyManager.Instance;
         if (occ != null && occ.GetOccupantObject(targetTileIndex, TileLayer.Surface) != null) { reason = "Target tile is occupied."; return false; }
@@ -751,7 +753,9 @@ public sealed class Band : MonoBehaviour
     {
         direction.y = 0f;
         if (direction.sqrMagnitude < 0.0001f) return;
-        transform.rotation = Quaternion.LookRotation(direction.normalized, Vector3.up);
+        // Turned gradually by MovePackedVisualToRest instead of snapping.
+        packedTargetFacing = Quaternion.LookRotation(direction.normalized, Vector3.up);
+        hasPackedTargetFacing = true;
     }
 
     private static void SetAnimatorIntegerIfPresent(Animator animator, string parameterName, int value)
@@ -797,7 +801,7 @@ public sealed class Band : MonoBehaviour
 
     private IEnumerator MovePackedVisualToRest(Transform movementRoot, Vector3 restingLocalPosition)
     {
-        Vector3 startLocalPosition = movementRoot.localPosition;
+        Vector3 startWorldPosition = movementRoot.position;
         float duration = Mathf.Max(0.01f, visualMoveDuration);
         float elapsed = 0f;
         while (elapsed < duration)
@@ -809,11 +813,20 @@ public sealed class Band : MonoBehaviour
                 yield break;
             }
 
-            elapsed += Time.deltaTime;
-            movementRoot.localPosition = Vector3.Lerp(startLocalPosition, restingLocalPosition, Mathf.Clamp01(elapsed / duration));
+            float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            elapsed += dt;
+            float t = Mathf.Clamp01(elapsed / duration);
+            // Chained queued steps keep a constant pace; a lone step eases in and out.
+            float s = queuedTravelVisualActive ? t : t * t * (3f - 2f * t);
+            if (hasPackedTargetFacing)
+                transform.rotation = Quaternion.Slerp(transform.rotation, packedTargetFacing, 1f - Mathf.Exp(-8f * dt));
+            Transform parent = movementRoot.parent;
+            Vector3 restWorldPosition = parent != null ? parent.TransformPoint(restingLocalPosition) : restingLocalPosition;
+            movementRoot.position = Vector3.Lerp(startWorldPosition, restWorldPosition, s);
             yield return null;
         }
 
+        if (hasPackedTargetFacing && !queuedTravelVisualActive) transform.rotation = packedTargetFacing;
         movementRoot.localPosition = restingLocalPosition;
         if (!queuedTravelVisualActive) SetPackedAnimatorsMoving(false);
         visualMoveRoutine = null;

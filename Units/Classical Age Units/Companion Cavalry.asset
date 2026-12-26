@@ -63,7 +63,7 @@ MonoBehaviour:
   selectSound: {fileID: 0}
   selectPitchVariation: 0.08
   _iconDirect: {fileID: 21300000, guid: c1cde95223590f348bffad4577fd530d, type: 3}
-  addressableAddress: Assets/Units/Western Models/Western (Hellenic) Horseman.prefab
+  addressableAddress: Assets/Units/Western Models/Companion Cavalry.prefab
   requiresAirport: 0
   requiresSpaceport: 0
   nativeLayer: 0

@@ -18,8 +18,9 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
     private PlanetGenerator planet;
     
     [Header("Movement Settings")]
-    [SerializeField] private float moveSpeed = 10f;
+    [SerializeField] private float moveSpeed = 5f;
     [SerializeField] private float rotationSpeed = 10f;
+    [SerializeField, Min(0f)] private float movementRampSeconds = 0.3f;
     [SerializeField] private AnimationCurve movementCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
     [SerializeField, Range(0f, 0.45f)] private float visualCornerCutFraction = 0.35f;
     [SerializeField, Min(2)] private int visualCurveSamplesPerTile = 8;
@@ -352,7 +353,14 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
                 float tentativeG = currentG + moveCost;
 
                 if (bestCost.TryGetValue(neighbor, out float existingG) && tentativeG >= existingG)
+                {
+                    // Equal-cost alternative: keep whichever predecessor hugs the straight start-to-goal line,
+                    // so routes look like a direct march instead of a staircase along one hex axis.
+                    if (tentativeG == existingG && cameFrom.TryGetValue(neighbor, out int existingPrev)
+                        && LineDeviation(ts, current, startIndex, endIndex) + 0.001f < LineDeviation(ts, existingPrev, startIndex, endIndex))
+                        cameFrom[neighbor] = current;
                     continue;
+                }
 
                 bestCost[neighbor] = tentativeG;
                 cameFrom[neighbor] = current;
@@ -365,6 +373,14 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         PathExpansions += expanded;
         CacheResult(cacheKey, null, currentTurn);
         return null;
+    }
+
+    private static float LineDeviation(TileSystem ts, int tile, int start, int end)
+    {
+        Vector3 p = ts.GetTileCenterFlat(tile), a = ts.GetTileCenterFlat(start), b = ts.GetTileCenterFlat(end);
+        Vector2 line = new Vector2(b.x - a.x, b.z - a.z), offset = new Vector2(p.x - a.x, p.z - a.z);
+        float length = line.magnitude;
+        return length < 0.0001f ? offset.magnitude : Mathf.Abs(line.x * offset.y - line.y * offset.x) / length;
     }
 
     IReadOnlyList<int> IUnitMovementDomain.FindPath(BaseUnit unit, int destination)
@@ -915,19 +931,26 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
 
             if (totalVisualDistance > 0.001f)
             {
-                float totalDuration = Mathf.Max(totalVisualDistance / moveSpeed, 0.01f);
-                float elapsed = 0f;
+                if (unit.currentLayer != TileLayer.Orbit)
+                    GroundVisualPath(unit, ts, committedTiles, visualPoints, visualDistances, stepEndDistances);
 
-                while (elapsed < totalDuration)
+                // Constant cruise speed with short accelerate/decelerate ramps, so long marches do not
+                // crawl at the ends of an ease curve stretched over the whole route.
+                float ramp = Mathf.Min(movementRampSeconds, totalVisualDistance / Mathf.Max(moveSpeed, 0.01f) * 0.5f);
+                float acceleration = ramp > 0.0001f ? moveSpeed / ramp : float.PositiveInfinity;
+                float travelled = 0f, speed = 0f;
+
+                while (travelled < totalVisualDistance - 0.0001f)
                 {
-                    elapsed += Time.deltaTime;
-                    float normalizedTime = Mathf.Clamp01(elapsed / totalDuration);
-                    float curvedProgress = movementCurve.Evaluate(normalizedTime);
-                    float travelDistance = curvedProgress * totalVisualDistance;
+                    float dt = Mathf.Min(Time.deltaTime, 0.05f);
+                    float remaining = totalVisualDistance - travelled;
+                    float brakingSpeed = float.IsInfinity(acceleration) ? moveSpeed : Mathf.Sqrt(2f * acceleration * remaining);
+                    float targetSpeed = Mathf.Min(moveSpeed, brakingSpeed);
+                    speed = float.IsInfinity(acceleration) ? targetSpeed : Mathf.MoveTowards(speed, targetSpeed, acceleration * dt);
+                    travelled = Mathf.Min(totalVisualDistance, travelled + Mathf.Max(speed, moveSpeed * 0.15f) * dt);
 
-                    Vector3 sampledPosition = SamplePolylinePosition(visualPoints, visualDistances, travelDistance);
-                    unitTransform.position = sampledPosition;
-                    UpdateRotationAlongPolyline(unitTransform, visualPoints, visualDistances, travelDistance, totalVisualDistance);
+                    unitTransform.position = SamplePolylinePosition(visualPoints, visualDistances, travelled);
+                    UpdateRotationAlongPolyline(unitTransform, visualPoints, visualDistances, travelled, totalVisualDistance, dt);
                     yield return null;
                 }
             }
@@ -1138,48 +1161,36 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         // Ensure occupancy manager updates
         var occ = TileOccupancyManager.GetForPlanet(herd.planetIndex) ?? TileOccupancyManager.Instance;
 
-        Vector3 startPos = herd.transform.position;
-        for (int i = 0; i < path.Count; i++)
+        BuildSmoothedVisualPath(null, ts, path, herd.transform.position,
+            out var points, out var distances, out var stepEnds);
+        float total = distances.Count > 0 ? distances[distances.Count - 1] : 0f;
+        float travelled = 0f, speed = 0f;
+        float acceleration = moveSpeed / Mathf.Max(0.05f, movementRampSeconds);
+        int nextStep = 0;
+
+        while (nextStep < path.Count)
         {
-            int tile = path[i];
-            Vector3 targetPos = ts.GetTileSurfacePosition(tile) + Vector3.up * 0.02f;
+            if (herd == null) yield break;
+            float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            float remaining = total - travelled;
+            speed = Mathf.MoveTowards(speed, Mathf.Min(moveSpeed, Mathf.Sqrt(2f * acceleration * Mathf.Max(0f, remaining))), acceleration * dt);
+            travelled = Mathf.Min(total, travelled + Mathf.Max(speed, moveSpeed * 0.15f) * dt);
+            herd.transform.position = SamplePolylinePosition(points, distances, travelled) + Vector3.up * 0.02f;
+            UpdateRotationAlongPolyline(herd.transform, points, distances, travelled, total, dt);
 
-            float distance = Vector3.Distance(herd.transform.position, targetPos);
-            float duration = Mathf.Max(0.01f, distance / moveSpeed);
-            float elapsed = 0f;
-            Vector3 from = herd.transform.position;
-
-            // Clear old occupancy before stepping onto new tile (best-effort)
-            try { if (occ != null) occ.ClearOccupant(herd.currentTileIndex, TileLayer.Surface); } catch { }
-
-            while (elapsed < duration)
+            // Hand occupancy over as the herd passes each tile on the continuous route.
+            while (nextStep < path.Count && (travelled >= stepEnds[nextStep] - 0.0001f || travelled >= total - 0.0001f))
             {
-                elapsed += Time.deltaTime;
-                float t = Mathf.Clamp01(elapsed / duration);
-                float curved = movementCurve.Evaluate(t);
-                herd.transform.position = Vector3.Lerp(from, targetPos, curved);
-
-                // simple rotation to face movement direction
-                Vector3 dir = (targetPos - herd.transform.position);
-                if (dir.sqrMagnitude > 0.001f)
-                {
-                    herd.transform.rotation = Quaternion.Slerp(herd.transform.rotation, Quaternion.LookRotation(dir), Time.deltaTime * rotationSpeed);
-                }
-                yield return null;
+                int previous = herd.currentTileIndex;
+                herd.currentTileIndex = path[nextStep];
+                try { if (occ != null && previous >= 0) occ.ClearOccupant(previous, TileLayer.Surface); } catch { }
+                try { if (occ != null) occ.SetOccupant(path[nextStep], herd.gameObject, TileLayer.Surface); } catch { }
+                nextStep++;
             }
-
-            // snap to tile center
-            herd.transform.position = targetPos;
-            int previous = herd.currentTileIndex;
-            herd.currentTileIndex = tile;
-
-            try { if (occ != null) occ.SetOccupant(tile, herd.gameObject, TileLayer.Surface); } catch { }
-            try { if (previous >= 0 && occ != null) occ.ClearOccupant(previous, TileLayer.Surface); } catch { }
-
             yield return null;
         }
 
-        yield break;
+        if (herd != null) herd.transform.position = ts.GetTileSurfacePosition(path[path.Count - 1]) + Vector3.up * 0.02f;
     }
 
     /// <summary>
@@ -1311,6 +1322,53 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         }
     }
 
+    /// <summary>
+    /// Replaces the straight height interpolation between tile centres with the rendered terrain height
+    /// under each sample, then lightly smooths it so units follow slopes without popping.
+    /// </summary>
+    private void GroundVisualPath(BaseUnit unit, TileSystem ts, List<int> path, List<Vector3> points,
+        List<float> distances, float[] stepEndDistances)
+    {
+        if (ts == null || path == null || points == null || points.Count < 3) return;
+        float wrapWidth = GetHorizontalWrapWidth(unit);
+        int step = 0;
+        var heights = new float[points.Count];
+        heights[0] = points[0].y;
+        for (int p = 1; p < points.Count; p++)
+        {
+            while (step < stepEndDistances.Length - 1 && distances[p] > stepEndDistances[step] + 0.0001f) step++;
+            Vector3 sample = points[p];
+            float best = float.MaxValue;
+            int bestTile = -1;
+            Vector3 bestCenter = sample;
+            for (int c = step - 1; c <= step + 1; c++)
+            {
+                if (c < 0 || c >= path.Count) continue;
+                Vector3 center = NormalizeWrappedX(sample, ts.GetTileCenterFlat(path[c]), wrapWidth);
+                float d = (center.x - sample.x) * (center.x - sample.x) + (center.z - sample.z) * (center.z - sample.z);
+                if (d < best) { best = d; bestTile = path[c]; bestCenter = center; }
+            }
+            // Before the unit has crossed into the first path tile it still stands on its origin tile.
+            Vector3 origin = points[0];
+            if (step == 0 && ((origin.x - sample.x) * (origin.x - sample.x) + (origin.z - sample.z) * (origin.z - sample.z)) < best)
+            {
+                heights[p] = origin.y;
+                continue;
+            }
+            // Query in the tile's own (unwrapped) coordinates and keep only the height.
+            Vector3 unwrapped = ts.GetTileCenterFlat(bestTile) + (sample - bestCenter);
+            heights[p] = ts.GetTileSurfacePosition(bestTile, unwrapped).y;
+        }
+        heights[points.Count - 1] = points[points.Count - 1].y;
+
+        for (int pass = 0; pass < 2; pass++)
+            for (int p = 1; p < heights.Length - 1; p++)
+                heights[p] = (heights[p - 1] + heights[p] * 2f + heights[p + 1]) * 0.25f;
+
+        for (int p = 1; p < points.Count - 1; p++)
+            points[p] = new Vector3(points[p].x, heights[p], points[p].z);
+    }
+
     private static Vector3 EvaluateQuadraticBezier(Vector3 start, Vector3 control, Vector3 end, float t)
     {
         float omt = 1f - t;
@@ -1340,7 +1398,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
     }
 
     private void UpdateRotationAlongPolyline(Transform unitTransform, List<Vector3> points, List<float> cumulativeDistances,
-        float currentDistance, float totalDistance)
+        float currentDistance, float totalDistance, float deltaTime)
     {
         if (unitTransform == null || points == null || points.Count < 2) return;
 
@@ -1354,7 +1412,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         if (movementDirection.sqrMagnitude > 0.001f)
         {
             Quaternion targetRotation = Quaternion.LookRotation(movementDirection.normalized, Vector3.up);
-            unitTransform.rotation = Quaternion.Slerp(unitTransform.rotation, targetRotation, rotationSpeed * Time.deltaTime);
+            unitTransform.rotation = Quaternion.Slerp(unitTransform.rotation, targetRotation, 1f - Mathf.Exp(-rotationSpeed * deltaTime));
         }
     }
 

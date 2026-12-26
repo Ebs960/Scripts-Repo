@@ -23,6 +23,7 @@ MonoBehaviour:
     - {fileID: 11400000, guid: 7a90776b5aeb1a8595d8c8f5046367a2, type: 2}
     - {fileID: 11400000, guid: 6726f7183200a62890e398ce16896777, type: 2}
     - {fileID: 11400000, guid: c12ddcd23a89017f27f45361bf8bbfab, type: 2}
+    - {fileID: 11400000, guid: ae9e9788715a4f94b31b1020bfffcf57, type: 2}
     - {fileID: 11400000, guid: a4d4962ad1cae0fa43493a57e94e086b, type: 2}
     - {fileID: 11400000, guid: 7a0f46766f20820bf64da29eb25909a1, type: 2}
     - {fileID: 11400000, guid: 644c5036fa3675a743c2b320c23ca5b8, type: 2}
@@ -101,7 +102,7 @@ MonoBehaviour:
   selectSound: {fileID: 0}
   selectPitchVariation: 0.08
   _iconDirect: {fileID: 0}
-  addressableAddress: Assets/Units/West African Models/West African Heavy Infantry.prefab
+  addressableAddress: Assets/Units/West African Models/Forest Vanguard.prefab
   requiresAirport: 0
   requiresSpaceport: 0
   nativeLayer: 0

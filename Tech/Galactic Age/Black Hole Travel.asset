@@ -34,7 +34,7 @@ MonoBehaviour:
   rangedAttackBonus: 0
   cityAttackBonus: 0
   defenseBonus: 0
-  movementBonus: 0
+  movementBonus: 9
   foodModifier: 0
   productionModifier: 0
   goldModifier: 0

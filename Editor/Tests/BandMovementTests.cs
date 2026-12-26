@@ -91,6 +91,20 @@ public sealed class BandMovementTests
     }
 
     [Test]
+    public void MountainsCannotBeEnteredOrCrossed()
+    {
+        tileData[2].isMountain = true;
+        CreateOwner();
+        SetField(band, "population", 40);
+        Assert.That(Band.GetMovementCost(tileData[2]), Is.GreaterThanOrEqualTo(99));
+        Assert.That(band.TryMove(2), Is.False);
+        Assert.That(band.CanSplinterNewBand(2, out string reason), Is.False);
+        Assert.That(reason, Is.EqualTo("Target tile is not passable land."));
+        Assert.That(movement.FindPathForBand(band, 2), Is.Null);
+        Assert.That(movement.FindPathForBand(band, 4), Is.EqualTo(new[] { 1, 4 }));
+    }
+
+    [Test]
     public void MoveSpendsTerrainCostAndAllowsFinalStepWithRemainingPoint()
     {
         SetField(band, "currentMovePoints", 1);

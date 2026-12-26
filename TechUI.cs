@@ -244,7 +244,6 @@ public class TechUI : MonoBehaviour
     private void CreateTechNodesWithCustomLayout()
     {
         // Load layout from JSON file
-        Debug.Log("[TechUI] Attempting to load custom tech tree layout from JSON...");
         TechTreeLayout layout = LoadLayoutFromFile();
         if (layout == null)
         {
@@ -252,8 +251,6 @@ public class TechUI : MonoBehaviour
             CreateTechNodesWithGridLayout();
             return;
         }
-
-        Debug.Log($"[TechUI] Loaded layout with {layout.techPositions?.Count ?? 0} tech positions.");
 
         var layoutPositions = new Dictionary<string, Vector2>(System.StringComparer.OrdinalIgnoreCase);
         if (layout.techPositions != null)
@@ -281,7 +278,6 @@ public class TechUI : MonoBehaviour
 
             if (foundPosition)
             {
-                Debug.Log($"[TechUI] Found position for tech '{tech.name}': {position}");
                 resolvedPositions[tech] = position;
                 continue;
             }
@@ -343,7 +339,6 @@ public class TechUI : MonoBehaviour
 
         // Instantiate the assigned prefab
 
-        Debug.Log($"[TechUI] Creating tech node for '{tech.name}' at position {position}");
         GameObject techNode = Instantiate(techButtonPrefab, techContent);
         techNode.name = $"TechNode_{tech.techName}";
         RectTransform rect = techNode.GetComponent<RectTransform>();
@@ -1013,20 +1008,9 @@ public class TechUI : MonoBehaviour
             Debug.LogWarning("[TechUI] Tech tree layout TextAsset not assigned!");
             return null;
         }
-        Debug.Log("[TechUI] Loaded JSON: " + layoutJson.text);
         try
         {
-            TechTreeLayout layout = JsonUtility.FromJson<TechTreeLayout>(layoutJson.text);
-            Debug.Log("[TechUI] Deserialized layout: " + (layout == null ? "NULL" : "OK"));
-            if (layout != null && layout.techPositions != null)
-            {
-                Debug.Log("[TechUI] JSON tech names: " + string.Join(", ", layout.techPositions.Select(p => p.techName)));
-            }
-            if (TechManager.Instance != null && TechManager.Instance.allTechs != null)
-            {
-                Debug.Log("[TechUI] Asset tech names: " + string.Join(", ", TechManager.Instance.allTechs.Select(t => t.name)));
-            }
-            return layout;
+            return JsonUtility.FromJson<TechTreeLayout>(layoutJson.text);
         }
         catch (System.Exception e)
         {

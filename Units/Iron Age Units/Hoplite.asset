@@ -76,7 +76,7 @@ MonoBehaviour:
   selectSound: {fileID: 0}
   selectPitchVariation: 0.08
   _iconDirect: {fileID: 0}
-  addressableAddress: Assets/Units/Western Models/Western (Hellenic) Spearman.prefab
+  addressableAddress: Assets/Units/Western Models/Hoplite.prefab
   requiresAirport: 0
   requiresSpaceport: 0
   nativeLayer: 0

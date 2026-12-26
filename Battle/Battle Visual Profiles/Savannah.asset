@@ -7,13 +7,13 @@ MonoBehaviour:
   m_Name: Savannah
   m_EditorClassIdentifier: Assembly-CSharp::BattleBiomeVisualProfile
   biome: 3
-  biomeVisualOverride: {fileID: 0}
-  treePrefabs: [{fileID: 100100000, guid: 276a7cef8d2836c4589f9ea2a98e1609, type: 3}]
-  grassPrefabs: []
-  bushPrefabs: [{fileID: 100100000, guid: 2709d235268c0354c902a8593aa95bd3, type: 3}]
-  rockPrefabs: []
+  biomeVisualOverride: {fileID: 11400000, guid: 28c179fe8c015a24b82bfd63510bbadc, type: 2}
+  treePrefabs: [{fileID: 9017748511788562355, guid: 276a7cef8d2836c4589f9ea2a98e1609, type: 3}]
+  grassPrefabs: [{fileID: 7021976245309789026, guid: 345e9c4a02653b54d833997b8be25fc7, type: 3}]
+  bushPrefabs: [{fileID: 519083350527471608, guid: 2709d235268c0354c902a8593aa95bd3, type: 3}]
+  rockPrefabs: [{fileID: 919132149155446097, guid: 990560f8c3cb39f499c768e1dc35ae22, type: 3}, {fileID: 919132149155446097, guid: c22a5ee7006b4244f8a3ca495e04d30e, type: 3}, {fileID: 919132149155446097, guid: 6dc4b52ed09653b439c9e5c67da9fe6f, type: 3}]
   environmentalPropPrefabs: []
-  allowProceduralFallback: 1
+  allowProceduralFallback: 0
   foliageColor: {r: 0.3, g: 0.38, b: 0.12, a: 1}
   grassColor: {r: 0.48, g: 0.5, b: 0.18, a: 1}
   rockColor: {r: 0.4, g: 0.36, b: 0.28, a: 1}
@@ -21,15 +21,15 @@ MonoBehaviour:
   softCoverPrefabs: []
   hardCoverPrefabs: []
   portPrefabs: []
-  treeDensity: 0.035
-  grassDensity: 0.32
-  bushDensity: 0.06
-  rockDensity: 0.07
+  treeDensity: 0.13
+  grassDensity: 0.7
+  bushDensity: 0.25
+  rockDensity: 0.3
   propDensity: .01
-  maximumTrees: 3
-  maximumGrassClumps: 12
-  maximumBushes: 3
-  maximumRocks: 4
+  maximumTrees: 4
+  maximumGrassClumps: 24
+  maximumBushes: 4
+  maximumRocks: 3
   maximumProps: 1
   forestTreeMultiplier: 3
   forestBushMultiplier: 2

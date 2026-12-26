@@ -200,7 +200,7 @@ MonoBehaviour:
   soldierCount: 4
   formationType: 0
   soldierVariants: []
-  formationSpacing: 0.15
+  formationSpacing: 1.2
   civVisualOverrides: []
   cultureGroupVisualOverrides: []
   uniqueAbilities:

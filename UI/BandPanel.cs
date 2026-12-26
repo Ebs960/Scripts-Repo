@@ -23,6 +23,10 @@ public sealed class BandPanel : MonoBehaviour
     [Header("Overview")]
     [SerializeField] private TMP_Text titleText, ownerText, populationText, foodText, starvationText;
     [SerializeField] private TMP_Text stateText, movementText, yieldsText, structuresText, actionReasonText;
+    [Header("Yield Icons")]
+    [SerializeField] private Sprite foodIcon;
+    [SerializeField] private Sprite productionIcon, goldIcon, scienceIcon, cultureIcon, faithIcon, policyIcon;
+    [SerializeField] private float yieldIconSize = 30f;
     [Header("Current Production")]
     [SerializeField] private TMP_Text productionText, productionTurnsText;
     [SerializeField] private Image productionProgressFill;
@@ -104,9 +108,72 @@ public sealed class BandPanel : MonoBehaviour
             }
         }
         Set(stateText, band.State.ToString()); Set(movementText, $"Movement  {band.CurrentMovePoints}/{data?.movementPoints ?? 0}");
-        Set(yieldsText, $"Yields  F {band.FoodPerTurn}  P {yields.production}  G {yields.gold}  S {yields.science}  C {yields.culture}  Faith {yields.faith}  PP {yields.policyPoints}");
+        SetYields(band.FoodPerTurn, yields.production, yields.gold, yields.science, yields.culture, yields.faith, yields.policyPoints);
         Set(structuresText, "Built  " + (band.BuiltStructures.Count == 0 ? "None" : string.Join(", ", band.BuiltStructures.Where(x => x != null).Select(x => x.structureName))));
         RefreshProduction(yields.production); RefreshProductionButtons(); RefreshActions(); RefreshGarrison();
+    }
+
+    private static readonly string[] YieldFallbackLabels = { "F", "P", "G", "S", "C", "Faith", "PP" };
+    private TMP_Text[] yieldValueTexts;
+    private bool[] yieldHasIcon;
+
+    private void SetYields(params int[] values)
+    {
+        if (yieldsText == null) return;
+        EnsureYieldStrip();
+        for (int i = 0; i < yieldValueTexts.Length && i < values.Length; i++)
+            yieldValueTexts[i].text = yieldHasIcon[i] ? values[i].ToString() : $"{YieldFallbackLabels[i]} {values[i]}";
+    }
+
+    // Builds icon + value pairs once, laid over the authored "Yields" label row.
+    private void EnsureYieldStrip()
+    {
+        if (yieldValueTexts != null) return;
+        yieldsText.text = "Yields";
+        var rowLayout = yieldsText.GetComponent<LayoutElement>();
+        if (rowLayout == null) rowLayout = yieldsText.gameObject.AddComponent<LayoutElement>();
+        rowLayout.minHeight = yieldIconSize + 4f;
+
+        var strip = new GameObject("Yield Icons", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+        var stripRect = (RectTransform)strip.transform;
+        stripRect.SetParent(yieldsText.rectTransform, false);
+        stripRect.anchorMin = Vector2.zero; stripRect.anchorMax = Vector2.one;
+        stripRect.offsetMin = new Vector2(yieldsText.fontSize * 4f, 0f); stripRect.offsetMax = Vector2.zero;
+        var layout = strip.GetComponent<HorizontalLayoutGroup>();
+        layout.childAlignment = TextAnchor.MiddleLeft; layout.spacing = 14f;
+        layout.childControlWidth = layout.childControlHeight = true;
+        layout.childForceExpandWidth = layout.childForceExpandHeight = false;
+
+        var icons = new[] { foodIcon, productionIcon, goldIcon, scienceIcon, cultureIcon, faithIcon, policyIcon };
+        yieldValueTexts = new TMP_Text[icons.Length];
+        yieldHasIcon = new bool[icons.Length];
+        for (int i = 0; i < icons.Length; i++)
+        {
+            var entry = new GameObject($"Yield {YieldFallbackLabels[i]}", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            entry.transform.SetParent(stripRect, false);
+            var entryLayout = entry.GetComponent<HorizontalLayoutGroup>();
+            entryLayout.childAlignment = TextAnchor.MiddleLeft; entryLayout.spacing = 4f;
+            entryLayout.childControlWidth = entryLayout.childControlHeight = true;
+            entryLayout.childForceExpandWidth = entryLayout.childForceExpandHeight = false;
+
+            var iconObject = new GameObject("Icon", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            iconObject.transform.SetParent(entry.transform, false);
+            var image = iconObject.GetComponent<Image>();
+            image.sprite = icons[i]; image.preserveAspect = true; image.raycastTarget = false;
+            var iconLayout = iconObject.GetComponent<LayoutElement>();
+            iconLayout.preferredWidth = iconLayout.preferredHeight = yieldIconSize;
+            iconObject.SetActive(icons[i] != null);
+            yieldHasIcon[i] = icons[i] != null;
+
+            var valueObject = new GameObject("Value", typeof(RectTransform), typeof(TextMeshProUGUI));
+            valueObject.transform.SetParent(entry.transform, false);
+            var value = valueObject.GetComponent<TextMeshProUGUI>();
+            value.font = yieldsText.font; value.fontSharedMaterial = yieldsText.fontSharedMaterial;
+            value.fontSize = yieldsText.fontSize; value.color = yieldsText.color;
+            value.alignment = TextAlignmentOptions.MidlineLeft; value.textWrappingMode = TextWrappingModes.NoWrap;
+            value.raycastTarget = false;
+            yieldValueTexts[i] = value;
+        }
     }
 
     private void RefreshProduction(int productionPerTurn)

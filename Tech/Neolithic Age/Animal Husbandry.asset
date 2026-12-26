@@ -21,7 +21,7 @@ MonoBehaviour:
   techColor: {r: 1, g: 1, b: 1, a: 1}
   scienceCost: 30
   requiredTechnologies:
-  - {fileID: 11400000, guid: a1e017e2295918242a5aba061b6d6082, type: 2}
+  - {fileID: 11400000, guid: a075269bdca0b7c41b2b2c11d2465be2, type: 2}
   - {fileID: 11400000, guid: 90afd5701f1e98f48b83b1222d80f73f, type: 2}
   requiredCultures: []
   requiredCityCount: 0
@@ -39,9 +39,9 @@ MonoBehaviour:
   scienceModifier: 0
   cultureModifier: 0
   faithModifier: 0
-  flatFoodBonus: 1
+  flatFoodBonus: 2
   flatProductionBonus: 1
-  flatGoldBonus: 0
+  flatGoldBonus: 1
   flatScienceBonus: 0
   flatCultureBonus: 0
   flatFaithBonus: 0

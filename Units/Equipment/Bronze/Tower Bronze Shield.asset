@@ -15,7 +15,26 @@ MonoBehaviour:
   stableId: equipment.bronze.tower_shield
   equipmentName: Tower Bronze Shield
   icon: {fileID: 21300000, guid: 77d9e65c80a11db42a070dc0a3595fd4, type: 3}
-  equipmentPrefab: {fileID: 0}
+  equipmentPrefab: {fileID: 4771503000000000011, guid: 515d0f179f2d4190a9b9ccd4966da769, type: 3}
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    prefab: {fileID: 4771503000000000011, guid: 515d0f179f2d4190a9b9ccd4966da769, type: 3}
+  - cultureGroup: 1
+    prefab: {fileID: 4771503000000000011, guid: 7fc1b8947d324a4594ccdc11b16760e1, type: 3}
+  - cultureGroup: 2
+    prefab: {fileID: 4771503000000000011, guid: 32c054c81d1f4b678ec0441e345e69f8, type: 3}
+  - cultureGroup: 3
+    prefab: {fileID: 4771503000000000011, guid: b44c5cc30c1f4e6bbc6c65fc59bd0bb4, type: 3}
+  - cultureGroup: 4
+    prefab: {fileID: 4771503000000000011, guid: e93ce740f274493da7b6ca18ebc9cf10, type: 3}
+  - cultureGroup: 9
+    prefab: {fileID: 4771503000000000011, guid: 8579a4f8c2ce4c318883ca611c8f8bd8, type: 3}
+  - cultureGroup: 10
+    prefab: {fileID: 4771503000000000011, guid: 5bddb98926fb4f9d99d8466bbefa5174, type: 3}
+  - cultureGroup: 12
+    prefab: {fileID: 4771503000000000011, guid: bc5371341bbf449d8ea15969652101d4, type: 3}
+  - cultureGroup: 13
+    prefab: {fileID: 4771503000000000011, guid: ce79661dcfcf426689b0a2879712479e, type: 3}
   equipmentAge: 3
   gameplayTags:
   - shield

@@ -24,6 +24,7 @@ MonoBehaviour:
   requiredTechnologies: []
   requiredCultures:
   - {fileID: 11400000, guid: f38b7b46d5743e6499d29855ced7377a, type: 2}
+  - {fileID: 11400000, guid: 22063f523ed8e364d849b0bc1548519f, type: 2}
   requiredCityCount: 0
   requiredControlledBiomes: 
   unlockedGovernments: []
@@ -39,9 +40,9 @@ MonoBehaviour:
   productionModifier: 0
   goldModifier: 0
   scienceModifier: 0
-  cultureModifier: 0
+  cultureModifier: 0.1
   faithModifier: 0
-  policyPointsModifier: 0
+  policyPointsModifier: 0.2
   unlocksPantheon: 0
   unlocksReligion: 0
   flatFoodBonus: 0

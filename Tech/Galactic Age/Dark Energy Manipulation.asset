@@ -22,7 +22,6 @@ MonoBehaviour:
   scienceCost: 20000
   requiredTechnologies:
   - {fileID: 11400000, guid: cd9a7b687f597cb4282b7403ce0bca8b, type: 2}
-  - {fileID: 11400000, guid: 3b364b3073088fa4c9a22f25da97bcc5, type: 2}
   - {fileID: 11400000, guid: 12c476711184f3d41b28209be7a45df3, type: 2}
   requiredCultures: []
   requiredCityCount: 0

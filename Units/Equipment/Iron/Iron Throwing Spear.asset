@@ -15,7 +15,7 @@ MonoBehaviour:
   stableId: legacy.equipment.iron.throwing.spear
   equipmentName: Iron Throwing Spear
   icon: {fileID: 0}
-  equipmentPrefab: {fileID: 0}
+  equipmentPrefab: {fileID: 7584326232635147634, guid: 6231040c943a46839bb367d439748306, type: 3}
   equipmentAge: 4
   gameplayTags:
   - legacy

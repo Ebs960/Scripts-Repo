@@ -23,6 +23,8 @@ MonoBehaviour:
     - {fileID: 11400000, guid: 7a90776b5aeb1a8595d8c8f5046367a2, type: 2}
     - {fileID: 11400000, guid: 6726f7183200a62890e398ce16896777, type: 2}
     - {fileID: 11400000, guid: c12ddcd23a89017f27f45361bf8bbfab, type: 2}
+    - {fileID: 11400000, guid: ae9e9788715a4f94b31b1020bfffcf57, type: 2}
+    - {fileID: 11400000, guid: e461abfbb4544c528161ce7ccbe25f0b, type: 2}
     - {fileID: 11400000, guid: a4d4962ad1cae0fa43493a57e94e086b, type: 2}
     - {fileID: 11400000, guid: 7a0f46766f20820bf64da29eb25909a1, type: 2}
     - {fileID: 11400000, guid: 644c5036fa3675a743c2b320c23ca5b8, type: 2}
@@ -96,7 +98,7 @@ MonoBehaviour:
   selectSound: {fileID: 0}
   selectPitchVariation: 0.08
   _iconDirect: {fileID: 0}
-  addressableAddress: 
+  addressableAddress: Assets/Units/Western Models/Royal Guard Western (Hellenic).prefab
   requiresAirport: 0
   requiresSpaceport: 0
   nativeLayer: 0
@@ -243,3 +245,59 @@ MonoBehaviour:
   soldierVariants: []
   formationSpacing: 0.5
   civVisualOverrides: []
+
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    addressableAddress: Assets/Units/Western Models/Royal Guard Western (Hellenic).prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 1
+    formationType: 0
+    formationSpacing: 0.5
+  - cultureGroup: 1
+    addressableAddress: Assets/Units/Western Models/Royal Guard Western (Celtic).prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 1
+    formationType: 0
+    formationSpacing: 0.5
+  - cultureGroup: 2
+    addressableAddress: Assets/Units/East Asian Models/Royal Guard East Asian.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 1
+    formationType: 0
+    formationSpacing: 0.5
+  - cultureGroup: 3
+    addressableAddress: Assets/Units/West African Models/Royal Guard West African.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 1
+    formationType: 0
+    formationSpacing: 0.5
+  - cultureGroup: 4
+    addressableAddress: Assets/Units/East African Models/Royal Guard East African.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 1
+    formationType: 0
+    formationSpacing: 0.5
+  - cultureGroup: 9
+    addressableAddress: Assets/Units/Mesoamerican Models/Royal Guard Mesoamerican.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 1
+    formationType: 0
+    formationSpacing: 0.5
+  - cultureGroup: 10
+    addressableAddress: Assets/Units/North American Native Models/Royal Guard North American Native.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 1
+    formationType: 0
+    formationSpacing: 0.5
+  - cultureGroup: 12
+    addressableAddress: Assets/Units/Middle Eastern Models/Royal Guard Middle Eastern.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 1
+    formationType: 0
+    formationSpacing: 0.5
+  - cultureGroup: 13
+    addressableAddress: Assets/Units/South Asian Models/Royal Guard South Asian.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 1
+    formationType: 0
+    formationSpacing: 0.5

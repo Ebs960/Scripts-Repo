@@ -6,6 +6,8 @@ using UnityEngine.EventSystems;
 public sealed class BattleCellView : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler
 {
     private static Mesh sharedHex;
+    private static Mesh sharedSurface;
+    public const float GroundSurfaceOffset = .06f * BattleBoardLayout.Scale;
     private Renderer ground;
     private Renderer overlay;
     private MaterialPropertyBlock properties;
@@ -17,7 +19,8 @@ public sealed class BattleCellView : MonoBehaviour, IPointerClickHandler, IPoint
     public void Initialize(BattleCell cell, Vector3 center, Material groundMaterial, Material overlayMaterial,BattleGroundSurface surface)
     {
         CellIndex = cell.BattleIndex; transform.localPosition = center;
-        float height = Mathf.Max(.12f, center.y + .12f);
+        const float s = BattleBoardLayout.Scale;
+        float height = Mathf.Max(.12f * s, center.y + .12f * s);
         var groundObject = new GameObject("Terrain", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
         groundObject.transform.SetParent(transform, false); groundObject.transform.localPosition = new Vector3(0f, -center.y * .5f, 0f);
         groundObject.transform.localScale = new Vector3(1f, height, 1f);
@@ -25,7 +28,7 @@ public sealed class BattleCellView : MonoBehaviour, IPointerClickHandler, IPoint
         ground = groundObject.GetComponent<MeshRenderer>(); ground.sharedMaterial = groundMaterial;
         var overlayObject = new GameObject("Overlay", typeof(MeshFilter), typeof(MeshRenderer)); overlayObject.transform.SetParent(transform, false);
         float groundTop = groundObject.transform.localPosition.y + height * .5f;
-        overlayObject.transform.localPosition = new Vector3(0f, groundTop + .015f, 0f); overlayObject.transform.localScale = new Vector3(.94f,.02f,.94f);
+        overlayObject.transform.localPosition = new Vector3(0f, groundTop + .015f * s, 0f); overlayObject.transform.localScale = new Vector3(.94f,.02f * s,.94f);
         overlayObject.GetComponent<MeshFilter>().sharedMesh = GetHexMesh(); overlay = overlayObject.GetComponent<MeshRenderer>(); overlay.sharedMaterial = overlayMaterial;
         properties = new MaterialPropertyBlock(); SetGroundSurface(cell,surface); SetOverlay(BattlePresenter.CellOverlay.None, false);
         AddTerrainCues(cell);
@@ -54,7 +57,7 @@ public sealed class BattleCellView : MonoBehaviour, IPointerClickHandler, IPoint
     {
         properties.Clear();Color tint=surface.Visual!=null?surface.Visual.tint:FallbackColor(cell);if(surface.Family!=null)tint*=surface.Family.defaultTint;
         if(surface.Visual!=null&&ClimateManager.Instance!=null){BiomeSeasonVisualResponse season=ClimateManager.Instance.currentSeason switch{Season.Spring=>surface.Visual.springResponse,Season.Summer=>surface.Visual.summerResponse,Season.Autumn=>surface.Visual.autumnResponse,Season.Winter=>surface.Visual.winterResponse,_=>default};if(season.tint.a>0f)tint*=season.tint;tint=Color.Lerp(tint,new Color(.9f,.93f,.96f,tint.a),season.snow*.7f);}
-        properties.SetColor("_BaseColor",tint);properties.SetColor("_UnlitColor",tint);properties.SetFloat("_Slice",surface.Variant);
+        properties.SetColor("_BaseColor",tint);properties.SetColor("_UnlitColor",tint);properties.SetFloat("_Slice",surface.Variant);properties.SetFloat("_SliceCount",Mathf.Max(1,surface.VariantCount));
         properties.SetFloat("_Tiling",Mathf.Max(.01f,(surface.Visual?.tiling??1f)*(surface.Family?.defaultTiling??1f)));
         properties.SetFloat("_NormalStrength",surface.Family?.normalStrength??1f);properties.SetFloat("_HasSurface",surface.Albedo!=null?1f:0f);
         if(surface.Albedo!=null)properties.SetTexture("_AlbedoArray",surface.Albedo);if(surface.Normal!=null)properties.SetTexture("_NormalArray",surface.Normal);
@@ -83,18 +86,46 @@ public sealed class BattleCellView : MonoBehaviour, IPointerClickHandler, IPoint
     {
         if (!c.IsObjective) return;
         var cue = GameObject.CreatePrimitive(PrimitiveType.Cylinder);cue.name="Objective";
-        cue.transform.SetParent(transform, false); cue.transform.localPosition = new Vector3(.45f,.18f,-.25f); cue.transform.localScale = new Vector3(.12f,.7f,.12f);
+        cue.transform.SetParent(transform, false); const float s = BattleBoardLayout.Scale; cue.transform.localPosition = new Vector3(.45f,.18f,-.25f) * s; cue.transform.localScale = new Vector3(.12f,.7f,.12f) * s;
         var collider = cue.GetComponent<Collider>(); if (collider != null) Destroy(collider);
     }
     private static Mesh GetHexMesh()
     {
         if (sharedHex != null) return sharedHex;
-        var vertices = new Vector3[14];var uv=new Vector2[14];var triangles = new int[72];
+        var vertices = new Vector3[38];var uv=new Vector2[38];var triangles = new int[72];
         for (int i=0;i<6;i++){float a=Mathf.Deg2Rad*(60*i+30);vertices[i]=new Vector3(Mathf.Cos(a)*BattleBoardLayout.HexRadius,.5f,Mathf.Sin(a)*BattleBoardLayout.HexRadius);vertices[i+7]=new Vector3(vertices[i].x,-.5f,vertices[i].z);uv[i]=uv[i+7]=new Vector2(vertices[i].x/BattleBoardLayout.HexRadius*.5f+.5f,vertices[i].z/BattleBoardLayout.HexRadius*.5f+.5f);}vertices[6]=new Vector3(0,.5f,0);vertices[13]=new Vector3(0,-.5f,0);uv[6]=uv[13]=new Vector2(.5f,.5f);
-        int t=0;for(int i=0;i<6;i++){int next=(i+1)%6;triangles[t++]=6;triangles[t++]=i;triangles[t++]=next;triangles[t++]=13;triangles[t++]=next+7;triangles[t++]=i+7;triangles[t++]=i;triangles[t++]=i+7;triangles[t++]=next+7;triangles[t++]=i;triangles[t++]=next+7;triangles[t++]=next;}
+        int t=0;
+        for(int i=0;i<6;i++)
+        {
+            int next=(i+1)%6, side=14+i*4;
+            triangles[t++]=6;triangles[t++]=i;triangles[t++]=next;
+            triangles[t++]=13;triangles[t++]=next+7;triangles[t++]=i+7;
+            // Separate wall vertices keep all coplanar hex tops identically lit.
+            vertices[side]=vertices[i];vertices[side+1]=vertices[i+7];
+            vertices[side+2]=vertices[next+7];vertices[side+3]=vertices[next];
+            for(int j=0;j<4;j++)uv[side+j]=new Vector2(j>=2?1f:0f,j==0||j==3?1f:0f);
+            triangles[t++]=side;triangles[t++]=side+1;triangles[t++]=side+2;
+            triangles[t++]=side;triangles[t++]=side+2;triangles[t++]=side+3;
+        }
         // The XZ ring is ordered clockwise when viewed from above.
         for (int i = 0; i < triangles.Length; i += 3)
             (triangles[i + 1], triangles[i + 2]) = (triangles[i + 2], triangles[i + 1]);
         sharedHex = new Mesh { name="Tactical Hex" }; sharedHex.vertices=vertices;sharedHex.uv=uv;sharedHex.triangles=triangles; sharedHex.RecalculateNormals(); sharedHex.RecalculateBounds(); return sharedHex;
+    }
+
+    public static Mesh GetSurfaceMesh()
+    {
+        if (sharedSurface != null) return sharedSurface;
+        var vertices = new Vector3[7];
+        var triangles = new int[18];
+        for (int i=0;i<6;i++)
+        {
+            float angle=Mathf.Deg2Rad*(60*i+30);
+            vertices[i]=new Vector3(Mathf.Cos(angle)*BattleBoardLayout.HexRadius,0f,Mathf.Sin(angle)*BattleBoardLayout.HexRadius);
+            triangles[i*3]=6;triangles[i*3+1]=(i+1)%6;triangles[i*3+2]=i;
+        }
+        sharedSurface=new Mesh { name="Tactical Hex Surface", vertices=vertices, triangles=triangles };
+        sharedSurface.RecalculateNormals();sharedSurface.RecalculateBounds();
+        return sharedSurface;
     }
 }

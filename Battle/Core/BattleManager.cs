@@ -129,6 +129,9 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
     private BattleInputController battleInput;
     private BattleOverlayRenderer battleOverlays;
     private Coroutine observedAiRoutine;
+    private const float MinimumBattleLoadingSeconds = 5f;
+    private Coroutine manualBattleLoadingRoutine;
+    private LoadingPanelController manualBattleLoadingPanel;
 
     public event Action<EngagementPreview> BattlePreviewOpened;
     public event Action BattlePreviewClosed;
@@ -182,6 +185,13 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         SaveGameRegistry.Unregister(this);
     }
 
+    private void OnDisable()
+    {
+        if (manualBattleLoadingRoutine == null) return;
+        StopCoroutine(manualBattleLoadingRoutine);
+        FinishManualBattleLoading();
+    }
+
     public EngagementPreview RequestEngagement(CombatUnit attacker, CombatUnit defender)
     {
         if (IsBattleActive || pendingPreview != null || pendingResult != null)
@@ -199,6 +209,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         if (!participantCollector.TryBuildPreview(attacker, defender, out var preview))
             return preview;
 
+        preview.ApproachDirectionXZ = ResolveApproachDirection(preview);
         preview.Map = mapBuilder.Build(preview);
         if (preview.Map == null)
         {
@@ -207,7 +218,6 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
             return preview;
         }
 
-        preview.ApproachDirectionXZ = ResolveApproachDirection(preview);
         preview.Objective = BattleObjectiveBuilder.BuildObjective(preview.Map);
         ConfigureSiege(preview);
         BattleDeploymentBuilder.BuildDeploymentZones(preview.Map, preview, ruleset.deploymentDepthCells);
@@ -259,9 +269,9 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         if (IsBattleActive || pendingPreview != null || pendingResult != null)
             return new EngagementPreview { IsValid = false, RejectionReason = "battle already active", AttackerParty = attacker, DefenderParty = defender };
         if (!participantCollector.TryBuildPreview(attacker, defender, out var preview)) return preview;
+        preview.ApproachDirectionXZ = ResolveApproachDirection(preview);
         preview.Map = mapBuilder.Build(preview);
         if (preview.Map == null) { preview.IsValid = false; preview.RejectionReason = "map generation failed"; return preview; }
-        preview.ApproachDirectionXZ = ResolveApproachDirection(preview);
         preview.Objective = BattleObjectiveBuilder.BuildObjective(preview.Map);
         ConfigureSiege(preview);
         BattleDeploymentBuilder.BuildDeploymentZones(preview.Map, preview, ruleset.deploymentDepthCells);
@@ -283,17 +293,78 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
     }
 
     public void BeginManualBattle(EngagementPreview preview)
+        => TryBeginManualBattle(preview);
+
+    private bool TryBeginManualBattle(EngagementPreview preview)
     {
-        if (preview == null || !preview.IsValid || IsBattleActive || IsResolutionInProgress || pendingResult != null)
-            return;
+        if (preview == null || !preview.IsValid || IsBattleActive || IsResolutionInProgress || pendingResult != null || !isActiveAndEnabled)
+            return false;
 
         // A preview is a reservation for one engagement.  Do not allow a stale UI
         // (or another caller) to start a different engagement over that reservation.
         if (!ReferenceEquals(preview, pendingPreview))
-            return;
+            return false;
 
+        var loading = LoadingPanelController.Instance;
+        if (loading != null && loading.IsUiBlocked) return false;
+        if (loading == null || !loading.TryShowTransitionLoading("Preparing battlefield..."))
+        {
+            // Never open a manual battle without the loading screen; keep the preview open instead.
+            Debug.LogWarning("[BattleManager] Startup loading panel is unavailable; manual battle not started.", this);
+            UIManager.Instance?.ShowNotification("Battle could not start: loading screen unavailable.");
+            return false;
+        }
+
+        IsResolutionInProgress = true;
+        manualBattleLoadingPanel = loading;
+        manualBattleLoadingRoutine = StartCoroutine(LoadManualBattle(preview, loading));
+        return true;
+    }
+
+    private IEnumerator LoadManualBattle(EngagementPreview preview, LoadingPanelController loading)
+    {
+        // Let the overlay render before synchronous battlefield construction.
+        yield return null;
+        double started = Time.realtimeSinceStartupAsDouble;
+        try
+        {
+            loading.SetProgress(.1f);
+            if (!PrepareManualBattle(preview)) yield break;
+            loading.SetStatus("Ready for deployment");
+            double elapsed = Time.realtimeSinceStartupAsDouble - started;
+            while (elapsed < MinimumBattleLoadingSeconds)
+            {
+                loading.SetProgress(Mathf.Lerp(.7f, .99f, (float)(elapsed / MinimumBattleLoadingSeconds)));
+                yield return null;
+                elapsed = Time.realtimeSinceStartupAsDouble - started;
+            }
+            loading.SetProgress(1f);
+            yield return null;
+        }
+        finally
+        {
+            FinishManualBattleLoading();
+        }
+        ActivateManualBattleInput();
+    }
+
+    private void FinishManualBattleLoading()
+    {
+        manualBattleLoadingRoutine = null;
+        IsResolutionInProgress = false;
+        var loading = manualBattleLoadingPanel;
+        manualBattleLoadingPanel = null;
+        if (loading != null) loading.HideTransitionLoading();
+    }
+
+    private bool PrepareManualBattle(EngagementPreview preview)
+    {
         var state = BuildBattleState(preview);
-        if (state == null) return;
+        if (state == null)
+        {
+            Debug.LogWarning("[BattleManager] Could not prepare the selected battle.", this);
+            return false;
+        }
         ActiveBattleState = state;
         pendingPreview = preview;
 
@@ -305,7 +376,6 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
             ? BattleSide.Attacker : BattleSide.Defender);
 
         GameInteractionStateService.GetOrCreate().SetMode(GameInteractionMode.BattleDeployment);
-        battleCamera?.FocusBattle(ActiveBattle.Map);
         BattlePreviewClosed?.Invoke();
         RaiseBattlePreviewClosed();
 
@@ -319,21 +389,18 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         BattleStarted?.Invoke(ActiveBattle);
         RaiseBattleStarted(ActiveBattle);
 
-        battleInput?.SetActive(true);
-        battleInput?.SetMode(BattleInteractionMode.Deployment);
-
         state.TurnController.BeginBattle(state.Session);
         NotifyBattleStateChanged();
+        return true;
     }
 
-    public bool BeginPendingManualBattle()
+    private void ActivateManualBattleInput()
     {
-        if (pendingPreview == null || !pendingPreview.IsValid || IsBattleActive)
-            return false;
-
-        BeginManualBattle(pendingPreview);
-        return IsBattleActive;
+        battleInput?.SetActive(true);
+        battleInput?.SetMode(BattleInteractionMode.Deployment);
     }
+
+    public bool BeginPendingManualBattle() => TryBeginManualBattle(pendingPreview);
 
     public bool AutoResolvePendingPreview(out BattleResult result)
     {
@@ -1019,6 +1086,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
 
     private bool CanAcceptPlayerTacticalAction(out string reason)
     {
+        if (manualBattleLoadingRoutine != null) { reason = "wait for the battlefield to load"; return false; }
         if(battleInput!=null&&battleInput.IsCommandInputLocked){reason="wait for the current action presentation";return false;}
         reason=string.Empty;return true;
     }
@@ -1848,27 +1916,50 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
 
     private static int FindFreeDeploymentCell(BattleMap map, BattleOccupancy occupancy, BattleSide side, BattleUnitState unit)
     {
-        int riverCell = -1;
+        // Form a line facing the enemy: melee takes the front row near the centre line, ranged units stand a row behind.
+        Vector2 own = Vector2.zero, enemy = Vector2.zero;
+        int ownCount = 0, enemyCount = 0;
         for (int i = 0; i < map.Cells.Count; i++)
         {
             var c = map.Cells[i];
-            if (c.DeploymentOwner != side)
-                continue;
-
-            if (!c.Supports(unit.Domain))
-                continue;
-
-            if (occupancy.IsOccupied(i, unit.Domain, unit.OccupancyBand))
-                continue;
-
-            // Land units start on dry ground while any is left.
-            if (unit.Domain != BattleDomain.Land || !c.HasRiver)
-                return i;
-            if (riverCell < 0) riverCell = i;
+            if (!c.DeploymentOwner.HasValue) continue;
+            if (c.DeploymentOwner == side) { own += DeploymentPlanePosition(c); ownCount++; }
+            else { enemy += DeploymentPlanePosition(c); enemyCount++; }
         }
+        if (ownCount == 0) return -1;
+        own /= ownCount;
+        Vector2 axis = enemyCount > 0 ? enemy / enemyCount - own : -own;
+        axis = axis.sqrMagnitude > .0001f ? axis.normalized : Vector2.right;
+        Vector2 lateralAxis = new Vector2(-axis.y, axis.x);
 
-        return riverCell;
+        float front = float.MinValue;
+        for (int i = 0; i < map.Cells.Count; i++)
+            if (map.Cells[i].DeploymentOwner == side && map.Cells[i].Supports(unit.Domain))
+                front = Mathf.Max(front, Vector2.Dot(DeploymentPlanePosition(map.Cells[i]), axis));
+        bool ranged = unit.Snapshot?.FindWeapon(true) != null;
+        float desired = front - (ranged ? Mathf.Sqrt(3f) : 0f);
+        float ownLateral = Vector2.Dot(own, lateralAxis);
+
+        int best = -1;
+        float bestCost = float.MaxValue;
+        for (int i = 0; i < map.Cells.Count; i++)
+        {
+            var c = map.Cells[i];
+            if (c.DeploymentOwner != side || !c.Supports(unit.Domain) || occupancy.IsOccupied(i, unit.Domain, unit.OccupancyBand))
+                continue;
+            Vector2 p = DeploymentPlanePosition(c);
+            float depth = desired - Vector2.Dot(p, axis);
+            // Being too far forward is worse than standing slightly back.
+            float cost = (depth < 0f ? -depth * 2f : depth) + Mathf.Abs(Vector2.Dot(p, lateralAxis) - ownLateral) * .35f;
+            // Land units start on dry ground while any is left.
+            if (unit.Domain == BattleDomain.Land && c.HasRiver) cost += 1000f;
+            if (cost < bestCost - .0001f) { bestCost = cost; best = i; }
+        }
+        return best;
     }
+
+    private static Vector2 DeploymentPlanePosition(BattleCell c) =>
+        new Vector2(Mathf.Sqrt(3f) * (c.LocalQ + c.LocalR * .5f), 1.5f * c.LocalR);
 
     public string CaptureStateJson()
     {
@@ -1949,7 +2040,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
                     throw new InvalidOperationException("Active battle services could not be reconstructed.");
             }
             RestoreActive(marker.active);
-            battleCamera?.FocusBattle(ActiveBattle.Map); battleInput?.SetActive(true);
+            battleInput?.SetActive(true);
             battleInput?.RestorePresentationState((BattleInteractionMode)marker.active.tacticalMode, marker.active.selectedUnit,
                 marker.active.selectedCell, (BattleDomain)marker.active.domainFilter);
             BattleStarted?.Invoke(ActiveBattle);
@@ -1960,7 +2051,6 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         GameInteractionStateService.GetOrCreate().SetMode((GameInteractionMode)marker.interactionMode);
         if (!marker.hasActiveBattle && pendingResult != null)
         {
-            if (pendingPreview?.Map != null) battleCamera?.FocusBattle(pendingPreview.Map);
             battleInput?.SetActive(false);
             BattleResultUI.GetOrCreate(this).PresentRestored(pendingResult);
         }

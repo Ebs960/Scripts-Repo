@@ -37,6 +37,8 @@ public class LoadingPanelController : MonoBehaviour
     private Coroutine waitForMinimapCoroutine;
     private bool waitingForMinimapUiRestore;
     private bool regularLoadingSessionActive;
+    private Canvas transitionCanvas;
+    private int previousSortingOrder;
     private int lastDisplayedPercent = -1;
     
     public static LoadingPanelController Instance => instance;
@@ -185,6 +187,29 @@ public class LoadingPanelController : MonoBehaviour
             HideAllGameUI();
 
         ShowRegularLoading(status);
+    }
+
+    public bool TryShowTransitionLoading(string status)
+    {
+        if (IsUiBlocked || !isActiveAndEnabled || loadingPanel == null || !TryGetComponent(out Canvas canvas))
+            return false;
+
+        transitionCanvas = canvas;
+        previousSortingOrder = canvas.sortingOrder;
+        canvas.sortingOrder = 1000;
+        // Reuse the startup visuals without resetting campaign panels or restarting startup services.
+        ShowRegularLoading(status);
+        return true;
+    }
+
+    public void HideTransitionLoading()
+    {
+        if (transitionCanvas == null) return;
+        loadingPanel.SetActive(false);
+        EndRegularLoadingSession();
+        transitionCanvas.sortingOrder = previousSortingOrder;
+        transitionCanvas = null;
+        UIManager.Instance?.RefreshUIVisibility();
     }
 
     /// <summary>

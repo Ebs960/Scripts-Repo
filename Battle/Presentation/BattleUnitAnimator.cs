@@ -6,20 +6,34 @@ using UnityEngine;
 public sealed class BattleUnitAnimator : MonoBehaviour
 {
     private readonly List<UnitAnimationDriver> drivers = new();
+    private readonly List<Animator> figureAnimators = new();
     private bool released;
+    private float locomotionScale = 1f;
     public Vector3 ProjectileOrigin(Vector3 fallback) => projectileSpawn != null ? projectileSpawn.position : fallback;
     private Transform projectileSpawn;
 
     public void Rebuild(IReadOnlyList<GameObject> figures, BattleUnitSnapshot snapshot)
     {
         drivers.Clear();
+        figureAnimators.Clear();
+        locomotionScale = 1f;
+        var random = new System.Random(snapshot != null ? snapshot.CampaignRuntimeId ^ figures.Count : figures.Count);
         foreach (var figure in figures)
         {
             var driver = new UnitAnimationDriver(figure, allLegacy: true, unscaled: true);
             driver.Configure(snapshot?.VisualProjectileWeapon ?? snapshot?.VisualWeapon, snapshot?.VisualShield != null);
             drivers.Add(driver);
+            foreach (var animator in figure.GetComponentsInChildren<Animator>(true))
+            {
+                figureAnimators.Add(animator);
+                // Small per-soldier tempo differences keep a formation from moving in perfect lockstep.
+                if (drivers.Count > 1) animator.speed *= .93f + (float)random.NextDouble() * .14f;
+            }
             if (drivers.Count != 1) continue;
-            projectileSpawn = UnitAnimationRigBinding.Find(figure)?.projectileSpawn;
+            var rig = UnitAnimationRigBinding.Find(figure);
+            projectileSpawn = rig?.projectileSpawn;
+            // Most rigs have no authored spawn point; release from the hand that holds the weapon instead.
+            if (projectileSpawn == null) projectileSpawn = rig?.projectileWeaponHolder != null ? rig.projectileWeaponHolder : rig?.weaponHolder;
             if (driver.Lead == null) continue;
             var host = driver.Lead.gameObject;
             var relay = host.GetComponent<UnitAnimationEventRelay>() ?? host.AddComponent<UnitAnimationEventRelay>();
@@ -31,11 +45,34 @@ public sealed class BattleUnitAnimator : MonoBehaviour
 
     public void SetWalking(bool value)
     {
-        foreach (var driver in drivers)
+        StopAllCoroutines();
+        for (int i = 0; i < drivers.Count; i++)
         {
-            driver.SetMovement(value);
-            if (!value) driver.ClearRout();
+            // Followers react a moment after the leader instead of all stepping off on the same frame.
+            if (value && i > 0) StartCoroutine(StartWalkingAfter(drivers[i], .03f + .05f * (i % 4)));
+            else
+            {
+                drivers[i].SetMovement(value);
+                if (!value) drivers[i].ClearRout();
+            }
         }
+    }
+
+    private IEnumerator StartWalkingAfter(UnitAnimationDriver driver, float delay)
+    {
+        yield return new WaitForSecondsRealtime(delay);
+        driver.SetMovement(true);
+    }
+
+    /// <summary>Scales locomotion playback so feet keep pace with the unit while it accelerates and slows.</summary>
+    public void SetLocomotionScale(float value)
+    {
+        value = Mathf.Clamp(value, .35f, 1.5f);
+        if (Mathf.Abs(value - locomotionScale) < .01f) return;
+        float ratio = value / locomotionScale;
+        foreach (var animator in figureAnimators)
+            if (animator != null) animator.speed *= ratio;
+        locomotionScale = value;
     }
     public void SetFortified(bool value) { foreach (var driver in drivers) driver.SetFortified(value); }
     public void Play(UnitAnimationAction action) { foreach (var driver in drivers) driver.Play(action); }

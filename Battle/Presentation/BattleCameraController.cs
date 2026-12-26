@@ -1,21 +1,28 @@
 using UnityEngine;
 using System.Collections.Generic;
 using UnityEngine.EventSystems;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
 
 /// <summary>Owns the world-space camera while a manual tactical battle is open.</summary>
 public sealed class BattleCameraController : MonoBehaviour
 {
     [Header("Movement")]
-    [SerializeField] private float panSpeed = 24f;
+    [Tooltip("Pan speed at a camera height of 40; it scales with height so large boards stay responsive.")]
+    [SerializeField] private float panSpeed = 30f;
     [SerializeField] private float rotationSpeed = 90f;
-    [SerializeField] private float zoomSpeed = 20f;
-    [SerializeField] private float minimumHeight = 8f;
-    [SerializeField] private float maximumHeight = 80f;
-    [SerializeField] private Vector2 padding = new(6f, 6f);
+    [SerializeField] private float zoomSpeed = 40f;
+    [SerializeField] private float minimumHeight = 10f;
+    [SerializeField] private float maximumHeight = 240f;
+    [Tooltip("Highest camera position used when a battle first opens.")]
+    [SerializeField] private float initialMaximumHeight = 110f;
+    [SerializeField] private Vector2 padding = new(18f, 18f);
 
     private Camera tacticalCamera;
     private PhysicsRaycaster pointerRaycaster;
     private Camera campaignCamera;
+    private string campaignCameraTag;
+    private string tacticalCameraTag;
     private AudioListener campaignListener;
     private bool campaignCameraEnabled;
     private bool campaignListenerEnabled;
@@ -32,7 +39,10 @@ public sealed class BattleCameraController : MonoBehaviour
     private bool campaignHdr, campaignMsaa;
     private RenderTexture campaignTargetTexture;
     private readonly List<AudioListener> suspendedListeners=new();
+    private readonly List<(Camera camera, bool enabled)> suspendedCameras=new();
     private Bounds limits;
+    private VolumeProfile tacticalVolumeProfile;
+    private Volume tacticalVolume;
 
     public bool IsActive { get; private set; }
     public Camera TacticalCamera => tacticalCamera;
@@ -42,21 +52,25 @@ public sealed class BattleCameraController : MonoBehaviour
         if (map == null) return;
         if (!IsActive) CaptureCampaignCamera();
         EnsureTacticalCamera();
+        tacticalCamera.tag = "MainCamera";
 
         int count = Mathf.Max(1, map.CellCount);
-        float width = Mathf.Max(8f, Mathf.Ceil(Mathf.Sqrt(count)) * 2f);
-        float depth = Mathf.Max(8f, Mathf.Ceil(count / Mathf.Max(1f, Mathf.Sqrt(count))) * 1.75f);
+        const float s = BattleBoardLayout.Scale;
+        float width = Mathf.Max(8f * s, Mathf.Ceil(Mathf.Sqrt(count)) * 2f * s);
+        float depth = Mathf.Max(8f * s, Mathf.Ceil(count / Mathf.Max(1f, Mathf.Sqrt(count))) * 1.75f * s);
         float minY = 0f, maxY = 0f;
         for (int i = 0; i < map.CellCount; i++)
         {
             minY = Mathf.Min(minY, map.Cells[i].ElevationLevel);
             maxY = Mathf.Max(maxY, map.Cells[i].ElevationLevel);
         }
+        minY *= BattleBoardLayout.ElevationStep; maxY *= BattleBoardLayout.ElevationStep;
         limits = new Bounds(new Vector3(0f, (minY + maxY) * .5f, 0f),
-            new Vector3(width + padding.x * 2f, Mathf.Max(4f, maxY - minY + 4f), depth + padding.y * 2f));
-        float height = Mathf.Clamp(Mathf.Max(width, depth) * .85f, minimumHeight, maximumHeight);
+            new Vector3(width + padding.x * 2f, Mathf.Max(4f * s, maxY - minY + 4f * s), depth + padding.y * 2f));
+        float height = Mathf.Clamp(Mathf.Max(width, depth) * .85f, minimumHeight, Mathf.Min(maximumHeight, initialMaximumHeight));
         tacticalCamera.transform.SetPositionAndRotation(limits.center + new Vector3(0f, height, -height * .55f), Quaternion.Euler(58f, 0f, 0f));
         tacticalCamera.enabled = true;
+        tacticalVolume.enabled = true;
         pointerRaycaster.enabled = true;
         IsActive = true;
     }
@@ -66,12 +80,14 @@ public sealed class BattleCameraController : MonoBehaviour
     {
         if (!IsActive) CaptureCampaignCamera();
         EnsureTacticalCamera();
+        tacticalCamera.tag = "MainCamera";
         limits = battlefieldBounds;
-        limits.Expand(new Vector3(padding.x * 2f, 4f, padding.y * 2f));
+        limits.Expand(new Vector3(padding.x * 2f, 4f * BattleBoardLayout.Scale, padding.y * 2f));
         float span = Mathf.Max(limits.size.x, limits.size.z);
-        float height = Mathf.Clamp(span * .85f, minimumHeight, maximumHeight);
+        float height = Mathf.Clamp(span * .85f, minimumHeight, Mathf.Min(maximumHeight, initialMaximumHeight));
         tacticalCamera.transform.SetPositionAndRotation(limits.center + new Vector3(0f,height,-height*.55f),Quaternion.Euler(58f,0f,0f));
         tacticalCamera.enabled=true; var listener=tacticalCamera.GetComponent<AudioListener>();if(listener!=null)listener.enabled=true;IsActive=true;
+        tacticalVolume.enabled = true;
         pointerRaycaster.enabled = true;
     }
 
@@ -81,9 +97,10 @@ public sealed class BattleCameraController : MonoBehaviour
         Transform t = tacticalCamera.transform;
         Vector3 right = Vector3.ProjectOnPlane(t.right, Vector3.up).normalized;
         Vector3 forward = Vector3.ProjectOnPlane(t.forward, Vector3.up).normalized;
-        t.position += (right * pan.x + forward * pan.y) * panSpeed * unscaledDeltaTime;
+        float heightFactor = Mathf.Max(.25f, t.position.y / 40f);
+        t.position += (right * pan.x + forward * pan.y) * panSpeed * heightFactor * unscaledDeltaTime;
         t.RotateAround(limits.center, Vector3.up, rotation * rotationSpeed * unscaledDeltaTime);
-        t.position += t.forward * zoom * zoomSpeed * unscaledDeltaTime;
+        t.position += t.forward * zoom * zoomSpeed * heightFactor * unscaledDeltaTime;
         Vector3 p = t.position;
         p.y = Mathf.Clamp(p.y, minimumHeight, maximumHeight);
         p.x = Mathf.Clamp(p.x, limits.min.x, limits.max.x);
@@ -96,12 +113,18 @@ public sealed class BattleCameraController : MonoBehaviour
     public void RestoreCampaignCamera()
     {
         if (!IsActive) return;
-        if (tacticalCamera != null) tacticalCamera.enabled = false;
+        if (tacticalCamera != null)
+        {
+            tacticalCamera.enabled = false;
+            tacticalCamera.tag = tacticalCameraTag;
+        }
         if (pointerRaycaster != null) pointerRaycaster.enabled = false;
+        if (tacticalVolume != null) tacticalVolume.enabled = false;
         var tacticalListener = tacticalCamera != null ? tacticalCamera.GetComponent<AudioListener>() : null;
         if (tacticalListener != null) tacticalListener.enabled = false;
         if (campaignCamera != null)
         {
+            campaignCamera.tag = campaignCameraTag;
             campaignCamera.transform.SetPositionAndRotation(campaignPosition, campaignRotation);
             campaignCamera.fieldOfView = campaignFieldOfView;
             campaignCamera.orthographic = campaignOrthographic;
@@ -112,6 +135,10 @@ public sealed class BattleCameraController : MonoBehaviour
             campaignCamera.cullingMask=campaignCullingMask; campaignCamera.allowHDR=campaignHdr; campaignCamera.allowMSAA=campaignMsaa;
             campaignCamera.targetTexture=campaignTargetTexture;
         }
+        for (int i = 0; i < suspendedCameras.Count; i++)
+            if (suspendedCameras[i].camera != null)
+                suspendedCameras[i].camera.enabled = suspendedCameras[i].enabled;
+        suspendedCameras.Clear();
         for(int i=0;i<suspendedListeners.Count;i++)if(suspendedListeners[i]!=null)suspendedListeners[i].enabled=true;
         suspendedListeners.Clear();
         IsActive = false;
@@ -119,6 +146,25 @@ public sealed class BattleCameraController : MonoBehaviour
 
     private void CaptureCampaignCamera()
     {
+        campaignCamera = Camera.main;
+        if (campaignCamera == tacticalCamera) campaignCamera = null;
+        if (campaignCamera != null)
+        {
+            campaignCameraTag = campaignCamera.tag;
+            campaignPosition = campaignCamera.transform.position;
+            campaignRotation = campaignCamera.transform.rotation;
+            campaignFieldOfView = campaignCamera.fieldOfView;
+            campaignOrthographic = campaignCamera.orthographic;
+            campaignOrthographicSize = campaignCamera.orthographicSize;
+            campaignNear=campaignCamera.nearClipPlane; campaignFar=campaignCamera.farClipPlane; campaignDepth=campaignCamera.depth;
+            campaignRect=campaignCamera.rect; campaignClearFlags=campaignCamera.clearFlags; campaignBackground=campaignCamera.backgroundColor;
+            campaignCullingMask=campaignCamera.cullingMask; campaignHdr=campaignCamera.allowHDR; campaignMsaa=campaignCamera.allowMSAA;
+            campaignTargetTexture=campaignCamera.targetTexture;
+            campaignCameraEnabled = campaignCamera.enabled;
+            campaignListener = campaignCamera.GetComponent<AudioListener>();
+            campaignListenerEnabled = campaignListener != null && campaignListener.enabled;
+        }
+
         suspendedListeners.Clear();
         var listeners = FindObjectsByType<AudioListener>(FindObjectsInactive.Include);
         for (int i = 0; i < listeners.Length; i++)
@@ -129,34 +175,68 @@ public sealed class BattleCameraController : MonoBehaviour
                 listeners[i].enabled = false;
             }
         }
-        campaignCamera = Camera.main;
-        if (campaignCamera == tacticalCamera) campaignCamera = null;
-        if (campaignCamera == null) return;
-        campaignPosition = campaignCamera.transform.position;
-        campaignRotation = campaignCamera.transform.rotation;
-        campaignFieldOfView = campaignCamera.fieldOfView;
-        campaignOrthographic = campaignCamera.orthographic;
-        campaignOrthographicSize = campaignCamera.orthographicSize;
-        campaignNear=campaignCamera.nearClipPlane; campaignFar=campaignCamera.farClipPlane; campaignDepth=campaignCamera.depth;
-        campaignRect=campaignCamera.rect; campaignClearFlags=campaignCamera.clearFlags; campaignBackground=campaignCamera.backgroundColor;
-        campaignCullingMask=campaignCamera.cullingMask; campaignHdr=campaignCamera.allowHDR; campaignMsaa=campaignCamera.allowMSAA;
-        campaignTargetTexture=campaignCamera.targetTexture;
-        campaignCameraEnabled = campaignCamera.enabled;
-        campaignListener = campaignCamera.GetComponent<AudioListener>();
-        campaignListenerEnabled = campaignListener != null && campaignListener.enabled;
-        campaignCamera.enabled = false;
+
+        suspendedCameras.Clear();
+        var cameras = FindObjectsByType<Camera>(FindObjectsInactive.Exclude);
+        for (int i = 0; i < cameras.Length; i++)
+        {
+            var camera = cameras[i];
+            if (camera == null || camera == tacticalCamera || !camera.enabled) continue;
+            suspendedCameras.Add((camera, true));
+            camera.enabled = false;
+        }
+        if (campaignCamera != null) campaignCamera.tag = "Untagged";
     }
 
     private void EnsureTacticalCamera()
     {
         if (tacticalCamera != null) return;
+        int battlefieldLayer = LayerMask.NameToLayer("Battlefield");
+        if (battlefieldLayer < 0)
+            throw new System.InvalidOperationException("Unity layer 'Battlefield' is required for tactical battle rendering.");
         var go = new GameObject("Tactical Battle Camera");
         go.transform.SetParent(transform, false);
+        tacticalCameraTag = go.tag;
         tacticalCamera = go.AddComponent<Camera>();
+        tacticalCamera.cullingMask = 1 << battlefieldLayer;
+        tacticalCamera.allowHDR = true;
+        tacticalCamera.allowMSAA = false;
+        var cameraData = go.AddComponent<HDAdditionalCameraData>();
+        cameraData.antialiasing = HDAdditionalCameraData.AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+        cameraData.SMAAQuality = HDAdditionalCameraData.SMAAQualityLevel.High;
+        cameraData.volumeLayerMask = (1 << battlefieldLayer) | 1;
+        var volumeObject = new GameObject("Tactical Image Treatment");
+        volumeObject.transform.SetParent(go.transform, false);
+        volumeObject.layer = battlefieldLayer;
+        tacticalVolume = volumeObject.AddComponent<Volume>();
+        tacticalVolume.isGlobal = true;
+        tacticalVolume.priority = 100f;
+        tacticalVolumeProfile = ScriptableObject.CreateInstance<VolumeProfile>();
+        tacticalVolumeProfile.name = "Runtime Tactical Image Treatment";
+        tacticalVolumeProfile.Add<Tonemapping>().mode.Override(TonemappingMode.ACES);
+        tacticalVolumeProfile.Add<DepthOfField>().focusMode.Override(DepthOfFieldMode.Off);
+        tacticalVolumeProfile.Add<MotionBlur>().intensity.Override(0f);
+        tacticalVolume.sharedProfile = tacticalVolumeProfile;
+        tacticalVolume.enabled = false;
         pointerRaycaster = go.AddComponent<PhysicsRaycaster>();
+        pointerRaycaster.eventMask = 1 << battlefieldLayer;
         pointerRaycaster.enabled = false;
         tacticalCamera.nearClipPlane = .1f;
         tacticalCamera.farClipPlane = 2000f;
         tacticalCamera.gameObject.AddComponent<AudioListener>().enabled = true;
+    }
+
+    private void OnDestroy()
+    {
+        RestoreCampaignCamera();
+        if(tacticalVolumeProfile==null)return;
+        foreach(var component in tacticalVolumeProfile.components)
+            DestroyOwnedObject(component);
+        DestroyOwnedObject(tacticalVolumeProfile);
+    }
+    private static void DestroyOwnedObject(Object value)
+    {
+        if(value==null)return;
+        if(Application.isPlaying)Destroy(value);else DestroyImmediate(value);
     }
 }

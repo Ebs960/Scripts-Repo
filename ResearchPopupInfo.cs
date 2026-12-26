@@ -40,14 +40,20 @@ public class ResearchPopupInfo
         };
     }
 
+    public float ProgressFraction => status == ResearchPopupStatus.Completed ? 1f : cost > 0 ? Mathf.Clamp01(progress / cost) : 0f;
+
+    public string BuildProgressLabel()
+    {
+        string amount = $"{progress:0} / {cost:0} {currency}";
+        if (status == ResearchPopupStatus.Completed) return amount;
+        if (!turnsRemaining.HasValue) return amount + "  |  No income";
+        return $"{amount}  |  {turnsRemaining.Value} {(turnsRemaining.Value == 1 ? "turn" : "turns")}";
+    }
+
     public string BuildBody()
     {
         var body = new StringBuilder();
         Append(body, null, description);
-        Append(body, "Cost", $"{cost:0} {currency}");
-        if (status == ResearchPopupStatus.Active) Append(body, "Progress", $"{progress:0}/{cost:0}");
-        if (status != ResearchPopupStatus.Completed)
-            Append(body, "Estimated Turns", turnsRemaining.HasValue ? turnsRemaining.Value.ToString() : "No income");
         Append(body, "Prerequisites", prerequisites);
         Append(body, "Buildings", buildings);
         Append(body, "Improvements", improvements);

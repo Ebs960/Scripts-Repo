@@ -21,7 +21,8 @@ MonoBehaviour:
   techColor: {r: 1, g: 1, b: 1, a: 1}
   scienceCost: 6000
   requiredTechnologies:
-  - {fileID: 11400000, guid: 1ac708420e8ac6741aa4de8bc93c0ebd, type: 2}
+  - {fileID: 11400000, guid: 68aff7fe3e3ad4f48a031ef364f8e297, type: 2}
+  - {fileID: 11400000, guid: 172a326c5a7196e48bb628458111906f, type: 2}
   requiredCultures: []
   requiredCityCount: 0
   requiredControlledBiomes: 
@@ -38,7 +39,7 @@ MonoBehaviour:
   foodModifier: 0
   productionModifier: 0
   goldModifier: 0
-  scienceModifier: 0
+  scienceModifier: 0.1
   cultureModifier: 0
   faithModifier: 0
   policyPointsModifier: 0
@@ -115,7 +116,7 @@ MonoBehaviour:
   unlockedGovernorTraits: []
   unitLimitModifiers: []
   buildingLimitModifiers: []
-  cityCapIncrease: 1
+  cityCapIncrease: 2
   pantheonCapIncrease: 0
   unlocksUnitStacking: 0
   unitStackSizeGranted: 2

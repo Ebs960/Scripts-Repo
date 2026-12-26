@@ -34,10 +34,31 @@ public static class BattleEnvironmentLayout
         int valid=ValidPrefabCount(prefabs);if(valid==0&&!profile.allowProceduralFallback)return;float outer=radius*(1f-profile.edgePadding);
         for(int i=0;i<count;i++)for(int attempt=0;attempt<12;attempt++)
         {
-            var rng=new LocalRng(Hash(seed,cell.BattleIndex+cell.LocalQ*31+cell.LocalR*101,(int)kind,i*17+attempt));float angle=rng.Value()*Mathf.PI*2f;float minimum=clearCenter?profile.unitClearRadius:0f;float distance=Mathf.Sqrt(Mathf.Lerp(minimum*minimum,outer*outer,rng.Value()));Vector3 p=new(Mathf.Cos(angle)*distance,.03f,Mathf.Sin(angle)*distance);
-            Vector2 point=new(p.x,p.z);Vector2 river=riverDirection.sqrMagnitude>.001f?riverDirection.normalized:Vector2.up;if(cell.HasRiver&&Mathf.Abs(Vector2.Dot(point,new Vector2(-river.y,river.x)))<profile.riverClearHalfWidth)continue;
+            var rng=new LocalRng(Hash(seed,cell.BattleIndex+cell.LocalQ*31+cell.LocalR*101,(int)kind,i*17+attempt));float angle=rng.Value()*Mathf.PI*2f;float minimum=clearCenter?profile.unitClearRadius*BattleBoardLayout.Scale:0f;
+            if(minimum>=outer)return;
+            float distance=Mathf.Sqrt(Mathf.Lerp(minimum*minimum,outer*outer,rng.Value()));Vector3 p=new(Mathf.Cos(angle)*distance,BattleCellView.GroundSurfaceOffset,Mathf.Sin(angle)*distance);
+            Vector2 point=new(p.x,p.z);Vector2 river=riverDirection.sqrMagnitude>.001f?riverDirection.normalized:Vector2.up;if(cell.HasRiver&&Mathf.Abs(Vector2.Dot(point,new Vector2(-river.y,river.x)))<profile.riverClearHalfWidth*BattleBoardLayout.Scale)continue;
             if(cell.HasBeach&&coastNormal.sqrMagnitude>.001f&&Vector2.Dot(point,coastNormal.normalized)>0f&&kind!=BattleDecorationKind.Grass)continue;
-            int selected=valid>0?SelectValidPrefab(prefabs,rng.Range(valid)):-1;float scale=Mathf.Lerp(scaleRange.x,scaleRange.y,rng.Value());output.Add(new BattleDecorationPlacement(kind,selected,p,rng.Value()*360f,scale));break;
+            if(kind==BattleDecorationKind.Grass||kind==BattleDecorationKind.Bush)
+            {
+                // Axial-to-world coordinates make patches continue across cell boundaries.
+                Vector2 world=point+new Vector2(radius*Mathf.Sqrt(3f)*(cell.LocalQ+cell.LocalR*.5f),radius*1.5f*cell.LocalR);
+                float patch=Mathf.PerlinNoise(world.x/(radius*1.4f)+(seed&1023),world.y/(radius*1.4f)+((seed>>10)&1023));
+                if(rng.Value()>Mathf.Lerp(.12f,1f,Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.3f,.7f,patch))))continue;
+            }
+            float spacing=kind switch
+            {
+                BattleDecorationKind.Tree=>.7f,BattleDecorationKind.Bush=>.3f,
+                BattleDecorationKind.Rock=>.3f,BattleDecorationKind.Grass=>.09f,_=>0f
+            };
+            bool crowded=false;
+            foreach(var existing in output)
+            {
+                if(existing.Kind!=kind)continue;
+                if((existing.LocalPosition-p).sqrMagnitude<spacing*spacing*BattleBoardLayout.Scale*BattleBoardLayout.Scale){crowded=true;break;}
+            }
+            if(crowded)continue;
+            int selected=valid>0?SelectValidPrefab(prefabs,rng.Range(valid)):-1;float scale=Mathf.Lerp(scaleRange.x,scaleRange.y,rng.Value())*BattleBoardLayout.Scale;output.Add(new BattleDecorationPlacement(kind,selected,p,rng.Value()*360f,scale));break;
         }
     }
     private static int ValidPrefabCount(GameObject[] prefabs){int count=0;if(prefabs!=null)foreach(var p in prefabs)if(p!=null)count++;return count;}

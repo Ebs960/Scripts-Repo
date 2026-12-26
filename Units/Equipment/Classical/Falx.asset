@@ -15,7 +15,7 @@ MonoBehaviour:
   stableId: equipment.falx
   equipmentName: Falx
   icon: {fileID: 21300000, guid: 5fd8ec91465fa994c99a602059439efd, type: 3}
-  equipmentPrefab: {fileID: 0}
+  equipmentPrefab: {fileID: 7584326232635147634, guid: 452ecf2cb4eb4e2296b1aaac94ae595d, type: 3}
   equipmentAge: 5
   rarity: 2
   gameplayTags:

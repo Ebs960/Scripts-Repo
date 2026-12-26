@@ -3,7 +3,12 @@ guid: 13cf4be6968b423418438580271d22f7
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: tripo_mat_d9ee6c60
+    second: {fileID: 2100000, guid: 716f4723616c44a5a9763baefb9a7add, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

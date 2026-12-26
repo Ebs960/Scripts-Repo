@@ -76,7 +76,7 @@ MonoBehaviour:
   selectSound: {fileID: 0}
   selectPitchVariation: 0.08
   _iconDirect: {fileID: 0}
-  addressableAddress: Assets/Units/East Asian Models/East Asian Spearman.prefab
+  addressableAddress: Assets/Units/East Asian Models/Yayoi Spearman.prefab
   requiresAirport: 0
   requiresSpaceport: 0
   nativeLayer: 0

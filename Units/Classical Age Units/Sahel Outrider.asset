@@ -66,7 +66,7 @@ MonoBehaviour:
   selectSound: {fileID: 0}
   selectPitchVariation: 0.08
   _iconDirect: {fileID: 21300000, guid: 9adb3e57e8146cd48800c17deb268718, type: 3}
-  addressableAddress: Assets/Units/West African Models/West African Horseman.prefab
+  addressableAddress: Assets/Units/West African Models/Sahel Outrider.prefab
   requiresAirport: 0
   requiresSpaceport: 0
   nativeLayer: 0

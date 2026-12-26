@@ -219,6 +219,7 @@ MonoBehaviour:
     - {fileID: 11400000, guid: 15ffbc5b866e93dc20be0e384e237187, type: 2}
     - {fileID: 11400000, guid: de44eb995ac5ef44f9cbd3a62dc05286, type: 2}
     - {fileID: 11400000, guid: ac156335a80127e4d86d91d53f7a1542, type: 2}
+    - {fileID: 11400000, guid: ac156335a80127e4d86d91d53f7a1542, type: 2}
     armor:
     - {fileID: 11400000, guid: 30c268b887398f790ba463e35444bca3, type: 2}
     shields:
@@ -264,82 +265,82 @@ MonoBehaviour:
   captureHerdCount: 0
   captureSpecies: 7
   foodConsumptionPerTurn: 2
-  soldierCount: 3
-  formationType: 1
+  soldierCount: 4
+  formationType: 0
   soldierVariants: []
-  formationSpacing: 0.5
+  formationSpacing: 1.2
   civVisualOverrides: []
   cultureGroupVisualOverrides:
   - cultureGroup: 0
     icon: {fileID: 0}
     addressableAddress: Assets/Units/Western Models/Western Clubman.prefab
     overrideSoldierDisplay: 0
-    soldierCount: 3
-    formationType: 1
-    formationSpacing: 0.5
+    soldierCount: 4
+    formationType: 0
+    formationSpacing: 1.2
     soldierVariants: []
   - cultureGroup: 1
     icon: {fileID: 0}
     addressableAddress: Assets/Units/Western Models/Western Clubman.prefab
     overrideSoldierDisplay: 0
-    soldierCount: 3
-    formationType: 1
-    formationSpacing: 0.5
+    soldierCount: 4
+    formationType: 0
+    formationSpacing: 1.2
     soldierVariants: []
   - cultureGroup: 2
     icon: {fileID: 0}
     addressableAddress: Assets/Units/East Asian Models/East Asian Clubman.prefab
     overrideSoldierDisplay: 0
-    soldierCount: 3
-    formationType: 1
-    formationSpacing: 0.5
+    soldierCount: 4
+    formationType: 0
+    formationSpacing: 1.2
     soldierVariants: []
   - cultureGroup: 3
     icon: {fileID: 0}
     addressableAddress: Assets/Units/West African Models/West African Clubman.prefab
     overrideSoldierDisplay: 0
-    soldierCount: 3
-    formationType: 1
-    formationSpacing: 0.5
+    soldierCount: 4
+    formationType: 0
+    formationSpacing: 1.2
     soldierVariants: []
   - cultureGroup: 4
     icon: {fileID: 0}
     addressableAddress: Assets/Units/East African Models/East African Clubman.prefab
     overrideSoldierDisplay: 0
-    soldierCount: 3
-    formationType: 1
-    formationSpacing: 0.5
+    soldierCount: 4
+    formationType: 0
+    formationSpacing: 1.2
     soldierVariants: []
   - cultureGroup: 9
     icon: {fileID: 0}
     addressableAddress: Assets/Units/Mesoamerican Models/Mesoamerican Clubman.prefab
     overrideSoldierDisplay: 0
-    soldierCount: 3
-    formationType: 1
-    formationSpacing: 0.5
+    soldierCount: 4
+    formationType: 0
+    formationSpacing: 1.2
     soldierVariants: []
   - cultureGroup: 10
     icon: {fileID: 0}
     addressableAddress: Assets/Units/North American Native Models/North American
       Native Clubman.prefab
     overrideSoldierDisplay: 0
-    soldierCount: 3
-    formationType: 1
-    formationSpacing: 0.5
+    soldierCount: 4
+    formationType: 0
+    formationSpacing: 1.2
     soldierVariants: []
   - cultureGroup: 12
     icon: {fileID: 0}
     addressableAddress: Assets/Units/Middle Eastern Models/Middle Eastern Clubman.prefab
     overrideSoldierDisplay: 0
-    soldierCount: 3
-    formationType: 1
-    formationSpacing: 0.5
+    soldierCount: 4
+    formationType: 0
+    formationSpacing: 1.2
     soldierVariants: []
   - cultureGroup: 13
     icon: {fileID: 0}
     addressableAddress: Assets/Units/South Asian Models/South Asian Clubman.prefab
     overrideSoldierDisplay: 0
-    soldierCount: 3
-    formationType: 1
-    formationSpacing: 0.5
+    soldierCount: 4
+    formationType: 0
+    formationSpacing: 1.2
     soldierVariants: []

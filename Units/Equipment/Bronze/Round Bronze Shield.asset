@@ -15,7 +15,26 @@ MonoBehaviour:
   stableId: equipment.bronze.round_shield
   equipmentName: Round Bronze Shield
   icon: {fileID: 21300000, guid: 89e44c03cbe80f94e8d24d5ce462b759, type: 3}
-  equipmentPrefab: {fileID: 0}
+  equipmentPrefab: {fileID: 4771503000000000011, guid: e295f89137d142b59c72bf01599adbfa, type: 3}
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    prefab: {fileID: 4771503000000000011, guid: e295f89137d142b59c72bf01599adbfa, type: 3}
+  - cultureGroup: 1
+    prefab: {fileID: 4771503000000000011, guid: b7a0c58466bc45dfaf09c73b623e6079, type: 3}
+  - cultureGroup: 2
+    prefab: {fileID: 4771503000000000011, guid: 95bea377838144ac9869cb971392206c, type: 3}
+  - cultureGroup: 3
+    prefab: {fileID: 4771503000000000011, guid: 43a6f3e80dd648919e7f81953e48d03a, type: 3}
+  - cultureGroup: 4
+    prefab: {fileID: 4771503000000000011, guid: f420bfdd1088407aaf582b24f2a21671, type: 3}
+  - cultureGroup: 9
+    prefab: {fileID: 4771503000000000011, guid: 4716405d3cc74e32b780f08530301d9a, type: 3}
+  - cultureGroup: 10
+    prefab: {fileID: 4771503000000000011, guid: 4c9ef8c98cfe492984830c64cfbd9151, type: 3}
+  - cultureGroup: 12
+    prefab: {fileID: 4771503000000000011, guid: d861b8c775c543afaaacd256535ac0a5, type: 3}
+  - cultureGroup: 13
+    prefab: {fileID: 4771503000000000011, guid: b2dabe19fe8447f2a8a47389ac17e8de, type: 3}
   equipmentAge: 3
   rarity: 0
   gameplayTags:

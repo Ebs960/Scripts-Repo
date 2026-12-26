@@ -106,7 +106,13 @@ public sealed class BattlePathfinder
                     continue;
 
                 int cand = distance[current] + stepCost;
-                if (visitStamp[n] != gen || cand < distance[n])
+                bool improves = visitStamp[n] != gen || cand < distance[n];
+                // Among equally cheap routes, prefer the predecessor nearest the straight start-to-goal line,
+                // so paths read as a direct march rather than an axis-aligned staircase.
+                if (!improves && cand == distance[n] && n != start
+                    && LineDeviation(session, current, start, destination) + .001f < LineDeviation(session, previous[n], start, destination))
+                    previous[n] = current;
+                if (improves)
                 {
                     visitStamp[n] = gen;
                     distance[n] = cand;
@@ -276,6 +282,21 @@ public sealed class BattlePathfinder
         openStamp[bestTile] = 0;
         return bestTile;
     }
+
+    private static float LineDeviation(BattleSession session, int cell, int start, int destination)
+    {
+        var map = session.Map;
+        var c = map.GetCell(cell); var s = map.GetCell(start); var d = map.GetCell(destination);
+        if (c == null || s == null || d == null) return 0f;
+        Vector2 p = Planar(c), a = Planar(s), b = Planar(d);
+        Vector2 line = b - a;
+        float length = line.magnitude;
+        if (length < .0001f) return (p - a).magnitude;
+        Vector2 offset = p - a;
+        return Mathf.Abs(line.x * offset.y - line.y * offset.x) / length;
+    }
+
+    private static Vector2 Planar(BattleCell c) => new Vector2(1.7320508f * (c.LocalQ + c.LocalR * .5f), 1.5f * c.LocalR);
 
     private static int HexDistanceHeuristic(BattleSession session, int a, int b)
     {

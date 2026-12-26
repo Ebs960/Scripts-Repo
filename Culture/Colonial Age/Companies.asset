@@ -24,6 +24,7 @@ MonoBehaviour:
   requiredTechnologies: []
   requiredCultures:
   - {fileID: 11400000, guid: d9b8d4b5884f9524286c95517106e3a7, type: 2}
+  - {fileID: 11400000, guid: 5c61dcae18f091c4cad1295ef492c4f1, type: 2}
   requiredCityCount: 0
   requiredControlledBiomes: 
   unlockedGovernments: []
@@ -68,7 +69,7 @@ MonoBehaviour:
   genericYieldBonuses: []
   herdStarvationPercentReduction: 0
   herdYieldBonuses: []
-  cityCapIncrease: 0
+  cityCapIncrease: 1
   pantheonCapIncrease: 0
   unlocksPantheons: []
   unlocksBeliefs: []

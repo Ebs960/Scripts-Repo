@@ -15,7 +15,7 @@ MonoBehaviour:
   stableId: equipment.iron.mace
   equipmentName: Iron Mace
   icon: {fileID: 21300000, guid: 87bb75d679180b540a98c58e0d85d1e5, type: 3}
-  equipmentPrefab: {fileID: 0}
+  equipmentPrefab: {fileID: 7584326232635147634, guid: 0cd29d8946c449fa93265ff110d2b212, type: 3}
   equipmentAge: 4
   rarity: 2
   gameplayTags:

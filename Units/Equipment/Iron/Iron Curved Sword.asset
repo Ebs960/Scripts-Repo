@@ -15,7 +15,7 @@ MonoBehaviour:
   stableId: equipment.iron.curved.sword
   equipmentName: Iron Curved Sword
   icon: {fileID: 21300000, guid: 9e73fde29da9a3240a7ef7a746c332ab, type: 3}
-  equipmentPrefab: {fileID: 0}
+  equipmentPrefab: {fileID: 7584326232635147634, guid: a67497843dbf4e1da2f8a03b660490bc, type: 3}
   equipmentAge: 4
   rarity: 0
   gameplayTags:

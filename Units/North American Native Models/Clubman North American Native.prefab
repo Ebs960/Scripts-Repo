@@ -230,7 +230,7 @@ MonoBehaviour:
   attackPointsPerTurn: 1
   crisisActorTags: 0
   crisisOriginalOwnerCivIndex: -1
-  currentTileIndex: -1
+  _currentTileIndex: -1
   currentLayer: 0
   spaceLocation:
     locationType: 0
@@ -249,7 +249,7 @@ MonoBehaviour:
   spaceFleetId: -1
   isPackedInSpaceFleet: 0
   hasUsedSpaceReactionThisTurn: 0
-  planetIndex: -1
+  _planetIndex: -1
   moveSpeed: 2
   useAnimationEventForProjectiles: 1
   persistentId: 

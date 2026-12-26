@@ -162,7 +162,7 @@ MonoBehaviour:
   soldierCount: 4
   formationType: 0
   soldierVariants: []
-  formationSpacing: 0.5
+  formationSpacing: 1.2
   civVisualOverrides: []
   cultureGroupVisualOverrides:
   - cultureGroup: 0
@@ -171,7 +171,7 @@ MonoBehaviour:
     overrideSoldierDisplay: 0
     soldierCount: 4
     formationType: 0
-    formationSpacing: 0.5
+    formationSpacing: 1.2
     soldierVariants: []
   - cultureGroup: 1
     icon: {fileID: 0}
@@ -179,7 +179,7 @@ MonoBehaviour:
     overrideSoldierDisplay: 0
     soldierCount: 4
     formationType: 0
-    formationSpacing: 0.5
+    formationSpacing: 1.2
     soldierVariants: []
   - cultureGroup: 2
     icon: {fileID: 0}
@@ -187,7 +187,7 @@ MonoBehaviour:
     overrideSoldierDisplay: 0
     soldierCount: 4
     formationType: 0
-    formationSpacing: 0.5
+    formationSpacing: 1.2
     soldierVariants: []
   - cultureGroup: 3
     icon: {fileID: 0}
@@ -195,7 +195,7 @@ MonoBehaviour:
     overrideSoldierDisplay: 0
     soldierCount: 4
     formationType: 0
-    formationSpacing: 0.5
+    formationSpacing: 1.2
     soldierVariants: []
   - cultureGroup: 4
     icon: {fileID: 0}
@@ -203,7 +203,7 @@ MonoBehaviour:
     overrideSoldierDisplay: 0
     soldierCount: 4
     formationType: 0
-    formationSpacing: 0.5
+    formationSpacing: 1.2
     soldierVariants: []
   - cultureGroup: 9
     icon: {fileID: 0}
@@ -211,7 +211,7 @@ MonoBehaviour:
     overrideSoldierDisplay: 0
     soldierCount: 4
     formationType: 0
-    formationSpacing: 0.5
+    formationSpacing: 1.2
     soldierVariants: []
   - cultureGroup: 10
     icon: {fileID: 0}
@@ -219,7 +219,7 @@ MonoBehaviour:
     overrideSoldierDisplay: 0
     soldierCount: 4
     formationType: 0
-    formationSpacing: 0.5
+    formationSpacing: 1.2
     soldierVariants: []
   - cultureGroup: 12
     icon: {fileID: 0}
@@ -227,7 +227,7 @@ MonoBehaviour:
     overrideSoldierDisplay: 0
     soldierCount: 4
     formationType: 0
-    formationSpacing: 0.5
+    formationSpacing: 1.2
     soldierVariants: []
   - cultureGroup: 13
     icon: {fileID: 0}
@@ -235,5 +235,5 @@ MonoBehaviour:
     overrideSoldierDisplay: 0
     soldierCount: 4
     formationType: 0
-    formationSpacing: 0.5
+    formationSpacing: 1.2
     soldierVariants: []

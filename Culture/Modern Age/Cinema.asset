@@ -23,7 +23,7 @@ MonoBehaviour:
   cultureCost: 3700
   requiredTechnologies: []
   requiredCultures:
-  - {fileID: 11400000, guid: bade0ef368a6b8746b76773a673283ad, type: 2}
+  - {fileID: 11400000, guid: f19e02f08efd05c498b8c4847afd3bea, type: 2}
   requiredCityCount: 0
   requiredControlledBiomes: 
   unlockedGovernments: []

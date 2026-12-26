@@ -6,6 +6,8 @@
 
 Inspector setup still required: assign the shared rules/content asset to `CivilizationManager.startingBandData`; assign each civilization's prefab containing `Band` to `CivData.bandPrefab`; configure packed/encamped visual children, allowed structures/recruits, and actual starting garrison entries. Configure `CivData.armyPrefabsByAge` with one campaign army presentation prefab per supported age. A missing civ Band prefab falls back to `BandData.prefab`. These explicit assignments avoid destructive automated guesses about existing asset GUIDs.
 
+New and splintered Bands require passable, non-mountain land. Mountains are also impassable to Band movement.
+
 ## Encampment visual prefab contract
 
 Band visuals are transient presentation reconstructed from `BandData` and
@@ -125,7 +127,7 @@ the usual population, food-safety, movement, and destination checks still apply.
 
 ## Band management UI authoring
 
-The [Band Panel prefab](../UI/Bands/Band%20Panel.prefab) is the production Band management UI. It contains a fixed header and one vertical `ScrollRect`, followed by compact overview, current production, camp structures, military recruitment, collapsible garrison, and action sections. Its five structure buttons and four recruitment buttons are persistent prefab children with direct serialized asset references; runtime code never creates or positions those nine choices. Only variable garrison member rows are created at runtime. Assign `UIManager.bandPanel` to this prefab (or its scene instance). Persistent Inspector OnClick entries should remain empty because `BandPanel.Awake` wires each authored control exactly once.
+The [Band Panel prefab](../UI/Bands/Band%20Panel.prefab) is the production Band management UI. Its compact window is scaled uniformly to two-thirds of its authored dimensions, preserving the layout and scroll behavior. It contains a fixed header and one vertical `ScrollRect`, followed by compact overview, current production, camp structures, military recruitment, collapsible garrison, and action sections. Its five structure buttons and four recruitment buttons are persistent prefab children with direct serialized asset references; runtime code never creates or positions those nine choices. Only variable garrison member rows are created at runtime. Assign `UIManager.bandPanel` to this prefab (or its scene instance). Persistent Inspector OnClick entries should remain empty because `BandPanel.Awake` wires each authored control exactly once.
 
 The shared Pack/Encamp control changes its label and action from Band state. The authored structure bindings are Foraging Tent, Story Circle, Stone Pile, Tool Maker, and Fishing Tent. Hunter, Clubman, Spear Thrower, and Raft are the authored recruitment bindings.
 

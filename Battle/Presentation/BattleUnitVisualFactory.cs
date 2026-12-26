@@ -5,8 +5,8 @@ using UnityEngine.Rendering;
 /// <summary>Builds presentation-only tactical figures from campaign-authored unit visuals.</summary>
 public static class BattleUnitVisualFactory
 {
-    private const float TargetFigureHeight = 0.58f;
-    private const float MaximumFormationRadius = 0.46f;
+    // Keeps large formations inside their own hex.
+    private const float MaximumFormationRadius = BattleBoardLayout.HexRadius * .7f;
     private static Material attackerRingMaterial;
     private static Material defenderRingMaterial;
 
@@ -64,7 +64,7 @@ public static class BattleUnitVisualFactory
                 figure.SetActive(true);
             }
             else SanitizeVisualClone(figure);
-            NormalizeFigure(figure);
+            ApplyCampaignScale(figure, source, leadSource, snapshot.SourceUnit);
             figures.Add(figure);
         }
 
@@ -77,8 +77,8 @@ public static class BattleUnitVisualFactory
         var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         ring.name = "Selection Ring";
         ring.transform.SetParent(parent, false);
-        ring.transform.localPosition = new Vector3(0f, 0.015f, 0f);
-        ring.transform.localScale = new Vector3(0.55f, 0.012f, 0.55f);
+        ring.transform.localPosition = new Vector3(0f, 0.015f * BattleBoardLayout.Scale, 0f);
+        ring.transform.localScale = new Vector3(0.55f, 0.012f, 0.55f) * BattleBoardLayout.Scale;
         var collider = ring.GetComponent<Collider>();
         if (collider != null) Object.Destroy(collider);
         var renderer = ring.GetComponent<Renderer>();
@@ -215,24 +215,31 @@ public static class BattleUnitVisualFactory
         }
     }
 
-    private static void NormalizeFigure(GameObject figure)
+    /// <summary>
+    /// Gives each figure the same world size it has on the campaign map (so units keep their natural
+    /// relative heights), then stands it on the ground at the formation origin.
+    /// </summary>
+    private static void ApplyCampaignScale(GameObject figure, GameObject source, GameObject leadSource, CombatUnit sourceUnit)
     {
+        Vector3 worldScale;
+        if (source == null) worldScale = Vector3.one;
+        else if (source == leadSource) worldScale = source.transform.lossyScale;
+        else worldScale = sourceUnit != null
+            ? Vector3.Scale(sourceUnit.transform.lossyScale, source.transform.localScale)
+            : source.transform.localScale;
+        Transform parent = figure.transform.parent;
+        Vector3 parentScale = parent != null ? parent.lossyScale : Vector3.one;
+        figure.transform.localScale = new Vector3(
+            worldScale.x / Mathf.Max(.0001f, Mathf.Abs(parentScale.x)),
+            worldScale.y / Mathf.Max(.0001f, Mathf.Abs(parentScale.y)),
+            worldScale.z / Mathf.Max(.0001f, Mathf.Abs(parentScale.z)));
+
         var renderers = figure.GetComponentsInChildren<Renderer>(true);
         if (renderers.Length == 0)
             return;
-
         Bounds bounds = renderers[0].bounds;
         for (int i = 1; i < renderers.Length; i++)
             bounds.Encapsulate(renderers[i].bounds);
-        if (bounds.size.y <= 0.001f)
-            return;
-
-        float scale = Mathf.Clamp(TargetFigureHeight / bounds.size.y, 0.01f, 10f);
-        figure.transform.localScale *= scale;
-        bounds = renderers[0].bounds;
-        for (int i = 1; i < renderers.Length; i++)
-            bounds.Encapsulate(renderers[i].bounds);
-        Transform parent = figure.transform.parent;
         Vector3 center = parent != null ? parent.InverseTransformPoint(bounds.center) : bounds.center;
         Vector3 bottom = parent != null
             ? parent.InverseTransformPoint(new Vector3(bounds.center.x, bounds.min.y, bounds.center.z))
@@ -240,12 +247,26 @@ public static class BattleUnitVisualFactory
         figure.transform.localPosition -= new Vector3(center.x, bottom.y, center.z);
     }
 
+    /// <summary>World-space height of the tallest active figure, used to place UI above the unit.</summary>
+    public static float MeasureFigureHeight(List<GameObject> figures, Transform reference)
+    {
+        float top = 0f;
+        foreach (var figure in figures)
+        {
+            if (figure == null) continue;
+            foreach (var renderer in figure.GetComponentsInChildren<Renderer>(true))
+                top = Mathf.Max(top, renderer.bounds.max.y - reference.position.y);
+        }
+        return top;
+    }
+
     private static void Arrange(List<GameObject> figures, FormationType formation, float authoredSpacing)
     {
         if (figures == null || figures.Count == 0)
             return;
 
-        float spacing = Mathf.Clamp(authoredSpacing * 0.22f, 0.11f, 0.24f);
+        // Spacing is authored in world units, exactly as on the campaign map.
+        float spacing = Mathf.Max(.15f, authoredSpacing);
         int columns = formation == FormationType.Wedge
             ? 0
             : Mathf.CeilToInt(Mathf.Sqrt(figures.Count));

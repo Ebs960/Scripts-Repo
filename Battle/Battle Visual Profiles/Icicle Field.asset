@@ -6,14 +6,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ff99589e240f45f1bbba12ebd316ecc2, type: 3}
   m_Name: Icicle Field
   m_EditorClassIdentifier: Assembly-CSharp::BattleBiomeVisualProfile
-  biome: 23
-  biomeVisualOverride: {fileID: 0}
-  treePrefabs: [{fileID: 0}]
+  biome: 21
+  biomeVisualOverride: {fileID: 11400000, guid: cc4c4767fae4df94788191da18110e85, type: 2}
+  treePrefabs: []
   grassPrefabs: []
-  bushPrefabs: [{fileID: 0}]
-  rockPrefabs: []
+  bushPrefabs: []
+  rockPrefabs: [{fileID: 919132149155446097, guid: 990560f8c3cb39f499c768e1dc35ae22, type: 3}, {fileID: 919132149155446097, guid: c22a5ee7006b4244f8a3ca495e04d30e, type: 3}, {fileID: 919132149155446097, guid: 6dc4b52ed09653b439c9e5c67da9fe6f, type: 3}]
   environmentalPropPrefabs: []
-  allowProceduralFallback: 1
+  allowProceduralFallback: 0
   foliageColor: {r: 0.55, g: 0.7, b: 0.75, a: 1}
   grassColor: {r: 0.65, g: 0.8, b: 0.84, a: 1}
   rockColor: {r: 0.5, g: 0.6, b: 0.66, a: 1}
@@ -24,12 +24,12 @@ MonoBehaviour:
   treeDensity: 0
   grassDensity: 0
   bushDensity: 0
-  rockDensity: 0.16
+  rockDensity: 0.25
   propDensity: .01
-  maximumTrees: 3
-  maximumGrassClumps: 12
-  maximumBushes: 3
-  maximumRocks: 4
+  maximumTrees: 0
+  maximumGrassClumps: 0
+  maximumBushes: 0
+  maximumRocks: 3
   maximumProps: 1
   forestTreeMultiplier: 3
   forestBushMultiplier: 2

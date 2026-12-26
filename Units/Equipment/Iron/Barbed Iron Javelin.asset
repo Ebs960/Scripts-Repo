@@ -42,7 +42,7 @@ MonoBehaviour:
   statusEffectDuration: 0
   statusEffectName: 
   projectilePrefab: {fileID: 0}
-  heldProjectilePrefab: {fileID: 0}
+  heldProjectilePrefab: {fileID: 7584326232635147634, guid: 6a4329a4fe9f4af393fbb36340d589ea, type: 3}
   impactVfxPrefab: {fileID: 0}
   launchSound: {fileID: 0}
   impactSound: {fileID: 0}

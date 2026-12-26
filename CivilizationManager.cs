@@ -2746,6 +2746,7 @@ break; // Only propose one alliance per turn
                 waterTileCount++;
                 continue;
             }
+            if (Band.GetMovementCost(tile) >= 99) continue;
 
             landTileCount++;
 

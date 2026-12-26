@@ -7,13 +7,13 @@ MonoBehaviour:
   m_Name: Tundra
   m_EditorClassIdentifier: Assembly-CSharp::BattleBiomeVisualProfile
   biome: 8
-  biomeVisualOverride: {fileID: 0}
-  treePrefabs: [{fileID: 100100000, guid: 276a7cef8d2836c4589f9ea2a98e1609, type: 3}]
-  grassPrefabs: []
-  bushPrefabs: [{fileID: 100100000, guid: 2709d235268c0354c902a8593aa95bd3, type: 3}]
-  rockPrefabs: []
+  biomeVisualOverride: {fileID: 11400000, guid: d596190f3c8fd4e4ca179a484eb6131b, type: 2}
+  treePrefabs: [{fileID: 9017748511788562355, guid: 276a7cef8d2836c4589f9ea2a98e1609, type: 3}]
+  grassPrefabs: [{fileID: 7021976245309789026, guid: 345e9c4a02653b54d833997b8be25fc7, type: 3}]
+  bushPrefabs: [{fileID: 519083350527471608, guid: 2709d235268c0354c902a8593aa95bd3, type: 3}]
+  rockPrefabs: [{fileID: 919132149155446097, guid: 990560f8c3cb39f499c768e1dc35ae22, type: 3}, {fileID: 919132149155446097, guid: c22a5ee7006b4244f8a3ca495e04d30e, type: 3}, {fileID: 919132149155446097, guid: 6dc4b52ed09653b439c9e5c67da9fe6f, type: 3}]
   environmentalPropPrefabs: []
-  allowProceduralFallback: 1
+  allowProceduralFallback: 0
   foliageColor: {r: 0.25, g: 0.34, b: 0.22, a: 1}
   grassColor: {r: 0.38, g: 0.44, b: 0.28, a: 1}
   rockColor: {r: 0.4, g: 0.42, b: 0.43, a: 1}
@@ -21,13 +21,13 @@ MonoBehaviour:
   softCoverPrefabs: []
   hardCoverPrefabs: []
   portPrefabs: []
-  treeDensity: 0.01
-  grassDensity: 0.16
-  bushDensity: 0.03
-  rockDensity: 0.12
+  treeDensity: 0.1
+  grassDensity: 0.45
+  bushDensity: 0.2
+  rockDensity: 0.4
   propDensity: .01
   maximumTrees: 3
-  maximumGrassClumps: 12
+  maximumGrassClumps: 16
   maximumBushes: 3
   maximumRocks: 4
   maximumProps: 1

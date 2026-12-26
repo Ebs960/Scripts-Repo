@@ -15,7 +15,7 @@ MonoBehaviour:
   stableId: equipment.iron.spear
   equipmentName: Iron Spear
   icon: {fileID: 21300000, guid: 1c99a7f41d9d01e43aa60f45473aa7ef, type: 3}
-  equipmentPrefab: {fileID: 0}
+  equipmentPrefab: {fileID: 7584326232635147634, guid: d502d1b4ddf843f596a333a9d2690c07, type: 3}
   equipmentAge: 4
   rarity: 2
   gameplayTags:

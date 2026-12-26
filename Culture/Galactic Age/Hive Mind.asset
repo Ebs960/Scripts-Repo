@@ -23,7 +23,7 @@ MonoBehaviour:
   cultureCost: 10000
   requiredTechnologies: []
   requiredCultures:
-  - {fileID: 11400000, guid: 6261e89d074e0bf4eb62c080a93eba0e, type: 2}
+  - {fileID: 11400000, guid: 60fd9c2eeea7c614ebf8ece52fc54b67, type: 2}
   - {fileID: 11400000, guid: 93b99acdc98a9eb4aaf9f3821055c8ed, type: 2}
   requiredCityCount: 0
   requiredControlledBiomes: 

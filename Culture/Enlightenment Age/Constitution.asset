@@ -40,7 +40,7 @@ MonoBehaviour:
   productionModifier: 0
   goldModifier: 0
   scienceModifier: 0
-  cultureModifier: 0
+  cultureModifier: 0.05
   faithModifier: 0
   policyPointsModifier: 0
   unlocksPantheon: 0

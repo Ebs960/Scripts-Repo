@@ -5,6 +5,7 @@ using UnityEngine;
 public sealed class BattleBiomeVisualDatabase : ScriptableObject
 {
     public List<BattleBiomeVisualProfile> profiles=new();
+    public Material waterMaterial;
     private Dictionary<Biome,BattleBiomeVisualProfile> lookup;
     private bool lookupDirty=true;
     public BattleBiomeVisualProfile Get(Biome biome){EnsureLookup();return lookup.TryGetValue(biome,out var profile)?profile:null;}

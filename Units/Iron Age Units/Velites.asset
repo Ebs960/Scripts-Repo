@@ -79,7 +79,7 @@ MonoBehaviour:
   selectSound: {fileID: 0}
   selectPitchVariation: 0.08
   _iconDirect: {fileID: 21300000, guid: db1b0232b3ca51347bbe709980937d3a, type: 3}
-  addressableAddress: Assets/Units/Neolithic Units/Bowman.prefab
+  addressableAddress: Assets/Units/Western Models/Velites.prefab
   requiresAirport: 0
   requiresSpaceport: 0
   nativeLayer: 0

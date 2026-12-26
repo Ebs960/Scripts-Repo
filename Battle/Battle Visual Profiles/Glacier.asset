@@ -7,13 +7,13 @@ MonoBehaviour:
   m_Name: Glacier
   m_EditorClassIdentifier: Assembly-CSharp::BattleBiomeVisualProfile
   biome: 7
-  biomeVisualOverride: {fileID: 0}
-  treePrefabs: [{fileID: 0}]
+  biomeVisualOverride: {fileID: 11400000, guid: b0eb6400d3f892f4fb1ef8e07dc85ea1, type: 2}
+  treePrefabs: []
   grassPrefabs: []
-  bushPrefabs: [{fileID: 0}]
-  rockPrefabs: []
+  bushPrefabs: []
+  rockPrefabs: [{fileID: 919132149155446097, guid: 990560f8c3cb39f499c768e1dc35ae22, type: 3}, {fileID: 919132149155446097, guid: c22a5ee7006b4244f8a3ca495e04d30e, type: 3}, {fileID: 919132149155446097, guid: 6dc4b52ed09653b439c9e5c67da9fe6f, type: 3}]
   environmentalPropPrefabs: []
-  allowProceduralFallback: 1
+  allowProceduralFallback: 0
   foliageColor: {r: 0.55, g: 0.68, b: 0.7, a: 1}
   grassColor: {r: 0.65, g: 0.78, b: 0.8, a: 1}
   rockColor: {r: 0.45, g: 0.5, b: 0.54, a: 1}
@@ -24,12 +24,12 @@ MonoBehaviour:
   treeDensity: 0
   grassDensity: 0
   bushDensity: 0
-  rockDensity: 0.1
+  rockDensity: 0.25
   propDensity: .01
-  maximumTrees: 3
-  maximumGrassClumps: 12
-  maximumBushes: 3
-  maximumRocks: 4
+  maximumTrees: 0
+  maximumGrassClumps: 0
+  maximumBushes: 0
+  maximumRocks: 3
   maximumProps: 1
   forestTreeMultiplier: 3
   forestBushMultiplier: 2

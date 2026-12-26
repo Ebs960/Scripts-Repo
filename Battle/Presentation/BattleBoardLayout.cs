@@ -4,8 +4,10 @@ using UnityEngine;
 /// <summary>Immutable, presentation-only mapping from battle cells to local tactical space.</summary>
 public sealed class BattleBoardLayout
 {
-    public const float HexRadius = 1.35f;
-    public const float ElevationStep = 0.42f;
+    /// <summary>World units per board unit. Hard-coded presentation sizes are authored at 1 and multiplied by this.</summary>
+    public const float Scale = 3f;
+    public const float HexRadius = 1.35f * Scale;
+    public const float ElevationStep = 0.42f * Scale;
     private readonly Vector3[] centers;
     public Bounds Bounds { get; private set; }
 
@@ -16,16 +18,18 @@ public sealed class BattleBoardLayout
     {
         if (session == null || unit == null) return Vector3.zero;
         Vector3 p = GetCellCenter(unit.CellIndex);
-        p.y += unit.Domain switch
-        {
-            BattleDomain.Underwater => unit.DepthBand == BattleDepthBand.Deep ? -0.8f : -0.35f,
-            BattleDomain.Air => 2.2f,
-            BattleDomain.Orbit => 4.2f,
-            BattleDomain.Space => 0.45f,
-            _ => 0.12f,
-        };
+        p.y += DomainHeight(unit.Domain, unit.DepthBand);
         return p;
     }
+
+    public static float DomainHeight(BattleDomain domain, BattleDepthBand depth) => Scale * domain switch
+    {
+        BattleDomain.Underwater => depth == BattleDepthBand.Deep ? -0.8f : -0.35f,
+        BattleDomain.Air => 2.2f,
+        BattleDomain.Orbit => 4.2f,
+        BattleDomain.Space => 0.45f,
+        _ => 0.12f,
+    };
 
     public static BattleBoardLayout Build(BattleSession session)
     {

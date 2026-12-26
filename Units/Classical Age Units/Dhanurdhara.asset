@@ -64,7 +64,7 @@ MonoBehaviour:
   selectSound: {fileID: 0}
   selectPitchVariation: 0.08
   _iconDirect: {fileID: 0}
-  addressableAddress: Assets/Units/South Asian Models/South Asian Bowman.prefab
+  addressableAddress: Assets/Units/South Asian Models/Dhanurdhara.prefab
   requiresAirport: 0
   requiresSpaceport: 0
   nativeLayer: 0

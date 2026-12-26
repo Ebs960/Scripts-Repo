@@ -1,15 +1,19 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
 
 /// <summary>Build-once, presentation-only biome props and instanced grass.</summary>
 public sealed class BattleEnvironmentRenderer : MonoBehaviour
 {
+    private const float S = BattleBoardLayout.Scale;
     private readonly List<GameObject> spawned=new();
     private readonly Dictionary<InstanceKey,List<Matrix4x4>> grassInstances=new();
     private readonly List<GrassBatch> grassBatches=new();
     private readonly Dictionary<Material,Material> instancedMaterials=new();
     private Material featureMaterial;
+    private Material waterMaterial;
+    private readonly List<Mesh> surfaceMeshes=new();
     // Renderers copy the block's values, so one scratch block serves every prop.
     private static MaterialPropertyBlock sharedBlock;
     private static MaterialPropertyBlock SharedBlock(){sharedBlock??=new MaterialPropertyBlock();sharedBlock.Clear();return sharedBlock;}
@@ -23,10 +27,12 @@ public sealed class BattleEnvironmentRenderer : MonoBehaviour
     private sealed class GrassBatch{public InstanceKey Key;public Matrix4x4[] Matrices;}
 
     public int SpawnedObjectCount=>spawned.Count;
-    public int GrassInstanceCount{get{int count=0;foreach(var batch in grassInstances)count+=batch.Value.Count;return count;}}
+    public int GrassInstanceCount{get{int count=0;foreach(var batch in grassBatches)count+=batch.Matrices.Length;return count;}}
     public void Build(BattleSession session,BattleBoardLayout layout,BattleBiomeVisualDatabase database)
     {
         Clear();featureMaterial=CreateFeatureMaterial();
+        foreach(var cell in session.Map.Cells)
+            if(cell.IsWater||cell.HasRiver){waterMaterial=CreateWaterMaterial(database?.waterMaterial);break;}
         if(database==null||database.profiles==null||database.profiles.Count==0)Debug.LogWarning("Battle biome environment profiles are not configured. Ground surfaces will render, but optional vegetation/props may be absent.",this);
         for(int i=0;i<session.Map.CellCount;i++)
         {
@@ -50,10 +56,10 @@ public sealed class BattleEnvironmentRenderer : MonoBehaviour
                 _=>visual?.strongpointPrefab
             };
             Vector3 center=layout.GetCellCenter(structure.CellIndex);
-            if(prefab!=null){var instance=Instantiate(prefab,transform);instance.name=$"{structure.Kind} {structure.StructureId}";instance.transform.position=transform.TransformPoint(center);foreach(var c in instance.GetComponentsInChildren<Collider>(true))c.enabled=false;spawned.Add(instance);continue;}
+            if(prefab!=null){var instance=Instantiate(prefab,transform);instance.name=$"{structure.Kind} {structure.StructureId}";instance.transform.position=transform.TransformPoint(center);instance.transform.localScale*=S;foreach(var c in instance.GetComponentsInChildren<Collider>(true))c.enabled=false;spawned.Add(instance);continue;}
             Color color=visual!=null?visual.fallbackColor:profile.material switch
             { BattleFortificationMaterial.Wood=>new Color(.38f,.2f,.08f),BattleFortificationMaterial.Stone=>new Color(.42f,.43f,.46f),BattleFortificationMaterial.Earthwork=>new Color(.3f,.24f,.13f),_=>Color.gray };
-            Vector3 scale=profile.material==BattleFortificationMaterial.Wood?new Vector3(1.15f,.65f,.16f):new Vector3(1.2f,.45f,.3f);
+            Vector3 scale=(profile.material==BattleFortificationMaterial.Wood?new Vector3(1.15f,.65f,.16f):new Vector3(1.2f,.45f,.3f))*S;
             if(structure.IsBreached)scale=new Vector3(scale.x*.55f,scale.y*.35f,scale.z*1.4f);
             CreateStrip(structure.IsBreached?$"Breached {structure.Kind}":structure.Kind.ToString(),center+Vector3.up*scale.y*.5f,scale,0f,color);
         }
@@ -62,10 +68,55 @@ public sealed class BattleEnvironmentRenderer : MonoBehaviour
     {
         GameObject prefab=GetPrefab(profile,placement);
         if(prefab==null){if(profile.allowProceduralFallback)SpawnFallback(profile,placement,center);return;}
-        Matrix4x4 matrix=transform.localToWorldMatrix*Matrix4x4.TRS(center+placement.LocalPosition,Quaternion.Euler(0f,placement.Yaw,0f),Vector3.one*placement.Scale);
+        float scale=placement.Scale*NormalizedScale(prefab,placement.Kind);
+        Bounds bounds=GetNativeBounds(prefab);
+        Vector3 position=center+placement.LocalPosition-Vector3.up*bounds.min.y*scale;
+        Quaternion rotation=Quaternion.Euler(0f,placement.Yaw,0f)*prefab.transform.localRotation;
+        Vector3 localScale=prefab.transform.localScale*scale;
+        Matrix4x4 matrix=transform.localToWorldMatrix*Matrix4x4.TRS(position,rotation,localScale);
         if(placement.Kind==BattleDecorationKind.Grass&&TryAddInstanced(prefab,matrix))return;
-        var instance=Instantiate(prefab,transform);instance.name=$"Battle {placement.Kind} ({prefab.name})";instance.transform.SetPositionAndRotation(matrix.GetColumn(3),matrix.rotation);instance.transform.localScale=Vector3.one*placement.Scale;
+        var instance=Instantiate(prefab,transform);instance.name=$"Battle {placement.Kind} ({prefab.name})";
+        instance.transform.localPosition=position;instance.transform.localRotation=rotation;instance.transform.localScale=localScale;
         foreach(var collider in instance.GetComponentsInChildren<Collider>(true))collider.enabled=false;spawned.Add(instance);
+    }
+    // Board-unit (pre-Scale) height and footprint targets so art authored at any size reads consistently.
+    private static (float height,float width) SizeTarget(BattleDecorationKind kind)=>kind switch
+    {
+        BattleDecorationKind.Tree=>(2.3f,1.6f),
+        BattleDecorationKind.Grass=>(.16f,.45f),
+        BattleDecorationKind.Bush=>(.4f,.75f),
+        BattleDecorationKind.Rock=>(.3f,.8f),
+        BattleDecorationKind.SoftCover=>(.45f,1f),
+        BattleDecorationKind.HardCover=>(.5f,1f),
+        _=>(.35f,.8f),
+    };
+    private static readonly Dictionary<GameObject,Bounds> nativeBounds=new();
+    private static float NormalizedScale(GameObject prefab,BattleDecorationKind kind)
+    {
+        // Ports are authored to the board; everything else is generic art normalized by kind.
+        if(kind==BattleDecorationKind.Port)return 1f;
+        Vector3 size=GetNativeBounds(prefab).size;
+        if(size.y<=1e-4f)return 1f;
+        var target=SizeTarget(kind);float footprint=Mathf.Max(size.x,size.z);
+        float factor=target.height/size.y;if(footprint>1e-4f)factor=Mathf.Min(factor,target.width/footprint);
+        return factor;
+    }
+    private static Bounds GetNativeBounds(GameObject prefab)
+    {
+        if(!nativeBounds.TryGetValue(prefab,out var bounds)){bounds=MeasureNativeBounds(prefab);nativeBounds[prefab]=bounds;}
+        return bounds;
+    }
+    private static Bounds MeasureNativeBounds(GameObject prefab)
+    {
+        Matrix4x4 toRoot=Matrix4x4.TRS(Vector3.zero,prefab.transform.localRotation,prefab.transform.localScale)*prefab.transform.worldToLocalMatrix;bool any=false;Bounds total=default;
+        void Add(Mesh mesh,Transform owner)
+        {
+            if(mesh==null)return;Bounds b=mesh.bounds;Matrix4x4 m=toRoot*owner.localToWorldMatrix;
+            for(int i=0;i<8;i++){Vector3 corner=m.MultiplyPoint3x4(b.center+Vector3.Scale(b.extents,new Vector3((i&1)==0?-1:1,(i&2)==0?-1:1,(i&4)==0?-1:1)));if(!any){total=new Bounds(corner,Vector3.zero);any=true;}else total.Encapsulate(corner);}
+        }
+        foreach(var filter in prefab.GetComponentsInChildren<MeshFilter>(true))Add(filter.sharedMesh,filter.transform);
+        foreach(var skinned in prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true))Add(skinned.sharedMesh,skinned.transform);
+        return any?total:new Bounds(Vector3.zero,Vector3.zero);
     }
     private void SpawnFallback(BattleBiomeVisualProfile profile,BattleDecorationPlacement placement,Vector3 center)
     {
@@ -87,8 +138,30 @@ public sealed class BattleEnvironmentRenderer : MonoBehaviour
     }
     private bool TryAddInstanced(GameObject prefab,Matrix4x4 matrix)
     {
-        var filter=prefab.GetComponentInChildren<MeshFilter>();var renderer=prefab.GetComponentInChildren<MeshRenderer>();if(filter?.sharedMesh==null||renderer?.sharedMaterials==null)return false;
-        Matrix4x4 childLocal=prefab.transform.worldToLocalMatrix*filter.transform.localToWorldMatrix;var materials=renderer.sharedMaterials;for(int sub=0;sub<Mathf.Min(filter.sharedMesh.subMeshCount,materials.Length);sub++){if(materials[sub]==null)continue;Material material=GetInstancedMaterial(materials[sub]);var key=new InstanceKey(filter.sharedMesh,material,sub);if(!grassInstances.TryGetValue(key,out var matrices)){matrices=new List<Matrix4x4>();grassInstances.Add(key,matrices);}matrices.Add(matrix*childLocal);}return true;
+        if(!SystemInfo.supportsInstancing||prefab.GetComponentInChildren<LODGroup>()!=null||prefab.GetComponentInChildren<SkinnedMeshRenderer>()!=null)return false;
+        var renderers=prefab.GetComponentsInChildren<MeshRenderer>();
+        if(renderers.Length==0)return false;
+        foreach(var renderer in renderers)
+        {
+            var filter=renderer.GetComponent<MeshFilter>();
+            if(!renderer.enabled||filter?.sharedMesh==null)return false;
+            var materials=renderer.sharedMaterials;
+            if(materials.Length!=filter.sharedMesh.subMeshCount)return false;
+            foreach(var material in materials)if(material==null||!material.shader.isSupported)return false;
+        }
+        foreach(var renderer in renderers)
+        {
+            var filter=renderer.GetComponent<MeshFilter>();
+            Matrix4x4 childLocal=prefab.transform.worldToLocalMatrix*filter.transform.localToWorldMatrix;
+            var materials=renderer.sharedMaterials;
+            for(int sub=0;sub<materials.Length;sub++)
+            {
+                Material material=GetInstancedMaterial(materials[sub]);var key=new InstanceKey(filter.sharedMesh,material,sub);
+                if(!grassInstances.TryGetValue(key,out var matrices)){matrices=new List<Matrix4x4>();grassInstances.Add(key,matrices);}
+                matrices.Add(matrix*childLocal);
+            }
+        }
+        return true;
     }
     private Material GetInstancedMaterial(Material source){if(instancedMaterials.TryGetValue(source,out var material))return material;material=new Material(source){name=$"{source.name} (Tactical Instanced)",enableInstancing=true};instancedMaterials.Add(source,material);return material;}
     private void LateUpdate()
@@ -98,23 +171,145 @@ public sealed class BattleEnvironmentRenderer : MonoBehaviour
     private void FinalizeGrassBatches(){grassBatches.Clear();foreach(var source in grassInstances)for(int offset=0;offset<source.Value.Count;offset+=1023){int count=Mathf.Min(1023,source.Value.Count-offset);var matrices=new Matrix4x4[count];source.Value.CopyTo(offset,matrices,0,count);grassBatches.Add(new GrassBatch{Key=source.Key,Matrices=matrices});}grassInstances.Clear();}
     private void CreateFeatures(BattleMap map,BattleCell cell,Vector3 center,BattleBoardLayout layout,BattleBiomeVisualProfile profile)
     {
-        if(cell.HasRiver)CreateConnectedFeature("River",map,cell,center,layout,c=>c.HasRiver,.24f,new Color(.05f,.35f,.55f),true);
-        if(cell.HasBeach)CreateConnectedFeature("Shoreline",map,cell,center,layout,c=>c.IsWater,.3f,new Color(.72f,.62f,.38f),false);
-        if(cell.IsWater){var water=CreateStrip(cell.WaterDepthLevel>1?"Deep Water":"Shallow Water",center+Vector3.up*.045f,new Vector3(BattleBoardLayout.HexRadius*1.5f,.025f,BattleBoardLayout.HexRadius*1.5f),0f,cell.WaterDepthLevel>1?new Color(.02f,.12f,.28f,.82f):new Color(.05f,.38f,.52f,.75f));water.transform.localRotation=Quaternion.identity;}
-        if(cell.HasPort&&!HasPrefab(profile?.portPrefabs))CreateStrip("Port Pier",center+new Vector3(.65f,.12f,0f),new Vector3(.9f,.12f,.22f),90f,new Color(.3f,.2f,.12f));
-        if(cell.HasHardCover&&!HasPrefab(profile?.hardCoverPrefabs))CreateStrip("Hard Cover",center+new Vector3(-.75f,.16f,.2f),new Vector3(.5f,.3f,.16f),20f,new Color(.28f,.28f,.25f));
-        else if(cell.HasSoftCover&&!HasPrefab(profile?.softCoverPrefabs))CreateStrip("Soft Cover",center+new Vector3(-.75f,.1f,.2f),new Vector3(.55f,.18f,.18f),20f,new Color(.18f,.32f,.12f));
+        if(cell.HasRiver)CreateRiver(map,cell,center,layout);
+        if(cell.HasBeach)CreateConnectedFeature("Shoreline",map,cell,center,layout,c=>c.IsWater,.3f*S,new Color(.72f,.62f,.38f));
+        if(cell.IsWater)CreateWaterSurface(map,cell,center,layout);
+        if(cell.HasPort&&!HasPrefab(profile?.portPrefabs))CreateStrip("Port Pier",center+new Vector3(.65f,.12f,0f)*S,new Vector3(.9f,.12f,.22f)*S,90f,new Color(.3f,.2f,.12f));
+        if(cell.HasHardCover&&!HasPrefab(profile?.hardCoverPrefabs))CreateStrip("Hard Cover",center+new Vector3(-.75f,.16f,.2f)*S,new Vector3(.5f,.3f,.16f)*S,20f,new Color(.28f,.28f,.25f));
+        else if(cell.HasSoftCover&&!HasPrefab(profile?.softCoverPrefabs))CreateStrip("Soft Cover",center+new Vector3(-.75f,.1f,.2f)*S,new Vector3(.55f,.18f,.18f)*S,20f,new Color(.18f,.32f,.12f));
     }
     private GameObject CreateStrip(string name,Vector3 position,Vector3 scale,float yaw,Color color){var go=GameObject.CreatePrimitive(PrimitiveType.Cube);go.name=name;go.transform.SetParent(transform,false);go.transform.localPosition=position;go.transform.localRotation=Quaternion.Euler(0f,yaw,0f);go.transform.localScale=scale;var c=go.GetComponent<Collider>();if(c!=null)Destroy(c);var r=go.GetComponent<Renderer>();r.sharedMaterial=featureMaterial;var block=SharedBlock();block.SetColor("_BaseColor",color);block.SetColor("_Color",color);r.SetPropertyBlock(block);spawned.Add(go);return go;}
-    private void CreateConnectedFeature(string name,BattleMap map,BattleCell cell,Vector3 center,BattleBoardLayout layout,System.Func<BattleCell,bool> predicate,float width,Color color,bool throughCenter)
-    {int made=0;foreach(int n in cell.NeighborIndices??System.Array.Empty<int>()){var other=map.GetCell(n);if(other==null||!predicate(other))continue;Vector3 edge=(layout.GetCellCenter(n)-center);edge.y=0f;edge=edge.normalized*BattleBoardLayout.HexRadius*.9f;Vector3 start=throughCenter?Vector3.zero:edge*.72f;Vector3 delta=edge-start;Vector3 midpoint=center+start+delta*.5f;CreateStrip(name,midpoint,new Vector3(width,.025f,Mathf.Max(.08f,delta.magnitude)),Mathf.Atan2(delta.x,delta.z)*Mathf.Rad2Deg,color);made++;}if(made==0)CreateStrip(name,center,new Vector3(width,.025f,BattleBoardLayout.HexRadius*.85f),ConnectionYaw(map,cell,layout,predicate),color);}
+    private void CreateWaterSurface(BattleMap map,BattleCell cell,Vector3 center,BattleBoardLayout layout)
+    {
+        bool deep=cell.WaterDepthLevel>1;
+        Mesh mesh=Instantiate(BattleCellView.GetSurfaceMesh());mesh.name=deep?"Deep Tactical Water":"Shallow Tactical Water";
+        Color tint=new(.1f,.36f,.43f,2f/3f);
+        var vertices=mesh.vertices;var colors=new Color[mesh.vertexCount];var depth=new List<Vector4>(mesh.vertexCount);
+        for(int i=0;i<colors.Length;i++)
+        {
+            float amount=deep?.85f:.2f;int contributors=1;
+            if(i<6)
+                foreach(int neighbor in cell.NeighborIndices??System.Array.Empty<int>())
+                {
+                    var other=map.GetCell(neighbor);if(other==null||!other.IsWater)continue;
+                    Vector3 delta=center+vertices[i]-layout.GetCellCenter(neighbor);delta.y=0f;
+                    if(delta.sqrMagnitude>BattleBoardLayout.HexRadius*BattleBoardLayout.HexRadius*1.01f)continue;
+                    amount+=other.WaterDepthLevel>1?.85f:.2f;contributors++;
+                }
+            colors[i]=tint;depth.Add(new Vector4(0f,0f,0f,amount/contributors));
+        }
+        mesh.colors=colors;mesh.SetUVs(1,depth);surfaceMeshes.Add(mesh);
+        CreateSurface(mesh.name,mesh,center+Vector3.up*(BattleCellView.GroundSurfaceOffset+.025f*S),waterMaterial,tint);
+    }
+    private void CreateRiver(BattleMap map,BattleCell cell,Vector3 center,BattleBoardLayout layout)
+    {
+        int connections=0;
+        foreach(int neighbor in cell.NeighborIndices??System.Array.Empty<int>())
+        {
+            var other=map.GetCell(neighbor);if(other==null||!other.HasRiver)continue;
+            Vector3 end=(center+layout.GetCellCenter(neighbor))*.5f;
+            CreateRiverBranch(center,end,BattleEnvironmentLayout.Hash(cell.BattleIndex,neighbor,17,0));
+            connections++;
+        }
+        if(connections>0)return;
+        Vector3 direction=Vector3.forward*BattleBoardLayout.HexRadius;
+        CreateRiverBranch(center-direction,center+direction,cell.BattleIndex);
+    }
+    private void CreateRiverBranch(Vector3 start,Vector3 end,int seed)
+    {
+        float bend=((seed&1023)/1023f-.5f)*.22f*S;
+        var bank=BuildRibbon(start,end,.42f*S,bend,false);
+        CreateSurface("River Bank",bank,Vector3.up*(BattleCellView.GroundSurfaceOffset+.008f*S),featureMaterial,new Color(.28f,.25f,.16f));
+        var river=BuildRibbon(start,end,.28f*S,bend,true);
+        CreateSurface("River",river,Vector3.up*(BattleCellView.GroundSurfaceOffset+.025f*S),waterMaterial,new Color(.08f,.32f,.43f));
+    }
+    private Mesh BuildRibbon(Vector3 start,Vector3 end,float width,float bend,bool flowing)
+    {
+        const int segments=8;
+        var vertices=new Vector3[(segments+1)*3];var colors=new Color[vertices.Length];
+        var depth=new List<Vector4>(vertices.Length);var triangles=new int[segments*12];
+        Vector3 direction=end-start;direction.y=0f;direction.Normalize();
+        Vector3 flowDirection=direction.z<0f||(Mathf.Abs(direction.z)<.001f&&direction.x<0f)?-direction:direction;
+        Vector3 cross=new(direction.z,0f,-direction.x);
+        for(int i=0;i<=segments;i++)
+        {
+            float t=i/(float)segments,sine=Mathf.Sin(t*Mathf.PI);
+            Vector3 center=Vector3.Lerp(start,end,t)+cross*(sine*sine*bend);
+            for(int j=0;j<3;j++)
+            {
+                int index=i*3+j;vertices[index]=center+cross*((j-1)*width*.5f);
+                colors[index]=flowing?new Color(flowDirection.x*.5f+.5f,flowDirection.z*.5f+.5f,0f,1f):Color.white;
+                depth.Add(new Vector4(0f,0f,0f,j==1?.8f:0f));
+            }
+            if(i==segments)continue;
+            for(int j=0;j<2;j++)
+            {
+                int v=i*3+j,k=i*12+j*6;
+                triangles[k]=v;triangles[k+1]=v+3;triangles[k+2]=v+1;
+                triangles[k+3]=v+1;triangles[k+4]=v+3;triangles[k+5]=v+4;
+            }
+        }
+        var mesh=new Mesh{name="Tactical Surface Ribbon",vertices=vertices,triangles=triangles,colors=colors};
+        mesh.SetUVs(1,depth);mesh.RecalculateNormals();mesh.RecalculateBounds();surfaceMeshes.Add(mesh);return mesh;
+    }
+    private void CreateSurface(string name,Mesh mesh,Vector3 position,Material material,Color color)
+    {
+        var go=new GameObject(name,typeof(MeshFilter),typeof(MeshRenderer));go.transform.SetParent(transform,false);
+        go.transform.localPosition=position;go.GetComponent<MeshFilter>().sharedMesh=mesh;
+        var renderer=go.GetComponent<MeshRenderer>();renderer.sharedMaterial=material;
+        renderer.shadowCastingMode=ShadowCastingMode.Off;
+        var block=SharedBlock();block.SetColor("_BaseColor",color);renderer.SetPropertyBlock(block);spawned.Add(go);
+    }
+    private void CreateConnectedFeature(string name,BattleMap map,BattleCell cell,Vector3 center,BattleBoardLayout layout,System.Func<BattleCell,bool> predicate,float width,Color color)
+    {
+        int made=0;
+        foreach(int n in cell.NeighborIndices??System.Array.Empty<int>())
+        {
+            var other=map.GetCell(n);if(other==null||!predicate(other))continue;
+            Vector3 edge=layout.GetCellCenter(n)-center;edge.y=0f;edge*=.5f;
+            Vector3 along=Vector3.Cross(Vector3.up,edge.normalized)*BattleBoardLayout.HexRadius*.5f;
+            Vector3 midpoint=center+edge*.92f;
+            CreateSurface(name,BuildRibbon(midpoint-along,midpoint+along,width,0f,false),Vector3.up*(BattleCellView.GroundSurfaceOffset+.012f*S),featureMaterial,color);made++;
+        }
+        if(made==0)
+        {
+            Vector3 along=Quaternion.Euler(0f,ConnectionYaw(map,cell,layout,predicate),0f)*Vector3.forward*BattleBoardLayout.HexRadius*.4f;
+            CreateSurface(name,BuildRibbon(center-along,center+along,width,0f,false),Vector3.up*(BattleCellView.GroundSurfaceOffset+.012f*S),featureMaterial,color);
+        }
+    }
     private static float ConnectionYaw(BattleMap map,BattleCell cell,BattleBoardLayout layout,System.Func<BattleCell,bool> predicate){foreach(int n in cell.NeighborIndices??System.Array.Empty<int>()){var other=map.GetCell(n);if(other!=null&&predicate(other)){Vector3 d=layout.GetCellCenter(n)-layout.GetCellCenter(cell.BattleIndex);return Mathf.Atan2(d.x,d.z)*Mathf.Rad2Deg;}}return 0f;}
     public static Vector2 FeatureDirection(BattleMap map,BattleCell cell,BattleBoardLayout layout,System.Func<BattleCell,bool> predicate){Vector2 sum=Vector2.zero;int count=0;foreach(int n in cell.NeighborIndices??System.Array.Empty<int>()){var other=map.GetCell(n);if(other==null||!predicate(other))continue;Vector3 d=layout.GetCellCenter(n)-layout.GetCellCenter(cell.BattleIndex);sum+=new Vector2(d.x,d.z).normalized;count++;}return count>0?sum.normalized:Vector2.zero;}
     public static Vector2 RiverDirection(BattleMap map,BattleCell cell,BattleBoardLayout layout){var connected=new List<Vector2>();foreach(int n in cell.NeighborIndices??System.Array.Empty<int>()){var other=map.GetCell(n);if(other==null||!other.HasRiver)continue;Vector3 d=layout.GetCellCenter(n)-layout.GetCellCenter(cell.BattleIndex);connected.Add(new Vector2(d.x,d.z));}if(connected.Count>=2)return(connected[1]-connected[0]).normalized;if(connected.Count==1)return connected[0].normalized;return Vector2.zero;}
     private static GameObject GetPrefab(BattleBiomeVisualProfile p,BattleDecorationPlacement x){GameObject[] a=x.Kind switch{BattleDecorationKind.Tree=>p.treePrefabs,BattleDecorationKind.Grass=>p.grassPrefabs,BattleDecorationKind.Bush=>p.bushPrefabs,BattleDecorationKind.Rock=>p.rockPrefabs,BattleDecorationKind.Prop=>p.environmentalPropPrefabs,BattleDecorationKind.SoftCover=>p.softCoverPrefabs,BattleDecorationKind.HardCover=>p.hardCoverPrefabs,BattleDecorationKind.Port=>p.portPrefabs,_=>null};return a!=null&&x.PrefabIndex>=0&&x.PrefabIndex<a.Length?a[x.PrefabIndex]:null;}
     private static bool HasPrefab(GameObject[] prefabs){if(prefabs!=null)foreach(var prefab in prefabs)if(prefab!=null)return true;return false;}
-    private static Material CreateFeatureMaterial(){var shader=Shader.Find("HDRP/Unlit")??Shader.Find("Universal Render Pipeline/Unlit")??Shader.Find("Unlit/Color")??Shader.Find("Standard");return new Material(shader){name="Shared Tactical Feature Material"};}
-    public void Clear(){foreach(var go in spawned)DestroyTrackedObject(go);spawned.Clear();grassInstances.Clear();grassBatches.Clear();foreach(var material in instancedMaterials.Values)DestroyTrackedObject(material);instancedMaterials.Clear();DestroyTrackedObject(featureMaterial);featureMaterial=null;}
+    private static Material CreateFeatureMaterial()
+    {
+        var shader=Shader.Find("HDRP/Lit");
+        if(shader==null||!shader.isSupported)throw new System.InvalidOperationException("HDRP/Lit is required for tactical environment rendering.");
+        var material=new Material(shader){name="Shared Tactical Feature Material"};
+        material.SetFloat("_Smoothness",.18f);HDMaterial.ValidateMaterial(material);return material;
+    }
+    private Material CreateWaterMaterial(Material source)
+    {
+        var shader=Shader.Find("Custom/SG_WaterTile");
+        if(shader==null||!shader.isSupported)
+        {
+            Debug.LogWarning("Campaign water shader is unavailable; tactical water will use static lit surfaces.",this);
+            return new Material(featureMaterial){name="Fallback Tactical Water"};
+        }
+        if(source!=null&&source.shader!=shader)
+            Debug.LogWarning("Tactical water material must use Custom/SG_WaterTile; using that shader's defaults.",this);
+        var material=source!=null&&source.shader==shader?new Material(source):new Material(shader);
+        material.name="Tactical Water";
+        Vector3 origin=transform.position;
+        material.SetVector("_LocalWaterOrigin",new Vector4(origin.x,origin.y,origin.z,1f));
+        material.SetFloat("_WaveAmplitude",.008f*S);
+        material.SetFloat("_AlphaBase",.92f);
+        material.SetFloat("_CausticsIntensity",0f);
+        material.SetFloat("_FlowSpeed",.08f);
+        return material;
+    }
+    public void Clear(){foreach(var go in spawned)DestroyTrackedObject(go);spawned.Clear();grassInstances.Clear();grassBatches.Clear();foreach(var material in instancedMaterials.Values)DestroyTrackedObject(material);instancedMaterials.Clear();foreach(var mesh in surfaceMeshes)DestroyTrackedObject(mesh);surfaceMeshes.Clear();DestroyTrackedObject(waterMaterial);waterMaterial=null;DestroyTrackedObject(featureMaterial);featureMaterial=null;}
     private static void DestroyTrackedObject(Object value){if(value==null)return;if(Application.isPlaying)Destroy(value);else DestroyImmediate(value);}
     private void OnDestroy()=>Clear();
 }

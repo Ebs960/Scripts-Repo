@@ -55,7 +55,7 @@ MonoBehaviour:
   selectSound: {fileID: 0}
   selectPitchVariation: 0.08
   _iconDirect: {fileID: 21300000, guid: 331589125684bd846aec4ae781e814fc, type: 3}
-  addressableAddress: 
+  addressableAddress: Assets/Units/Western Models/Canoe Western (Hellenic).prefab
   requiresAirport: 0
   requiresSpaceport: 0
   nativeLayer: 0
@@ -192,3 +192,58 @@ MonoBehaviour:
   soldierVariants: []
   formationSpacing: 0.5
   civVisualOverrides: []
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    addressableAddress: Assets/Units/Western Models/Canoe Western (Hellenic).prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 1
+    formationType: 0
+    formationSpacing: 0.5
+  - cultureGroup: 1
+    addressableAddress: Assets/Units/Western Models/Canoe Western (Celtic).prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 1
+    formationType: 0
+    formationSpacing: 0.5
+  - cultureGroup: 2
+    addressableAddress: Assets/Units/East Asian Models/Canoe East Asian.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 1
+    formationType: 0
+    formationSpacing: 0.5
+  - cultureGroup: 3
+    addressableAddress: Assets/Units/West African Models/Canoe West African.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 1
+    formationType: 0
+    formationSpacing: 0.5
+  - cultureGroup: 4
+    addressableAddress: Assets/Units/East African Models/Canoe East African.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 1
+    formationType: 0
+    formationSpacing: 0.5
+  - cultureGroup: 9
+    addressableAddress: Assets/Units/Mesoamerican Models/Canoe Mesoamerican.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 1
+    formationType: 0
+    formationSpacing: 0.5
+  - cultureGroup: 10
+    addressableAddress: Assets/Units/North American Native Models/Canoe North American Native.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 1
+    formationType: 0
+    formationSpacing: 0.5
+  - cultureGroup: 12
+    addressableAddress: Assets/Units/Middle Eastern Models/Canoe Middle Eastern.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 1
+    formationType: 0
+    formationSpacing: 0.5
+  - cultureGroup: 13
+    addressableAddress: Assets/Units/South Asian Models/Canoe South Asian.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 1
+    formationType: 0
+    formationSpacing: 0.5

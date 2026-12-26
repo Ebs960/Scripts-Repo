@@ -18,6 +18,7 @@ public sealed class BattleBoardView : MonoBehaviour
     {
         Clear(); Layout = BattleBoardLayout.Build(session);
         groundMaterial = CreateMaterial(false); overlayMaterial = CreateMaterial(true);
+        groundMaterial.SetVector("_BoardOrigin", transform.position); groundMaterial.SetFloat("_WorldTileSize", BattleBoardLayout.HexRadius * 2f);
         for(int i=0;i<session.Map.CellCount;i++) { var cell=session.Map.Cells[i];var go=new GameObject($"Battle Cell {i}"); go.transform.SetParent(transform,false); var view=go.AddComponent<BattleCellView>();var profile=battleVisuals?.Get(cell.Biome);var surface=BattleGroundSurfaceResolver.Resolve(cell,session.RandomSeed,campaignVisuals,profile);view.Initialize(cell,Layout.GetCellCenter(i),groundMaterial,overlayMaterial,surface); view.Clicked+=OnClicked;view.PointerEntered+=OnPointerEntered;view.PointerExited+=OnPointerExited; cells.Add(view); }
         environment=new GameObject("Battle Environment").AddComponent<BattleEnvironmentRenderer>();environment.transform.SetParent(transform,false);environment.Build(session,Layout,battleVisuals);
     }

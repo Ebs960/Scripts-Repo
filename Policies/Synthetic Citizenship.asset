@@ -18,7 +18,7 @@ MonoBehaviour:
   policyPointCost: 100
   requiredTechs: []
   requiredCultures:
-  - {fileID: 11400000, guid: 7ad5b7b2744877743804c68688b22b18, type: 2}
+  - {fileID: 11400000, guid: 5dfdd015fa264694bb5b57cee59ef31f, type: 2}
   requiredGovernments: []
   requiredCityCount: 0
   religiousRequirementGroups: []

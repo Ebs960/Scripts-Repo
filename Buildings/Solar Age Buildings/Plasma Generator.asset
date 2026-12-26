@@ -53,7 +53,7 @@ MonoBehaviour:
   isPerimeterWall: 0
   urbanSpecialistSlots: []
   requiredTechs:
-  - {fileID: 11400000, guid: 1ac708420e8ac6741aa4de8bc93c0ebd, type: 2}
+  - {fileID: 11400000, guid: 06968baf86d25e24f978744eacbb2bc7, type: 2}
   requiredCultures: []
   requiredPopulation: 0
   requiredGovernments: []

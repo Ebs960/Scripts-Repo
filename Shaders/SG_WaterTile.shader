@@ -31,6 +31,7 @@ Shader "Custom/SG_WaterTile"
 
         [Header(Flow)]
         _FlowSpeed ("Flow Speed (rivers)", Range(0, 2)) = 0.5
+        [HideInInspector] _LocalWaterOrigin ("Local Water Origin (w enables)", Vector) = (0, 0, 0, 0)
 
         [Header(Caustics)]
         _CausticsTex ("Caustics Texture", 2D) = "black" {}
@@ -135,6 +136,7 @@ Shader "Custom/SG_WaterTile"
             float _WaveAmplitude;
             float _WaveFrequency;
             float _FlowSpeed;
+            float4 _LocalWaterOrigin;
             float _CausticsTiling;
             float _CausticsSpeed;
             float _CausticsIntensity;
@@ -153,6 +155,12 @@ Shader "Custom/SG_WaterTile"
             float Hash11(float value)
             {
                 return frac(sin(value * 12.9898 + 78.233) * 43758.5453);
+            }
+
+            float3 WaterPatternPosition(float3 positionRWS)
+            {
+                // Tactical boards are offset far from the campaign; opt into stable board-relative patterns.
+                return _LocalWaterOrigin.w > 0.5 ? GetAbsolutePositionWS(positionRWS) - _LocalWaterOrigin.xyz : positionRWS;
             }
 
             float3 SampleIceNormal(TEXTURE2D_ARRAY_PARAM(tex, samp), float2 uv, float slice)
@@ -175,7 +183,7 @@ Shader "Custom/SG_WaterTile"
                 float freezeAmount = saturate(max(input.freezeData.x * _FreezeProgress, input.freezeData.y));
 
                 // Small sine bob based on world-space XZ
-                float3 posWS = TransformObjectToWorld(posOS);
+                float3 posWS = WaterPatternPosition(TransformObjectToWorld(posOS));
                 float wave = sin(posWS.x * _WaveFrequency + _Time.y * 2.0)
                            * cos(posWS.z * _WaveFrequency * 0.7 + _Time.y * 1.5);
                 posOS.y += wave * (isLava ? 0.0 : _WaveAmplitude * (1.0 - freezeAmount));
@@ -193,6 +201,7 @@ Shader "Custom/SG_WaterTile"
 
             float4 frag(Varyings input) : SV_Target
             {
+                float3 patternPosition = WaterPatternPosition(input.positionWS);
                 // Vertex alpha encodes water type: 1/3 ocean, 2/3 lake, 1 river.
                 float waterType = round(saturate(input.vertexColor.a) * 3.0);
                 bool isRiver = waterType >= 2.5;
@@ -201,7 +210,7 @@ Shader "Custom/SG_WaterTile"
                 bool isLava = !isRiver && stillTint.r > 0.75 && stillTint.g < 0.4 && stillTint.b < 0.2;
                 float freezeTarget = saturate(input.freezeData.x);
                 float persistedFreeze = saturate(input.freezeData.y);
-                float freezeVariant = frac(input.freezeData.z + Hash11(input.positionWS.x + input.positionWS.z));
+                float freezeVariant = frac(input.freezeData.z + Hash11(patternPosition.x + patternPosition.z));
                 float freezeAmount = saturate(max(freezeTarget * _FreezeProgress, persistedFreeze));
                 float solidIceBlend = saturate((freezeAmount - _FreezeOpaqueThreshold) / max(1.0 - _FreezeOpaqueThreshold, 0.001));
 
@@ -213,7 +222,7 @@ Shader "Custom/SG_WaterTile"
                 float2 flowOffset = dirN * (_FlowSpeed * _Time.y * flowFactor);
 
                 // Scroll UVs for two normal maps
-                float2 worldUV = input.positionWS.xz * 0.1; // world-space tiling
+                float2 worldUV = patternPosition.xz * 0.1;
                 float2 stillScrollA = _ScrollSpeedA.xy * _Time.y;
                 float2 stillScrollB = _ScrollSpeedB.xy * _Time.y;
                 float2 uvA = worldUV + stillScrollA + (isRiver ? flowOffset : float2(0.0, 0.0));
@@ -257,7 +266,7 @@ Shader "Custom/SG_WaterTile"
                     float slice = max(0.0, floor(freezeVariant * max(_IceSliceCount, 1.0)));
                     slice = min(slice, max(_IceSliceCount - 1.0, 0.0));
                     float tiling = max(useRiverIce ? _RiverIceTiling : _LakeIceTiling, 0.01);
-                    float2 iceUV = input.positionWS.xz * tiling;
+                    float2 iceUV = patternPosition.xz * tiling;
                     float3 tint = useRiverIce ? _RiverIceTint.rgb : _LakeIceTint.rgb;
 
                     float3 iceAlbedo = SAMPLE_TEXTURE2D_ARRAY(_IceAlbedoArray, sampler_IceAlbedoArray, iceUV, slice).rgb * tint;
@@ -288,7 +297,7 @@ Shader "Custom/SG_WaterTile"
                 // --- Caustics ---
                 // Two layers scrolling at different speeds/angles for a shimmering effect.
                 // Uses world-space XZ so the pattern is seamless across hex tiles.
-                float2 causticsUV_base = input.positionWS.xz * _CausticsTiling;
+                float2 causticsUV_base = patternPosition.xz * _CausticsTiling;
                 float t = _Time.y * _CausticsSpeed;
 
                 // Layer A: scroll diagonally

@@ -58,7 +58,7 @@ MonoBehaviour:
   packedIdleVariantCount: 1
   packedWalkVariantCount: 1
   packedAnimatorSpeedRange: {x: 0.95, y: 1.05}
-  visualMoveDuration: 0.4
+  visualMoveDuration: 1
   data: {fileID: 11400000, guid: 5fd4aba38d6f41c6a17cadb0cfb90dea, type: 2}
   persistentId: 
   planetIndex: 0

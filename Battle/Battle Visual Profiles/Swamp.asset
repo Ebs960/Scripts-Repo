@@ -6,14 +6,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ff99589e240f45f1bbba12ebd316ecc2, type: 3}
   m_Name: Swamp
   m_EditorClassIdentifier: Assembly-CSharp::BattleBiomeVisualProfile
-  biome: 10
-  biomeVisualOverride: {fileID: 0}
-  treePrefabs: [{fileID: 100100000, guid: 276a7cef8d2836c4589f9ea2a98e1609, type: 3}]
-  grassPrefabs: []
-  bushPrefabs: [{fileID: 100100000, guid: 2709d235268c0354c902a8593aa95bd3, type: 3}]
-  rockPrefabs: []
+  biome: 9
+  biomeVisualOverride: {fileID: 11400000, guid: 5db8824c13a8b024ab7da785e87ddf96, type: 2}
+  treePrefabs: [{fileID: 919132149155446097, guid: 5a0146229ea4ef440b3972bfe0c2a49f, type: 3}, {fileID: 9017748511788562355, guid: 276a7cef8d2836c4589f9ea2a98e1609, type: 3}]
+  grassPrefabs: [{fileID: 7021976245309789026, guid: 345e9c4a02653b54d833997b8be25fc7, type: 3}]
+  bushPrefabs: [{fileID: 519083350527471608, guid: 2709d235268c0354c902a8593aa95bd3, type: 3}]
+  rockPrefabs: [{fileID: 919132149155446097, guid: 990560f8c3cb39f499c768e1dc35ae22, type: 3}, {fileID: 919132149155446097, guid: c22a5ee7006b4244f8a3ca495e04d30e, type: 3}, {fileID: 919132149155446097, guid: 6dc4b52ed09653b439c9e5c67da9fe6f, type: 3}]
   environmentalPropPrefabs: []
-  allowProceduralFallback: 1
+  allowProceduralFallback: 0
   foliageColor: {r: 0.12, g: 0.27, b: 0.1, a: 1}
   grassColor: {r: 0.2, g: 0.36, b: 0.14, a: 1}
   rockColor: {r: 0.25, g: 0.26, b: 0.22, a: 1}
@@ -21,15 +21,15 @@ MonoBehaviour:
   softCoverPrefabs: []
   hardCoverPrefabs: []
   portPrefabs: []
-  treeDensity: 0.05
-  grassDensity: 0.32
-  bushDensity: 0.16
-  rockDensity: 0.03
+  treeDensity: 0.3
+  grassDensity: 0.6
+  bushDensity: 0.4
+  rockDensity: 0.1
   propDensity: .01
-  maximumTrees: 3
-  maximumGrassClumps: 12
-  maximumBushes: 3
-  maximumRocks: 4
+  maximumTrees: 4
+  maximumGrassClumps: 24
+  maximumBushes: 4
+  maximumRocks: 2
   maximumProps: 1
   forestTreeMultiplier: 3
   forestBushMultiplier: 2

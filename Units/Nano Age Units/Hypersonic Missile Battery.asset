@@ -172,7 +172,7 @@ MonoBehaviour:
   xpToNextLevel: 
   abilitiesByLevel: []
   requiredTechs:
-  - {fileID: 11400000, guid: c78528338966d324282ebc7f392ddec8, type: 2}
+  - {fileID: 11400000, guid: c79f69f875152fa4f8b02b3f54ff486b, type: 2}
   requiredCultures: []
   requiredPantheons: []
   requiredGovernments: []

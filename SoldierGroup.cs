@@ -405,31 +405,25 @@ public class SoldierGroup : MonoBehaviour
             case FormationType.Square:
             default:
             {
-                // Grid layout: compute rows/cols to be as square as possible,
-                // centered on the leader at origin.
-                int total = count + 1; // +1 for the leader at center
-                int cols = Mathf.Max(2, Mathf.CeilToInt(Mathf.Sqrt(total)));
+                // Lay the whole unit (leader included) out on a centred grid, give the leader the slot
+                // nearest the centre, and shift the grid so that slot sits at the root origin.
+                int total = count + 1;
+                int cols = Mathf.Max(1, Mathf.CeilToInt(Mathf.Sqrt(total)));
                 int rows = Mathf.CeilToInt((float)total / cols);
-                int slot = 0;
-                for (int r = 0; r < rows && slot < count; r++)
+                var grid = new Vector3[total];
+                int leaderSlot = 0;
+                float leaderDistance = float.MaxValue;
+                for (int i = 0; i < total; i++)
                 {
+                    int r = i / cols, c = i % cols;
                     int colsThisRow = Mathf.Min(cols, total - r * cols);
-                    for (int c = 0; c < colsThisRow && slot < count; c++)
-                    {
-                        // Skip the center slot (leader position)
-                        int globalIndex = r * cols + c;
-                        float x = (c - (colsThisRow - 1) * 0.5f) * sp;
-                        float z = -(r - (rows - 1) * 0.5f) * sp;
-                        // Skip the approximate center position (that's the leader)
-                        if (r == rows / 2 && c == colsThisRow / 2)
-                        {
-                            // nudge this soldier to avoid overlapping the leader
-                            x += sp * 0.5f;
-                        }
-                        offsets[slot] = new Vector3(x, 0f, z);
-                        slot++;
-                    }
+                    grid[i] = new Vector3((c - (colsThisRow - 1) * 0.5f) * sp, 0f, -(r - (rows - 1) * 0.5f) * sp);
+                    float distance = grid[i].sqrMagnitude;
+                    if (distance < leaderDistance - 0.0001f) { leaderDistance = distance; leaderSlot = i; }
                 }
+                int slot = 0;
+                for (int i = 0; i < total && slot < count; i++)
+                    if (i != leaderSlot) offsets[slot++] = grid[i] - grid[leaderSlot];
                 break;
             }
 

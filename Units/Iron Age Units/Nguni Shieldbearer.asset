@@ -78,7 +78,7 @@ MonoBehaviour:
   selectSound: {fileID: 0}
   selectPitchVariation: 0.08
   _iconDirect: {fileID: 0}
-  addressableAddress: Assets/Units/West African Models/West African Spearman.prefab
+  addressableAddress: Assets/Units/West African Models/Nguni Shieldbearer.prefab
   requiresAirport: 0
   requiresSpaceport: 0
   nativeLayer: 0

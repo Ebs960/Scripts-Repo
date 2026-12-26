@@ -46,50 +46,61 @@ public static class BattleDeploymentBuilder
 
         scores.Sort((a, b) => a.score.CompareTo(b.score));
 
-        // Select complete local edge bands rather than an arbitrary number of campaign tiles.
         int maxDistance=0;
         foreach(var c in map.Cells) maxDistance=Mathf.Max(maxDistance,Mathf.Max(Mathf.Abs(c.LocalQ),Mathf.Max(Mathf.Abs(c.LocalR),Mathf.Abs(c.LocalS))));
-        float edgeCutoff=scores[Mathf.Min(scores.Count-1, Mathf.Max(0, depth*2))].score;
-        float oppositeCutoff=scores[Mathf.Max(0, scores.Count-1-Mathf.Max(0, depth*2))].score;
-        int zoneCount = map.CellCount;
-        int assignedA = 0;
-        int assignedD = 0;
+        // Each side owns its half of the board behind a small central gap, so armies start close enough to engage
+        // on large boards. Reinforcements still arrive along the back edge.
+        int gapCells=Mathf.Clamp(Mathf.RoundToInt(maxDistance*.25f),1,3);
+        float frontLimit=(gapCells-.5f)*Mathf.Sqrt(3f);
+        int entryCount=Mathf.Max(depth*2,maxDistance);
+        float edgeCutoff=scores[Mathf.Min(scores.Count-1, entryCount)].score;
+        float oppositeCutoff=scores[Mathf.Max(0, scores.Count-1-entryCount)].score;
 
         for (int i = 0; i < scores.Count; i++)
         {
             var cell = map.Cells[scores[i].cellIndex];
-            if (!SupportsAnyDomain(cell))
-                continue;
-
-            if (assignedA < zoneCount && scores[i].score <= edgeCutoff)
+            if (!SupportsAnyDomain(cell)) continue;
+            float score = scores[i].score;
+            if (score <= -frontLimit || score <= edgeCutoff)
             {
                 cell.DeploymentOwner = BattleSide.Attacker;
-                cell.IsReinforcementEntry = true;
-                assignedA++;
-                continue;
+                cell.IsReinforcementEntry = score <= edgeCutoff;
             }
-
-            break;
-        }
-
-        for (int i = scores.Count - 1; i >= 0; i--)
-        {
-            var cell = map.Cells[scores[i].cellIndex];
-            if (!SupportsAnyDomain(cell) || cell.DeploymentOwner.HasValue)
-                continue;
-
-            if (assignedD < zoneCount && scores[i].score >= oppositeCutoff)
+            else if (score >= frontLimit || score >= oppositeCutoff)
             {
                 cell.DeploymentOwner = BattleSide.Defender;
-                cell.IsReinforcementEntry = true;
-                assignedD++;
-                continue;
+                cell.IsReinforcementEntry = score >= oppositeCutoff;
             }
-
-            break;
         }
 
+        EnsureDomainDeployment(map, scores, preview.AttackerUnits, BattleSide.Attacker);
+        EnsureDomainDeployment(map, scores, preview.DefenderUnits, BattleSide.Defender);
         AssignRetreatExits(map);
+    }
+
+    // On coast boards one half can be nearly all water or all land. Give a side the nearest free cells
+    // its units can actually stand on, so ships or troops are not forced into reserve.
+    private static void EnsureDomainDeployment(BattleMap map, List<(int cellIndex, float score)> sortedScores,
+        List<BattleUnitSnapshot> units, BattleSide side)
+    {
+        var needed = new Dictionary<BattleDomain, int>();
+        foreach (var u in units)
+            if (u != null && (u.Domain == BattleDomain.Land || u.Domain == BattleDomain.NavalSurface || u.Domain == BattleDomain.Underwater))
+                needed[u.Domain] = needed.TryGetValue(u.Domain, out int n) ? n + 1 : 1;
+
+        foreach (var pair in needed)
+        {
+            int owned = 0;
+            foreach (var c in map.Cells) if (c.DeploymentOwner == side && c.Supports(pair.Key)) owned++;
+            for (int k = 0; k < sortedScores.Count && owned < pair.Value; k++)
+            {
+                int i = side == BattleSide.Attacker ? k : sortedScores.Count - 1 - k;
+                var cell = map.Cells[sortedScores[i].cellIndex];
+                if (cell.DeploymentOwner.HasValue || !cell.Supports(pair.Key)) continue;
+                cell.DeploymentOwner = side;
+                owned++;
+            }
+        }
     }
 
     private static void BuildSiegeDeploymentZones(BattleMap map)
