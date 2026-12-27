@@ -119,6 +119,7 @@ MonoBehaviour:
   iconImage: {fileID: 8512063583056998186}
   tooltipRoot: {fileID: 3340930191077033476}
   tooltipText: {fileID: 364282785383795277}
+  alwaysShowText: 1
   offset: {x: 0, y: 2.5, z: 0}
 --- !u!1 &3340930191077033476
 GameObject:
@@ -153,9 +154,9 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 1.075, y: 0}
-  m_SizeDelta: {x: 1.9, y: 0.55}
-  m_Pivot: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0.28}
+  m_SizeDelta: {x: 3, y: 0.55}
+  m_Pivot: {x: 0.5, y: 0}
 --- !u!1 &6223689072316005607
 GameObject:
   m_ObjectHideFlags: 0
@@ -342,8 +343,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0.025, y: 0}
-  m_SizeDelta: {x: 1.9, y: 0.55}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 3, y: 0.55}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &3626734771271022091
 CanvasRenderer:
@@ -400,15 +401,15 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 0.225
-  m_fontSizeBase: 0.225
+  m_fontSize: 0.19
+  m_fontSizeBase: 0.19
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 1
   m_fontSizeMax: 3
   m_fontStyle: 4
-  m_HorizontalAlignment: 1
-  m_VerticalAlignment: 512
+  m_HorizontalAlignment: 2
+  m_VerticalAlignment: 1024
   m_textAlignment: 65535
   m_characterSpacing: 0
   m_characterHorizontalScale: 1

@@ -64,6 +64,7 @@ MonoBehaviour:
   pauseMenuPanel: {fileID: 0}
   gameplayHudRoot: {fileID: 0}
   spaceMapUI: {fileID: 0}
+  researchPopupPrefab: {fileID: 7959016870215222294, guid: 37610b8cdc677b2479358999d0eadd00, type: 3}
   missionNarrativePopupPrefab: {fileID: 0}
   missionSelectionPopupPrefab: {fileID: 0}
   crisisMissionTrackerPrefab: {fileID: 782400121, guid: 74690af60e6845f4b3941656c3b888d6, type: 3}

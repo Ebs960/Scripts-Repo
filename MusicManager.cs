@@ -15,6 +15,10 @@ public class MusicManager : MonoBehaviour
     private List<AudioClip> currentPlaylist = new List<AudioClip>();
     private int currentTrackIndex = 0;
     private bool isChangingTrack = false;
+    private List<AudioClip> playlistSource;
+    private Coroutine trackTransition;
+    private bool battleMusicActive;
+    private bool MusicEnabled => PlayerPrefs.GetInt("MusicEnabled", 1) == 1;
 
     void Awake()
     {
@@ -55,7 +59,7 @@ return;
         // Play the current playlist if available
         if (currentPlaylist != null && currentPlaylist.Count > 0)
         {
-PlayMusicFromList(currentPlaylist);
+            PlayMusicFromList(playlistSource);
         }
         else
         {
@@ -88,13 +92,15 @@ if (musicList == null || musicList.Count == 0)
             return;
         }
 
-        // If already playing from same playlist, don't restart
-        if (currentPlaylist == musicList && musicSource.isPlaying)
+        if (playlistSource == musicList)
         {
-return;
+            if (MusicEnabled && !musicSource.isPlaying && !isChangingTrack)
+                trackTransition = StartCoroutine(FadeAndPlayFromPlaylist());
+            return;
         }
 
-        // MEMORY FIX: Only create a new copy if we need to shuffle, otherwise just reference
+        CancelTrackTransition();
+        playlistSource = musicList;
         if (shufflePlaylists)
         {
 currentPlaylist = new List<AudioClip>(musicList);
@@ -106,14 +112,7 @@ currentPlaylist = musicList; // Just reference, no copy
         }
         
         currentTrackIndex = 0;
-if (!isChangingTrack)
-        {
-StartCoroutine(FadeAndPlayFromPlaylist());
-        }
-        else
-        {
-            Debug.LogWarning("[MusicManager] Already changing track, not starting new coroutine");
-        }
+        if (MusicEnabled) trackTransition = StartCoroutine(FadeAndPlayFromPlaylist());
     }
 
     public void InitializeMusicTracks()
@@ -164,7 +163,7 @@ UpdateMusic(playerCiv, currentAge, DiplomaticState.Peace);
 
     public void UpdateMusic(Civilization civ, TechAge currentAge, DiplomaticState currentState)
     {
-        if (!civ.isPlayerControlled) return;
+        if (battleMusicActive || civ == null || !civ.isPlayerControlled || civ.civData == null) return;
 
         List<AudioClip> newPlaylist = null;
         var lookupKey = (civ.civData.civName, currentAge, currentState);
@@ -183,47 +182,35 @@ PlayMusicFromList(newPlaylist);
         }
     }
 
-    public void PlayTacticalBattleMusic(Civilization civ)
+    public void PlayWarPlaylist(Civilization civ)
     {
         if (civ == null || !civ.isPlayerControlled || civ.civData?.musicData == null) return;
 
         var ageMusic = civ.civData.musicData.ageMusicTracks?
             .FirstOrDefault(entry => entry != null && entry.age == civ.GetCurrentAge());
-        if (ageMusic == null) return;
-
-        var battleTracks = ageMusic.battleMusicTracks?.Count > 0
-            ? ageMusic.battleMusicTracks
-            : ageMusic.warMusicTracks;
-        if (battleTracks == null || battleTracks.Count == 0)
+        var warTracks = ageMusic?.warMusicTracks;
+        if (warTracks == null || warTracks.Count == 0)
         {
-            Debug.LogWarning($"[MusicManager] No tactical battle music for {civ.civData.civName} in {ageMusic.age}.");
+            Debug.LogWarning($"[MusicManager] No war playlist for {civ.civData.civName} in {civ.GetCurrentAge()}.");
             return;
         }
 
-        PlayMusicFromList(battleTracks);
+        battleMusicActive = true;
+        PlayMusicFromList(warTracks);
     }
 
     public void RestoreCampaignMusic(Civilization civ)
     {
         if (civ == null || !civ.isPlayerControlled) return;
+        battleMusicActive = false;
         UpdateMusic(civ, civ.GetCurrentAge(), DiplomaticState.Peace);
     }
 
-    private bool ArePlaylistsEqual(List<AudioClip> playlist1, List<AudioClip> playlist2)
+    private void CancelTrackTransition()
     {
-        if (playlist1 == null || playlist2 == null)
-            return playlist1 == playlist2;
-
-        if (playlist1.Count != playlist2.Count)
-            return false;
-
-        for (int i = 0; i < playlist1.Count; i++)
-        {
-            if (playlist1[i] != playlist2[i])
-                return false;
-        }
-
-        return true;
+        if (trackTransition != null) StopCoroutine(trackTransition);
+        trackTransition = null;
+        isChangingTrack = false;
     }
 
     private void ShufflePlaylist(List<AudioClip> playlist)
@@ -267,7 +254,7 @@ if (nextTrack == null)
 while (elapsedTime < fadeDuration)
         {
             musicSource.volume = Mathf.Lerp(startVolume, 0f, elapsedTime / fadeDuration);
-            elapsedTime += Time.deltaTime;
+            elapsedTime += Time.unscaledDeltaTime;
             yield return null;
         }
 
@@ -279,20 +266,21 @@ musicSource.Stop();
         elapsedTime = 0f;
 while (elapsedTime < fadeDuration)
         {
-            musicSource.volume = Mathf.Lerp(0f, startVolume, elapsedTime / fadeDuration);
-            elapsedTime += Time.deltaTime;
+            musicSource.volume = Mathf.Lerp(0f, GameOptionsSettings.GameMusicVolume, elapsedTime / fadeDuration);
+            elapsedTime += Time.unscaledDeltaTime;
             yield return null;
         }
-isChangingTrack = false;
+        musicSource.volume = GameOptionsSettings.GameMusicVolume;
+        isChangingTrack = false;
     }
 
     public void OnMusicTrackFinished()
     {
-        if (currentPlaylist == null || currentPlaylist.Count == 0 || isChangingTrack)
+        if (!MusicEnabled || currentPlaylist == null || currentPlaylist.Count == 0 || isChangingTrack)
             return;
 
         currentTrackIndex = (currentTrackIndex + 1) % currentPlaylist.Count;
-        StartCoroutine(FadeAndPlayFromPlaylist());
+        trackTransition = StartCoroutine(FadeAndPlayFromPlaylist());
     }
 
     void Update()
@@ -333,6 +321,7 @@ isChangingTrack = false;
 
     public void StopMusicImmediate()
     {
+        CancelTrackTransition();
         if (musicSource != null)
         {
             musicSource.Stop();
@@ -349,8 +338,9 @@ isChangingTrack = false;
         StopMusicImmediate();
         
         // Clear playlist references
-        currentPlaylist?.Clear();
         currentPlaylist = null;
+        playlistSource = null;
+        battleMusicActive = false;
         
         // Clear all playlists
         musicPlaylists.Clear();

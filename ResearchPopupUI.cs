@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
@@ -6,7 +7,7 @@ using TMPro;
 
 /// <summary>
 /// Small popup that displays when a technology or culture is researched.
-/// Attach to a UI panel in the scene and assign the serialized fields.
+/// UIManager instantiates the authored completion panel.
 /// Subscribes to TechManager.OnTechResearchCompleted and CultureManager.OnCultureResearchCompleted.
 /// </summary>
 public class ResearchPopupUI : MonoBehaviour
@@ -24,8 +25,17 @@ public class ResearchPopupUI : MonoBehaviour
     [SerializeField] private float autoHideSeconds = 5f;
 
     private Coroutine hideRoutine;
-    private bool subscribedTech;
-    private bool subscribedCulture;
+    private TechManager subscribedTech;
+    private CultureManager subscribedCulture;
+    private readonly Queue<UnlockNotice> pendingNotices = new Queue<UnlockNotice>();
+
+    private struct UnlockNotice
+    {
+        public Sprite icon;
+        public string title;
+        public string description;
+        public string details;
+    }
 
     void Awake()
     {
@@ -35,25 +45,41 @@ public class ResearchPopupUI : MonoBehaviour
 
     void Update()
     {
-        // Lazy-subscribe: singletons may not exist yet at Awake/OnEnable time.
-        if (!subscribedTech && TechManager.Instance != null)
+        Subscribe();
+        if (popupRoot != null && !popupRoot.activeSelf && pendingNotices.Count > 0 && CanShowNotice())
+            ShowNextNotice();
+    }
+
+    void OnEnable() => Subscribe();
+
+    private void Subscribe()
+    {
+        if (subscribedTech != TechManager.Instance)
         {
-            TechManager.Instance.OnTechResearchCompleted += OnTechCompleted;
-            subscribedTech = true;
+            if (subscribedTech != null) subscribedTech.OnTechResearchCompleted -= OnTechCompleted;
+            subscribedTech = TechManager.Instance;
+            if (subscribedTech != null) subscribedTech.OnTechResearchCompleted += OnTechCompleted;
         }
-        if (!subscribedCulture && CultureManager.Instance != null)
+        if (subscribedCulture != CultureManager.Instance)
         {
-            CultureManager.Instance.OnCultureResearchCompleted += OnCultureCompleted;
-            subscribedCulture = true;
+            if (subscribedCulture != null) subscribedCulture.OnCultureResearchCompleted -= OnCultureCompleted;
+            subscribedCulture = CultureManager.Instance;
+            if (subscribedCulture != null) subscribedCulture.OnCultureResearchCompleted += OnCultureCompleted;
         }
+    }
+
+    void OnDisable()
+    {
+        if (subscribedTech != null) subscribedTech.OnTechResearchCompleted -= OnTechCompleted;
+        if (subscribedCulture != null) subscribedCulture.OnCultureResearchCompleted -= OnCultureCompleted;
+        subscribedTech = null;
+        subscribedCulture = null;
+        Hide();
+        pendingNotices.Clear();
     }
 
     void OnDestroy()
     {
-        if (subscribedTech && TechManager.Instance != null)
-            TechManager.Instance.OnTechResearchCompleted -= OnTechCompleted;
-        if (subscribedCulture && CultureManager.Instance != null)
-            CultureManager.Instance.OnCultureResearchCompleted -= OnCultureCompleted;
         if (closeButton != null) closeButton.onClick.RemoveListener(Hide);
     }
 
@@ -73,31 +99,60 @@ public class ResearchPopupUI : MonoBehaviour
 
     public void ShowTechPopup(Civilization civ, TechData tech)
     {
-        if (popupRoot == null) return;
-        if (iconImage != null) iconImage.sprite = tech.techIcon;
-        if (titleText != null) titleText.text = tech.techName;
-        if (descriptionText != null) descriptionText.text = tech.description;
-        if (detailsText != null) detailsText.text = BuildTechDetails(tech);
-        popupRoot.SetActive(true);
-        if (hideRoutine != null) StopCoroutine(hideRoutine);
-        if (autoHideSeconds > 0f) hideRoutine = StartCoroutine(AutoHide(autoHideSeconds));
+        if (tech == null) return;
+        QueueNotice(new UnlockNotice
+        {
+            icon = tech.techIcon,
+            title = $"Technology unlocked: {tech.techName}",
+            description = tech.description,
+            details = BuildTechDetails(tech)
+        });
     }
 
     public void ShowCulturePopup(Civilization civ, CultureData cult)
     {
-        if (popupRoot == null) return;
-        if (iconImage != null) iconImage.sprite = cult.cultureIcon;
-        if (titleText != null) titleText.text = cult.cultureName;
-        if (descriptionText != null) descriptionText.text = cult.description;
-        if (detailsText != null) detailsText.text = BuildCultureDetails(cult);
+        if (cult == null) return;
+        QueueNotice(new UnlockNotice
+        {
+            icon = cult.cultureIcon,
+            title = $"Culture unlocked: {cult.cultureName}",
+            description = cult.description,
+            details = BuildCultureDetails(cult)
+        });
+    }
+
+    private void QueueNotice(UnlockNotice notice)
+    {
+        if (popupRoot == null || iconImage == null || titleText == null)
+        {
+            Debug.LogError("[ResearchPopupUI] Completion panel is missing its root, icon, or title.", this);
+            return;
+        }
+        pendingNotices.Enqueue(notice);
+    }
+
+    private static bool CanShowNotice()
+    {
+        var game = GameManager.Instance;
+        return game != null && game.gameInProgress && !game.IsRestoringSave && !game.IsMatchConcluded &&
+            (UIManager.Instance == null || !UIManager.Instance.BlocksCampaignInput);
+    }
+
+    private void ShowNextNotice()
+    {
+        var notice = pendingNotices.Dequeue();
+        iconImage.sprite = notice.icon;
+        iconImage.enabled = notice.icon != null;
+        titleText.text = notice.title;
+        if (descriptionText != null) descriptionText.text = notice.description;
+        if (detailsText != null) detailsText.text = notice.details;
         popupRoot.SetActive(true);
-        if (hideRoutine != null) StopCoroutine(hideRoutine);
         if (autoHideSeconds > 0f) hideRoutine = StartCoroutine(AutoHide(autoHideSeconds));
     }
 
     private IEnumerator AutoHide(float seconds)
     {
-        yield return new WaitForSeconds(seconds);
+        yield return new WaitForSecondsRealtime(seconds);
         Hide();
     }
 

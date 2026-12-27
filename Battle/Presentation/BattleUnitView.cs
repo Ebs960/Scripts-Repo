@@ -72,65 +72,43 @@ public sealed class BattleUnitView : MonoBehaviour
     /// Walks a smoothed version of the cell path at constant speed with eased start and stop,
     /// turning gradually to follow the curve.
     /// </summary>
-    public System.Collections.IEnumerator Traverse(IReadOnlyList<Vector3> path,float speed)
+    public System.Collections.IEnumerator Traverse(IReadOnlyList<Vector3> path, float speed)
     {
-        presenting=true;
-        hasDesiredFacing=false;
-        var route=BuildSmoothRoute(transform.position,path);
-        float length=0f;var distances=new float[route.Count];
-        for(int i=1;i<route.Count;i++){length+=Vector3.Distance(route[i-1],route[i]);distances[i]=length;}
-        if(length>.001f)
+        presenting = true;
+        hasDesiredFacing = false;
+        settleVelocity = Vector3.zero;
+        var points = new List<Vector3> { transform.position };
+        var distances = new List<float> { 0f };
+        for (int i = 0; i < path.Count; i++)
         {
+            Vector3 center = path[i];
+            Vector3 end = i + 1 < path.Count ? Vector3.Lerp(center, path[i + 1], UnitVisualMotion.CornerCut) : center;
+            UnitVisualMotion.AppendCurve(points, distances, points[points.Count - 1], center, end, UnitVisualMotion.SamplesPerTile);
+        }
+
+        float length = distances[distances.Count - 1];
+        if (length > .0001f)
+        {
+            float cruise = Mathf.Max(.1f, speed) * BattleBoardLayout.Scale * .8f;
+            float acceleration = UnitVisualMotion.Acceleration(cruise, length, UnitVisualMotion.RampSeconds);
+            float travelled = 0f, velocity = 0f;
             animationAdapter?.SetWalking(true);
-            float cruise=Mathf.Max(.1f,speed)*BattleBoardLayout.Scale*.8f;
-            float ramp=Mathf.Min(.3f,length/cruise);
-            float duration=length/cruise+ramp;
-            float elapsed=0f;int segment=1;
-            while(elapsed<duration)
+            while (travelled < length - .0001f)
             {
-                elapsed=Mathf.Min(duration,elapsed+Mathf.Min(Time.unscaledDeltaTime,.05f));
-                // Trapezoidal speed profile: accelerate over 'ramp', cruise, then decelerate over 'ramp'.
-                float travelled,velocity;
-                if(elapsed<ramp){travelled=.5f*cruise*elapsed*elapsed/ramp;velocity=cruise*elapsed/ramp;}
-                else if(elapsed<duration-ramp){travelled=cruise*ramp*.5f+cruise*(elapsed-ramp);velocity=cruise;}
-                else{float left=duration-elapsed;travelled=length-.5f*cruise*left*left/ramp;velocity=cruise*left/ramp;}
-                travelled=Mathf.Clamp(travelled,0f,length);
-                while(segment<route.Count-1&&distances[segment]<travelled)segment++;
-                float span=Mathf.Max(.0001f,distances[segment]-distances[segment-1]);
-                Vector3 position=Vector3.Lerp(route[segment-1],route[segment],(travelled-distances[segment-1])/span);
-                Vector3 heading=route[segment]-route[segment-1];heading.y=0f;
-                transform.position=position;
-                if(heading.sqrMagnitude>.0001f&&figureRoot!=null)
-                    figureRoot.rotation=Quaternion.Slerp(figureRoot.rotation,Quaternion.LookRotation(heading,Vector3.up),1f-Mathf.Exp(-9f*Time.unscaledDeltaTime));
-                animationAdapter?.SetLocomotionScale(Mathf.Lerp(.55f,1f,velocity/cruise));
-                yield return null;
+                float dt = Mathf.Min(Time.unscaledDeltaTime, .05f);
+                UnitVisualMotion.Advance(cruise, acceleration, length, dt, ref velocity, ref travelled);
+                transform.position = UnitVisualMotion.Sample(points, distances, travelled);
+                UnitVisualMotion.Turn(figureRoot, points, distances, travelled,
+                    UnitVisualMotion.Lookahead * BattleBoardLayout.Scale, UnitVisualMotion.TurnSpeed, dt);
+                animationAdapter?.SetLocomotionScale(Mathf.Lerp(.55f, 1f, velocity / cruise));
+                if (travelled < length - .0001f) yield return null;
             }
             animationAdapter?.SetLocomotionScale(1f);
             animationAdapter?.SetWalking(false);
         }
-        if(path!=null&&path.Count>0)transform.position=path[path.Count-1];
-        targetPosition=transform.position;
-        presenting=false;
-    }
-
-    // Corner-cut (Chaikin) smoothing turns hex-centre zigzags into gentle curves while keeping both endpoints.
-    private static List<Vector3> BuildSmoothRoute(Vector3 start,IReadOnlyList<Vector3> path)
-    {
-        var points=new List<Vector3>{start};
-        if(path!=null)foreach(var p in path)if((p-points[points.Count-1]).sqrMagnitude>.0004f)points.Add(p);
-        for(int iteration=0;iteration<2&&points.Count>2;iteration++)
-        {
-            var smoothed=new List<Vector3>(points.Count*2){points[0]};
-            for(int i=0;i<points.Count-1;i++)
-            {
-                Vector3 a=points[i],b=points[i+1];
-                if(i>0)smoothed.Add(Vector3.Lerp(a,b,.25f));
-                if(i<points.Count-2)smoothed.Add(Vector3.Lerp(a,b,.75f));
-            }
-            smoothed.Add(points[points.Count-1]);
-            points=smoothed;
-        }
-        return points;
+        if (path.Count > 0) transform.position = path[path.Count - 1];
+        targetPosition = transform.position;
+        presenting = false;
     }
 
     public void Sync(BattleUnitState state, Vector3 worldPosition, bool visible, bool selected)

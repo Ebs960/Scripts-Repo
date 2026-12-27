@@ -62,20 +62,20 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
-    - _IridescenceMaskMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
-    - _IridescenceThicknessMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
     - _IceAlbedoArray:
         m_Texture: {fileID: 18700000, guid: a4a7d491b1b0bf448ba91156d5352dab, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _IceNormalArray:
         m_Texture: {fileID: 18700000, guid: f5177bc23b39ac14c91b74c4e234fb0b, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _IridescenceMaskMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _IridescenceThicknessMap:
+        m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MainTex:
@@ -95,6 +95,14 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _NormalMapOS:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _OpenOceanTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ShoreDistanceTex:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
@@ -156,10 +164,15 @@ Material:
     - _AlphaSrcBlend: 1
     - _Anisotropy: 0
     - _BlendMode: 0
+    - _CoastalDepth: 0.5
     - _CoatMask: 0
+    - _ColorVariation: 0.12
     - _CullMode: 2
     - _CullModeForward: 2
     - _Cutoff: 0.5
+    - _DebugWaterDepth: 0
+    - _DeepAlpha: 0.95
+    - _DepthFalloff: 2.6
     - _DepthOffsetEnable: 0
     - _DetailAlbedoScale: 1
     - _DetailNormalScale: 1
@@ -183,20 +196,9 @@ Material:
     - _EnableGeometricSpecularAA: 0
     - _EnergyConservingSpecularColor: 1
     - _FlowSpeed: 1.6
-    - _ReflectionStrength: 0.35
-    - _ShoreWidth: 0.11
-    - _ShoreStrength: 0.55
-    - _DebugWaterDepth: 0
     - _FreezeOpaqueThreshold: 0.9
     - _FreezeProgress: 0
     - _FresnelPower: 4
-    - _DepthFalloff: 2.6
-    - _ShallowAlpha: 0.72
-    - _DeepAlpha: 0.95
-    - _ColorVariation: 0.12
-    - _RippleShading: 0.55
-    - _RippleScale: 9
-    - _SunGlint: 0.05
     - _HeightAmplitude: 0.02
     - _HeightCenter: 0.5
     - _HeightMapParametrization: 0
@@ -207,11 +209,11 @@ Material:
     - _HeightTessAmplitude: 2
     - _HeightTessCenter: 0.5
     - _IceNormalStrength: 1
+    - _IceSliceCount: 1
     - _InvTilingScale: 1
     - _Ior: 1.5
     - _IridescenceMask: 1
     - _IridescenceThickness: 1
-    - _IceSliceCount: 1
     - _LakeIceTiling: 8
     - _LinkDetailsWithBase: 1
     - _MaterialID: 1
@@ -223,6 +225,7 @@ Material:
     - _NormalStrength: 0.55
     - _ObjectSpaceUVMapping: 0
     - _ObjectSpaceUVMappingEmissive: 0
+    - _OceanAlpha: 0.99
     - _OpaqueCullMode: 2
     - _PPDLodThreshold: 5
     - _PPDMaxSamples: 15
@@ -233,8 +236,14 @@ Material:
     - _RayTracing: 0
     - _ReceivesSSR: 1
     - _ReceivesSSRTransparent: 0
+    - _ReflectionStrength: 0.35
     - _RefractionModel: 0
+    - _RippleScale: 9
+    - _RippleShading: 0.55
     - _RiverIceTiling: 12
+    - _ShallowAlpha: 0.72
+    - _ShoreStrength: 0.55
+    - _ShoreWidth: 0.11
     - _Smoothness: 0.9
     - _SmoothnessRemapMax: 1
     - _SmoothnessRemapMin: 0
@@ -251,6 +260,7 @@ Material:
     - _StencilWriteMaskGBuffer: 15
     - _StencilWriteMaskMV: 41
     - _SubsurfaceMask: 1
+    - _SunGlint: 0.05
     - _SupportDecals: 1
     - _SurfaceType: 0
     - _TexWorldScale: 1
@@ -288,15 +298,18 @@ Material:
     - _InvPrimScale: {r: 1, g: 1, b: 0, a: 0}
     - _IridescenceThicknessRemap: {r: 0, g: 1, b: 0, a: 0}
     - _LakeIceTint: {r: 1, g: 1, b: 1, a: 1}
-    - _RiverIceTint: {r: 1, g: 1, b: 1, a: 1}
+    - _LocalWaterOrigin: {r: 0, g: 0, b: 0, a: 0}
+    - _OceanColor: {r: 0.025, g: 0.14999998, b: 0.28999996, a: 1}
     - _ReflectionTint: {r: 0.55, g: 0.74, b: 0.86, a: 1}
-    - _ShoreColor: {r: 0.86, g: 0.95, b: 0.95, a: 1}
-    - _SunDirection: {r: 0.35, g: 0.8, b: 0.25, a: 0}
-    - _SunSpecularColor: {r: 1, g: 0.94, b: 0.78, a: 1}
+    - _RiverIceTint: {r: 1, g: 1, b: 1, a: 1}
     - _ScrollSpeedA: {r: 0.3, g: 0.18, b: 0, a: 0}
     - _ScrollSpeedB: {r: -0.2, g: 0.27, b: 0, a: 0}
     - _ShallowColor: {r: 0.21, g: 0.57, b: 0.63, a: 1}
+    - _ShoreColor: {r: 0.86, g: 0.95, b: 0.95, a: 1}
+    - _ShoreDistanceArea: {r: 0, g: 0, b: 0, a: 0}
     - _SpecularColor: {r: 1, g: 1, b: 1, a: 1}
+    - _SunDirection: {r: 0.35, g: 0.8, b: 0.25, a: 0}
+    - _SunSpecularColor: {r: 1, g: 0.94, b: 0.78, a: 1}
     - _ThicknessRemap: {r: 0, g: 1, b: 0, a: 0}
     - _TransmittanceColor: {r: 1, g: 1, b: 1, a: 1}
     - _UVDetailsMappingMask: {r: 1, g: 0, b: 0, a: 0}

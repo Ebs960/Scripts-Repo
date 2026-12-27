@@ -98,7 +98,7 @@ public sealed class BattlePresenter : MonoBehaviour
         switch(action.Type)
         {
             case BattlePresentationEventType.Move:case BattlePresentationEventType.Retreat:
-                if(unitViews.TryGetValue(action.UnitId,out var moving)){if(action.Type==BattlePresentationEventType.Retreat)moving.PlayRout();var points=BuildPath(action,moving);yield return StartCoroutine(moving.Traverse(points,6f));yield return new WaitForSecondsRealtime(.12f);moving.FinishPresentation(action.Type==BattlePresentationEventType.Retreat&&manager?.GetBattleUnit(action.UnitId)?.HasRetreated==true);}break;
+                if(unitViews.TryGetValue(action.UnitId,out var moving)){if(action.Type==BattlePresentationEventType.Retreat)moving.PlayRout();var points=BuildPath(action);yield return StartCoroutine(moving.Traverse(points,6f));yield return new WaitForSecondsRealtime(.12f);moving.FinishPresentation(action.Type==BattlePresentationEventType.Retreat&&manager?.GetBattleUnit(action.UnitId)?.HasRetreated==true);}break;
             case BattlePresentationEventType.Attack:yield return StartCoroutine(PlayAttack(action));break;
             case BattlePresentationEventType.Defend:if(unitViews.TryGetValue(action.UnitId,out var defending)){defending.SetFortified(true);defending.FinishPresentation();}yield return new WaitForSecondsRealtime(.15f);break;
             case BattlePresentationEventType.Embark:case BattlePresentationEventType.Recover:yield return StartCoroutine(PlayTransfer(action,true));break;
@@ -106,7 +106,16 @@ public sealed class BattlePresenter : MonoBehaviour
             default:if(unitViews.TryGetValue(action.UnitId,out var unit))unit.FinishPresentation();yield return new WaitForSecondsRealtime(.12f);break;
         }
     }
-    private List<Vector3> BuildPath(BattlePresentationEvent action,BattleUnitView view){var points=new List<Vector3>();var state=manager.GetBattleUnit(action.UnitId);foreach(int cell in action.Path)points.Add(GetBattleCellWorldPosition(cell,state?.Domain??BattleDomain.Land,state?.DepthBand??BattleDepthBand.Surface));return points;}
+    private List<Vector3> BuildPath(BattlePresentationEvent action)
+    {
+        var points = new List<Vector3>(action.Path.Count);
+        var state = manager.GetBattleUnit(action.UnitId);
+        int first = action.Path.Count > 0 && action.Path[0] == action.SourceCell ? 1 : 0;
+        for (int i = first; i < action.Path.Count; i++)
+            points.Add(GetBattleCellWorldPosition(action.Path[i], state?.Domain ?? BattleDomain.Land,
+                state?.DepthBand ?? BattleDepthBand.Surface));
+        return points;
+    }
     private System.Collections.IEnumerator PlayTransfer(BattlePresentationEvent action,bool hide)
     {if(!unitViews.TryGetValue(action.UnitId,out var unit))yield break;Vector3 destination=action.TargetCell>=0?GetBattleCellWorldPosition(action.TargetCell,manager.GetBattleUnit(action.UnitId)?.Domain??BattleDomain.Land,manager.GetBattleUnit(action.UnitId)?.DepthBand??BattleDepthBand.Surface):unit.transform.position;if(action.TargetUnitId>=0&&unitViews.TryGetValue(action.TargetUnitId,out var host))destination=host.transform.position;unit.gameObject.SetActive(true);unit.Face(destination);yield return StartCoroutine(unit.Traverse(new[]{destination},5f));yield return new WaitForSecondsRealtime(.15f);unit.FinishPresentation(hide);}
 

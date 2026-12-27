@@ -32,6 +32,12 @@ repeated wrapped picking for all presets and the legacy save dimensions.
 
 ## Contextual unit HUD
 
+The UI Manager prefab instantiates `UI/Research_Culture Completion UI.prefab`.
+Player technology and culture completions show their icon, unlock name,
+description, and immediate bonuses. Notices queue rather than overwrite each
+other, wait until campaign UI is available, and dismiss on Close or after eight
+real-time seconds. The splash does not hide the HUD or disable campaign controls.
+
 `UI/UnitUI.prefab` authors a 760 x 340 unit detail window above the bottom army bar:
 portrait and name/status header, three non-overlapping stat rows, army membership,
 two worker dropdowns, and up to two rows of actions. Long descriptions remain in

@@ -94,6 +94,7 @@ MonoBehaviour:
   iconImage: {fileID: 0}
   tooltipRoot: {fileID: 0}
   tooltipText: {fileID: 0}
+  alwaysShowText: 0
   offset: {x: 0, y: 8, z: 0}
 --- !u!1 &5385566121295991278
 GameObject:

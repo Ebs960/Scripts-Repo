@@ -301,6 +301,52 @@ public sealed class AncientUnitBattleTests
 
     [TestCase(false)]
     [TestCase(true)]
+    public void ResultCleanupRequiresContinueOnlyForPlayerBattles(bool playerInvolved)
+    {
+        var (manager, preview) = CreateClubmenSheepPreview(true);
+        var ownerObject = new GameObject("Battle owner");
+        objects.Add(ownerObject);
+        ownerObject.SetActive(false);
+        var owner = ownerObject.AddComponent<Civilization>();
+        owner.isPlayerControlled = playerInvolved;
+        preview.Attacker = preview.AttackerUnits[0].SourceUnit;
+        typeof(BaseUnit).GetProperty(nameof(BaseUnit.owner)).SetValue(preview.Attacker, owner);
+        var state = (BattleState)typeof(BattleManager).GetMethod("BuildBattleState",
+            BindingFlags.Instance | BindingFlags.NonPublic, null,
+            new[] { typeof(EngagementPreview), typeof(int), typeof(bool) }, null)
+            .Invoke(manager, new object[] { preview, preview.RandomSeed, false });
+        typeof(BattleManager).GetProperty(nameof(BattleManager.ActiveBattleState)).SetValue(manager, state);
+        typeof(BattleManager).GetField("logBattleDiagnostics", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(manager, false);
+        var interaction = GameInteractionStateService.GetOrCreate();
+        objects.Add(interaction.gameObject);
+        interaction.SetMode(GameInteractionMode.BattlePreview);
+        var result = new BattleResult
+        {
+            BattleId = state.Session.BattleId, WasAutoResolved = true,
+            WinningSide = BattleSide.Attacker, ResolutionType = BattleResolutionType.DefenderHeld
+        };
+
+        manager.FinishActiveBattle(result);
+
+        Assert.That(result.CampaignApplied, Is.True);
+        Assert.That(result.WasPlayerInvolved, Is.EqualTo(playerInvolved));
+        Assert.That(manager.IsBattleActive, Is.False);
+        Assert.That(manager.PendingResult, Is.SameAs(playerInvolved ? result : null));
+        Assert.That(manager.PendingPreview, Is.SameAs(playerInvolved ? preview : null));
+        Assert.That(interaction.Mode, Is.EqualTo(playerInvolved
+            ? GameInteractionMode.BattleResult : GameInteractionMode.Campaign));
+        if (playerInvolved)
+        {
+            manager.ContinueAfterBattleResult();
+            Assert.That(interaction.IsCampaignInteractive, Is.True);
+            Assert.That(manager.PendingPreview, Is.Null);
+            Assert.That(manager.PendingResult, Is.Null);
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
     public void AiAdvanceUsesAffordableTerrainCostsAndCliffDetours(bool cliff)
     {
         var attacker = CreateUnit("Paleolithic Units/Clubman", BattleSide.Attacker, 1);

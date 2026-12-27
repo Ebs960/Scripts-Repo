@@ -3,7 +3,7 @@ using TMPro;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 
-// World-space unit label: shows only an icon by default and displays a tooltip when hovered.
+// World-space unit badge and nameplate.
 public class UnitLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
 {
     [Header("Icon")]
@@ -14,6 +14,7 @@ public class UnitLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
     [Tooltip("Root GameObject for the tooltip UI. If provided, it will be enabled on hover and populated with text.")]
     [SerializeField] private GameObject tooltipRoot;
     [SerializeField] private TextMeshProUGUI tooltipText;
+    [SerializeField] private bool alwaysShowText;
 
 
     [SerializeField] private Vector3 offset = new Vector3(0, 8f, 0); // Offset above unit - increased for better visibility
@@ -28,6 +29,8 @@ public class UnitLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
     // Cached info for tooltip
     private string cachedUnitName;
     private string cachedOwnerName;
+    private string displayedFormationName;
+    private MilitaryFormationType displayedFormationType;
 
     public void Initialize(Transform targetTransform, string unitName, string ownerName, int currentHP, int maxHP)
     {
@@ -55,18 +58,24 @@ public class UnitLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
 
         // Initialize cached tooltip data and set tooltip inactive by default
         UpdateLabel(unitName, ownerName, currentHP, maxHP);
-        if (tooltipRoot != null) tooltipRoot.SetActive(false);
+        if (tooltipRoot != null) tooltipRoot.SetActive(alwaysShowText);
     }
 
     public void UpdateLabel(string unitName, string ownerName, int currentHP, int maxHP)
     {
         cachedUnitName = unitName;
         cachedOwnerName = ownerName;
+        RefreshText();
+    }
 
-        // Also update tooltip text if present
-        if (tooltipText != null && tooltipRoot != null && tooltipRoot.activeInHierarchy)
+    private void RefreshText()
+    {
+        if (tooltipText == null) return;
+        tooltipText.text = GetTooltipString();
+        if (combatUnit != null)
         {
-            tooltipText.text = GetTooltipString();
+            displayedFormationName = combatUnit.MilitaryFormationName;
+            displayedFormationType = combatUnit.MilitaryFormationType;
         }
     }
 
@@ -107,6 +116,9 @@ public class UnitLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
 
         transform.position = target.position + offset;
         transform.rotation = mainCam.transform.rotation;
+        if (alwaysShowText && combatUnit != null
+            && (displayedFormationName != combatUnit.MilitaryFormationName || displayedFormationType != combatUnit.MilitaryFormationType))
+            RefreshText();
     }
 
     // Pointer events for tooltip
@@ -115,13 +127,13 @@ public class UnitLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         if (tooltipRoot != null)
         {
             tooltipRoot.SetActive(true);
-            if (tooltipText != null) tooltipText.text = GetTooltipString();
+            if (!alwaysShowText) RefreshText();
         }
     }
 
     public void OnPointerExit(PointerEventData eventData)
     {
-        if (tooltipRoot != null)
+        if (!alwaysShowText && tooltipRoot != null)
             tooltipRoot.SetActive(false);
     }
 }

@@ -69,6 +69,10 @@ public class UIManager : MonoBehaviour
     public GameObject gameplayHudRoot;
     public SpaceMapUI spaceMapUI;
 
+    [Header("Research Completion UI")]
+    [SerializeField] private ResearchPopupUI researchPopupPrefab;
+    private ResearchPopupUI researchPopupInstance;
+
     [Header("Mission and Crisis UI")]
     public MissionNarrativePopupUI missionNarrativePopupPrefab;
     public MissionSelectionPopupUI missionSelectionPopupPrefab;
@@ -85,8 +89,6 @@ public class UIManager : MonoBehaviour
     private readonly HashSet<Dropdown> wiredDropdowns = new HashSet<Dropdown>();
     private readonly HashSet<TMPro.TMP_Dropdown> wiredTMPDropdowns = new HashSet<TMPro.TMP_Dropdown>();
     private readonly HashSet<Slider> wiredSliders = new HashSet<Slider>();
-    private readonly HashSet<Scrollbar> wiredScrollbars = new HashSet<Scrollbar>();
-    private readonly HashSet<ScrollRect> wiredScrollRects = new HashSet<ScrollRect>();
 
     [Header("Notification Settings")]
     public float notificationDuration = 3f;
@@ -182,6 +184,7 @@ public class UIManager : MonoBehaviour
             return;
         }
         UIManager.Instance = this;
+        EnsureResearchPopup();
         batchThreeAssets = Resources.Load<BatchThreeUIAssets>("MenuUI/Batch Three UI Assets");
         if (batchThreeAssets == null)
             Debug.LogError("[UIManager] Batch Three UI Assets are missing.");
@@ -482,9 +485,11 @@ public class UIManager : MonoBehaviour
         if (source.cityPanelPrefab != null) cityPanelPrefab = source.cityPanelPrefab;
         if (source.bandPanelPrefab != null) bandPanelPrefab = source.bandPanelPrefab;
         if (source.diplomacyPanelPrefab != null) diplomacyPanelPrefab = source.diplomacyPanelPrefab;
+        if (source.researchPopupPrefab != null) researchPopupPrefab = source.researchPopupPrefab;
         if (source.missionNarrativePopupPrefab != null) missionNarrativePopupPrefab = source.missionNarrativePopupPrefab;
         if (source.missionSelectionPopupPrefab != null) missionSelectionPopupPrefab = source.missionSelectionPopupPrefab;
         if (source.crisisMissionTrackerPrefab != null) crisisMissionTrackerPrefab = source.crisisMissionTrackerPrefab;
+        EnsureResearchPopup();
         RebuildPanelRegistry();
     }
 
@@ -514,6 +519,7 @@ public class UIManager : MonoBehaviour
 
     public void RebindSceneReferences()
     {
+        EnsureResearchPopup();
         if (techPanel == null) techPanel = FindAnyObjectByType<TechUI>(FindObjectsInactive.Include)?.gameObject;
         if (culturePanel == null) culturePanel = FindAnyObjectByType<CultureUI>(FindObjectsInactive.Include)?.gameObject;
         if (herdPanel == null) herdPanel = FindAnyObjectByType<HerdPanel>(FindObjectsInactive.Include)?.gameObject;
@@ -532,6 +538,16 @@ public class UIManager : MonoBehaviour
         wiredToggles.RemoveWhere(item => item == null);
         WireAllPanelsForClickSound();
         RefreshUIVisibility();
+    }
+
+    private void EnsureResearchPopup()
+    {
+        if (researchPopupInstance != null) return;
+        researchPopupInstance = FindAnyObjectByType<ResearchPopupUI>(FindObjectsInactive.Include);
+        if (researchPopupInstance == null && researchPopupPrefab != null)
+            researchPopupInstance = Instantiate(researchPopupPrefab, transform);
+        if (researchPopupInstance != null)
+            researchPopupInstance.gameObject.SetActive(true);
     }
 
     public void RefreshUIVisibility()
@@ -1446,23 +1462,6 @@ public class UIManager : MonoBehaviour
             wiredSliders.Add(s);
         }
 
-        // Scrollbars
-        var scrollbars = root.GetComponentsInChildren<Scrollbar>(true);
-        foreach (var sb in scrollbars)
-        {
-            if (sb == null || wiredScrollbars.Contains(sb)) continue;
-            sb.onValueChanged.AddListener(_ => PlayUIClick());
-            wiredScrollbars.Add(sb);
-        }
-
-        // ScrollRects (Scroll View) — play a click on scroll interactions
-        var scrollRects = root.GetComponentsInChildren<ScrollRect>(true);
-        foreach (var sr in scrollRects)
-        {
-            if (sr == null || wiredScrollRects.Contains(sr)) continue;
-            sr.onValueChanged.AddListener(_ => PlayUIClick());
-            wiredScrollRects.Add(sr);
-        }
     }
 
     private void PlayUIClick()

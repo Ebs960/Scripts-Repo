@@ -1213,8 +1213,8 @@ MonoBehaviour:
   allowRuntimeIconOverride: 0
   amountText: {fileID: 6925686550531803633}
   deltaText: {fileID: 1947174732538734775}
-  positiveDeltaColor: {r: 0, g: 0, b: 0, a: 1}
-  negativeDeltaColor: {r: 1, g: 0, b: 0, a: 1}
+  positiveDeltaColor: {r: 0.93, g: 0.87, b: 0.74, a: 1}
+  negativeDeltaColor: {r: 0.93, g: 0.87, b: 0.74, a: 1}
   breakdownPopoverPrefab: {fileID: 3987088488014610963, guid: c32be61d5f424344c8931aaf97aa474f, type: 3}
   breakdownItemPrefab: {fileID: 2648525335854316186, guid: 4cb33a6e172b4254a974e603a31a623b, type: 3}
   popoverOffset: {x: 0, y: 0}
@@ -10392,8 +10392,8 @@ MonoBehaviour:
   allowRuntimeIconOverride: 0
   amountText: {fileID: 2592753723392386651}
   deltaText: {fileID: 6811612253942544505}
-  positiveDeltaColor: {r: 0, g: 0, b: 0, a: 1}
-  negativeDeltaColor: {r: 1, g: 0, b: 0, a: 1}
+  positiveDeltaColor: {r: 0.93, g: 0.87, b: 0.74, a: 1}
+  negativeDeltaColor: {r: 0.93, g: 0.87, b: 0.74, a: 1}
   breakdownPopoverPrefab: {fileID: 3987088488014610963, guid: c32be61d5f424344c8931aaf97aa474f, type: 3}
   breakdownItemPrefab: {fileID: 2648525335854316186, guid: 4cb33a6e172b4254a974e603a31a623b, type: 3}
   popoverOffset: {x: 0, y: 0}

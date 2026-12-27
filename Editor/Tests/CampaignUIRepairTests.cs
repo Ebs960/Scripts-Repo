@@ -150,4 +150,59 @@ public sealed class CampaignUIRepairTests
             Object.DestroyImmediate(tree);
         }
     }
+
+    [Test]
+    public void CompletionSplashQueuesTechnologyAndCultureWithTheirOwnIcons()
+    {
+        var managerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Scripts Repo/UI/UI Manager.prefab");
+        var reference = new SerializedObject(managerPrefab.GetComponent<UIManager>())
+            .FindProperty("researchPopupPrefab").objectReferenceValue as ResearchPopupUI;
+        Assert.That(reference, Is.Not.Null);
+        var popup = Object.Instantiate(reference);
+        var tech = ScriptableObject.CreateInstance<TechData>();
+        var culture = ScriptableObject.CreateInstance<CultureData>();
+        var texture = new Texture2D(4, 4);
+        var techIcon = Sprite.Create(texture, new Rect(0, 0, 2, 2), Vector2.zero);
+        var cultureIcon = Sprite.Create(texture, new Rect(2, 0, 2, 2), Vector2.zero);
+        try
+        {
+            var serialized = new SerializedObject(popup);
+            var root = (GameObject)serialized.FindProperty("popupRoot").objectReferenceValue;
+            var title = (TMPro.TextMeshProUGUI)serialized.FindProperty("titleText").objectReferenceValue;
+            var icon = (Image)serialized.FindProperty("iconImage").objectReferenceValue;
+            typeof(ResearchPopupUI).GetField("autoHideSeconds", BindingFlags.NonPublic | BindingFlags.Instance)
+                .SetValue(popup, 0f);
+            typeof(ResearchPopupUI).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance)
+                .Invoke(popup, null);
+            var showNext = typeof(ResearchPopupUI).GetMethod("ShowNextNotice",
+                BindingFlags.NonPublic | BindingFlags.Instance);
+            tech.techName = "Shelter";
+            tech.techIcon = techIcon;
+            culture.cultureName = "Language";
+            culture.cultureIcon = cultureIcon;
+
+            popup.ShowTechPopup(null, tech);
+            popup.ShowCulturePopup(null, culture);
+            Assert.That(root.activeSelf, Is.False, "Notices wait for campaign presentation.");
+            showNext.Invoke(popup, null);
+            Assert.That(root.activeInHierarchy, Is.True);
+            Assert.That(title.text, Is.EqualTo("Technology unlocked: Shelter"));
+            Assert.That(icon.sprite, Is.SameAs(techIcon));
+            Assert.That(popup.transform.localScale, Is.EqualTo(Vector3.one));
+            popup.Hide();
+            Assert.That(root.activeSelf, Is.False);
+            showNext.Invoke(popup, null);
+            Assert.That(title.text, Is.EqualTo("Culture unlocked: Language"));
+            Assert.That(icon.sprite, Is.SameAs(cultureIcon));
+        }
+        finally
+        {
+            Object.DestroyImmediate(popup.gameObject);
+            Object.DestroyImmediate(tech);
+            Object.DestroyImmediate(culture);
+            Object.DestroyImmediate(techIcon);
+            Object.DestroyImmediate(cultureIcon);
+            Object.DestroyImmediate(texture);
+        }
+    }
 }

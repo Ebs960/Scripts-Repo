@@ -18,6 +18,21 @@ EventSystem pointer clicks/hover through the tactical camera's PhysicsRaycaster,
 including hits on their child terrain colliders. This raycaster is disabled when
 returning to the campaign; world hits do not suppress camera zoom.
 
+Tactical figures use the civilization's authored unit prefab and the battle
+snapshot's equipment, so hidden campaign army members do not bring their
+map-space rig state into battle. Tactical movement shares the campaign's
+sampled curves, acceleration, and look-ahead turning.
+
+The player's war playlist starts at the confrontation and continues through
+loading, deployment, and combat. Canceling the preview or resolving the battle
+restores campaign music.
+
+Background engagements, including animals attacking AI bands, use the same
+auto-resolve path for combat units and campaign parties. Result cleanup derives
+player involvement from the preview: a non-player battle clears its reservation
+and result and returns to Campaign mode, never waiting for an invisible Continue
+screen.
+
 The tactical HDRP terrain shader and biome visual database are loaded from
 `Battle/Resources`. Campaign results grant the victorious civilization each
 defeated wild animal's configured `foodOnKill` once, in manual and auto-resolved

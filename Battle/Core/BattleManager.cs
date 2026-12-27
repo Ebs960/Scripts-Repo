@@ -241,21 +241,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         // no preview, deployment screen, or Continue prompt can block the AI.
         if (!IsPlayerInvolved(preview))
         {
-            preview.AllowsManualBattle = false;
-            preview.AllowsRetreat = false;
-            preview.AllowsCancel = false;
-            resolvingAiOnlyBattle = true;
-            try
-            {
-                // A caller that can wait gets the frame-budgeted simulation; everyone else keeps
-                // the result applied before this call returns.
-                if (!DeferAiAutoResolve || !BeginAutoResolve(preview))
-                    AutoResolve(preview);
-            }
-            finally
-            {
-                resolvingAiOnlyBattle = false;
-            }
+            ResolveBackgroundEngagement(preview);
             return preview;
         }
 
@@ -283,7 +269,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         { preview.IsValid = false; preview.RejectionReason = reason; return preview; }
         pendingPreview = preview;
         LogPreviewDiagnostics(preview);
-        if (!IsPlayerInvolved(preview)) AutoResolve(preview);
+        if (!IsPlayerInvolved(preview)) ResolveBackgroundEngagement(preview);
         else
         {
             GameInteractionStateService.GetOrCreate().SetMode(GameInteractionMode.BattlePreview);
@@ -291,6 +277,23 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
             RaiseBattlePreviewOpened(preview);
         }
         return preview;
+    }
+
+    private void ResolveBackgroundEngagement(EngagementPreview preview)
+    {
+        preview.AllowsManualBattle = false;
+        preview.AllowsRetreat = false;
+        preview.AllowsCancel = false;
+        resolvingAiOnlyBattle = true;
+        try
+        {
+            if (!DeferAiAutoResolve || !BeginAutoResolve(preview))
+                AutoResolve(preview);
+        }
+        finally
+        {
+            resolvingAiOnlyBattle = false;
+        }
     }
 
     public void BeginManualBattle(EngagementPreview preview)
@@ -380,12 +383,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         BattlePreviewClosed?.Invoke();
         RaiseBattlePreviewClosed();
 
-        var playerCiv = preview.Attacker?.owner != null && preview.Attacker.owner.isPlayerControlled
-            ? preview.Attacker.owner
-            : preview.Defender?.owner != null && preview.Defender.owner.isPlayerControlled
-                ? preview.Defender.owner
-                : null;
-        MusicManager.Instance?.PlayTacticalBattleMusic(playerCiv);
+        MusicManager.Instance?.PlayWarPlaylist(GetPlayerParticipant(preview));
 
         BattleStarted?.Invoke(ActiveBattle);
         RaiseBattleStarted(ActiveBattle);
@@ -589,9 +587,10 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         if (ActiveBattle == null)
             return;
 
+        bool playerInvolved = IsPlayerInvolved(pendingPreview);
         try
         {
-            if (result != null) result.WasPlayerInvolved = IsPlayerInvolved(pendingPreview);
+            if (result != null) result.WasPlayerInvolved = playerInvolved;
             resultApplier.Apply(result, pendingPreview);
             AwardCommanderExperience(result);
             LogResultDiagnostics(result);
@@ -600,22 +599,25 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         }
         finally
         {
-            var playerCiv = pendingPreview?.Attacker?.owner != null && pendingPreview.Attacker.owner.isPlayerControlled
-                ? pendingPreview.Attacker.owner
-                : pendingPreview?.Defender?.owner != null && pendingPreview.Defender.owner.isPlayerControlled
-                    ? pendingPreview.Defender.owner
-                    : null;
-            MusicManager.Instance?.RestoreCampaignMusic(playerCiv);
+            MusicManager.Instance?.RestoreCampaignMusic(GetPlayerParticipant(pendingPreview));
             commitments.ReleaseBattle(result != null ? result.BattleId : ActiveBattle.BattleId);
             ActiveBattleState = null;
-            if (resolvingAiOnlyBattle) pendingPreview = null;
-            pendingResult = resolvingAiOnlyBattle ? null : result;
+            if (!playerInvolved) pendingPreview = null;
+            pendingResult = playerInvolved ? result : null;
             GameInteractionStateService.GetOrCreate().SetMode(
-                resolvingAiOnlyBattle ? GameInteractionMode.Campaign : GameInteractionMode.BattleResult);
+                playerInvolved ? GameInteractionMode.BattleResult : GameInteractionMode.Campaign);
             BattlePreviewClosed?.Invoke();
-            if (resolvingAiOnlyBattle)
+            if (!playerInvolved)
                 RaiseBattleClosed();
         }
+    }
+
+    private static Civilization GetPlayerParticipant(EngagementPreview preview)
+    {
+        var attacker = preview?.Attacker?.owner;
+        if (attacker != null && attacker.isPlayerControlled) return attacker;
+        var defender = preview?.Defender?.owner;
+        return defender != null && defender.isPlayerControlled ? defender : null;
     }
 
     public void ContinueAfterBattleResult()
@@ -2046,6 +2048,8 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         if (marker == null || marker.version < 5 || marker.version > 5)
             throw new InvalidOperationException($"Unsupported tactical battle save version {marker?.version ?? 0}.");
         int restoredNextBattleId = Mathf.Max(1, marker.nextBattleId);
+        if (!marker.hasActiveBattle)
+            MusicManager.Instance?.RestoreCampaignMusic(GetPlayerParticipant(pendingPreview) ?? CivilizationManager.Instance?.playerCiv);
         pendingPreview = marker.hasPreview ? BattlePreviewSaveCodec.Restore(marker.preview) : null;
         if (marker.hasActiveBattle)
         {
@@ -2062,6 +2066,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
             battleInput?.SetActive(true);
             battleInput?.RestorePresentationState((BattleInteractionMode)marker.active.tacticalMode, marker.active.selectedUnit,
                 marker.active.selectedCell, (BattleDomain)marker.active.domainFilter);
+            MusicManager.Instance?.PlayWarPlaylist(GetPlayerParticipant(pendingPreview));
             BattleStarted?.Invoke(ActiveBattle);
         }
         else ActiveBattleState = null;

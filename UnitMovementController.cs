@@ -19,12 +19,12 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
     
     [Header("Movement Settings")]
     [SerializeField] private float moveSpeed = 5f;
-    [SerializeField] private float rotationSpeed = 10f;
-    [SerializeField, Min(0f)] private float movementRampSeconds = 0.3f;
+    [SerializeField] private float rotationSpeed = UnitVisualMotion.TurnSpeed;
+    [SerializeField, Min(0f)] private float movementRampSeconds = UnitVisualMotion.RampSeconds;
     [SerializeField] private AnimationCurve movementCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
-    [SerializeField, Range(0f, 0.45f)] private float visualCornerCutFraction = 0.35f;
-    [SerializeField, Min(2)] private int visualCurveSamplesPerTile = 8;
-    [SerializeField, Min(0.05f)] private float rotationLookaheadDistance = 0.75f;
+    [SerializeField, Range(0f, 0.45f)] private float visualCornerCutFraction = UnitVisualMotion.CornerCut;
+    [SerializeField, Min(2)] private int visualCurveSamplesPerTile = UnitVisualMotion.SamplesPerTile;
+    [SerializeField, Min(0.05f)] private float rotationLookaheadDistance = UnitVisualMotion.Lookahead;
 
     private const int MaxPathSearchNodes = 10000;
 
@@ -948,21 +948,15 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
 
                 // Constant cruise speed with short accelerate/decelerate ramps, so long marches do not
                 // crawl at the ends of an ease curve stretched over the whole route.
-                float ramp = Mathf.Min(movementRampSeconds, totalVisualDistance / Mathf.Max(moveSpeed, 0.01f) * 0.5f);
-                float acceleration = ramp > 0.0001f ? moveSpeed / ramp : float.PositiveInfinity;
+                float acceleration = UnitVisualMotion.Acceleration(moveSpeed, totalVisualDistance, movementRampSeconds);
                 float travelled = 0f, speed = 0f;
 
                 while (travelled < totalVisualDistance - 0.0001f)
                 {
                     float dt = Mathf.Min(Time.deltaTime, 0.05f);
-                    float remaining = totalVisualDistance - travelled;
-                    float brakingSpeed = float.IsInfinity(acceleration) ? moveSpeed : Mathf.Sqrt(2f * acceleration * remaining);
-                    float targetSpeed = Mathf.Min(moveSpeed, brakingSpeed);
-                    speed = float.IsInfinity(acceleration) ? targetSpeed : Mathf.MoveTowards(speed, targetSpeed, acceleration * dt);
-                    travelled = Mathf.Min(totalVisualDistance, travelled + Mathf.Max(speed, moveSpeed * 0.15f) * dt);
-
-                    unitTransform.position = SamplePolylinePosition(visualPoints, visualDistances, travelled);
-                    UpdateRotationAlongPolyline(unitTransform, visualPoints, visualDistances, travelled, totalVisualDistance, dt);
+                    UnitVisualMotion.Advance(moveSpeed, acceleration, totalVisualDistance, dt, ref speed, ref travelled);
+                    unitTransform.position = UnitVisualMotion.Sample(visualPoints, visualDistances, travelled);
+                    UnitVisualMotion.Turn(unitTransform, visualPoints, visualDistances, travelled, rotationLookaheadDistance, rotationSpeed, dt);
                     while (reachedSteps < stepEndDistances.Length && travelled >= stepEndDistances[reachedSteps] - 0.0001f)
                     {
                         reachedSteps++;
@@ -1200,8 +1194,8 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
             float remaining = total - travelled;
             speed = Mathf.MoveTowards(speed, Mathf.Min(moveSpeed, Mathf.Sqrt(2f * acceleration * Mathf.Max(0f, remaining))), acceleration * dt);
             travelled = Mathf.Min(total, travelled + Mathf.Max(speed, moveSpeed * 0.15f) * dt);
-            herd.transform.position = SamplePolylinePosition(points, distances, travelled) + Vector3.up * 0.02f;
-            UpdateRotationAlongPolyline(herd.transform, points, distances, travelled, total, dt);
+            herd.transform.position = UnitVisualMotion.Sample(points, distances, travelled) + Vector3.up * 0.02f;
+            UnitVisualMotion.Turn(herd.transform, points, distances, travelled, rotationLookaheadDistance, rotationSpeed, dt);
 
             // Hand occupancy over as the herd passes each tile on the continuous route.
             while (nextStep < path.Count && (travelled >= stepEnds[nextStep] - 0.0001f || travelled >= total - 0.0001f))
@@ -1318,7 +1312,6 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         cumulativeDistances.Add(0f);
 
         Vector3 segmentStart = startPosition;
-        float totalDistance = 0f;
         int samplesPerTile = Mathf.Max(2, visualCurveSamplesPerTile);
 
         for (int i = 0; i < path.Count; i++)
@@ -1331,19 +1324,8 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
                 segmentEnd = Vector3.Lerp(targetCenter, nextCenter, visualCornerCutFraction);
             }
 
-            for (int sampleIndex = 1; sampleIndex <= samplesPerTile; sampleIndex++)
-            {
-                float t = sampleIndex / (float)samplesPerTile;
-                Vector3 sampledPoint = EvaluateQuadraticBezier(segmentStart, targetCenter, segmentEnd, t);
-                float stepDistance = Vector3.Distance(visualPoints[visualPoints.Count - 1], sampledPoint);
-                if (stepDistance <= 0.0001f) continue;
-
-                totalDistance += stepDistance;
-                visualPoints.Add(sampledPoint);
-                cumulativeDistances.Add(totalDistance);
-            }
-
-            stepEndDistances[i] = totalDistance;
+            UnitVisualMotion.AppendCurve(visualPoints, cumulativeDistances, segmentStart, targetCenter, segmentEnd, samplesPerTile);
+            stepEndDistances[i] = cumulativeDistances[cumulativeDistances.Count - 1];
             segmentStart = segmentEnd;
         }
     }
@@ -1393,53 +1375,6 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
 
         for (int p = 1; p < points.Count - 1; p++)
             points[p] = new Vector3(points[p].x, heights[p], points[p].z);
-    }
-
-    private static Vector3 EvaluateQuadraticBezier(Vector3 start, Vector3 control, Vector3 end, float t)
-    {
-        float omt = 1f - t;
-        return (omt * omt * start) + (2f * omt * t * control) + (t * t * end);
-    }
-
-    private Vector3 SamplePolylinePosition(List<Vector3> points, List<float> cumulativeDistances, float targetDistance)
-    {
-        if (points == null || points.Count == 0) return Vector3.zero;
-        if (points.Count == 1) return points[0];
-
-        float clampedDistance = Mathf.Clamp(targetDistance, 0f, cumulativeDistances[cumulativeDistances.Count - 1]);
-        for (int i = 1; i < cumulativeDistances.Count; i++)
-        {
-            if (clampedDistance <= cumulativeDistances[i])
-            {
-                float segmentStartDistance = cumulativeDistances[i - 1];
-                float segmentLength = cumulativeDistances[i] - segmentStartDistance;
-                if (segmentLength <= 0.0001f) return points[i];
-
-                float lerpT = (clampedDistance - segmentStartDistance) / segmentLength;
-                return Vector3.Lerp(points[i - 1], points[i], lerpT);
-            }
-        }
-
-        return points[points.Count - 1];
-    }
-
-    private void UpdateRotationAlongPolyline(Transform unitTransform, List<Vector3> points, List<float> cumulativeDistances,
-        float currentDistance, float totalDistance, float deltaTime)
-    {
-        if (unitTransform == null || points == null || points.Count < 2) return;
-
-        float clampedDistance = Mathf.Clamp(currentDistance, 0f, totalDistance);
-        Vector3 currentPosition = SamplePolylinePosition(points, cumulativeDistances, clampedDistance);
-        float lookaheadDistance = Mathf.Min(totalDistance, clampedDistance + rotationLookaheadDistance);
-        Vector3 lookaheadPosition = SamplePolylinePosition(points, cumulativeDistances, lookaheadDistance);
-        Vector3 movementDirection = lookaheadPosition - currentPosition;
-        movementDirection.y = 0f;
-
-        if (movementDirection.sqrMagnitude > 0.001f)
-        {
-            Quaternion targetRotation = Quaternion.LookRotation(movementDirection.normalized, Vector3.up);
-            unitTransform.rotation = Quaternion.Slerp(unitTransform.rotation, targetRotation, 1f - Mathf.Exp(-rotationSpeed * deltaTime));
-        }
     }
 
     private void PositionUnitOnSurface(Transform unitTransform, int tileIndex, BaseUnit unit = null)

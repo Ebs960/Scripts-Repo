@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-/// <summary>Builds presentation-only tactical figures from campaign-authored unit visuals.</summary>
+/// <summary>Builds presentation-only tactical figures from authored unit visuals.</summary>
 public static class BattleUnitVisualFactory
 {
     // Keeps large formations inside their own hex.
@@ -21,9 +21,18 @@ public static class BattleUnitVisualFactory
 
         var snapshot = state.Snapshot;
         int count = Mathf.Max(1, snapshot.TacticalFigureCount);
-        // Tactical figures are cloned from the campaign unit; clone it up to date and at authored detail.
-        if (snapshot.SourceUnit != null) snapshot.SourceUnit.PrepareVisualsForCloning();
-        GameObject leadSource = FindLeadVisualSource(snapshot.SourceUnit);
+        var campaignUnit = snapshot.SourceUnit;
+        // Hidden army members can retain campaign-space rig state. Start with the same clean rig
+        // for every member, and apply the equipment from the battle snapshot below.
+        var unitPrefab = snapshot.UnitData != null && !string.IsNullOrWhiteSpace(snapshot.UnitData.GetAddressableKey(snapshot.Owner))
+            ? snapshot.UnitData.GetPrefab(snapshot.Owner) : null;
+        GameObject leadSource = FindLeadVisualSource(unitPrefab);
+        bool liveLead = leadSource == null && campaignUnit != null;
+        if (liveLead)
+        {
+            campaignUnit.PrepareVisualsForCloning();
+            leadSource = FindLeadVisualSource(campaignUnit.gameObject);
+        }
         var armorModelPrefab = snapshot.VisualArmorModelPrefab;
         if (armorModelPrefab != null && !UnitVisualModelController.IsValidVisualPrefab(armorModelPrefab, out var reason))
         {
@@ -57,14 +66,14 @@ public static class BattleUnitVisualFactory
             figure.transform.localRotation = Quaternion.identity;
             if (source != null)
             {
-                if (source == leadSource) RemoveClonedCampaignEquipment(source.transform, figure.transform, snapshot.SourceUnit);
+                if (liveLead && source == leadSource) RemoveClonedCampaignEquipment(source.transform, figure.transform, campaignUnit);
                 SanitizeVisualClone(figure, stripGameplay: true);
                 AttachEquipment(figure, snapshot);
                 figure.transform.SetParent(parent, false);
-                figure.SetActive(true);
             }
             else SanitizeVisualClone(figure);
-            ApplyCampaignScale(figure, source, leadSource, snapshot.SourceUnit);
+            ApplyCampaignScale(figure, source, leadSource, liveLead ? null : unitPrefab, campaignUnit);
+            figure.SetActive(true);
             figures.Add(figure);
         }
 
@@ -87,36 +96,37 @@ public static class BattleUnitVisualFactory
         return ring;
     }
 
-    private static GameObject FindLeadVisualSource(CombatUnit sourceUnit)
+    private static GameObject FindLeadVisualSource(GameObject unitRoot)
     {
-        if (sourceUnit == null)
+        if (unitRoot == null)
             return null;
 
-        var binding = UnitAnimationRigBinding.Find(sourceUnit.gameObject);
+        var binding = UnitAnimationRigBinding.Find(unitRoot);
         if (binding != null)
         {
             if (binding.visualRoot != null &&
                 (binding.gameObject == binding.visualRoot || binding.transform.IsChildOf(binding.visualRoot.transform)))
                 return binding.visualRoot;
-            return sourceUnit.gameObject;
+            return unitRoot;
         }
 
-        var animator = UnitAnimationDriver.FindLegacyAnimator(sourceUnit.gameObject);
+        var animator = UnitAnimationDriver.FindLegacyAnimator(unitRoot);
         if (animator != null && animator.runtimeAnimatorController != null)
         {
             Transform visual = animator.transform;
-            while (visual != sourceUnit.transform && visual.parent != sourceUnit.transform) visual = visual.parent;
+            while (visual != unitRoot.transform && visual.parent != unitRoot.transform) visual = visual.parent;
             // Unbound composite prefabs can have multiple sibling visual roots.
-            foreach (var other in sourceUnit.GetComponentsInChildren<Animator>(true))
+            foreach (var other in unitRoot.GetComponentsInChildren<Animator>(true))
                 if (other.runtimeAnimatorController != null && !other.transform.IsChildOf(visual) && other.transform != visual &&
-                    !IsFormationExtra(other.transform, sourceUnit.transform))
-                    return sourceUnit.gameObject;
+                    !IsFormationExtra(other.transform, unitRoot.transform))
+                    return unitRoot;
             return visual.gameObject;
         }
 
-        for (int i = 0; i < sourceUnit.transform.childCount; i++)
+        if (IsBody(unitRoot.GetComponent<Renderer>())) return unitRoot;
+        for (int i = 0; i < unitRoot.transform.childCount; i++)
         {
-            var child = sourceUnit.transform.GetChild(i);
+            var child = unitRoot.transform.GetChild(i);
             if (child != null && child.GetComponentInChildren<Renderer>(true) != null
                 && child.GetComponent<BaseUnit>() == null)
                 return child.gameObject;
@@ -227,11 +237,24 @@ public static class BattleUnitVisualFactory
     /// Gives each figure the same world size it has on the campaign map (so units keep their natural
     /// relative heights), then stands it on the ground at the formation origin.
     /// </summary>
-    private static void ApplyCampaignScale(GameObject figure, GameObject source, GameObject leadSource, CombatUnit sourceUnit)
+    private static void ApplyCampaignScale(GameObject figure, GameObject source, GameObject leadSource,
+        GameObject unitPrefab, CombatUnit sourceUnit)
     {
         Vector3 worldScale;
         if (source == null) worldScale = Vector3.one;
-        else if (source == leadSource) worldScale = source.transform.lossyScale;
+        else if (source == leadSource)
+        {
+            worldScale = source.transform.lossyScale;
+            if (unitPrefab != null && sourceUnit != null)
+            {
+                var authored = unitPrefab.transform.lossyScale;
+                var campaign = sourceUnit.transform.lossyScale;
+                worldScale = Vector3.Scale(worldScale, new Vector3(
+                    authored.x != 0f ? campaign.x / authored.x : 1f,
+                    authored.y != 0f ? campaign.y / authored.y : 1f,
+                    authored.z != 0f ? campaign.z / authored.z : 1f));
+            }
+        }
         else worldScale = sourceUnit != null
             ? Vector3.Scale(sourceUnit.transform.lossyScale, source.transform.localScale)
             : source.transform.localScale;
@@ -247,7 +270,11 @@ public static class BattleUnitVisualFactory
             Debug.LogWarning($"[BattleUnitVisualFactory] '{(sourceUnit != null ? sourceUnit.UnitName : figure.name)}' has no visible model to show in battle.", figure);
             return;
         }
-        figure.transform.localPosition -= new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
+        var correction = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
+        if (correction.magnitude <= Mathf.Max(MaximumFormationRadius, bounds.size.magnitude))
+            figure.transform.localPosition -= correction;
+        else
+            Debug.LogWarning($"[BattleUnitVisualFactory] Ignoring out-of-formation bounds on '{source?.name ?? figure.name}'.", figure);
     }
 
     /// <summary>
@@ -274,7 +301,8 @@ public static class BattleUnitVisualFactory
             if (renderer is SkinnedMeshRenderer skinned)
             {
                 // Skinned bounds are stored relative to the root bone.
-                if (skinned.rootBone != null) owner = skinned.rootBone;
+                if (skinned.rootBone != null && skinned.rootBone.IsChildOf(figure.transform))
+                    owner = skinned.rootBone;
                 local = skinned.localBounds;
             }
             for (int corner = 0; corner < 8; corner++)

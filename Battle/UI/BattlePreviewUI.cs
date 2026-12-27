@@ -60,7 +60,15 @@ public sealed class BattlePreviewUI : MonoBehaviour
         PopulateCommanderChoices(value);RefreshForecast();
     }
     public void PresentRestored(EngagementPreview value)=>Show(value);
-    private void Hide(){if(forecastRoutine!=null)StopCoroutine(forecastRoutine);forecastRoutine=null;RestorePreviewMusic();preview=null;if(panel!=null)panel.gameObject.SetActive(false);}
+    private void Hide()
+    {
+        if (forecastRoutine != null) StopCoroutine(forecastRoutine);
+        forecastRoutine = null;
+        if (manager != null && manager.IsBattleActive) previewMusicCiv = null;
+        else RestorePreviewMusic();
+        preview = null;
+        if (panel != null) panel.gameObject.SetActive(false);
+    }
 
     private void BeginPreviewMusic(EngagementPreview value)
     {
@@ -71,13 +79,13 @@ public sealed class BattlePreviewUI : MonoBehaviour
                 : null;
         if (playerCiv == null || MusicManager.Instance == null) return;
         previewMusicCiv = playerCiv;
-        MusicManager.Instance.UpdateMusic(playerCiv, playerCiv.GetCurrentAge(), DiplomaticState.War);
+        MusicManager.Instance.PlayWarPlaylist(playerCiv);
     }
 
     private void RestorePreviewMusic()
     {
         if (previewMusicCiv == null || MusicManager.Instance == null) return;
-        MusicManager.Instance.UpdateMusic(previewMusicCiv, previewMusicCiv.GetCurrentAge(), DiplomaticState.Peace);
+        MusicManager.Instance.RestoreCampaignMusic(previewMusicCiv);
         previewMusicCiv = null;
     }
 
