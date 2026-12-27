@@ -188,6 +188,10 @@ public static class BattleUnitVisualFactory
                         Object.DestroyImmediate(child.gameObject);
                 }
         }
+        // The campaign selection marker is parented to the selected unit and would be copied into every figure.
+        foreach (var child in clone.GetComponentsInChildren<Transform>(true))
+            if (child != null && child != clone.transform && child.name == "SelectionIndicator")
+                Object.DestroyImmediate(child.gameObject);
         foreach (var behaviour in clone.GetComponentsInChildren<MonoBehaviour>(true))
         {
             if (behaviour == null || behaviour is UnitAnimationRigBinding) continue;
@@ -205,6 +209,10 @@ public static class BattleUnitVisualFactory
         {
             renderer.shadowCastingMode = ShadowCastingMode.On;
             renderer.receiveShadows = true;
+            // Culling flags are changed on some campaign units as the map wraps; start every figure from the same state.
+            renderer.forceRenderingOff = false;
+            renderer.allowOcclusionWhenDynamic = false;
+            if (renderer is SkinnedMeshRenderer skinned) skinned.updateWhenOffscreen = false;
         }
 
         foreach (var animator in clone.GetComponentsInChildren<Animator>(true))
@@ -234,28 +242,68 @@ public static class BattleUnitVisualFactory
             worldScale.y / Mathf.Max(.0001f, Mathf.Abs(parentScale.y)),
             worldScale.z / Mathf.Max(.0001f, Mathf.Abs(parentScale.z)));
 
-        var renderers = figure.GetComponentsInChildren<Renderer>(true);
-        if (renderers.Length == 0)
+        if (!TryGetBodyBounds(figure, parent, out Bounds bounds))
+        {
+            Debug.LogWarning($"[BattleUnitVisualFactory] '{(sourceUnit != null ? sourceUnit.UnitName : figure.name)}' has no visible model to show in battle.", figure);
             return;
-        Bounds bounds = renderers[0].bounds;
-        for (int i = 1; i < renderers.Length; i++)
-            bounds.Encapsulate(renderers[i].bounds);
-        Vector3 center = parent != null ? parent.InverseTransformPoint(bounds.center) : bounds.center;
-        Vector3 bottom = parent != null
-            ? parent.InverseTransformPoint(new Vector3(bounds.center.x, bounds.min.y, bounds.center.z))
-            : new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
-        figure.transform.localPosition -= new Vector3(center.x, bottom.y, center.z);
+        }
+        figure.transform.localPosition -= new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
     }
 
-    /// <summary>World-space height of the tallest active figure, used to place UI above the unit.</summary>
+    /// <summary>
+    /// Bounds of the figure's meshes in <paramref name="space"/>, worked out from the hierarchy.
+    /// Renderer.bounds is not reliable for a skinned mesh that has only just been cloned and never
+    /// drawn, and effects such as lines or particles can report positions back on the campaign map.
+    /// </summary>
+    private static bool TryGetBodyBounds(GameObject figure, Transform space, out Bounds result)
+    {
+        result = default;
+        bool found = false;
+        bool anyVisible = false;
+        var renderers = figure.GetComponentsInChildren<Renderer>(true);
+        foreach (var renderer in renderers) anyVisible |= IsBody(renderer) && renderer.enabled;
+        foreach (var renderer in renderers)
+        {
+            if (!IsBody(renderer)) continue;
+            // Only when nothing would be drawn at all; a partly hidden model is authored that way.
+            if (!anyVisible) renderer.enabled = true;
+            if (!renderer.enabled) continue;
+
+            Transform owner = renderer.transform;
+            Bounds local = renderer.localBounds;
+            if (renderer is SkinnedMeshRenderer skinned)
+            {
+                // Skinned bounds are stored relative to the root bone.
+                if (skinned.rootBone != null) owner = skinned.rootBone;
+                local = skinned.localBounds;
+            }
+            for (int corner = 0; corner < 8; corner++)
+            {
+                Vector3 point = owner.TransformPoint(local.center + Vector3.Scale(local.extents, new Vector3(
+                    (corner & 1) == 0 ? -1f : 1f, (corner & 2) == 0 ? -1f : 1f, (corner & 4) == 0 ? -1f : 1f)));
+                if (space != null) point = space.InverseTransformPoint(point);
+                if (float.IsNaN(point.sqrMagnitude) || float.IsInfinity(point.sqrMagnitude)) continue;
+                if (found) result.Encapsulate(point);
+                else { result = new Bounds(point, Vector3.zero); found = true; }
+            }
+        }
+        return found;
+    }
+
+    private static bool IsBody(Renderer renderer) => renderer switch
+    {
+        SkinnedMeshRenderer skinned => skinned.sharedMesh != null,
+        MeshRenderer => renderer.TryGetComponent<MeshFilter>(out var filter) && filter.sharedMesh != null,
+        _ => false,
+    };
+    /// <summary>World-space height of the tallest figure, used to place UI above the unit.</summary>
     public static float MeasureFigureHeight(List<GameObject> figures, Transform reference)
     {
         float top = 0f;
         foreach (var figure in figures)
         {
             if (figure == null) continue;
-            foreach (var renderer in figure.GetComponentsInChildren<Renderer>(true))
-                top = Mathf.Max(top, renderer.bounds.max.y - reference.position.y);
+            if (TryGetBodyBounds(figure, reference, out Bounds bounds)) top = Mathf.Max(top, bounds.max.y);
         }
         return top;
     }

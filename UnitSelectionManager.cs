@@ -79,7 +79,7 @@ public class UnitSelectionManager : MonoBehaviour
 
     // Preview update guards (coalesce multiple events per-frame and avoid full rebuilds)
     private int _lastPreviewUpdateFrame = -1;
-    private int _lastQueuedPreviewFrame = -1;
+    private bool _queuedPreviewDirty;
     private int lastBandHoverDiagnosticTile = -1;
     private GameEventManager subscribedGameEvents;
     
@@ -173,8 +173,33 @@ public class UnitSelectionManager : MonoBehaviour
         HandleInput();
     }
 
+    private void LateUpdate()
+    {
+        if (!_queuedPreviewDirty) return;
+        _queuedPreviewDirty = false;
+        if (isPreviewing) return;
+        ClearPreviewVisuals();
+        ShowQueuedPathPreviewIfAny();
+    }
+
+    /// <summary>
+    /// Rebuilds the route markers of the selection once at the end of the frame. A move raises several
+    /// events per frame, and only the final state matters.
+    /// </summary>
+    private void RefreshQueuedPathPreview() => _queuedPreviewDirty = true;
+
+    /// <summary>Drops the marker of each tile as soon as the selected unit or Band visibly arrives on it.</summary>
+    private void OnVisualRouteAdvanced(MonoBehaviour mover)
+    {
+        if (mover == null) return;
+        // An army moves as one, so any selected member follows the route of its representative.
+        BaseUnit selectedMover = selectedUnit is CombatUnit army ? CampaignArmyService.GetRepresentative(army) : selectedUnit;
+        if (mover == (MonoBehaviour)selectedMover || mover == (MonoBehaviour)selectedBand) RefreshQueuedPathPreview();
+    }
+
     private void OnEnable()
     {
+        UnitMovementController.VisualRouteAdvanced += OnVisualRouteAdvanced;
         // Ensure Update() resubscribes immediately on enable
         eventTileSystem = null;
         eventPlanetIndex = int.MinValue;
@@ -182,6 +207,7 @@ public class UnitSelectionManager : MonoBehaviour
 
     private void OnDisable()
     {
+        UnitMovementController.VisualRouteAdvanced -= OnVisualRouteAdvanced;
         if (eventTileSystem != null)
         {
             eventTileSystem.OnTileHovered -= OnTileHoveredTileSystem;
@@ -608,7 +634,7 @@ public class UnitSelectionManager : MonoBehaviour
 
         // Clear transient preview visuals, then immediately show persistent queued path if still selected
         ClearPreviewVisuals();
-        if (HasSelectedUnit() || selectedBand != null) ShowQueuedPathPreviewIfAny();
+        if (HasSelectedUnit() || selectedBand != null) RefreshQueuedPathPreview();
     }
 
     private int ResolvePreviewTargetTile()
@@ -1071,9 +1097,6 @@ public class UnitSelectionManager : MonoBehaviour
     /// </summary>
     private void ShowQueuedPathPreviewIfAny()
     {
-        // Coalesce multiple queued-preview updates in the same frame
-        if (_lastQueuedPreviewFrame == Time.frameCount) return;
-        _lastQueuedPreviewFrame = Time.frameCount;
         if (selectedUnit == null && selectedBand == null) return;
         var umc = UnitMovementController.Instance;
         if (umc == null) return;
@@ -1456,7 +1479,7 @@ public class UnitSelectionManager : MonoBehaviour
         }
         // Clear any transient preview state and show persistent queued-path (if any)
         ClearPreviewVisuals();
-        ShowQueuedPathPreviewIfAny();
+        RefreshQueuedPathPreview();
         // Subscribe to move-points changes for the selected unit so preview/UI updates live
         try { if (GameEventManager.Instance != null) GameEventManager.Instance.OnMovePointsChanged += OnMovePointsChanged; } catch { }
         if (previewDebug) Debug.Log($"[USM] SelectUnit -> {unit.name} (tile {unit.currentTileIndex})");
@@ -1494,7 +1517,7 @@ public class UnitSelectionManager : MonoBehaviour
         CreateSelectionIndicator();
         UIManager.Instance?.ShowBandPanelForBand(band);
         ClearPreviewVisuals();
-        ShowQueuedPathPreviewIfAny();
+        RefreshQueuedPathPreview();
     }
 
     /// <summary>
@@ -1513,7 +1536,7 @@ public class UnitSelectionManager : MonoBehaviour
             if (previewDebug) { }
             // Rebuild persistent preview from moveOrderPath
             ClearPreviewVisuals();
-            ShowQueuedPathPreviewIfAny();
+            RefreshQueuedPathPreview();
             // If we had a pending attack target for this unit, try to execute it now
             if (pendingAttackTarget != null && args.Unit == (MonoBehaviour)selectedUnit)
             {
@@ -1626,9 +1649,8 @@ public class UnitSelectionManager : MonoBehaviour
 
         // Rebuild preview and refresh UI when the selected unit's MP changed
         if (previewDebug) Debug.Log($"[USM] OnMovePointsChanged for selected unit {selectedUnit.name} - refreshing preview/UI");
-        ClearPreviewVisuals();
-        ShowQueuedPathPreviewIfAny();
-        UpdatePreviewVisuals();
+        if (isPreviewing) UpdatePreviewVisuals();
+        else RefreshQueuedPathPreview();
     }
     
     /// <summary>
@@ -1698,7 +1720,7 @@ public class UnitSelectionManager : MonoBehaviour
                 pendingAttackTarget = null;
                 ClearPreviewVisuals();
                 selectedUnit.Attack(targetUnit);
-                ShowQueuedPathPreviewIfAny();
+                RefreshQueuedPathPreview();
                 return;
             }
         }

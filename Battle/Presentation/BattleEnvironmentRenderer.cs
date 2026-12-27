@@ -199,7 +199,7 @@ public sealed class BattleEnvironmentRenderer : MonoBehaviour
                 }
             colors[i]=tint;depth.Add(new Vector4(0f,0f,0f,amount/contributors));
         }
-        mesh.colors=colors;mesh.SetUVs(1,depth);surfaceMeshes.Add(mesh);
+        mesh.colors=colors;mesh.SetUVs(1,depth);mesh.SetUVs(2,new Vector2[mesh.vertexCount]);surfaceMeshes.Add(mesh);
         CreateSurface(mesh.name,mesh,center+Vector3.up*(BattleCellView.GroundSurfaceOffset+.025f*S),waterMaterial,tint);
     }
     private void CreateRiver(BattleMap map,BattleCell cell,Vector3 center,BattleBoardLayout layout)
@@ -251,7 +251,7 @@ public sealed class BattleEnvironmentRenderer : MonoBehaviour
             }
         }
         var mesh=new Mesh{name="Tactical Surface Ribbon",vertices=vertices,triangles=triangles,colors=colors};
-        mesh.SetUVs(1,depth);mesh.RecalculateNormals();mesh.RecalculateBounds();surfaceMeshes.Add(mesh);return mesh;
+        mesh.SetUVs(1,depth);mesh.SetUVs(2,new Vector2[vertices.Length]);mesh.RecalculateNormals();mesh.RecalculateBounds();surfaceMeshes.Add(mesh);return mesh;
     }
     private void CreateSurface(string name,Mesh mesh,Vector3 position,Material material,Color color)
     {

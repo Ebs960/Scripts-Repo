@@ -115,6 +115,13 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
     // Track active move coroutines per-unit so they can be cancelled from BaseUnit (failsafe, interruptions)
     private readonly Dictionary<int, Coroutine> _activeMoveCoroutines = new Dictionary<int, Coroutine>();
     private readonly Dictionary<int, Coroutine> activeBandMoveCoroutines = new Dictionary<int, Coroutine>();
+    // Tiles a unit already owns in the simulation but whose model has not visibly reached yet.
+    private readonly Dictionary<int, List<int>> _visualRoutes = new Dictionary<int, List<int>>();
+
+    /// <summary>
+    /// Raised when the model of a unit or Band arrives at a tile of its route, or its order ends.
+    /// </summary>
+    public static event System.Action<MonoBehaviour> VisualRouteAdvanced;
 
     void Awake()
     {
@@ -815,6 +822,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
 
         // PHASE 2: Animate the committed tiles (coroutine with guaranteed cleanup)
         unit.UpdateWalkingState(true);
+        _visualRoutes[unit.GetRuntimeId()] = new List<int>(committedTiles);
         var c = StartCoroutine(AnimateAlongPath(unit, committedTiles));
         try { _activeMoveCoroutines[unit.GetRuntimeId()] = c; } catch { }
 
@@ -826,8 +834,10 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
     /// </summary>
     public List<List<int>> GetPathSegmentsForPreview(BaseUnit unit)
     {
-        if (unit == null || unit.moveOrderPath == null || unit.moveOrderNextStep >= unit.moveOrderPath.Count)
-            return null;
+        if (unit == null) return null;
+        bool hasOrder = unit.moveOrderPath != null && unit.moveOrderNextStep < unit.moveOrderPath.Count;
+        bool isTravelling = _visualRoutes.TryGetValue(unit.GetRuntimeId(), out var travelling) && travelling.Count > 0;
+        if (!hasOrder) return isTravelling ? new List<List<int>> { new List<int>(travelling) } : null;
 
         var path = unit.moveOrderPath;
         int startIdx = unit.moveOrderNextStep;
@@ -836,6 +846,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
 
         var ts = TileSystem.GetForPlanet(unit.planetIndex) ?? TileSystem.Instance;
         var segments = new List<List<int>>();
+        if (isTravelling) segments.Add(new List<int>(travelling));
         var currentSeg = new List<int>();
 
         for (int i = startIdx; i < path.Count; i++)
@@ -928,6 +939,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
             BuildSmoothedVisualPath(unit, ts, committedTiles, unitTransform.position,
                 out var visualPoints, out var visualDistances, out var stepEndDistances);
             float totalVisualDistance = visualDistances.Count > 0 ? visualDistances[visualDistances.Count - 1] : 0f;
+            int reachedSteps = 0;
 
             if (totalVisualDistance > 0.001f)
             {
@@ -951,6 +963,12 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
 
                     unitTransform.position = SamplePolylinePosition(visualPoints, visualDistances, travelled);
                     UpdateRotationAlongPolyline(unitTransform, visualPoints, visualDistances, travelled, totalVisualDistance, dt);
+                    while (reachedSteps < stepEndDistances.Length && travelled >= stepEndDistances[reachedSteps] - 0.0001f)
+                    {
+                        reachedSteps++;
+                        if (_visualRoutes.TryGetValue(unit.GetRuntimeId(), out var route) && route.Count > 0) route.RemoveAt(0);
+                        VisualRouteAdvanced?.Invoke(unit);
+                    }
                     yield return null;
                 }
             }
@@ -968,6 +986,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         finally
         {
             try { _activeMoveCoroutines.Remove(unit != null ? unit.GetRuntimeId() : -1); } catch { }
+            if (unit != null) _visualRoutes.Remove(unit.GetRuntimeId());
 
             if (unit != null)
             {
@@ -1062,12 +1081,17 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
                 if (!band.TryMove(next)) { band.ClearMoveOrder(); break; }
                 band.AdvanceMoveOrder();
                 while (band != null && band.IsVisualStepMoving) yield return null;
+                if (band != null) VisualRouteAdvanced?.Invoke(band);
             }
         }
         finally
         {
-            if (band != null) band.EndQueuedTravelVisual();
             activeBandMoveCoroutines.Remove(id);
+            if (band != null)
+            {
+                band.EndQueuedTravelVisual();
+                VisualRouteAdvanced?.Invoke(band);
+            }
         }
     }
 
@@ -1082,6 +1106,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         }
         band.EndQueuedTravelVisual();
         if (clearOrder) band.ClearMoveOrder();
+        VisualRouteAdvanced?.Invoke(band);
     }
 
     public bool HasActiveBandMove(Band band)
@@ -1201,6 +1226,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
     {
         if (unit == null) return;
         int id = unit.GetRuntimeId();
+        _visualRoutes.Remove(id);
         if (_activeMoveCoroutines.TryGetValue(id, out var coroutine))
         {
             try { if (coroutine != null) StopCoroutine(coroutine); } catch { }

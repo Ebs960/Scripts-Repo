@@ -652,13 +652,14 @@ public sealed class BattleHUD : MonoBehaviour
 
         UpdateAttackSelector(unit, mode == BattleInteractionMode.Attack && unit != null);
         UpdateAdvancedActions(session, unit, actReason);
-        contextHint.text = HintFor(mode);
+        contextHint.text = HintFor(mode, unit != null && blocked == null);
     }
 
-    private static string HintFor(BattleInteractionMode mode) => mode switch
+    private static string HintFor(BattleInteractionMode mode, bool unitReady) => mode switch
     {
-        BattleInteractionMode.Movement => "Right-click a highlighted destination hex.",
-        BattleInteractionMode.Attack => "Right-click a highlighted detected target.",
+        BattleInteractionMode.Selection or BattleInteractionMode.Movement when unitReady
+            => "Right-click a hex to move there, or an enemy to attack it.",
+        BattleInteractionMode.Attack => "Right-click an enemy to use the chosen attack.",
         BattleInteractionMode.Retreat => "Right-click a highlighted friendly battlefield-edge exit.",
         BattleInteractionMode.Embark => "Right-click an adjacent friendly transport.",
         BattleInteractionMode.Disembark => "Right-click a beach, port, or valid adjacent destination.",
@@ -1072,7 +1073,8 @@ public sealed class BattleHUD : MonoBehaviour
 
     private void OnCellPointerEntered(int cellIndex)
     {
-        if (input == null || input.Mode != BattleInteractionMode.Attack || manager.ActiveBattle == null)
+        if (input == null || manager.ActiveBattle == null || input.Mode != BattleInteractionMode.Selection
+            && input.Mode != BattleInteractionMode.Movement && input.Mode != BattleInteractionMode.Attack)
         {
             combatPreview.Hide();
             return;
@@ -1086,9 +1088,12 @@ public sealed class BattleHUD : MonoBehaviour
             return;
         }
 
-        var profile = input.UseSpecialAttack ? attacker.Snapshot?.SpecialAttackProfile : null;
+        input.GetAttackPreference(attacker, out int weapon, out var profile);
+        // Preview the weapon a right-click would really use.
+        bool planned = manager.TryPlanAttack(attacker.UnitId, target.UnitId, weapon, profile, out var plan, out string planReason);
+        if (planned) weapon = plan.WeaponIndex;
         Vector2 screen = ScreenPointForCell(cellIndex, target);
-        if (!manager.TryGetDamagePreview(attacker.UnitId, target.UnitId, input.SelectedWeaponIndex, profile, out var p, out var detection))
+        if (!manager.TryGetDamagePreview(attacker.UnitId, target.UnitId, Mathf.Max(0, weapon), profile, out var p, out var detection))
         {
             // Undetected contacts must not be revealed; suspected ones expose no exact data.
             if (detection == BattleDetectionLevel.Suspected)
@@ -1110,9 +1115,10 @@ public sealed class BattleHUD : MonoBehaviour
                 : $"Damage: <b>{p.PredictedDamage}</b>";
             if (p.CounterattackPossible) result += $"\nCounterattack: <b>{p.PredictedCounterDamage}</b>";
         }
+        else if (planned) result = "Moves into range, then attacks";
         else
         {
-            string why = !string.IsNullOrEmpty(p.RejectionReason) ? p.RejectionReason
+            string why = !string.IsNullOrEmpty(planReason) ? planReason : !string.IsNullOrEmpty(p.RejectionReason) ? p.RejectionReason
                 : p.LosReason != BattleLosBlockReason.None ? BattleUIUtil.Humanize(p.LosReason.ToString()) : "Not a legal target";
             result = $"<color=#f27369>Cannot attack</color>\n{why}";
         }

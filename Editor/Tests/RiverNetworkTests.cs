@@ -203,6 +203,38 @@ public sealed class RiverNetworkTests
             Assert.That(best, Is.GreaterThan(0.25f), $"river mouth at {step}");
         }
     }
+
+    [Test]
+    public void OpenOceanDeepensFromCoastToOceanAndIgnoresLand()
+    {
+        HexGrid grid = BuildGrid();
+        var tiles = BuildLand(grid);
+        for (int i = Columns * 5; i < tiles.Count; i++)
+        {
+            int row = i / Columns;
+            tiles[i].isLand = false;
+            tiles[i].biome = row == 5 ? Biome.Coast : row == 6 ? Biome.Seas : Biome.Ocean;
+            tiles[i].waterType = TileWaterType.Ocean;
+        }
+        const int width = 240, height = 160;
+        float[] field = WaterShoreField.BuildOpenOcean(grid, tiles, width, height);
+        HexGridLookupData lookup = grid.GetLookupData();
+        float left = grid.tileCenters[0].x - lookup.s * 0.8660254f;
+        float At(int column, int row)
+        {
+            Vector3 world = grid.tileCenters[Tile(column, row)];
+            int x = Mathf.Clamp(Mathf.FloorToInt(Mathf.Repeat((world.x - left) / grid.HorizontalPeriod, 1f) * width), 0, width - 1);
+            int y = Mathf.Clamp(Mathf.FloorToInt((world.z - lookup.minZCorner) / (lookup.maxZCorner - lookup.minZCorner) * height), 0, height - 1);
+            return field[y * width + x];
+        }
+
+        Assert.That(At(3, 2), Is.Zero, "land");
+        Assert.That(At(3, 5), Is.LessThan(0.1f), "coast looks like a river");
+        Assert.That(At(3, 6), Is.InRange(0.3f, 0.6f), "seas are in between");
+        Assert.That(At(3, 9), Is.EqualTo(1f).Within(0.001f), "ocean");
+        Assert.That(At(0, 9), Is.EqualTo(1f).Within(0.001f), "wrap seam");
+    }
+
     [Test]
     public void BattleBoardBoundsEncloseEveryCell()
     {

@@ -20,6 +20,9 @@ public sealed class BattleInputController : MonoBehaviour
     public int SelectedWeaponIndex { get; private set; }
     public bool UseSpecialAttack { get; private set; }
     public bool IsCommandInputLocked { get; private set; }
+    // Attack to deliver once the unit has finished walking into position.
+    private int pendingAttackerId = -1, pendingTargetId = -1, pendingWeapon = -1, pendingBattleId = -1;
+    private BattleAttackProfile pendingProfile;
     public event Action SelectionChanged;
     public event Action<string> RequestRejected;
 
@@ -46,18 +49,14 @@ public sealed class BattleInputController : MonoBehaviour
             SelectionChanged?.Invoke();
             return;
         }
-        if (button != PointerEventData.InputButton.Right || Mode == BattleInteractionMode.Selection) return;
+        if (button != PointerEventData.InputButton.Right) return;
         SelectedCellIndex = cellIndex;
         bool ok = true; string reason = string.Empty;
         switch (Mode)
         {
-            case BattleInteractionMode.Movement: ok = manager.TryMoveUnit(SelectedUnitId, cellIndex, out reason); break;
-            case BattleInteractionMode.Attack:
-                var attacker=manager.GetBattleUnit(SelectedUnitId);
-                ok=clicked!=null&&(UseSpecialAttack&&attacker?.Snapshot?.SpecialAttackProfile!=null
-                    ? manager.TryAttackUnitWithProfile(SelectedUnitId,clicked.UnitId,attacker.Snapshot.SpecialAttackProfile,out reason)
-                    : manager.TryAttackUnitWithWeapon(SelectedUnitId,clicked.UnitId,SelectedWeaponIndex,out reason));
-                break;
+            case BattleInteractionMode.Selection:
+            case BattleInteractionMode.Movement:
+            case BattleInteractionMode.Attack: ok = IssueOrder(cellIndex, out reason); break;
             case BattleInteractionMode.Deployment: ok = manager.TryDeployUnit(SelectedUnitId, cellIndex, out reason); break;
             case BattleInteractionMode.Retreat: ok = manager.TryRetreatUnit(SelectedUnitId, cellIndex, out reason); break;
             case BattleInteractionMode.Embark: ok = clicked != null && manager.TryEmbarkUnit(SelectedUnitId, clicked.UnitId, out reason); break;
@@ -73,6 +72,74 @@ public sealed class BattleInputController : MonoBehaviour
         SelectionChanged?.Invoke();
     }
 
+    /// <summary>One order for the selected unit: attack the enemy in the cell, moving into range first if needed, or move there.</summary>
+    private bool IssueOrder(int cellIndex, out string reason)
+    {
+        ClearPendingAttack();
+        var unit = manager.GetBattleUnit(SelectedUnitId);
+        if (unit == null || unit.Side != manager.ActiveBattle.ActiveSide)
+        { reason = "left-click one of your units first"; return false; }
+
+        var target = manager.GetVisibleEnemyAtCell(SelectedUnitId, cellIndex);
+        if (target == null)
+        {
+            var occupant = manager.GetUnitAtCell(cellIndex);
+            if (cellIndex == unit.CellIndex) { reason = "this unit is already there"; return false; }
+            if (occupant != null && occupant.Side == unit.Side && occupant.Domain == unit.Domain)
+            { reason = "another of your units is there"; return false; }
+            return manager.TryMoveUnit(SelectedUnitId, cellIndex, out reason);
+        }
+
+        GetAttackPreference(unit, out int weapon, out var profile);
+        if (!manager.TryPlanAttack(SelectedUnitId, target.UnitId, weapon, profile, out var plan, out reason)) return false;
+        if (!plan.RequiresMove) return Attack(SelectedUnitId, target.UnitId, plan, out reason);
+
+        // Set before moving: the walk is presented first and the attack follows when it finishes.
+        pendingAttackerId = SelectedUnitId; pendingTargetId = target.UnitId;
+        pendingWeapon = plan.WeaponIndex; pendingProfile = plan.Profile;
+        pendingBattleId = manager.ActiveBattle.BattleId;
+        if (!manager.TryMoveUnit(SelectedUnitId, plan.ApproachCell, out reason)) { ClearPendingAttack(); return false; }
+        if (!IsCommandInputLocked) CompletePendingAttack();
+        return true;
+    }
+
+    /// <summary>Weapon chosen with the attack selector; outside Attack mode the best available weapon is used.</summary>
+    public void GetAttackPreference(BattleUnitState unit, out int weapon, out BattleAttackProfile profile)
+    {
+        bool chosen = Mode == BattleInteractionMode.Attack;
+        profile = chosen && UseSpecialAttack ? unit?.Snapshot?.SpecialAttackProfile : null;
+        weapon = chosen ? SelectedWeaponIndex : -1;
+    }
+
+    public void CompletePendingAttack()
+    {
+        if (pendingAttackerId < 0) return;
+        int attackerId = pendingAttackerId, targetId = pendingTargetId, weapon = pendingWeapon, battleId = pendingBattleId;
+        var profile = pendingProfile;
+        ClearPendingAttack();
+        var battle = manager?.ActiveBattle;
+        if (!IsActive || battle == null || battle.BattleId != battleId) return;
+        var attacker = manager.GetBattleUnit(attackerId);
+        var target = manager.GetBattleUnit(targetId);
+        if (attacker == null || !attacker.CanAct(battle.ActiveSide) || target == null || !target.IsAliveAndActive) return;
+
+        string reason = "target is no longer in range";
+        bool ok = manager.TryPlanAttack(attackerId, targetId, weapon, profile, out var plan, out string planReason)
+            ? !plan.RequiresMove && Attack(attackerId, targetId, plan, out reason)
+            : Fail(planReason, out reason);
+        Submit(ok, reason);
+    }
+
+    private static bool Fail(string why, out string reason) { reason = why; return false; }
+
+    private bool Attack(int attackerId, int targetId, BattleAttackPlan plan, out string reason)
+        => plan.Profile != null
+            ? manager.TryAttackUnitWithProfile(attackerId, targetId, plan.Profile, out reason)
+            : manager.TryAttackUnitWithWeapon(attackerId, targetId, plan.WeaponIndex, out reason);
+
+    private void ClearPendingAttack()
+    { pendingAttackerId = pendingTargetId = pendingWeapon = pendingBattleId = -1; pendingProfile = null; }
+
     public void ChangeDepth(BattleDepthBand depth)
     { string reason = "battle manager unavailable"; Submit(manager != null && manager.TryChangeDepth(SelectedUnitId, depth, out reason), reason); }
     public void ActiveScan()
@@ -80,7 +147,7 @@ public sealed class BattleInputController : MonoBehaviour
     public void SwitchDomain(BattleDomain domain) { DomainFilter = domain; SelectionChanged?.Invoke(); }
     public void RestorePresentationState(BattleInteractionMode mode, int selectedUnitId, int selectedCellIndex, BattleDomain domain)
     { Mode=mode; SelectedUnitId=selectedUnitId; SelectedCellIndex=selectedCellIndex; DomainFilter=domain; SelectionChanged?.Invoke(); }
-    public void Cancel() { Mode = BattleInteractionMode.Selection; SelectedCellIndex = -1; SelectionChanged?.Invoke(); }
+    public void Cancel() { ClearPendingAttack(); Mode = BattleInteractionMode.Selection; SelectedCellIndex = -1; SelectionChanged?.Invoke(); }
 
     private void Update()
     {
@@ -106,8 +173,15 @@ public sealed class BattleInputController : MonoBehaviour
             else
                 overUi = EventSystem.current.IsPointerOverGameObject();
         }
-        float scroll = mouse != null ? mouse.scroll.ReadValue().y / 120f : 0f;
+        float scroll = mouse != null ? NormalizeScroll(mouse.scroll.ReadValue().y) : 0f;
         cameraController?.RouteInput(pan, overUi ? 0f : scroll, rotate, Time.unscaledDeltaTime);
+    }
+
+    /// <summary>Wheel notches this frame. Depending on the Input System setting a notch reads as 1 or as 120.</summary>
+    private static float NormalizeScroll(float raw)
+    {
+        float notches = Mathf.Abs(raw) >= 20f ? raw / 120f : raw;
+        return Mathf.Clamp(notches, -4f, 4f);
     }
 
     private void Submit(bool success, string reason)

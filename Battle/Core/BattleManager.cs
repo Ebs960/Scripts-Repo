@@ -171,6 +171,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         battleOverlays = presentationServices.AddComponent<BattleOverlayRenderer>();
         battleInput.Bind(this, battleCamera);
         presenter.CellClicked += battleInput.SelectCell;
+        presenter.PresentationQueueDrained += battleInput.CompletePendingAttack;
         battleOverlays.Bind(this, presenter, battleInput);
 
         SaveGameRegistry.Register(this);
@@ -945,6 +946,30 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         }, out reason);
     }
 
+    private readonly BattleLineOfSight attackPlanLineOfSight = new BattleLineOfSight();
+
+    /// <summary>
+    /// Works out how a unit can attack a detected enemy this activation, including where to move first.
+    /// See <see cref="BattleAttackPlanner.TryPlan"/> for the parameters.
+    /// </summary>
+    public bool TryPlanAttack(int unitId, int targetUnitId, int preferredWeapon, BattleAttackProfile special,
+        out BattleAttackPlan plan, out string reason, bool cheapestApproach = true)
+    {
+        plan = default;
+        reason = "battle is not accepting commands";
+        return ActiveBattleState != null && BattleAttackPlanner.TryPlan(ActiveBattle, FindUnit(unitId), FindUnit(targetUnitId),
+            ActiveBattleState.CommandExecutor, ActiveBattleState.MovementService, ActiveBattleState.Occupancy,
+            attackPlanLineOfSight, preferredWeapon, special, cheapestApproach, out plan, out reason);
+    }
+
+    /// <summary>The enemy a unit can knowingly target in a cell, or null. Never exposes undetected units.</summary>
+    public BattleUnitState GetVisibleEnemyAtCell(int unitId, int cellIndex)
+    {
+        foreach (var enemy in GetVisibleEnemyUnits(unitId))
+            if (enemy.CellIndex == cellIndex) return enemy;
+        return null;
+    }
+
     public bool TryDefendUnit(int unitId, out string reason) => TrySubmitPlayerCommand(new BattleDefendCommand
     {
         UnitId = unitId,
@@ -1097,12 +1122,6 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         detectionLevel=defender.Side==attacker.Side?BattleDetectionLevel.Identified:GetDetectionLevel(attacker.Side,defender);
         if(detectionLevel<BattleDetectionLevel.Detected)return false;
         preview=GetCachedDamagePreview(attacker,defender,weaponIndex,profile);return true;
-    }
-
-    public bool IsLegalAttackTarget(int attackerId, int defenderId, int weaponIndex, BattleAttackProfile profile)
-    {
-        return TryGetDamagePreview(attackerId, defenderId, weaponIndex, profile, out var preview, out var detection)
-            && detection >= BattleDetectionLevel.Detected && preview.CanAttack;
     }
 
     private BattlePresentationEvent CapturePresentationBefore(BattleCommand command)

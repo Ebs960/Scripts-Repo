@@ -323,6 +323,58 @@ public sealed class CombatDamageFormulaTests
         return item;
     }
 
+    // ------------------------------------------------------------------ attack orders
+
+    // Attacker at cell 0 of a straight line, able to move two cells.
+    [TestCase(false, 1, -1)]
+    [TestCase(false, 3, 2)]
+    [TestCase(true, 2, -1)]
+    [TestCase(true, 3, 1)]
+    public void AttackOrderClosesOnlyAsFarAsTheWeaponNeeds(bool ranged, int enemyCell, int expectedApproach)
+    {
+        var (planned, plan, reason) = PlanAttack(ranged, enemyCell);
+
+        Assert.That(planned, Is.True, reason);
+        Assert.That(plan.ApproachCell, Is.EqualTo(expectedApproach));
+    }
+
+    [TestCase(false, 4)]
+    [TestCase(true, 5)]
+    public void AttackOrderIsRefusedWhenNoPositionIsWithinReach(bool ranged, int enemyCell)
+    {
+        var (planned, _, reason) = PlanAttack(ranged, enemyCell);
+
+        Assert.That(planned, Is.False);
+        Assert.That(reason, Is.Not.Empty);
+    }
+
+    private (bool planned, BattleAttackPlan plan, string reason) PlanAttack(bool ranged, int enemyCell)
+    {
+        var attacker = ranged
+            ? CreateUnit(1, BattleSide.Attacker, melee: 0, ranged: 10, range: 2f)
+            : CreateUnit(1, BattleSide.Attacker, melee: 10, weapon: Weapon(melee: 4f));
+        var enemy = CreateUnit(2, BattleSide.Defender, melee: 5);
+        var map = new BattleMap();
+        const int cells = 6;
+        for (int i = 0; i < cells; i++)
+            map.AddCell(new BattleCell
+            {
+                BattleIndex = i, LocalQ = i, LocalR = 0, ElevationLevel = 1, IsPassable = true, SupportsLand = true,
+                NeighborIndices = i == 0 ? new[] { 1 } : i == cells - 1 ? new[] { i - 1 } : new[] { i - 1, i + 1 }
+            });
+        var occupancy = new BattleOccupancy();
+        Assert.That(occupancy.TryMove(attacker, 0, map), Is.True);
+        Assert.That(occupancy.TryMove(enemy, enemyCell, map), Is.True);
+        var session = new BattleSession(1, 0, 0, 5, 42, map, new List<BattleUnitState> { attacker, enemy }, default, new());
+        session.StartSide(BattleSide.Attacker);
+        attacker.CurrentMovePoints = 2;
+        var movement = new BattleMovementService(new BattlePathfinder(rules));
+        var lineOfSight = new BattleLineOfSight();
+        bool planned = BattleAttackPlanner.TryPlan(session, attacker, enemy, new BattleCommandExecutor(movement, resolver, lineOfSight),
+            movement, occupancy, lineOfSight, -1, null, true, out var plan, out string reason);
+        return (planned, plan, reason);
+    }
+
     private EquipmentData Armor(float defense, float health)
     {
         var item = Create<EquipmentData>();

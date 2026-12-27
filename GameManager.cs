@@ -2288,6 +2288,10 @@ public class GameManager : MonoBehaviour
         yield return null;
 
     // Planet fully generated (surface, biomes, rivers, and managers)
+    // The home world is never "travelled to", so it has to be marked here or per-planet simulation
+    // (wildlife, climate) treats it as dormant.
+    if (planetData.TryGetValue(planetIndex, out var generatedPlanet) && generatedPlanet != null)
+        generatedPlanet.isGenerated = generator.HasGeneratedSurface;
     OnPlanetFullyGenerated?.Invoke(generator);
 
     // Planet fully ready

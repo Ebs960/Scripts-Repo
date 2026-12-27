@@ -20,11 +20,17 @@ public sealed class FactionSelectionPresentation : MonoBehaviour
     [SerializeField] private ScrollRect bonusesScroll;
     [SerializeField] private Sprite uniqueUnitFallback;
     [SerializeField] private Sprite uniqueBuildingFallback;
+    [SerializeField] private AspectRatioFitter artworkFitter;
+    [SerializeField] private TextMeshProUGUI artworkPlaceholder;
+    [Header("Leader screen")]
+    [SerializeField] private Image chosenCivilizationIcon;
+    [SerializeField] private TextMeshProUGUI chosenCivilizationName;
+    private const float RowHeight = 60f;
+    private static readonly Color RowLabelColor = new(.93f, .94f, .96f, 1f);
+    private static readonly Color SelectedRowLabelColor = new(1f, .84f, .50f, 1f);
     private readonly List<GameObject> uniqueRows = new();
     private readonly HashSet<ScriptableObject> displayedUniques = new();
-    private AspectRatioFitter artworkFitter;
-    private TextMeshProUGUI artworkPlaceholder;
-    private bool usesPaintedShell;
+    private bool usesSavedLayout;
     private Vector2 lastSize;
     private GameObject lastFocusedRow;
 
@@ -43,33 +49,73 @@ public sealed class FactionSelectionPresentation : MonoBehaviour
 
     public void ConfigureLeaderButton(Button button, string name)
     {
+        ConfigureRow(button, name, 24f);
+    }
+
+    /// <summary>One roster row. Civilizations and leaders share it so both screens read the same.</summary>
+    private void ConfigureRow(Button button, string name, float labelInset)
+    {
         var image = button.GetComponent<Image>() ?? button.gameObject.AddComponent<Image>();
         image.sprite = null;
         image.overrideSprite = null;
         image.color = Color.white;
+        image.raycastTarget = true;
         button.targetGraphic = image;
         button.transition = Selectable.Transition.ColorTint;
-        var colors = button.colors;
-        colors.normalColor = new Color(.075f, .12f, .18f);
-        colors.highlightedColor = new Color(.20f, .23f, .26f);
-        colors.selectedColor = colors.highlightedColor;
-        colors.pressedColor = new Color(.13f, .18f, .23f);
-        colors.disabledColor = new Color(.32f, .27f, .17f);
-        colors.colorMultiplier = 1f;
-        button.colors = colors;
+        button.interactable = true;
 
         var layout = button.GetComponent<LayoutElement>() ?? button.gameObject.AddComponent<LayoutElement>();
         layout.ignoreLayout = false;
-        layout.minHeight = layout.preferredHeight = 64f;
-        var label = button.GetComponentInChildren<TextMeshProUGUI>(true) ?? CreateText("LeaderName", button.transform, name);
+        layout.minHeight = layout.preferredHeight = RowHeight;
+
+        if (button.transform.Find("Selection Accent") == null)
+        {
+            var accent = CreateImage("Selection Accent", button.transform, new Color(.86f, .66f, .31f, 1f));
+            accent.raycastTarget = false;
+            SetRect(accent.rectTransform, Vector2.zero, Vector2.up, new Vector2(0f, 8f), new Vector2(4f, -8f));
+        }
+
+        var label = button.GetComponentInChildren<TextMeshProUGUI>(true) ?? CreateText("Name", button.transform, name);
         Move(label.rectTransform, button.transform);
+        label.gameObject.SetActive(true);
         label.text = name;
-        ConfigureText(label, 24f);
-        label.alignment = TextAlignmentOptions.MidlineLeft;
+        ConfigureText(label, 26f);
+        if (menu.selectedCivName != null)
+        {
+            label.font = menu.selectedCivName.font;
+            label.fontSharedMaterial = menu.selectedCivName.fontSharedMaterial;
+        }
         label.enableAutoSizing = true;
         label.fontSizeMin = 16f;
-        label.fontSizeMax = 24f;
-        SetRect(label.rectTransform, Vector2.zero, Vector2.one, new Vector2(16f, 4f), new Vector2(-12f, -4f));
+        label.fontSizeMax = 26f;
+        label.alignment = TextAlignmentOptions.MidlineLeft;
+        SetRect(label.rectTransform, Vector2.zero, Vector2.one, new Vector2(labelInset, 4f), new Vector2(-12f, -4f));
+        SetRowSelected(button, false);
+    }
+
+    /// <summary>Highlights a roster row with a navy fill, a thin gold edge and a gold name.</summary>
+    public static void SetRowSelected(Button button, bool selected)
+    {
+        var colors = button.colors;
+        colors.normalColor = selected ? new Color(.12f, .22f, .35f, 1f) : new Color(.12f, .22f, .35f, 0f);
+        colors.highlightedColor = selected ? colors.normalColor : new Color(.10f, .18f, .29f, .8f);
+        colors.selectedColor = colors.highlightedColor;
+        colors.pressedColor = new Color(.08f, .14f, .23f, 1f);
+        colors.colorMultiplier = 1f;
+        button.colors = colors;
+        var accent = button.transform.Find("Selection Accent");
+        if (accent != null) accent.gameObject.SetActive(selected);
+        var label = button.GetComponentInChildren<TextMeshProUGUI>(true);
+        if (label != null) label.color = selected ? SelectedRowLabelColor : RowLabelColor;
+    }
+
+    /// <summary>Keeps the civilization visible while its leader is being chosen.</summary>
+    public void ShowChosenCivilization(CivData civ)
+    {
+        if (chosenCivilizationName != null) chosenCivilizationName.text = civ != null ? civ.civName : string.Empty;
+        if (chosenCivilizationIcon == null) return;
+        chosenCivilizationIcon.sprite = civ != null ? civ.icon : null;
+        chosenCivilizationIcon.enabled = chosenCivilizationIcon.sprite != null;
     }
 
     private void InitializePlainShell(RectTransform panel)
@@ -156,8 +202,9 @@ public sealed class FactionSelectionPresentation : MonoBehaviour
 
     private void BindSavedLayout(RectTransform panel, bool leader)
     {
-        usesPaintedShell = true;
+        usesSavedLayout = true;
         root = panel;
+        SetRect(panel, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         roster = rosterScroll.content;
         if (leader)
         {
@@ -182,34 +229,7 @@ public sealed class FactionSelectionPresentation : MonoBehaviour
     {
         Move((RectTransform)button.transform, roster);
         button.transform.SetAsLastSibling();
-        var image = button.GetComponent<Image>() ?? button.gameObject.AddComponent<Image>();
-        image.color = Color.white;
-        image.sprite = null;
-        image.overrideSprite = null;
-        image.raycastTarget = true;
-        button.targetGraphic = image;
-        button.transition = Selectable.Transition.ColorTint;
-        button.interactable = true;
-        var outline = button.GetComponent<Outline>() ?? button.gameObject.AddComponent<Outline>();
-        outline.effectColor = new Color(.65f, .56f, .36f, 1f);
-        outline.effectDistance = new Vector2(1f, -1f);
-        outline.enabled = false;
-        var layout = button.GetComponent<LayoutElement>() ?? button.gameObject.AddComponent<LayoutElement>();
-        layout.ignoreLayout = false;
-        layout.minHeight = 64f;
-        layout.preferredHeight = 64f;
-
-        var label = button.GetComponentInChildren<TextMeshProUGUI>(true);
-        if (label == null) label = CreateText("CivilizationName", button.transform, civ.civName);
-        Move(label.rectTransform, button.transform);
-        label.gameObject.SetActive(true);
-        label.text = civ.civName;
-        ConfigureText(label, 24f);
-        label.enableAutoSizing = true;
-        label.fontSizeMin = 16f;
-        label.fontSizeMax = 24f;
-        label.alignment = TextAlignmentOptions.MidlineLeft;
-        SetRect(label.rectTransform, Vector2.zero, Vector2.one, new Vector2(70f, 6f), new Vector2(-12f, -6f));
+        ConfigureRow(button, civ.civName, 74f);
         var existing = button.transform.Find("FactionEmblem");
         var emblem = existing != null ? existing.GetComponent<Image>() : CreateImage("FactionEmblem", button.transform, Color.white);
         Move(emblem.rectTransform, button.transform);
@@ -218,13 +238,11 @@ public sealed class FactionSelectionPresentation : MonoBehaviour
         emblem.preserveAspect = true;
         emblem.raycastTarget = false;
         emblem.gameObject.SetActive(emblem.sprite != null);
-        SetRect(emblem.rectTransform, new Vector2(0f, .5f), new Vector2(0f, .5f), new Vector2(12f, -24f), new Vector2(60f, 24f));
+        SetRect(emblem.rectTransform, new Vector2(0f, .5f), new Vector2(0f, .5f), new Vector2(16f, -22f), new Vector2(60f, 22f));
     }
 
     public void ShowArtwork(Sprite artwork, bool hasSelection)
     {
-        if (artworkFitter != null && artwork != null)
-            artworkFitter.aspectRatio = artwork.rect.width / artwork.rect.height;
         ShowArtwork(menu.selectedCivArtwork, artwork, hasSelection ? "Artwork not yet assigned" : "Choose a civilization");
     }
 
@@ -238,6 +256,8 @@ public sealed class FactionSelectionPresentation : MonoBehaviour
         image.overrideSprite = null;
         image.sprite = artwork;
         image.enabled = artwork != null;
+        if (artworkFitter != null && artwork != null)
+            artworkFitter.aspectRatio = artwork.rect.width / artwork.rect.height;
         if (artworkPlaceholder != null)
         {
             artworkPlaceholder.gameObject.SetActive(artwork == null);
@@ -327,7 +347,7 @@ public sealed class FactionSelectionPresentation : MonoBehaviour
     private void AddUniqueRow(string displayName, string category, Sprite sprite)
     {
         var content = bonusesScroll != null ? bonusesScroll.content : detailsScroll.content;
-        var row = CreateImage("Unique Content Row", content, new Color(.06f, .10f, .16f, .9f));
+        var row = CreateImage("Unique Content Row", content, new Color(.03f, .08f, .14f, .7f));
         row.transform.SetSiblingIndex(uniqueRows.Count);
         uniqueRows.Add(row.gameObject);
 
@@ -356,7 +376,7 @@ public sealed class FactionSelectionPresentation : MonoBehaviour
     private void LateUpdate()
     {
         if (root == null) return;
-        if (!usesPaintedShell && lastSize != root.rect.size) ApplyLayout();
+        if (!usesSavedLayout && lastSize != root.rect.size) ApplyLayout();
         var focused = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
         if (focused == lastFocusedRow) return;
         lastFocusedRow = focused;

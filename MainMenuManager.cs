@@ -171,8 +171,6 @@ public class MainMenuManager : MonoBehaviour
     private FactionSelectionPresentation leaderSelectionPresentation;
     private Sprite defaultLeaderSelectionBackground;
     private bool leaderSelectionBackgroundInitialized;
-    private Color selectedButtonColor = new Color(.13f, .20f, .30f, 1f);
-    private Color normalButtonColor = new Color(.055f, .085f, .14f, 1f);
     
     // Game Setup values
     private int aiCount = 4;
@@ -1219,20 +1217,7 @@ public class MainMenuManager : MonoBehaviour
     private void UpdateCivilizationHighlights(Button clickedButton)
     {
         foreach (var button in civButtons)
-        {
-            bool selected = button == clickedButton;
-            ColorBlock colors = button.colors;
-            colors.normalColor = selected ? selectedButtonColor : normalButtonColor;
-            colors.highlightedColor = new Color(.17f, .23f, .32f, 1f);
-            colors.selectedColor = colors.normalColor;
-            colors.pressedColor = new Color(.09f, .14f, .22f, 1f);
-            colors.colorMultiplier = 1f;
-            button.colors = colors;
-            var outline = button.GetComponent<Outline>();
-            if (outline != null) outline.enabled = selected;
-            var label = button.GetComponentInChildren<TextMeshProUGUI>(true);
-            if (label != null) label.color = selected ? new Color(.78f, .70f, .49f, 1f) : new Color(.88f, .89f, .91f, 1f);
-        }
+            FactionSelectionPresentation.SetRowSelected(button, button == clickedButton);
     }
 
     // Called when a civilization button is clicked
@@ -1461,6 +1446,7 @@ public class MainMenuManager : MonoBehaviour
         }
         ApplyLeaderEntryBackground(null);
         leaderSelectionPresentation?.ShowLeaderUniques(null);
+        leaderSelectionPresentation?.ShowChosenCivilization(selectedCivilization);
 
         // Clear existing buttons
         foreach (var button in leaderButtons)
@@ -1547,7 +1533,10 @@ public class MainMenuManager : MonoBehaviour
         // Highlight selected button
         foreach (var button in leaderButtons)
         {
-            button.interactable = (button != clickedButton);
+            if (leaderSelectionPresentation != null)
+                FactionSelectionPresentation.SetRowSelected(button, button == clickedButton);
+            else
+                button.interactable = (button != clickedButton);
         }
         
         selectedLeader = leaderData;

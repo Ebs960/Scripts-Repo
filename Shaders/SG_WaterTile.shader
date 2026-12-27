@@ -1,7 +1,8 @@
 Shader "Custom/SG_WaterTile"
 {
-    // One surface for every sea, lake and river. Appearance depends on a single input, the distance to
-    // the nearest shore in hex radii, so all water bodies share one palette and blend where they meet.
+    // One surface for every sea, lake and river. Appearance depends on the distance to the nearest shore
+    // in hex radii, so all water bodies share one palette and blend where they meet. Coastal water keeps
+    // the look of a river; only open ocean turns darker and more opaque.
     Properties
     {
         [Header(Water Color)]
@@ -10,6 +11,9 @@ Shader "Custom/SG_WaterTile"
         _DepthFalloff ("Depth Falloff (per hex radius)", Range(0.2, 6)) = 2.6
         _ShallowAlpha ("Shallow Alpha", Range(0, 1)) = 0.72
         _DeepAlpha ("Deep Alpha", Range(0, 1)) = 0.95
+        _CoastalDepth ("Coastal Depth Limit", Range(0, 1)) = 0.5
+        _OceanColor ("Open Ocean Color", Color) = (0.025, 0.15, 0.29, 1)
+        _OceanAlpha ("Open Ocean Alpha", Range(0, 1)) = 0.99
         _ColorVariation ("Large Scale Color Variation", Range(0, 0.4)) = 0.12
 
         [Header(Lighting)]
@@ -53,6 +57,7 @@ Shader "Custom/SG_WaterTile"
 
         // Bound per renderer by HexMapChunkManager.
         [HideInInspector] _ShoreDistanceTex ("Shore Distance", 2D) = "black" {}
+        [HideInInspector] _OpenOceanTex ("Open Ocean", 2D) = "black" {}
         [HideInInspector] _ShoreDistanceArea ("Shore Area (left, bottom, 1/width, 1/height)", Vector) = (0, 0, 0, 0)
     }
 
@@ -110,6 +115,8 @@ Shader "Custom/SG_WaterTile"
             SAMPLER(sampler_NormalMapA);
             TEXTURE2D(_ShoreDistanceTex);
             SAMPLER(sampler_ShoreDistanceTex);
+            TEXTURE2D(_OpenOceanTex);
+            SAMPLER(sampler_OpenOceanTex);
             TEXTURE2D_ARRAY(_IceAlbedoArray);
             SAMPLER(sampler_IceAlbedoArray);
             TEXTURE2D_ARRAY(_IceNormalArray);
@@ -120,6 +127,9 @@ Shader "Custom/SG_WaterTile"
             float _DepthFalloff;
             float _ShallowAlpha;
             float _DeepAlpha;
+            float _CoastalDepth;
+            float4 _OceanColor;
+            float _OceanAlpha;
             float _ColorVariation;
             float _FresnelPower;
             float4 _ReflectionTint;
@@ -228,10 +238,14 @@ Shader "Custom/SG_WaterTile"
                 // Rivers and tactical boards carry their shore distance in the mesh. Campaign seas and
                 // lakes read the baked field.
                 float shoreDistance = max(input.freezeData.w, 0.0);
+                bool isCampaignSea = waterType < 1.5 && _ShoreDistanceArea.z > 0.0;
+                float openOcean = 0.0;
                 if (!isRiver && _ShoreDistanceArea.z > 0.0)
                 {
                     float2 shoreUV = (position - _ShoreDistanceArea.xy) * _ShoreDistanceArea.zw;
                     shoreDistance = SAMPLE_TEXTURE2D_LOD(_ShoreDistanceTex, sampler_ShoreDistanceTex, shoreUV, 0).r;
+                    if (isCampaignSea)
+                        openOcean = saturate(SAMPLE_TEXTURE2D_LOD(_OpenOceanTex, sampler_OpenOceanTex, shoreUV, 0).r);
                 }
                 if (_DebugWaterDepth > 0.5)
                     return float4(saturate(shoreDistance / 2.5).xxx, 1.0);
@@ -255,12 +269,19 @@ Shader "Custom/SG_WaterTile"
                 slope *= _NormalStrength;
                 float3 normal = normalize(input.normalWS + float3(slope.x, 0.0, slope.y));
 
-                // Color and opacity follow the distance to shore alone.
+                // Color and opacity follow the distance to shore. Along the coast the sea levels off at the
+                // depth of a river, then deepens toward open ocean.
                 float depth = 1.0 - exp(-shoreDistance * _DepthFalloff);
+                if (isCampaignSea)
+                {
+                    float limit = max(_CoastalDepth, 0.01);
+                    depth = lerp(limit * (1.0 - exp(-depth / limit)), depth, openOcean);
+                }
                 float3 color = lerp(_ShallowColor.rgb, _DeepColor.rgb, depth);
+                color = lerp(color, _OceanColor.rgb, openOcean);
                 float broad = ValueNoise(position * 0.035) * 0.65 + ValueNoise(position * 0.11 + 7.3) * 0.35;
                 color *= 1.0 + (broad - 0.5) * 2.0 * _ColorVariation * depth;
-                float alpha = lerp(_ShallowAlpha, _DeepAlpha, depth);
+                float alpha = lerp(lerp(_ShallowAlpha, _DeepAlpha, depth), _OceanAlpha, openOcean);
 
                 float3 lightDirection = normalize(_SunDirection.xyz);
                 float3 viewDirection = GetWorldSpaceNormalizeViewDir(input.positionWS);

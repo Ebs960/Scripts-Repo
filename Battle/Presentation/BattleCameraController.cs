@@ -11,7 +11,10 @@ public sealed class BattleCameraController : MonoBehaviour
     [Tooltip("Pan speed at a camera height of 40; it scales with height so large boards stay responsive.")]
     [SerializeField] private float panSpeed = 30f;
     [SerializeField] private float rotationSpeed = 90f;
-    [SerializeField] private float zoomSpeed = 40f;
+    [Tooltip("Share of the camera height covered by one mouse wheel notch.")]
+    [SerializeField, Range(.05f, .5f)] private float zoomStep = .2f;
+    [Tooltip("Seconds the camera takes to settle after a zoom step.")]
+    [SerializeField, Range(0f, .5f)] private float zoomSmoothTime = .1f;
     [SerializeField] private float minimumHeight = 10f;
     [SerializeField] private float maximumHeight = 240f;
     [Tooltip("Highest camera position used when a battle first opens.")]
@@ -41,6 +44,7 @@ public sealed class BattleCameraController : MonoBehaviour
     private readonly List<AudioListener> suspendedListeners=new();
     private readonly List<(Camera camera, bool enabled)> suspendedCameras=new();
     private Bounds limits;
+    private float targetHeight, zoomVelocity;
     private VolumeProfile tacticalVolumeProfile;
     private Volume tacticalVolume;
 
@@ -70,6 +74,7 @@ public sealed class BattleCameraController : MonoBehaviour
         float height = Mathf.Clamp(Mathf.Max(width, depth) * .85f, minimumHeight, Mathf.Min(maximumHeight, initialMaximumHeight));
         tacticalCamera.transform.rotation = Quaternion.Euler(58f, 0f, 0f);
         PlaceCamera(limits.center, height);
+        ResetZoom();
         tacticalCamera.enabled = true;
         tacticalVolume.enabled = true;
         pointerRaycaster.enabled = true;
@@ -87,6 +92,7 @@ public sealed class BattleCameraController : MonoBehaviour
         float span = Mathf.Max(limits.size.x, limits.size.z);
         float height = Mathf.Clamp(span * .85f, minimumHeight, Mathf.Min(maximumHeight, initialMaximumHeight));
         tacticalCamera.transform.SetPositionAndRotation(limits.center + new Vector3(0f,height,-height*.55f),Quaternion.Euler(58f,0f,0f));
+        ResetZoom();
         tacticalCamera.enabled=true; var listener=tacticalCamera.GetComponent<AudioListener>();if(listener!=null)listener.enabled=true;IsActive=true;
         tacticalVolume.enabled = true;
         pointerRaycaster.enabled = true;
@@ -104,7 +110,12 @@ public sealed class BattleCameraController : MonoBehaviour
         Vector3 right = Vector3.ProjectOnPlane(t.right, Vector3.up).normalized;
         Vector3 forward = Vector3.ProjectOnPlane(t.forward, Vector3.up).normalized;
         focus += (right * pan.x + forward * pan.y) * panSpeed * heightFactor * unscaledDeltaTime;
-        height += t.forward.y * zoom * zoomSpeed * heightFactor * unscaledDeltaTime;
+        // A wheel notch is a one-frame event, so it moves a target the camera then glides to. Scaling
+        // by height keeps every step feeling equal from close-ups to the full board.
+        targetHeight = Mathf.Clamp(targetHeight * Mathf.Pow(1f - zoomStep, zoom), minimumHeight, maximumHeight);
+        height = unscaledDeltaTime > 0f
+            ? Mathf.SmoothDamp(height, targetHeight, ref zoomVelocity, zoomSmoothTime, Mathf.Infinity, unscaledDeltaTime)
+            : height;
         PlaceCamera(focus, height);
     }
 
@@ -122,7 +133,14 @@ public sealed class BattleCameraController : MonoBehaviour
         t.position = focus - t.forward * (height / -t.forward.y);
     }
 
-    public void NudgeZoom(float direction) => RouteInput(Vector2.zero, direction, 0f, .1f);
+    /// <summary>One press of an on-screen zoom button. Only the sign of the direction matters.</summary>
+    public void NudgeZoom(float direction) => RouteInput(Vector2.zero, System.Math.Sign(direction) * 1.5f, 0f, 0f);
+
+    private void ResetZoom()
+    {
+        targetHeight = Mathf.Clamp(tacticalCamera.transform.position.y - limits.center.y, minimumHeight, maximumHeight);
+        zoomVelocity = 0f;
+    }
 
     public void RestoreCampaignCamera()
     {

@@ -53,7 +53,9 @@ public static class PlanetSimulationManager
         var view = WorldViewContext.Instance;
         if (view != null && view.Current.Mode == WorldViewMode.Planet && view.Current.PlanetIndex.HasValue && view.Current.PlanetIndex.Value == planetIndex)
             return PlanetSimulationTier.Full;
-        if (view == null && gm != null && gm.currentPlanetIndex == planetIndex)
+        // The planet being played stays live while the star map is open. Dropping it to Cold would
+        // replace its wildlife with a few representatives.
+        if (gm.currentPlanetIndex == planetIndex)
             return PlanetSimulationTier.Full;
 
         EnsurePresenceCache();

@@ -8,8 +8,11 @@ Tactical maps are now local axial hex boards contained within one strategic anch
 
 Tactical keyboard/mouse controls use `UnityEngine.InputSystem`, not legacy
 `UnityEngine.Input`: WASD/arrows pan, Q/E rotate, the wheel zooms outside UI,
-and Escape cancels targeting. Left-click selects units; right-click confirms
-deployment, moves, attacks, and other targeted commands. Missing keyboard or mouse devices are
+and Escape cancels targeting. Left-click selects units. Right-clicking a hex moves
+the selected unit there; right-clicking a detected enemy attacks it, first walking
+to the nearest position the attack works from. No Move or Attack mode is needed;
+Attack mode only picks a specific weapon or special attack. Right-click also
+confirms deployment and other targeted commands. Missing keyboard or mouse devices are
 handled independently without disabling the other device. Tactical cells receive
 EventSystem pointer clicks/hover through the tactical camera's PhysicsRaycaster,
 including hits on their child terrain colliders. This raycaster is disabled when

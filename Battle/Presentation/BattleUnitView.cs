@@ -61,11 +61,11 @@ public sealed class BattleUnitView : MonoBehaviour
         if(deferredFigureCount>=0){SetFigureCount(deferredFigureCount);deferredFigureCount=-1;}
         if(hide)gameObject.SetActive(false);
     }
-    public System.Collections.IEnumerator Lunge(Vector3 target, int weaponIndex = -1, float distance = .28f * BattleBoardLayout.Scale)
+    /// <summary>Plays the melee attack animation in place and waits until the blow should land.</summary>
+    public System.Collections.IEnumerator Strike(int weaponIndex)
     {
-        if(figureRoot==null)yield break;Vector3 start=figureRoot.localPosition;Vector3 direction=transform.InverseTransformDirection(target-transform.position);direction.y=0f;direction=direction.sqrMagnitude>.001f?direction.normalized:Vector3.forward;
-        float t=0f;while(t<1f){t+=Time.unscaledDeltaTime*7f;figureRoot.localPosition=Vector3.Lerp(start,start+direction*distance,Mathf.Clamp01(t));yield return null;}
-        PlayAttack(weaponIndex, false);yield return new WaitForSecondsRealtime(.16f);t=0f;while(t<1f){t+=Time.unscaledDeltaTime*8f;figureRoot.localPosition=Vector3.Lerp(start+direction*distance,start,Mathf.Clamp01(t));yield return null;}figureRoot.localPosition=start;
+        PlayAttack(weaponIndex, false);
+        yield return new WaitForSecondsRealtime(.35f);
     }
     public void SetFortified(bool value)=>animationAdapter?.SetFortified(value);
     /// <summary>

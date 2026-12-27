@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Campfire Flame Material
-  m_Shader: {fileID: 211, guid: 0000000000000000f000000000000000, type: 0}
+  m_Shader: {fileID: 4800000, guid: 1ae7e201ad294db5847f507b0aff3b0a, type: 3}
   m_Parent: {fileID: 2100000, guid: e17d21f5e66e2be45a4b0db2174f4224, type: 2}
   m_ModifiedSerializedProperties: 8
   m_ValidKeywords:
@@ -53,6 +53,7 @@ Material:
     - _DstBlend2: 10
     - _EmissionEnabled: 1
     - _EnableFogOnTransparent: 0
+    - _SoftEdge: 0
     - _StencilRefDepth: 1
     - _StencilRefGBuffer: 2
     - _StencilRefMV: 33

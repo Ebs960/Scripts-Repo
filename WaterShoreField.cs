@@ -2,9 +2,10 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Distance from open water to the nearest shore, in hex radii. It is the single input that decides
-/// the color, opacity and foam of every sea and lake, so they shade exactly like the rivers, whose
-/// mesh carries the same measure. River channels count as water, so no shoreline crosses a mouth.
+/// Distance from open water to the nearest shore, in hex radii. It decides the color, opacity and foam
+/// of every sea and lake, so they shade exactly like the rivers, whose mesh carries the same measure.
+/// River channels count as water, so no shoreline crosses a mouth. Seas additionally darken toward
+/// open ocean.
 /// </summary>
 public static class WaterShoreField
 {
@@ -56,6 +57,46 @@ public static class WaterShoreField
                 }
             }
             result[y * width + x] = distance;
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// How far out to sea each texel lies: 0 over the coast, 1 over open ocean, blended smoothly between
+    /// tiles. Covers the same area as <see cref="Build"/>, and needs far fewer texels.
+    /// </summary>
+    public static float[] BuildOpenOcean(HexGrid grid, IReadOnlyDictionary<int, HexTileData> tiles, int width, int height)
+    {
+        HexGridLookupData lookup = grid.GetLookupData();
+        float radius = lookup.s;
+        float left = lookup.offsetX - radius * ApothemRatio;
+        float stepX = grid.HorizontalPeriod / width;
+        float stepZ = (lookup.maxZCorner - lookup.minZCorner) / height;
+        // Second-ring tile centers are never closer than two radii, so the blend has no seams.
+        float reach = radius * 1.9f;
+
+        var result = new float[width * height];
+        for (int y = 0; y < height; y++)
+        for (int x = 0; x < width; x++)
+        {
+            var world = new Vector3(left + (x + 0.5f) * stepX, 0f, lookup.minZCorner + (y + 0.5f) * stepZ);
+            int tileIndex = grid.GetTileAtPosition(world);
+            if (tileIndex < 0) continue;
+            float sum = 0f, weight = 0f;
+            Accumulate(tileIndex);
+            foreach (int neighbor in grid.neighbors[tileIndex]) Accumulate(neighbor);
+            if (weight > 0f) result[y * width + x] = sum / weight;
+
+            void Accumulate(int index)
+            {
+                if (!tiles.TryGetValue(index, out HexTileData tile) || tile.waterType != TileWaterType.Ocean) return;
+                float dx = world.x - grid.tileCenters[index].x, dz = world.z - grid.tileCenters[index].z;
+                dx -= grid.HorizontalPeriod * Mathf.Round(dx / grid.HorizontalPeriod);
+                float near = Mathf.Max(0f, 1f - Mathf.Sqrt(dx * dx + dz * dz) / reach);
+                near *= near;
+                weight += near;
+                sum += near * (tile.biome == Biome.Ocean ? 1f : tile.biome == Biome.Seas ? 0.45f : 0f);
+            }
         }
         return result;
     }

@@ -4204,6 +4204,7 @@ public class HexMapChunkManager : MonoBehaviour
         waterMesh.SetVertices(vertices);
         waterMesh.SetUVs(0, uvs);
         waterMesh.SetUVs(1, freezeData);
+        waterMesh.SetUVs(2, new Vector2[vertices.Count]);
         waterMesh.SetColors(colors);
         // We'll recalc normals after triangles to ensure correctness even under mirrored parents
         // (and because volume walls need proper normals).
@@ -4896,9 +4897,12 @@ public class HexMapChunkManager : MonoBehaviour
     private GameObject _riverSurfaceGhostR;
 
     private Texture2D _shoreDistanceTex;
+    private Texture2D _openOceanTex;
     private MaterialPropertyBlock _waterProperties;
     private static readonly int ShoreDistanceTexId = Shader.PropertyToID("_ShoreDistanceTex");
     private static readonly int ShoreDistanceAreaId = Shader.PropertyToID("_ShoreDistanceArea");
+    private static readonly int OpenOceanTexId = Shader.PropertyToID("_OpenOceanTex");
+    private static readonly int WaterOceanColorId = Shader.PropertyToID("_OceanColor");
     private static readonly int WaterSunDirectionId = Shader.PropertyToID("_SunDirection");
     private static readonly int WaterShallowColorId = Shader.PropertyToID("_ShallowColor");
     private static readonly int WaterDeepColorId = Shader.PropertyToID("_DeepColor");
@@ -4913,23 +4917,33 @@ public class HexMapChunkManager : MonoBehaviour
         int height = Mathf.Clamp(grid.Height * 7, 128, 2048);
         float seaRiverHalfWidth = GetRiverWaterlineRadius(GetOceanWaterSurfaceY());
         float[] distances = WaterShoreField.Build(grid, planetGenerator.data, RiverCourses, seaRiverHalfWidth, width, height);
-        _shoreDistanceTex = new Texture2D(width, height, TextureFormat.RFloat, false, true)
-        {
-            name = "WaterShoreDistance",
-            filterMode = FilterMode.Bilinear,
-            wrapModeU = enableWrap ? TextureWrapMode.Repeat : TextureWrapMode.Clamp,
-            wrapModeV = TextureWrapMode.Clamp
-        };
-        _shoreDistanceTex.SetPixelData(distances, 0);
-        _shoreDistanceTex.Apply(false, true);
+        _shoreDistanceTex = CreateField("WaterShoreDistance", distances, width, height);
+        int oceanWidth = Mathf.Max(64, width / 4), oceanHeight = Mathf.Max(32, height / 4);
+        _openOceanTex = CreateField("WaterOpenOcean",
+            WaterShoreField.BuildOpenOcean(grid, planetGenerator.data, oceanWidth, oceanHeight), oceanWidth, oceanHeight);
         ApplyWaterProperties();
+
+        Texture2D CreateField(string fieldName, float[] values, int fieldWidth, int fieldHeight)
+        {
+            var texture = new Texture2D(fieldWidth, fieldHeight, TextureFormat.RFloat, false, true)
+            {
+                name = fieldName,
+                filterMode = FilterMode.Bilinear,
+                wrapModeU = enableWrap ? TextureWrapMode.Repeat : TextureWrapMode.Clamp,
+                wrapModeV = TextureWrapMode.Clamp
+            };
+            texture.SetPixelData(values, 0);
+            texture.Apply(false, true);
+            return texture;
+        }
     }
 
     private void DestroyShoreDistanceField()
     {
-        if (_shoreDistanceTex == null) return;
-        DestroyImmediate(_shoreDistanceTex);
+        if (_shoreDistanceTex != null) DestroyImmediate(_shoreDistanceTex);
+        if (_openOceanTex != null) DestroyImmediate(_openOceanTex);
         _shoreDistanceTex = null;
+        _openOceanTex = null;
     }
 
     /// <summary>
@@ -4944,6 +4958,7 @@ public class HexMapChunkManager : MonoBehaviour
         {
             HexGridLookupData lookup = grid.GetLookupData();
             _waterProperties.SetTexture(ShoreDistanceTexId, _shoreDistanceTex);
+            if (_openOceanTex != null) _waterProperties.SetTexture(OpenOceanTexId, _openOceanTex);
             _waterProperties.SetVector(ShoreDistanceAreaId, new Vector4(
                 lookup.offsetX - lookup.s * 0.8660254f, lookup.minZCorner,
                 1f / grid.HorizontalPeriod, 1f / (lookup.maxZCorner - lookup.minZCorner)));
@@ -4954,6 +4969,7 @@ public class HexMapChunkManager : MonoBehaviour
         {
             _waterProperties.SetColor(WaterShallowColorId, new Color(0.46f, 0.47f, 0.47f));
             _waterProperties.SetColor(WaterDeepColorId, new Color(0.20f, 0.22f, 0.25f));
+            _waterProperties.SetColor(WaterOceanColorId, new Color(0.10f, 0.11f, 0.13f));
         }
 
         ApplyTo(_oceanPlaneObj); ApplyTo(_oceanPlaneGhostL); ApplyTo(_oceanPlaneGhostR);
@@ -5114,8 +5130,12 @@ public class HexMapChunkManager : MonoBehaviour
             ? new Color(0.38f, 0.43f, 0.47f, 1f / 3f)
             : new Color(0.10f, 0.40f, 0.72f, 1f / 3f);
         _oceanPlaneMesh.SetColors(new System.Collections.Generic.List<Color> { cOcean, cOcean, cOcean, cOcean });
-        _oceanPlaneMesh.SetTriangles(new[] { 0, 1, 2, 0, 2, 3 }, 0);
-        _oceanPlaneMesh.RecalculateNormals();
+        // Unity feeds UV0 to any UV channel a mesh lacks, and the water shader reads channel 2 as the
+        // fade of a river mouth. Without explicit zeros the sea dissolves from west to east.
+        _oceanPlaneMesh.SetUVs(1, new Vector4[4]);
+        _oceanPlaneMesh.SetUVs(2, new Vector2[4]);
+        _oceanPlaneMesh.SetTriangles(new[] { 0, 2, 1, 0, 3, 2 }, 0);
+        _oceanPlaneMesh.SetNormals(new[] { Vector3.up, Vector3.up, Vector3.up, Vector3.up });
         _oceanPlaneMesh.RecalculateBounds();
 
         var mf = _oceanPlaneObj.GetComponent<MeshFilter>();

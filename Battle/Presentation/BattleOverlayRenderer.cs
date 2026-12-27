@@ -34,24 +34,27 @@ public sealed class BattleOverlayRenderer : MonoBehaviour
         var selected = manager.GetBattleUnit(input.SelectedUnitId);
         if (selected != null)
         {
+            // Right-click either moves or attacks, so both kinds of destination are shown together.
+            bool combinedOrders = input.Mode == BattleInteractionMode.Selection || input.Mode == BattleInteractionMode.Movement;
+            if (combinedOrders || input.Mode == BattleInteractionMode.Attack)
+            {
+                input.GetAttackPreference(selected, out int weapon, out var profile);
+                foreach (var enemy in manager.GetVisibleEnemyUnits(selected.UnitId))
+                    if (manager.TryPlanAttack(selected.UnitId, enemy.UnitId, weapon, profile, out _, out _, cheapestApproach: false))
+                        targets.Add(enemy.CellIndex);
+            }
             for (int i = 0; i < manager.ActiveBattle.Map.CellCount; i++)
             {
                 var cell=manager.ActiveBattle.Map.GetCell(i); var flags=BattlePresenter.CellOverlay.None;
                 if(cell.IsObjective)flags|=BattlePresenter.CellOverlay.Objective;
                 if(cell.IsReinforcementEntry)flags|=BattlePresenter.CellOverlay.Reinforcement;
                 if(cell.RetreatExitForSide==selected.Side)flags|=BattlePresenter.CellOverlay.RetreatExit;
-                bool legal = false;
-                if (input.Mode == BattleInteractionMode.Attack)
+                bool legal = targets.Contains(i);
+                if (!legal && input.Mode != BattleInteractionMode.Attack)
                 {
-                    var target = manager.GetUnitAtCell(i);
-                    var profile = input.UseSpecialAttack ? selected.Snapshot?.SpecialAttackProfile : null;
-                    legal = target != null && target.Side != selected.Side
-                        && manager.IsLegalAttackTarget(selected.UnitId, target.UnitId, input.SelectedWeaponIndex, profile);
-                    if (legal) targets.Add(i);
-                }
-                else if (input.Mode != BattleInteractionMode.Selection)
-                {
-                    legal = manager.IsLegalCellForMode(selected.UnitId, i, input.Mode);
+                    legal = manager.IsLegalCellForMode(selected.UnitId, i, combinedOrders ? BattleInteractionMode.Movement : input.Mode);
+                    if (legal && combinedOrders && manager.GetUnitAtCell(i) is { } occupant
+                        && occupant.Side == selected.Side && occupant.Domain == selected.Domain) legal = false;
                     if (legal) moves.Add(i);
                 }
                 if (!legal && input.Mode != BattleInteractionMode.Selection) flags |= BattlePresenter.CellOverlay.Invalid;
