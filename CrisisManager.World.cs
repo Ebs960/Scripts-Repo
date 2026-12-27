@@ -218,7 +218,7 @@ public partial class CrisisManager
             case MissionData.ObjectiveType.MaintainActiveCampfires: value = bands.Count(b => b.HasActiveCampfire); return true;
             case MissionData.ObjectiveType.MaintainBandStructure:
                 value = bands.Count(b => objective.specificBandStructure == null
-                    ? b.BuiltStructures.Count > 0 : b.BuiltStructures.Contains(objective.specificBandStructure));
+                    ? b.BuiltStructures.Count > 0 : b.HasBuiltStructure(objective.specificBandStructure));
                 return true;
             case MissionData.ObjectiveType.MaintainMaximumStarvationTurns:
                 value = bands.Select(b => b.ConsecutiveStarvationTurns).DefaultIfEmpty(0).Max();
@@ -234,13 +234,14 @@ public partial class CrisisManager
     /// <summary>Hides missions this civilization has no way to finish, such as reclaiming a city it never lost.</summary>
     private bool HasCivilizationBasis(MissionData.Objective objective, Civilization civ)
     {
-        bool hasCities = civ?.cities != null && civ.cities.Any(c => c != null);
+        bool hasCities = civ?.cities != null && civ.cities.Any(c => c != null && c.owner == civ);
         bool hasBands = civ?.bands != null && civ.bands.Any(b => b != null);
         switch (objective.type)
         {
             case MissionData.ObjectiveType.RaiseAverageHappiness:
             case MissionData.ObjectiveType.RaiseAverageOrder:
             case MissionData.ObjectiveType.BuildBuilding:
+            case MissionData.ObjectiveType.CompleteCrisisProject:
             case MissionData.ObjectiveType.CureInfectedCities:
             case MissionData.ObjectiveType.CurrentInfectedCities:
                 return hasCities;
@@ -718,7 +719,11 @@ public partial class CrisisManager
             var civ = GetCivByIndex(mission.Key);
             if (civ == null) continue;
             SupplyKillTargets(civ, mission.Value, 1);
-            if (civ != CivilizationManager.Instance?.playerCiv) RepairForAi(civ, mission.Value);
+            if (!civ.isPlayerControlled && civ != CivilizationManager.Instance?.playerCiv)
+            {
+                RepairForAi(civ, mission.Value);
+                ExecuteAiCrisisAction(civ);
+            }
         }
     }
 
@@ -755,11 +760,12 @@ public partial class CrisisManager
         }
     }
 
-    private static int CountReachableTargets(List<Settlement> settlements, MissionData.Objective objective, CrisisActorTag tag, List<CombatUnitData> choices)
+    private int CountReachableTargets(List<Settlement> settlements, MissionData.Objective objective, CrisisActorTag tag, List<CombatUnitData> choices)
     {
         var walkable = settlements.Select(home => (home, tiles: GetWalkableDistances(home, SettlementRange + 2))).ToList();
         return UnitRegistry.GetCombatUnits().Count(unit => unit != null && unit.owner == null && unit.currentHealth > 0 && unit.data != null &&
             (tag == CrisisActorTag.None || (unit.crisisActorTags & tag) != 0) && (choices.Count == 0 || choices.Contains(unit.data)) &&
+            MatchesFilter(objective, unit) &&
             walkable.Any(area => area.home.Planet == unit.planetIndex && area.tiles.ContainsKey(unit.currentTileIndex)));
     }
 
@@ -798,9 +804,15 @@ public partial class CrisisManager
         foreach (int idx in GetTrackedObjectives(state))
         {
             var objective = state.mission.objectives[idx];
-            if (animal && objective.type == MissionData.ObjectiveType.DefeatAnimals && MatchesFilter(objective, unit.data)) return true;
+            if (animal && (objective.type == MissionData.ObjectiveType.DefeatAnimals ||
+                           objective.type == MissionData.ObjectiveType.HuntOrForage ||
+                           (objective.type == MissionData.ObjectiveType.GatherHuntingFood && unit.data.foodOnKill > 0)) &&
+                MatchesFilter(objective, unit)) return true;
+            if (!animal && objective.type == MissionData.ObjectiveType.DefeatUnits && MatchesFilter(objective, unit)) return true;
             if (objective.type == MissionData.ObjectiveType.DefeatCrisisUnits && unit.crisisActorTags != CrisisActorTag.None &&
                 MatchesFilter(objective, unit)) return true;
+            if (objective.type == MissionData.ObjectiveType.DestroyCrisisSpawners &&
+                ActiveContext.spawnerActorIds.Contains(unit.gameObject.GetRuntimeId()) && MatchesFilter(objective, unit)) return true;
         }
         return false;
     }
@@ -878,7 +890,8 @@ public partial class CrisisManager
             if (actor?.data == null || actor.owner != null) continue; // integrated units are saved with their new owner
             result.Add(new CrisisActorSaveData
             {
-                unitName = actor.data.unitName, planetIndex = actor.planetIndex, tileIndex = actor.currentTileIndex,
+                unitName = actor.data.unitName, unitStableId = actor.data.stableId, persistentId = actor.PersistentId,
+                planetIndex = actor.planetIndex, tileIndex = actor.currentTileIndex,
                 health = actor.currentHealth, tags = actor.crisisActorTags, originalOwnerIndex = actor.crisisOriginalOwnerCivIndex,
                 isSpawner = ActiveContext.spawnerActorIds.Contains(id)
             });
@@ -901,17 +914,36 @@ public partial class CrisisManager
                 }
         if (saved == null || saved.Count == 0) return;
         var lookup = new Dictionary<string, CombatUnitData>();
+        var stableLookup = new Dictionary<string, CombatUnitData>();
         foreach (var data in ResourceCache.GetAllCombatUnits())
-            if (data != null && !string.IsNullOrEmpty(data.unitName)) lookup[data.unitName] = data;
+        {
+            if (data == null) continue;
+            if (!string.IsNullOrEmpty(data.unitName)) lookup[data.unitName] = data;
+            if (!string.IsNullOrEmpty(data.stableId)) stableLookup[data.stableId] = data;
+        }
         foreach (var entry in saved)
         {
-            if (entry == null || !lookup.TryGetValue(entry.unitName ?? string.Empty, out var data))
+            CombatUnitData data = null;
+            if (entry != null && !string.IsNullOrEmpty(entry.unitStableId))
+            {
+                stableLookup.TryGetValue(entry.unitStableId, out data);
+                if (data == null)
+                    Debug.LogWarning($"[CrisisManager] Unknown crisis unit ID '{entry.unitStableId}'; trying its saved name.");
+            }
+            if (entry != null && data == null)
+                lookup.TryGetValue(entry.unitName ?? string.Empty, out data);
+            if (data == null)
             {
                 Debug.LogWarning($"[CrisisManager] Skipped a saved crisis unit with unknown data '{entry?.unitName}'.");
                 continue;
             }
             var actor = SpawnActorAt(data, entry.planetIndex, entry.tileIndex, entry.tags, entry.isSpawner);
-            if (actor == null) continue;
+            if (actor == null)
+            {
+                Debug.LogWarning($"[CrisisManager] Could not restore crisis unit '{entry.unitName}' at planet {entry.planetIndex}, tile {entry.tileIndex}.");
+                continue;
+            }
+            actor.RestorePersistentId(entry.persistentId);
             actor.crisisOriginalOwnerCivIndex = entry.originalOwnerIndex;
             actor.ApplyBattleHealth(entry.health);
         }

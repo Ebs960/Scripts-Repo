@@ -137,7 +137,7 @@ public sealed class BandPopulationTests
     }
 
     [Test]
-    public void RecoveringFoodMidTurnResetsStarvationWithoutGrantingGrowth()
+    public void RecoveringFoodMidTurnDoesNotResetStarvationUntilUpkeepIsPaid()
     {
         var structure = ScriptableObject.CreateInstance<BandStructureData>();
         objects.Add(structure);
@@ -150,14 +150,45 @@ public sealed class BandPopulationTests
         band.ProcessFoodUpkeep(true);
         owner.AddFood(2);
 
-        Assert.That(band.ConsecutiveStarvationTurns, Is.Zero);
+        Assert.That(band.ConsecutiveStarvationTurns, Is.EqualTo(1));
+        Assert.That(owner.famineActive, Is.True);
         Assert.That(band.Population, Is.EqualTo(25));
 
         SetField(band, "state", BandState.Encamped);
         data.positiveFoodSurplusGrowthBonus = 0;
         owner.food = 100;
+        owner.famineActive = false;
         band.ProcessFoodUpkeep(false);
+        Assert.That(band.ConsecutiveStarvationTurns, Is.Zero);
         Assert.That(band.PopulationGrowthProgress, Is.EqualTo(4));
+    }
+
+    [Test]
+    public void GrowthSurplusUsesTurnFoodChangesInsteadOfStockpiledFood()
+    {
+        SetField(band, "state", BandState.Encamped);
+        owner.RestoreFoodOperatingState(owner.food, 0);
+        int upkeep = owner.GetFoodConsumptionPerTurn();
+        Assert.That(owner.FoodSurplusForPopulationGrowth, Is.EqualTo(-upkeep));
+
+        owner.AddFood(upkeep + 1);
+        Assert.That(owner.FoodSurplusForPopulationGrowth, Is.EqualTo(1));
+
+        owner.food -= 2;
+        Assert.That(owner.FoodSurplusForPopulationGrowth, Is.EqualTo(-1));
+        owner.RestoreFoodOperatingState(owner.FoodOperatingPeriodStart, owner.LastFoodOperatingSurplus);
+        Assert.That(owner.FoodSurplusForPopulationGrowth, Is.EqualTo(-1));
+    }
+
+    [Test]
+    public void GrowthReportsWhyItIsSuspended()
+    {
+        Assert.That(band.PopulationGrowthSuspensionReason, Is.EqualTo("Encamp to grow"));
+        SetField(band, "state", BandState.Encamped);
+        owner.food = 0;
+        Assert.That(band.PopulationGrowthSuspensionReason, Is.EqualTo("Not enough food for growth"));
+        owner.famineActive = true;
+        Assert.That(band.PopulationGrowthSuspensionReason, Is.EqualTo("Starvation"));
     }
 
     [Test]
@@ -188,6 +219,51 @@ public sealed class BandPopulationTests
         Assert.That(band.HuntingYieldBonus, Is.Zero);
         SetField(band, "state", BandState.Encamped);
         Assert.That(band.HuntingYieldBonus, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void HuntingSupportRespectsStructureRadiusAndRequiresEncampment()
+    {
+        var hut = ScriptableObject.CreateInstance<BandStructureData>();
+        objects.Add(hut);
+        hut.huntingYieldBonus = 2;
+        hut.trappingYieldBonus = 4;
+        hut.huntingSupportRadius = 8;
+        SetField(band, "builtStructures", new List<BandStructureData> { hut });
+        Assert.That(band.GetHuntingSupportBonus(8, false), Is.Zero);
+        SetField(band, "state", BandState.Encamped);
+        Assert.That(band.GetHuntingSupportBonus(8, false), Is.EqualTo(2));
+        Assert.That(band.GetHuntingSupportBonus(8, true), Is.EqualTo(4));
+        Assert.That(band.GetHuntingSupportBonus(9, false), Is.Zero);
+    }
+
+    [Test]
+    public void ShelterUpgradeReplacesItsPredecessorAndRestoresLegacySaves()
+    {
+        var shelter = ScriptableObject.CreateInstance<BandStructureData>();
+        var tents = ScriptableObject.CreateInstance<BandStructureData>();
+        objects.Add(shelter);
+        objects.Add(tents);
+        shelter.populationCapacityBonus = 10;
+        shelter.winterAttritionResistance = 4;
+        tents.upgradesStructure = shelter;
+        tents.populationCapacityBonus = 20;
+        tents.winterAttritionResistance = 6;
+        SetField(band, "state", BandState.Encamped);
+        SetField(band, "builtStructures", new List<BandStructureData> { shelter });
+        SetField(band, "queuedStructure", tents);
+        band.ProcessProduction(tents.productionCost);
+        Assert.That(band.HasBuiltStructure(shelter), Is.True);
+        Assert.That(band.BuiltStructures, Has.Count.EqualTo(1));
+        Assert.That(band.BuiltStructures[0], Is.SameAs(tents));
+        Assert.That(band.MaximumPopulation, Is.EqualTo(data.maximumPopulation + 20));
+        Assert.That(band.WinterAttritionResistance, Is.EqualTo(6));
+
+        band.RestoreState("shelter-test", BandState.Encamped, 25, 0, 0, 0,
+            new[] { shelter, tents }, null, null, 0);
+        Assert.That(band.BuiltStructures, Has.Count.EqualTo(1));
+        Assert.That(band.BuiltStructures[0], Is.SameAs(tents));
+        Assert.That(band.MaximumPopulation, Is.EqualTo(data.maximumPopulation + 20));
     }
 
     [Test]
@@ -234,5 +310,27 @@ public sealed class BandPopulationTests
         Assert.That(consumption.units, Is.EqualTo(3));
         Assert.That(consumption.bands, Is.EqualTo(band.FoodRequiredPerTurn));
         Assert.That(consumption.total, Is.EqualTo(3 + band.FoodRequiredPerTurn));
+    }
+
+    [Test]
+    public void FinishedRecruitmentRemainsQueuedWhileGarrisonIsFull()
+    {
+        SetField(band, "state", BandState.Encamped);
+        data.baseGarrisonCapacity = 1;
+        var recruit = ScriptableObject.CreateInstance<CombatUnitData>();
+        objects.Add(recruit);
+        recruit.bandProductionCost = 5;
+        SetField(band, "queuedUnit", recruit);
+        SetField(band, "productionProgress", 4);
+        var unitObject = new GameObject("Occupied garrison slot");
+        objects.Add(unitObject);
+        var unit = unitObject.AddComponent<CombatUnit>();
+        SetField(band, "garrison", new List<CombatUnit> { unit });
+
+        band.ProcessProduction(3);
+
+        Assert.That(band.QueuedUnit, Is.SameAs(recruit));
+        Assert.That(band.ProductionProgress, Is.EqualTo(5));
+        Assert.That(band.GetProductionBlockedReason(), Does.Contain("Garrison full"));
     }
 }

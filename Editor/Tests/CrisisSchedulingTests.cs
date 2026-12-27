@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using UnityEngine;
+using System.Reflection;
 
 public sealed class CrisisSchedulingTests
 {
@@ -69,5 +70,47 @@ public sealed class CrisisSchedulingTests
         {
             Object.DestroyImmediate(ordinary);
         }
+    }
+
+    [TestCase(CrisisData.CrisisMechanic.None, 13)]
+    [TestCase(CrisisData.CrisisMechanic.AsteroidCountdown, 14)]
+    public void DurationExpiresAfterAllIntendedTurns(CrisisData.CrisisMechanic mechanic, int expiryOffset)
+    {
+        var host = new GameObject("Crisis duration test");
+        host.SetActive(false);
+        try
+        {
+            var manager = host.AddComponent<CrisisManager>();
+            crisis.durationTurns = 13;
+            crisis.mechanic = mechanic;
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            typeof(CrisisManager).GetField("activeCrisis", flags).SetValue(manager, crisis);
+            typeof(CrisisManager).GetField("crisisActiveTurn", flags).SetValue(manager, 20);
+            var expired = typeof(CrisisManager).GetMethod("HasCrisisDurationExpired", flags);
+            Assert.That((bool)expired.Invoke(manager, new object[] { 20 + expiryOffset - 1 }), Is.False);
+            Assert.That((bool)expired.Invoke(manager, new object[] { 20 + expiryOffset }), Is.True);
+        }
+        finally { Object.DestroyImmediate(host); }
+    }
+
+    [Test]
+    public void TargetCitySnapshotKeepsItsStableLocation()
+    {
+        var host = new GameObject("Crisis target city test");
+        host.SetActive(false);
+        try
+        {
+            var city = host.AddComponent<City>();
+            city.planetIndex = 3;
+            city.centerTileIndex = 17;
+            var context = new CrisisRuntimeContext();
+            typeof(CrisisManager).GetMethod("SetTargetCity", BindingFlags.Static | BindingFlags.NonPublic)
+                .Invoke(null, new object[] { context, city });
+            var restored = JsonUtility.FromJson<CrisisRuntimeContext>(JsonUtility.ToJson(context));
+            Assert.That(restored.hasTargetCityLocation, Is.True);
+            Assert.That(restored.targetCityPlanetIndex, Is.EqualTo(3));
+            Assert.That(restored.targetCityTileIndex, Is.EqualTo(17));
+        }
+        finally { Object.DestroyImmediate(host); }
     }
 }

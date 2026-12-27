@@ -134,6 +134,8 @@ public class PauseMenuManager : MonoBehaviour
         public string improvementAssetName;
         public int usesLeft;
         public bool armed;
+        public string hunterPersistentId;
+        public float hunterFoodBonusPct;
     }
 
     [Serializable]
@@ -141,6 +143,7 @@ public class PauseMenuManager : MonoBehaviour
     {
         public List<ImprovementManager.JobAssignmentSaveData> jobAssignments = new List<ImprovementManager.JobAssignmentSaveData>();
         public List<TrapSaveData> trapStates = new List<TrapSaveData>();
+        public List<BandGatheringSupplySaveData> bandGatheringSupplies = new List<BandGatheringSupplySaveData>();
         public List<CombatUnitSaveData> combatUnits = new List<CombatUnitSaveData>();
         public List<WorkerUnitSaveData> workerUnits = new List<WorkerUnitSaveData>();
         public List<BandSaveData> bands = new List<BandSaveData>();
@@ -155,6 +158,7 @@ public class PauseMenuManager : MonoBehaviour
         {
             return (jobAssignments != null && jobAssignments.Count > 0)
                 || (trapStates != null && trapStates.Count > 0)
+                || (bandGatheringSupplies != null && bandGatheringSupplies.Count > 0)
                 || (combatUnits != null && combatUnits.Count > 0)
                 || (workerUnits != null && workerUnits.Count > 0)
                 || (bands != null && bands.Count > 0)
@@ -176,6 +180,11 @@ public class PauseMenuManager : MonoBehaviour
         public int civIndex;
         public bool hasEconomySnapshot;
         public int treasuryGold;
+        public bool hasFoodEconomySnapshot;
+        public int foodStockpile;
+        public bool famineActive;
+        public int foodOperatingPeriodStart;
+        public int lastFoodOperatingSurplus;
         public List<ResourceStockpileSaveData> resourceStockpile = new List<ResourceStockpileSaveData>();
         public List<string> researchedTechNames = new List<string>();
         public string currentTechName;

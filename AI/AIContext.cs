@@ -257,6 +257,15 @@ public class AIContext
                         if (c != null && c.planetIndex == planetIndex) summary.EnemyCities++;
             }
         }
+        foreach (var actor in UnitRegistry.GetCombatUnits())
+        {
+            if (actor == null || actor.owner != null || actor.planetIndex != planetIndex || actor.currentHealth <= 0 ||
+                actor.data == null || actor.data.unitType == CombatCategory.Animal || actor.crisisActorTags == CrisisActorTag.None)
+                continue;
+            summary.EnemyCombatUnits++;
+            summary.TotalEnemyAttack += actor.CurrentAttack;
+            enemyCombat.Add(actor);
+        }
         var animals = new List<CombatUnit>();
         if (AnimalManager.Instance != null)
             foreach (var a in AnimalManager.Instance.ActiveAnimals)

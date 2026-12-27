@@ -57,6 +57,27 @@ details and political actions, and city/herd holdings; candidate rows populate
 the scroll content rather than its viewport. Band production cards show compact
 hover details with costs, structure yields/packed effects, or base unit stats.
 
+Packed Bands gather from shared per-tile resource supplies; depleted supplies
+recover over time and persist in saves. Gathering is limited to once per turn.
+Food acquired during a famine contributes to the next upkeep without resetting
+starvation early. Band growth considers operating food changes separately from
+stored reserves, and completed recruitment remains queued if no garrison slot
+is available.
+Garrison gear controls expose melee and ranged weapons separately; changing one
+preserves the other and returns displaced gear to the civilization inventory.
+AI Bands can seek reachable gathering supplies across multiple turns, while
+retaining a camp defender and deploying available Hunters.
+
+Crisis project missions require an owned city. AI participants revisit active
+objectives each round and prioritize required crisis projects without discarding
+their existing city production queues. Combat AI also recognizes ownerless crisis
+actors and prioritizes eligible mission prey and spawners.
+Individual garrison equipment can be managed from each unit's Gear button.
+Advanced Tents replace Primitive Shelter while retaining its prerequisite and
+providing the full upgraded capacity. Hunter-built traps save their Hunter and
+food bonus; successful animal trapping counts independently of lethal kills.
+Trapper's Hut bonuses support hunts and traps within their configured radius.
+
 Herd labels accept clicks only over their name/icon, and floating herd statistics
 are decorative, non-raycasting world UI. Path markers sample the rendered terrain
 through `TileSystem.GetTileSurfacePosition`, not resource/unit colliders, and sit
@@ -183,8 +204,10 @@ it does not save scenes, data assets, or artwork.
 
 ## Expanded civilization roster
 
-The configured catalogs now include 20 playable civilizations, six tribes, and
-three city-states (29 entries total). Goths are a non-playable tribe; their
+The configured catalogs now include 20 playable civilizations, 17 tribes, and
+18 city-states (55 entries total). The newer minor factions use placeholder
+council leaders and regional settlement visuals; their icons and portraits are
+not yet assigned. Goths are a non-playable tribe; their
 existing leaders and other data are preserved. The five additions use existing modifier systems,
 with 15% total base bonuses and 20% total leader bonuses as an initial balance
 budget. These are starting values, not a claim of playtested balance.

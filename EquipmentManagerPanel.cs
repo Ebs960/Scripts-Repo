@@ -233,7 +233,8 @@ public class EquipmentManagerPanel : MonoBehaviour
         foreach (var slot in UnitLoadoutTemplate.Slots)
         {
             if (!loadout.IsConfigured(slot)) continue; var desired = loadout.Get(slot); if (desired == null) continue;
-            int same = units.Count(x => x.GetEquippedItem(slot) == desired); int returned = units.Count(x => x.GetEquippedItem(slot) != null && x.GetEquippedItem(slot) != desired);
+            int same = units.Count(x => x.GetEquippedItemFor(desired) == desired);
+            int returned = units.Count(x => x.GetEquippedItemFor(desired) != null && x.GetEquippedItemFor(desired) != desired);
             int required = units.Count - same; int available = currentCiv.GetEquipmentCount(desired);
             result.Add(new LoadoutRequirement { equipment = desired, matchingUnits = units.Count, alreadyEquipped = same, required = required, available = available, returned = returned, shortage = Mathf.Max(0, required - available) });
         }

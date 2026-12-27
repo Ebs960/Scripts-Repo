@@ -244,6 +244,7 @@ public class GameManager : MonoBehaviour
 
     [Header("Game State")]
     public bool gameInProgress = false;
+    public BandGatheringSupply BandGatheringSupplies { get; } = new BandGatheringSupply();
     
     // Private field for pause state
     private bool _gamePaused = false;
@@ -1265,6 +1266,7 @@ public class GameManager : MonoBehaviour
     /// </summary>
     public IEnumerator StartNewGame()
     {
+        BandGatheringSupplies.Import(null);
         
         
         // Reset manager initialization flag for new game
@@ -2857,6 +2859,7 @@ public class GameManager : MonoBehaviour
     private PauseMenuManager.WorldSnapshotData CaptureWorldSnapshot()
     {
         var snapshot = new PauseMenuManager.WorldSnapshotData();
+        snapshot.bandGatheringSupplies = BandGatheringSupplies.Export();
 
         if (ImprovementManager.Instance != null)
         {
@@ -2877,6 +2880,11 @@ public class GameManager : MonoBehaviour
                     civIndex = civIdx,
                     hasEconomySnapshot = true,
                     treasuryGold = civ.gold,
+                    hasFoodEconomySnapshot = true,
+                    foodStockpile = civ.food,
+                    famineActive = civ.famineActive,
+                    foodOperatingPeriodStart = civ.FoodOperatingPeriodStart,
+                    lastFoodOperatingSurplus = civ.LastFoodOperatingSurplus,
                     resourceStockpile = civ.resourceStockpile
                         .Where(entry => entry.Key != null && entry.Value > 0)
                         .Select(entry => new PauseMenuManager.ResourceStockpileSaveData
@@ -3424,6 +3432,7 @@ public class GameManager : MonoBehaviour
         yield return null;
         ClearGeneratedCampaignEntities();
         yield return null;
+        BandGatheringSupplies.Import(worldSnapshot.bandGatheringSupplies);
         AnimalManager.Instance?.ImportEcologyStates(saveData.ecologyStates);
 
         // If CivilizationManager needs to restore player civ index, attempt to do so.
@@ -3815,6 +3824,12 @@ public class GameManager : MonoBehaviour
                         if (entry != null && !string.IsNullOrEmpty(entry.resourceAssetName) &&
                             resourceLookup.TryGetValue(entry.resourceAssetName, out var resource))
                             civ.resourceStockpile[resource] = entry.amount;
+            }
+            if (progress.hasFoodEconomySnapshot)
+            {
+                civ.food = progress.foodStockpile;
+                civ.famineActive = progress.famineActive;
+                civ.RestoreFoodOperatingState(progress.foodOperatingPeriodStart, progress.lastFoodOperatingSurplus);
             }
 
             civ.electionState = progress.electionState ?? new ElectionState();
@@ -4247,7 +4262,10 @@ public class GameManager : MonoBehaviour
             foreach (string unitId in saved.garrisonCombatUnitPersistentIds ?? new List<string>())
             {
                 var unit = UnitRegistry.GetByPersistentId(unitId)?.GetComponent<CombatUnit>();
-                if (unit != null && !unit.IsBandGarrisoned) band.TryAddToGarrison(unit);
+                if (unit == null)
+                    Debug.LogWarning($"[Save] Could not find garrison unit '{unitId}' for Band '{saved.persistentId}'.");
+                else if (!unit.IsBandGarrisoned && !band.RestoreGarrisonUnit(unit))
+                    Debug.LogWarning($"[Save] Could not restore garrison unit '{unitId}' for Band '{saved.persistentId}'.");
             }
             restoredBands.Add(band);
         }

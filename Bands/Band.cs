@@ -106,6 +106,22 @@ public sealed class Band : MonoBehaviour
     public bool IsVisualStepMoving => visualMoveRoutine != null;
     public IReadOnlyList<CombatUnit> Garrison => garrison;
     public IReadOnlyList<BandStructureData> BuiltStructures => builtStructures;
+    public bool HasBuiltStructure(BandStructureData required)
+    {
+        if (required == null) return false;
+        return builtStructures.Any(structure => StructureIncludes(structure, required));
+    }
+
+    private static bool StructureIncludes(BandStructureData structure, BandStructureData required)
+    {
+        var visited = new HashSet<BandStructureData>();
+        while (structure != null && visited.Add(structure))
+        {
+            if (structure == required) return true;
+            structure = structure.upgradesStructure;
+        }
+        return false;
+    }
     public BandStructureData QueuedStructure => queuedStructure;
     public CombatUnitData QueuedUnit => queuedUnit;
     public EquipmentData QueuedEquipment => queuedEquipment;
@@ -127,16 +143,30 @@ public sealed class Band : MonoBehaviour
     }
     public int FoodPerTurn => data == null || owner == null ? 0 : Mathf.RoundToInt(GetCurrentYields().food * (1f + owner.foodModifier));
     public int PopulationGrowthPerTurn => Mathf.FloorToInt(PopulationGrowthRate + .0001f);
+    public string PopulationGrowthSuspensionReason
+    {
+        get
+        {
+            if (data == null || owner == null) return "No Band data or owner";
+            if (state != BandState.Encamped) return "Encamp to grow";
+            if (owner.famineActive || consecutiveStarvationTurns > 0) return "Starvation";
+            if (population >= MaximumPopulation) return "Population capacity reached";
+            if (owner.food < Mathf.Max(0, data.foodCostPerPopulation)) return "Not enough food for growth";
+            if (IsWinter && !IsWinterProtected && ClimateManager.Instance.crisisUnprotectedBandGrowthModifier <= -1f)
+                return "Unprotected winter";
+            return string.Empty;
+        }
+    }
     /// <summary>Growth points per turn including percentage modifiers; fractions carry over between turns.</summary>
     public float PopulationGrowthRate
     {
         get
         {
-            if (state != BandState.Encamped || data == null) return 0f;
+            if (!string.IsNullOrEmpty(PopulationGrowthSuspensionReason)) return 0f;
             int points = Mathf.Max(0, data.encampedGrowthPointsPerTurn);
             points += builtStructures.Where(x => x != null && IsWaterRequirementMet(x)).Sum(x => x.populationGrowthBonus);
             points += SumTech(x => x.bandPopulationGrowthBonus);
-            if (owner != null && owner.GetNetFoodPerTurn() > 0)
+            if (owner.FoodSurplusForPopulationGrowth > 0)
                 points += Mathf.Max(0, data.positiveFoodSurplusGrowthBonus);
             float rate = Mathf.Max(0, points) * Mathf.Max(0f, 1f + (owner != null ? owner.TotalPopulationGrowthModifier : 0f));
             if (IsWinter && !IsWinterProtected)
@@ -232,6 +262,12 @@ public sealed class Band : MonoBehaviour
     public int HuntingYieldBonus => builtStructures
         .Where(x => x != null && state == BandState.Encamped)
         .Sum(x => Mathf.Max(0, x.huntingYieldBonus));
+    public int GetHuntingSupportBonus(int distance, bool trapping)
+    {
+        if (state != BandState.Encamped || distance < 0) return 0;
+        return builtStructures.Where(x => x != null && distance <= Mathf.Max(0, x.huntingSupportRadius))
+            .Sum(x => Mathf.Max(0, trapping ? x.trappingYieldBonus : x.huntingYieldBonus));
+    }
 
     public void ApplyWinterAttrition(int damage)
     {
@@ -298,6 +334,9 @@ public sealed class Band : MonoBehaviour
             ? savedPopulation
             : (data != null ? Mathf.Max(1, data.startingPopulation) : 0);
         builtStructures = structures != null ? structures.Where(x => x != null).Distinct().ToList() : new List<BandStructureData>();
+        var restoredStructures = builtStructures.ToArray();
+        builtStructures.RemoveAll(candidate => restoredStructures.Any(other =>
+            other != candidate && StructureIncludes(other, candidate)));
         SyncAutomaticStructures();
         // Old saves held food locally. New saves leave that legacy field at zero.
         if (savedFood > 0) owner?.AddFood(savedFood);
@@ -406,15 +445,23 @@ public sealed class Band : MonoBehaviour
     private void SyncAutomaticStructures()
     {
         var campfire = data != null ? data.campfireStructure : null;
-        if (campfire == null || owner == null || data.fireTechnology == null ||
-            owner.researchedTechs == null || !owner.researchedTechs.Contains(data.fireTechnology) ||
-            builtStructures.Contains(campfire))
-            return;
-        builtStructures.Add(campfire);
+        if (campfire == null) return;
+        bool unlocked = owner != null && data.fireTechnology != null &&
+            owner.researchedTechs != null && owner.researchedTechs.Contains(data.fireTechnology);
+        bool hasCampfire = builtStructures.Contains(campfire);
+        if (unlocked == hasCampfire) return;
+        if (unlocked) builtStructures.Add(campfire);
+        else builtStructures.Remove(campfire);
         RefreshStructureVisuals();
-        BandStructureActivated?.Invoke(this, campfire);
-        owner.RecalculateCachedYieldRates();
+        if (unlocked) BandStructureActivated?.Invoke(this, campfire);
+        owner?.RecalculateCachedYieldRates();
         NotifyChanged();
+    }
+
+    public void RefreshAutomaticCampfire(bool playIgnition = false)
+    {
+        SyncAutomaticStructures();
+        RefreshFireVisual(playIgnition);
     }
 
     private void ApplyPopulationGrowth()
@@ -456,14 +503,14 @@ public sealed class Band : MonoBehaviour
     {
         if (state == BandState.Packed || currentMovePoints < data.packMovementCost) return false;
         UnitMovementController.Instance?.CancelBandMove(this, true);
-        currentMovePoints -= data.packMovementCost; state = BandState.Packed; RefreshVisual(); BandPacked?.Invoke(this); owner?.RecalculateCachedYieldRates(); NotifyChanged(); return true;
+        currentMovePoints -= data.packMovementCost; state = BandState.Packed; SyncAutomaticStructures(); RefreshVisual(); BandPacked?.Invoke(this); owner?.RecalculateCachedYieldRates(); NotifyChanged(); return true;
     }
 
     public bool Encamp()
     {
         if (state == BandState.Encamped || currentMovePoints < data.encampMovementCost) return false;
         UnitMovementController.Instance?.CancelBandMove(this, true);
-        currentMovePoints -= data.encampMovementCost; state = BandState.Encamped; RefreshVisual(); BandEncamped?.Invoke(this); owner?.RecalculateCachedYieldRates(); NotifyChanged(); return true;
+        currentMovePoints -= data.encampMovementCost; state = BandState.Encamped; SyncAutomaticStructures(); RefreshVisual(); BandEncamped?.Invoke(this); owner?.RecalculateCachedYieldRates(); NotifyChanged(); return true;
     }
 
     public static int GetMovementCost(HexTileData tile)
@@ -580,37 +627,84 @@ public sealed class Band : MonoBehaviour
         return caught;
     }
 
-    /// <summary>Resources the Gather action would collect here, with their amounts.</summary>
-    public List<ResourceCost> GetGatherableResources()
+    public sealed class GatheringOption
     {
-        var result = new List<ResourceCost>();
-        if (data?.gatherableResources == null || owner == null) return result;
-        int bonus = SumTech(x => x.bandGatheringBonus) + ActiveStructures.Sum(x => x.resourceGatheringBonus);
-        foreach (var entry in data.gatherableResources)
+        public ResourceData resource;
+        public int available;
+        public int amount;
+        internal readonly List<(int tile, int amount)> sources = new List<(int, int)>();
+    }
+
+    /// <summary>Remaining nearby stocks and the quantities a single Gather action would collect.</summary>
+    public List<GatheringOption> GetGatheringOptions(int tileIndex = -1)
+    {
+        var result = new List<GatheringOption>();
+        var manager = GameManager.Instance;
+        var tiles = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
+        if (data?.gatherableResources == null || owner == null || manager == null || tiles == null) return result;
+        if (tileIndex < 0) tileIndex = currentTileIndex;
+        if (tileIndex < 0) return result;
+        int turn = TurnManager.Instance != null ? TurnManager.Instance.round : manager.currentTurn;
+        var sourceTiles = new List<int> { tileIndex };
+        sourceTiles.AddRange(tiles.GetNeighbors(tileIndex));
+        int bonus = SumTech(x => x.bandGatheringBonus) +
+            builtStructures.Where(x => x != null).Sum(x => x.resourceGatheringBonus);
+        var entries = data.gatherableResources.Where(x => x?.resource != null &&
+            (x.requiredTech == null || owner.researchedTechs.Contains(x.requiredTech)));
+        foreach (var group in entries.GroupBy(x => x.resource))
         {
-            if (entry?.resource == null || (entry.requiredTech != null && !owner.researchedTechs.Contains(entry.requiredTech))) continue;
-            if (!SurroundingTiles(true).Any(x => x.resource == entry.resource || (x.isLand &&
-                ((entry.foundInHighGround && (x.isHill || x.isMountain)) ||
-                 (entry.biomes != null && Array.IndexOf(entry.biomes, x.biome) >= 0))))) continue;
-            result.Add(new ResourceCost { resource = entry.resource, amount = entry.amount + bonus });
+            var option = new GatheringOption { resource = group.Key };
+            int wanted = Mathf.Max(0, group.Max(x => x.amount) + bonus);
+            bool hasSource = false;
+            foreach (int source in sourceTiles.Distinct())
+            {
+                var tile = tiles.GetTileData(source);
+                if (tile == null || !group.Any(entry => tile.resource == entry.resource || (tile.isLand &&
+                    ((entry.foundInHighGround && (tile.isHill || tile.isMountain)) ||
+                     (entry.biomes != null && Array.IndexOf(entry.biomes, tile.biome) >= 0))))) continue;
+                hasSource = true;
+                int available = manager.BandGatheringSupplies.Available(planetIndex, source, group.Key, turn);
+                option.available += available;
+                int take = Mathf.Min(available, wanted - option.amount);
+                if (take <= 0) continue;
+                option.sources.Add((source, take));
+                option.amount += take;
+            }
+            if (hasSource) result.Add(option);
         }
         return result;
     }
+
+    /// <summary>Resources the Gather action would collect here, with their amounts.</summary>
+    public List<ResourceCost> GetGatherableResources() => GetGatheringOptions()
+        .Where(x => x.amount > 0).Select(x => new ResourceCost { resource = x.resource, amount = x.amount }).ToList();
 
     public bool CanGatherResources(out string reason)
     {
         reason = string.Empty;
         if (data == null || owner == null) { reason = "This Band has no owner or data."; return false; }
+        if (state != BandState.Packed) { reason = "Pack your Band to gather resources"; return false; }
         if (hasGatheredThisTurn) { reason = "This Band has already gathered resources this turn."; return false; }
         if (currentMovePoints < GatherMovementCost) { reason = "Not enough movement to gather."; return false; }
-        if (GetGatherableResources().Count == 0) { reason = "No wood, stone or other gatherable resource is nearby."; return false; }
+        if (GameManager.Instance == null) { reason = "Gathering is unavailable until the game is ready."; return false; }
+        if (GetGatherableResources().Count == 0) { reason = "Nearby resources are unavailable or depleted; move to another area."; return false; }
         return true;
     }
 
     public bool GatherResources()
     {
         if (!CanGatherResources(out _)) return false;
-        var gathered = GetGatherableResources();
+        var manager = GameManager.Instance;
+        int turn = TurnManager.Instance != null ? TurnManager.Instance.round : manager.currentTurn;
+        var gathered = new List<ResourceCost>();
+        foreach (var option in GetGatheringOptions())
+        {
+            int amount = 0;
+            foreach (var source in option.sources)
+                amount += manager.BandGatheringSupplies.Take(planetIndex, source.tile, option.resource, turn, source.amount);
+            if (amount > 0) gathered.Add(new ResourceCost { resource = option.resource, amount = amount });
+        }
+        if (gathered.Count == 0) return false;
         currentMovePoints -= GatherMovementCost;
         hasGatheredThisTurn = true;
         foreach (var item in gathered)
@@ -635,14 +729,14 @@ public sealed class Band : MonoBehaviour
         reason = string.Empty;
         if (state != BandState.Encamped) { reason = "Encamp to build"; return false; }
         if (structure == null || data == null || !data.allowedStructures.Contains(structure)) { reason = "Not available to this Band"; return false; }
-        if (builtStructures.Contains(structure)) { reason = "Completed"; return false; }
+        if (HasBuiltStructure(structure)) { reason = "Completed"; return false; }
         if (queuedStructure == structure) { reason = "In progress"; return false; }
         if (queuedStructure != null || queuedUnit != null || queuedEquipment != null) { reason = "Production already active"; return false; }
         if (owner == null) { reason = "No owner"; return false; }
         if (structure.requiredTech != null && !owner.researchedTechs.Contains(structure.requiredTech)) { reason = "Requires technology"; return false; }
         if (structure.requiredCulture != null && !owner.researchedCultures.Contains(structure.requiredCulture)) { reason = "Requires culture"; return false; }
         foreach (var required in structure.requiredStructures ?? Array.Empty<BandStructureData>())
-            if (required != null && !builtStructures.Contains(required))
+            if (required != null && !HasBuiltStructure(required))
             { reason = $"Requires {required.structureName}"; return false; }
         if (owner.gold < structure.goldCost) { reason = $"Requires {structure.goldCost} Gold"; return false; }
         if (!ResourceCost.CanAfford(owner, structure.resourceCosts)) { reason = "Missing resources"; return false; }
@@ -686,13 +780,11 @@ public sealed class Band : MonoBehaviour
         reason = string.Empty;
         if (state != BandState.Encamped) { reason = "Encamp to manufacture equipment"; return false; }
         if (equipment == null) { reason = "No equipment selected"; return false; }
+        if (equipment.equipmentAge != TechAge.PaleolithicAge)
+        { reason = "Bands can only manufacture Paleolithic equipment"; return false; }
         if (owner == null || !equipment.CanBeProducedBy(owner)) { reason = "Technology, culture, or resource requirements not met"; return false; }
-        // A camp is the workshop for its own age; later equipment still needs its city building.
-        if (equipment.equipmentAge != TechAge.PaleolithicAge &&
-            equipment.requiredBuildings != null && equipment.requiredBuildings.Length > 0)
-        { reason = "This equipment requires city production"; return false; }
         foreach (var required in equipment.requiredBandStructures ?? Array.Empty<BandStructureData>())
-            if (required != null && !builtStructures.Contains(required))
+            if (required != null && !HasBuiltStructure(required))
             { reason = $"Requires {required.structureName}"; return false; }
         if (queuedStructure != null || queuedUnit != null || queuedEquipment != null)
         { reason = "Production already active"; return false; }
@@ -702,11 +794,13 @@ public sealed class Band : MonoBehaviour
 
     public void ProcessProduction(int production)
     {
-        if (state != BandState.Encamped || production <= 0) return;
-        productionProgress += production;
+        if (state != BandState.Encamped || owner == null || (queuedStructure == null && queuedUnit == null && queuedEquipment == null)) return;
+        productionProgress = (int)Math.Min(int.MaxValue, (long)productionProgress + Mathf.Max(0, production));
         if (queuedStructure != null && productionProgress >= queuedStructure.productionCost)
         {
-            var completed = queuedStructure; builtStructures.Add(completed); queuedStructure = null; productionProgress = 0;
+            var completed = queuedStructure;
+            builtStructures.RemoveAll(existing => StructureIncludes(completed.upgradesStructure, existing));
+            builtStructures.Add(completed); queuedStructure = null; productionProgress = 0;
             RefreshStructureVisuals(); BandStructureCompleted?.Invoke(this, completed);
             BandProductionCompleted?.Invoke(this, completed);
             owner?.RecalculateCachedYieldRates();
@@ -714,22 +808,32 @@ public sealed class Band : MonoBehaviour
         else if (queuedEquipment != null && productionProgress >= Mathf.Max(1, queuedEquipment.productionCost))
         {
             var completed = queuedEquipment; queuedEquipment = null; productionProgress = 0;
-            owner?.AddEquipment(completed);
+            owner.AddEquipment(completed);
             BandEquipmentProduced?.Invoke(this, completed);
             BandProductionCompleted?.Invoke(this, completed);
         }
         else if (queuedUnit != null && productionProgress >= Mathf.Max(1, queuedUnit.bandProductionCost))
         {
-            var completed = queuedUnit; queuedUnit = null; productionProgress = 0; SpawnAndGarrison(completed);
-            BandProductionCompleted?.Invoke(this, completed);
-            owner?.RecalculateCachedYieldRates();
+            var completed = queuedUnit;
+            productionProgress = Mathf.Max(1, completed.bandProductionCost);
+            if (SpawnAndGarrison(completed))
+            {
+                queuedUnit = null; productionProgress = 0;
+                BandProductionCompleted?.Invoke(this, completed);
+                owner?.RecalculateCachedYieldRates();
+            }
         }
         NotifyChanged();
     }
 
-    public bool TryAddToGarrison(CombatUnit unit)
+    public bool TryAddToGarrison(CombatUnit unit) => TryAddToGarrison(unit, false);
+
+    public bool RestoreGarrisonUnit(CombatUnit unit) => TryAddToGarrison(unit, true);
+
+    private bool TryAddToGarrison(CombatUnit unit, bool completingRecruitment)
     {
         if (unit == null || unit.owner != owner || unit.planetIndex != planetIndex || garrison.Contains(unit) || garrison.Count >= GarrisonCapacity) return false;
+        if (!completingRecruitment && queuedUnit != null && garrison.Count + 1 >= GarrisonCapacity) return false;
         if (unit.currentTileIndex >= 0 && unit.currentTileIndex != currentTileIndex) return false;
         var occ = TileOccupancyManager.GetForPlanet(planetIndex) ?? TileOccupancyManager.Instance;
         if (unit.currentTileIndex >= 0) occ?.ClearOccupantById(unit.currentTileIndex, unit.currentLayer, unit.gameObject.GetRuntimeId());
@@ -768,8 +872,13 @@ public sealed class Band : MonoBehaviour
         if (owner == null || army.owner != owner) { reason = "Band and army must have the same owner."; return false; }
         if (army.planetIndex != planetIndex || army.currentLayer != TileLayer.Surface || army.currentTileIndex != currentTileIndex)
         { reason = "Army and Band must share a compatible campaign location."; return false; }
-        if (members.Count == 0 || garrison.Count + members.Count > GarrisonCapacity)
-        { reason = $"Not enough garrison capacity ({garrison.Count + members.Count}/{GarrisonCapacity})."; return false; }
+        int availableCapacity = Mathf.Max(0, GarrisonCapacity - (queuedUnit != null ? 1 : 0));
+        if (members.Count == 0 || garrison.Count + members.Count > availableCapacity)
+        {
+            reason = $"Not enough garrison capacity ({garrison.Count + members.Count}/{availableCapacity})." +
+                (queuedUnit != null ? " Queued recruitment reserves a slot." : string.Empty);
+            return false;
+        }
         if (members.Any(x => x == null || x.owner != owner || x.planetIndex != planetIndex || x.currentLayer != TileLayer.Surface ||
             x.currentTileIndex != currentTileIndex || x.IsTransported || x.isStored || x.IsBandGarrisoned))
         { reason = "One or more army members cannot be garrisoned."; return false; }
@@ -885,7 +994,7 @@ public sealed class Band : MonoBehaviour
     {
         if (newOwner == null || newOwner == owner) return;
         UnitMovementController.Instance?.CancelBandMove(this, true);
-        var old = owner; old?.UnregisterBand(this); owner = newOwner; newOwner.RegisterBand(this); RefreshVisual();
+        var old = owner; old?.UnregisterBand(this); owner = newOwner; newOwner.RegisterBand(this); SyncAutomaticStructures(); RefreshVisual();
         RefreshOwnerVision(old); RefreshOwnerVision(newOwner);
         BandCaptured?.Invoke(this, old, newOwner);
         NotifyChanged();
@@ -957,11 +1066,11 @@ public sealed class Band : MonoBehaviour
         BandChanged?.Invoke(this);
     }
 
-    private int GetProductionYield()
+    public int GetProductionYield(EquipmentData equipment = null)
     {
         int production = data.encampedYields.production +
             builtStructures.Where(x => x != null).Sum(x => x.yields.production);
-        if (queuedEquipment != null)
+        if (equipment != null || queuedEquipment != null)
             production += builtStructures.Where(x => x != null && (state == BandState.Encamped || x.activeWhilePacked))
                 .Sum(x => x.equipmentProductionBonus);
         return Mathf.Max(0, production);
@@ -982,14 +1091,29 @@ public sealed class Band : MonoBehaviour
     }
     private bool SpawnAndGarrison(CombatUnitData unitData)
     {
-        if (unitData == null || garrison.Count >= GarrisonCapacity) return false;
-        var prefab = unitData.GetPrefab(owner); if (prefab == null) return false;
+        if (unitData == null || owner == null || garrison.Count >= GarrisonCapacity) return false;
+        var prefab = unitData.GetPrefab(owner);
+        if (prefab == null || prefab.GetComponent<CombatUnit>() == null) return false;
         var go = Instantiate(prefab, transform.position, Quaternion.identity, transform.parent); var unit = go.GetComponent<CombatUnit>();
-        if (unit == null) { Destroy(go); return false; }
         unit.Initialize(unitData, owner); unit.planetIndex = planetIndex; unit.currentTileIndex = currentTileIndex;
         unit.RegisterToRegistry();
         if (owner != null && !owner.combatUnits.Contains(unit)) owner.combatUnits.Add(unit);
-        return TryAddToGarrison(unit);
+        if (TryAddToGarrison(unit, true)) return true;
+        owner.combatUnits.Remove(unit);
+        UnitRegistry.Unregister(go);
+        Destroy(go);
+        Debug.LogWarning($"[Band] Could not garrison completed {unitData.unitName}; production remains queued.", this);
+        return false;
+    }
+
+    public string GetProductionBlockedReason()
+    {
+        if (queuedUnit == null || productionProgress < Mathf.Max(1, queuedUnit.bandProductionCost)) return string.Empty;
+        if (garrison.Count >= GarrisonCapacity) return "Garrison full; free a slot to complete recruitment.";
+        if (owner == null) return "Recruitment requires an owner.";
+        var prefab = queuedUnit.GetPrefab(owner);
+        if (prefab == null || prefab.GetComponent<CombatUnit>() == null) return "Recruitment requires a valid unit prefab.";
+        return string.Empty;
     }
     private void PositionVisual() { var ts = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance; if (ts != null && currentTileIndex >= 0) transform.position = ts.GetTileSurfacePosition(currentTileIndex); }
     private static void RefreshOwnerVision(Civilization civilization)
@@ -1229,6 +1353,7 @@ public sealed class Band : MonoBehaviour
         var occupied = new HashSet<Transform>();
         foreach (var structure in builtStructures.Where(x => x != null))
         {
+            if (structure == data?.campfireStructure) continue;
             GameObject prefab = structure.GetVisualAttachmentPrefab(civData);
             if (prefab == null)
             {

@@ -100,6 +100,14 @@ public class ResourceData : ScriptableObject
     public int forageCulture;
     public int foragePolicyPoints;
     public int forageFaith;
+
+    [Header("Band Gathering Supply")]
+    [Min(0), Tooltip("Maximum stock at each eligible tile for this resource.")]
+    public int bandGatheringSupply = 10;
+    [Min(0), Tooltip("Stock recovered each regeneration interval. Zero disables recovery.")]
+    public int bandGatheringRegenerationAmount = 1;
+    [Min(1), Tooltip("Turns between gathering stock recovery ticks.")]
+    public int bandGatheringRegenerationTurns = 5;
     
     [Header("Forage Requirements")]
     [Tooltip("Can this resource be foraged by workers?")]

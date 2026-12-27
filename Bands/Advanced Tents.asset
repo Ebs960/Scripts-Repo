@@ -22,6 +22,7 @@ MonoBehaviour:
   requiredCulture: {fileID: 0}
   requiredStructures:
   - {fileID: 11400000, guid: 3752995dffb147ff855c90f5d245ff43, type: 2}
+  upgradesStructure: {fileID: 11400000, guid: 3752995dffb147ff855c90f5d245ff43, type: 2}
   yields:
     food: 0
     production: 0
@@ -31,7 +32,7 @@ MonoBehaviour:
     faith: 0
     policyPoints: 0
   garrisonCapacityBonus: 0
-  populationCapacityBonus: 10
+  populationCapacityBonus: 20
   populationGrowthBonus: 0
   winterAttritionResistance: 6
   winterFoodConsumptionReduction: 0.1

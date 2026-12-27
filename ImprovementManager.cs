@@ -210,6 +210,8 @@ public class ImprovementManager : MonoBehaviour
         public ImprovementData data;
         public int usesLeft;
         public bool armed;
+        public string hunterPersistentId;
+        public float hunterFoodBonusPct;
     }
 
 
@@ -736,7 +738,9 @@ public class ImprovementManager : MonoBehaviour
                 ownerMapActorSlot = trap.owner != null ? trap.owner.MapActorSlot : -1,
                 improvementAssetName = trap.data.name,
                 usesLeft = Mathf.Max(0, trap.usesLeft),
-                armed = trap.armed
+                armed = trap.armed,
+                hunterPersistentId = trap.hunterPersistentId,
+                hunterFoodBonusPct = trap.hunterFoodBonusPct
             });
         }
         result.Sort((left, right) =>
@@ -783,7 +787,9 @@ public class ImprovementManager : MonoBehaviour
                 owner = owner,
                 data = data,
                 usesLeft = usesLeft,
-                armed = saved.armed && usesLeft > 0
+                armed = saved.armed && usesLeft > 0,
+                hunterPersistentId = saved.hunterPersistentId,
+                hunterFoodBonusPct = Mathf.Max(0f, saved.hunterFoodBonusPct)
             };
         }
 
@@ -1472,12 +1478,18 @@ public class ImprovementManager : MonoBehaviour
                         if (affects)
                         {
                             int dmg = Mathf.Max(0, trap.data.trapDamage);
-                            if (dmg > 0 && unit.ApplyDamage(dmg))
-                                CreditTrapKill(unit, trap.owner);
-                            if (trap.data.trapImmobilize && trap.data.trapImmobilizeTurns > 0)
+                            bool immobilizes = trap.data.trapImmobilize && trap.data.trapImmobilizeTurns > 0;
+                            int previousHealth = unit.currentHealth;
+                            bool killed = dmg > 0 && unit.ApplyDamage(dmg);
+                            if (!killed && immobilizes)
                             {
                                 unit.ApplyTrap(trap.data.trapImmobilizeTurns);
                             }
+                            if (trap.owner != null && HuntingRewards.IsAnimal(unit.data) &&
+                                (killed || unit.currentHealth < previousHealth || (!killed && immobilizes && unit.IsTrapped)))
+                                CrisisManager.Instance?.ReportCrisisOutcome(trap.owner, MissionData.ObjectiveType.TrapAnimals, unit.data);
+                            if (killed)
+                                CreditTrapKill(unit, trap.owner, trap.hunterFoodBonusPct);
 
                             // Decrement uses and update or remove
                             trap.usesLeft--;
@@ -1546,7 +1558,7 @@ public class ImprovementManager : MonoBehaviour
                         {
                             int dmg = Mathf.Max(0, trap.data.trapDamage);
                             if (dmg > 0 && worker.ApplyDamage(dmg))
-                                CreditTrapKill(worker, trap.owner);
+                                CreditTrapKill(worker, trap.owner, trap.hunterFoodBonusPct);
                             if (trap.data.trapImmobilize && trap.data.trapImmobilizeTurns > 0)
                             {
                                 worker.ApplyTrap(trap.data.trapImmobilizeTurns);
@@ -1588,14 +1600,13 @@ public class ImprovementManager : MonoBehaviour
         }
     }
 
-    private static void CreditTrapKill(BaseUnit victim, Civilization trapOwner)
+    private static void CreditTrapKill(BaseUnit victim, Civilization trapOwner, float hunterFoodBonusPct)
     {
         if (victim == null || trapOwner == null) return;
         if (victim is CombatUnit animal && HuntingRewards.IsAnimal(animal.data))
         {
             HuntingRewards.Award(trapOwner, animal.data, HuntingRewards.GetFood(trapOwner, animal.data,
-                animal.planetIndex, animal.currentTileIndex, 0f, true));
-            CrisisManager.Instance?.ReportCrisisOutcome(trapOwner, MissionData.ObjectiveType.TrapAnimals, animal.data);
+                animal.planetIndex, animal.currentTileIndex, hunterFoodBonusPct, true));
         }
         GameEventManager.Instance?.RaiseMissionUnitKilledEvent(null, victim, trapOwner);
     }
@@ -1643,6 +1654,16 @@ public class ImprovementManager : MonoBehaviour
         var job = FindBuildJob(unit.currentTileIndex, unit.planetIndex);
         job.remainingWork = 0;
         CompleteJob(job);
+        long trapKey = ((long)unit.planetIndex << 32) ^ (uint)unit.currentTileIndex;
+        if (!traps.TryGetValue(trapKey, out var placed))
+        {
+            reason = "The completed trap could not be registered.";
+            Debug.LogError($"[ImprovementManager] {reason} Planet {unit.planetIndex}, tile {unit.currentTileIndex}.");
+            return false;
+        }
+        placed.hunterPersistentId = unit.PersistentId;
+        placed.hunterFoodBonusPct = Mathf.Max(0f, unit.data.huntingFoodBonusPct);
+        traps[trapKey] = placed;
         unit.DeductMovePoints(unit.data.trapMovementCost);
         return true;
     }

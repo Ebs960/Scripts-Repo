@@ -105,7 +105,11 @@ public class AIPlanner
         {
             if (band == null || band.CurrentTileIndex < 0 ||
                 !CanDeployAtCamp(band.gameObject, band.PlanetIndex, band.CurrentTileIndex)) continue;
-            var surplus = band.Garrison.Where(x => x != null && x.currentHealth > 0).Skip(1).Take(capacity).ToList();
+            var available = band.Garrison.Where(x => x != null && x.currentHealth > 0).ToList();
+            var defender = available.FirstOrDefault(x => x.data == null || x.data.huntingFoodBonusPct <= 0f)
+                ?? available.FirstOrDefault();
+            var surplus = available.Where(x => x != defender)
+                .OrderByDescending(x => x.data != null && x.data.huntingFoodBonusPct > 0f).Take(capacity).ToList();
             if (surplus.Count > 0 && !band.FormArmy(surplus, out _))
                 Debug.LogWarning($"[AIPlanner] Could not deploy surplus troops from {band.name}.", band);
         }
@@ -130,9 +134,8 @@ public class AIPlanner
                 .Select(x => x.Key).OrderByDescending(ScoreEquipment).ToList();
             foreach (var item in available)
             {
-                var current = unit.GetEquippedItem(item.equipmentType);
-                if (current != null && (ScoreEquipment(item) <= ScoreEquipment(current) ||
-                    (item.equipmentType == EquipmentType.Weapon && item.usesProjectiles != current.usesProjectiles))) continue;
+                var current = unit.GetEquippedItemFor(item);
+                if (current != null && ScoreEquipment(item) <= ScoreEquipment(current)) continue;
                 civ.TryEquipUnit(unit, item, out _);
             }
         }
@@ -258,11 +261,34 @@ public class AIPlanner
                 TryFoundBandSettlement(band))
                 continue;
 
+            if (band.State == BandState.Encamped && destination < 0 && !nearbyThreat && !foodDanger &&
+                !preparing && !mustHoldCamp && band.QueuedStructure == null && band.QueuedUnit == null &&
+                band.QueuedEquipment == null && !band.HasGatheredThisTurn &&
+                band.CurrentMovePoints >= band.Data.packMovementCost + band.GatherMovementCost)
+            {
+                int materialDestination = ChooseBandGatheringDestination(band, ts, occupancy, dangerMap);
+                if (materialDestination >= 0 && band.Pack() && materialDestination != band.CurrentTileIndex)
+                    destination = materialDestination;
+            }
+
             if (band.State == BandState.Encamped && (nearbyThreat || destination >= 0))
                 band.Pack();
 
             if (band.State == BandState.Packed)
             {
+                if (!nearbyThreat && !foodDanger && NeedsBandMaterials(band, band.CurrentTileIndex) &&
+                    band.CanGatherResources(out _))
+                    band.GatherResources();
+                if (destination < 0 && !nearbyThreat && !foodDanger && !preparing &&
+                    !band.HasGatheredThisTurn && band.QueuedStructure == null &&
+                    band.QueuedUnit == null && band.QueuedEquipment == null)
+                {
+                    int materialDestination = ChooseBandGatheringDestination(band, ts, occupancy, dangerMap);
+                    if (materialDestination == band.CurrentTileIndex &&
+                        band.CurrentMovePoints < band.GatherMovementCost) continue;
+                    if (materialDestination >= 0 && materialDestination != band.CurrentTileIndex)
+                        destination = materialDestination;
+                }
                 if (destination < 0 || nearbyThreat)
                 {
                     destination = ChooseBandDestination(band, ts, occupancy, dangerMap, nearbyThreat);
@@ -284,6 +310,9 @@ public class AIPlanner
                     if (escape < 0 || !band.TryMove(escape)) break;
                     nearbyThreat = IsBandThreatened(civ, band, ts, occupancy, dangerMap);
                 }
+                if (!nearbyThreat && !foodDanger && NeedsBandMaterials(band, band.CurrentTileIndex) &&
+                    band.CanGatherResources(out _))
+                    band.GatherResources();
                 // Tile food is not Band income: a safe camp can build its way out of a deficit.
                 if (nearbyThreat || !band.Encamp()) continue;
                 if (!preparing && TryFoundBandSettlement(band)) continue;
@@ -326,9 +355,44 @@ public class AIPlanner
             {
                 if (band.CanForage(out _)) band.Forage();
                 if (band.CanFish(out _)) band.Fish();
-                if (band.CanGatherResources(out _)) band.GatherResources();
             }
         }
+    }
+
+    private static bool NeedsBandMaterials(Band band, int tile) =>
+        band.GetGatheringOptions(tile).Any(x => x.amount > 0 && band.Owner.GetResourceCount(x.resource) < 3);
+
+    private static int ChooseBandGatheringDestination(Band band, TileSystem ts,
+        TileOccupancyManager occupancy, DangerMap dangerMap)
+    {
+        if (GameManager.Instance == null || band.Data?.gatherableResources == null ||
+            band.Data.gatherableResources.Count == 0) return -1;
+        if (NeedsBandMaterials(band, band.CurrentTileIndex)) return band.CurrentTileIndex;
+        if (UnitMovementController.Instance == null) return -1;
+        const int searchRadius = 6;
+        var visited = new HashSet<int> { band.CurrentTileIndex };
+        var pending = new Queue<(int tile, int distance)>();
+        pending.Enqueue((band.CurrentTileIndex, 0));
+        while (pending.Count > 0)
+        {
+            var current = pending.Dequeue();
+            if (current.distance >= searchRadius) continue;
+            foreach (int tile in ts.GetNeighbors(current.tile))
+            {
+                if (!visited.Add(tile) || !IsAvailableBandTile(tile, ts, occupancy) ||
+                    Band.GetMovementCost(ts.GetTileData(tile)) >= 99 ||
+                    (dangerMap?.GetDanger(tile) ?? 0f) > 0f) continue;
+                if (NeedsBandMaterials(band, tile))
+                {
+                    var path = UnitMovementController.Instance.FindPathForBand(band, tile);
+                    if (path != null && path.Count > 0 &&
+                        path.All(step => (dangerMap?.GetDanger(step) ?? 0f) <= 0f))
+                        return tile;
+                }
+                pending.Enqueue((tile, current.distance + 1));
+            }
+        }
+        return -1;
     }
 
     private static bool IsBandFoodDanger(Civilization civ)
@@ -360,7 +424,7 @@ public class AIPlanner
         foreach (var item in ResourceCache.GetAllEquipment())
         {
             if (item == null || item.equipmentAge != TechAge.PaleolithicAge || civ.HasEquipment(item) || !band.CanQueueEquipment(item, out _) ||
-                !troops.Any(x => x.data.allowedEquipment.Contains(item) && x.GetEquippedItem(item.equipmentType) == null)) continue;
+                !troops.Any(x => x.data.allowedEquipment.Contains(item) && x.GetEquippedItemFor(item) == null)) continue;
             float score = ScoreEquipment(item) + (preparing ? item.weatherDamageReduction * 40f : 0f) - item.productionCost * .1f;
             if (score > bestScore) { bestScore = score; best = item; }
         }

@@ -6,8 +6,6 @@ using UnityEngine;
 /// </summary>
 public static class HuntingRewards
 {
-    private const int TrapSupportRange = 8;
-
     public static bool IsAnimal(CombatUnitData data) => data != null && data.unitType == CombatCategory.Animal;
 
     /// <param name="hunterBonusPct">Best <see cref="CombatUnitData.huntingFoodBonusPct"/> among the units that made the kill.</param>
@@ -24,10 +22,10 @@ public static class HuntingRewards
             foreach (var band in civ.bands)
             {
                 if (band == null || band.PlanetIndex != planetIndex) continue;
-                if (band.CurrentTileIndex == tileIndex) food += band.HuntingYieldBonus;
-                if (!trapped || band.TrappingYieldBonus <= trapSupport || tiles == null) continue;
-                int distance = tiles.GetTileDistance(band.CurrentTileIndex, tileIndex);
-                if (distance >= 0 && distance <= TrapSupportRange) trapSupport = band.TrappingYieldBonus;
+                int distance = band.CurrentTileIndex == tileIndex ? 0 :
+                    tiles != null ? tiles.GetTileDistance(band.CurrentTileIndex, tileIndex) : -1;
+                food += band.GetHuntingSupportBonus(distance, false);
+                if (trapped) trapSupport = Mathf.Max(trapSupport, band.GetHuntingSupportBonus(distance, true));
             }
             food += trapSupport;
         }

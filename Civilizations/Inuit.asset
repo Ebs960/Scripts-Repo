@@ -1,0 +1,132 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 62fc5d8f3b04c014090052f5bffbad37, type: 3}
+  m_Name: Inuit
+  m_EditorClassIdentifier: 
+  civName: Inuit
+  icon: {fileID: 0}
+  cityNames:
+  - Iqaluit
+  - Pangnirtung
+  - Arviat
+  herdNames:
+  - Inuit Herd
+  - Inuit Trail Herd
+  - Inuit Plains Herd
+  - Inuit River Herd
+  availableLeaders:
+  - {fileID: 11400000, guid: 0fe57fa78c314a5390b5234913e84e50, type: 2}
+  cultureGroup: 10
+  cultureBonuses: []
+  description: "Inuit communities across the Arctic have sustained rich cultures and livelihoods adapted to demanding northern environments."
+  startingTechs: []
+  startingCultures: []
+  startingPolicies: []
+  uniqueUnits: []
+  uniqueBuildings: []
+  startingBandData: {fileID: 11400000, guid: 5fd4aba38d6f41c6a17cadb0cfb90dea, type: 2}
+  startingBandGarrison:
+  - unit: {fileID: 11400000, guid: 792bc24fe24e7854ba78a98f1079695c, type: 2}
+    count: 2
+  climatePreferences: 0800000007000000
+  attackBonus: 0
+  meleeAttackBonus: 0
+  rangedAttackBonus: 0
+  cityAttackBonus: 0
+  defenseBonus: 0.05
+  movementBonus: 0
+  foodModifier: 0.1
+  productionModifier: 0
+  goldModifier: 0
+  scienceModifier: 0
+  cultureModifier: 0
+  faithModifier: 0
+  tileYieldBonuses: []
+  buildingBonuses: []
+  cityBonuses: []
+  nonStateReligionUnhappinessModifiers: []
+  unitBonuses: []
+  workerBonuses: []
+  auraBonuses: []
+  unitProductionModifiers: []
+  unitYieldBonuses: []
+  workerYieldBonuses: []
+  allWorkersWorkPoints: 0
+  equipmentBonuses: []
+  equipmentYieldBonuses: []
+  improvementBonuses: []
+  genericYieldBonuses: []
+  unitLimitModifiers: []
+  buildingLimitModifiers: []
+  citySlotModifiers: []
+  effects:
+    unitBonuses: []
+    workerBonuses: []
+    auraBonuses: []
+    unitProductionModifiers: []
+    unitYieldBonuses: []
+    workerYieldBonuses: []
+    allWorkersWorkPoints: 0
+    equipmentBonuses: []
+    equipmentYieldBonuses: []
+    tileYieldBonuses: []
+    improvementBonuses: []
+    buildingBonuses: []
+    cityBonuses: []
+    genericYieldBonuses: []
+    unitLimitModifiers: []
+    buildingLimitModifiers: []
+    citySlotModifiers: []
+    nonStateReligionUnhappinessModifiers: []
+    diseaseBonuses: []
+    attritionBonuses: []
+    herdStarvationPercentReduction: 0
+    herdYieldBonuses: []
+  diseaseBonuses: []
+  attritionBonuses: []
+  herdStarvationPercentReduction: 0
+  herdYieldBonuses: []
+  isTribe: 1
+  isCityState: 0
+  musicData: {fileID: 11400000, guid: 96eff261ae4948f4a8f783c14bd5acd8, type: 2}
+  cityVisuals:
+  - period: 0
+    villagePrefab: {fileID: 1192742712389557569, guid: faadc0bbf20124540b05f40fb1da9621, type: 3}
+    townPrefab: {fileID: 8049421299261955560, guid: 70c784f42358e2c498dbaf099a71809f, type: 3}
+    cityPrefab: {fileID: 0}
+    metropolisPrefab: {fileID: 0}
+  - period: 1
+    villagePrefab: {fileID: 5435017816528356941, guid: 93d7484f55e428544b85a9e8c98c77ae, type: 3}
+    townPrefab: {fileID: 7289621009592163384, guid: 580d90f2377ed8448aedaba7ef3522a9, type: 3}
+    cityPrefab: {fileID: 790849408938618966, guid: d8ad9e6ad8ab66a468bf99197dc71e17, type: 3}
+    metropolisPrefab: {fileID: 0}
+  - period: 2
+    villagePrefab: {fileID: 9141418733002275175, guid: 7aeb16c9871730042acb6a77054e19ef, type: 3}
+    townPrefab: {fileID: 7890974113699397185, guid: c9dcd4c02537b604aa0489a6d777c618, type: 3}
+    cityPrefab: {fileID: 3944507367365257967, guid: e543d4e9a80f7af43a54f81d14ee7a95, type: 3}
+    metropolisPrefab: {fileID: 0}
+  - period: 3
+    villagePrefab: {fileID: 5680128657186952690, guid: df046de6004b6b3499d043f98573d880, type: 3}
+    townPrefab: {fileID: 4985773876241790092, guid: 4154d330fbcb2f04eb426ebbdf19bd58, type: 3}
+    cityPrefab: {fileID: 7960103370951409897, guid: 2379467d6d972ab448d47521cdee922d, type: 3}
+    metropolisPrefab: {fileID: 0}
+  - period: 4
+    villagePrefab: {fileID: 161235972547935376, guid: 5d3a7f52acc624f40a50c1bcfa6fc8c7, type: 3}
+    townPrefab: {fileID: 3133178816561299485, guid: 98e675d80124fce4b8ea08fe2320f4f1, type: 3}
+    cityPrefab: {fileID: 4483421721735404222, guid: 555058c704dc3ce4ab52591bccc20b2b, type: 3}
+    metropolisPrefab: {fileID: 0}
+  cityPrefabsByAge: []
+  armyPrefabsByAge: []
+  bandPrefab: {fileID: 0}
+  herdPrefab: {fileID: 1438332890144544779, guid: dd04f59eb2b9b414494dff97aa793855, type: 3}
+  herdPackedPrefab: {fileID: 4879754943962817284, guid: 54dc96b56dfc788499505e5b091511a2, type: 3}
+  herdSettledPrefab: {fileID: 1438332890144544779, guid: dd04f59eb2b9b414494dff97aa793855, type: 3}

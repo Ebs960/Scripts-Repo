@@ -104,13 +104,17 @@ public sealed class BaseUnitTrapTests
                 tileIndex = 0,
                 improvementAssetName = trapData.name,
                 usesLeft = 2,
-                armed = true
+                armed = true,
+                hunterPersistentId = "hunter-id",
+                hunterFoodBonusPct = .5f
             }
         });
         var savedState = manager.ExportTrapStates();
         Assert.That(savedState, Has.Count.EqualTo(1));
         Assert.That(savedState[0].usesLeft, Is.EqualTo(2));
         Assert.That(savedState[0].armed, Is.True);
+        Assert.That(savedState[0].hunterPersistentId, Is.EqualTo("hunter-id"));
+        Assert.That(savedState[0].hunterFoodBonusPct, Is.EqualTo(.5f));
 
         manager.ImportTrapStates(null);
         savedState = manager.ExportTrapStates();
@@ -120,7 +124,7 @@ public sealed class BaseUnitTrapTests
     }
 
     [TestCase(5, 0, 0)]
-    [TestCase(10, 8, 1)]
+    [TestCase(10, 12, 1)]
     public void TrapAnimalKillAwardsFoodAndMissionCreditOnlyWhenLethal(
         int trapDamage, int expectedFood, int expectedMissionKills)
     {
@@ -201,6 +205,8 @@ public sealed class BaseUnitTrapTests
             .SetValue(trapState, 1);
         trapType.GetField("armed", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
             .SetValue(trapState, true);
+        trapType.GetField("hunterFoodBonusPct", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+            .SetValue(trapState, .5f);
         var traps = (System.Collections.IDictionary)typeof(ImprovementManager)
             .GetField("traps", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(manager);
         traps.Add(((long)TrapTestPlanet << 32), trapState);

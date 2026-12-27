@@ -2378,6 +2378,21 @@ public abstract class BaseUnit : MonoBehaviour
         }
     }
 
+    public EquipmentData GetEquippedWeapon(bool projectile) =>
+        projectile ? _equippedProjectileWeapon : _equippedWeapon;
+
+    public EquipmentData GetEquippedItemFor(EquipmentData item) =>
+        item == null ? null : item.equipmentType == EquipmentType.Weapon
+            ? GetEquippedWeapon(IsProjectileWeapon(item)) : GetEquippedItem(item.equipmentType);
+
+    public virtual void UnequipWeapon(bool projectile)
+    {
+        if (GetEquippedWeapon(projectile) == null) return;
+        if (projectile) equippedProjectileWeapon = null;
+        else equippedWeapon = null;
+        RaiseEquipmentChanged();
+    }
+
     /// <summary>Clears a logical slot. Inventory ownership is deliberately handled by Civilization.</summary>
     public virtual void UnequipItem(EquipmentType type)
     {

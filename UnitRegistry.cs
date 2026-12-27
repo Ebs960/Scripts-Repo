@@ -33,7 +33,10 @@ public static class UnitRegistry
         if (obj == null) return;
         idLookup.Remove(obj.GetRuntimeId());
         if (obj.TryGetComponent<CombatUnit>(out var cu))
+        {
             combatUnits.Remove(cu);
+            UnregisterPersistent(cu.PersistentId, obj);
+        }
         if (obj.TryGetComponent<WorkerUnit>(out var wu))
             workerUnits.Remove(wu);
         // Remove from persistent lookup if present
@@ -72,6 +75,13 @@ public static class UnitRegistry
     {
         if (string.IsNullOrEmpty(persistentId) || obj == null) return;
         persistentIdLookup[persistentId] = obj;
+    }
+
+    public static void UnregisterPersistent(string persistentId, GameObject obj)
+    {
+        if (!string.IsNullOrEmpty(persistentId) && persistentIdLookup.TryGetValue(persistentId, out var registered) &&
+            registered == obj)
+            persistentIdLookup.Remove(persistentId);
     }
 
     public static GameObject GetByPersistentId(string persistentId)

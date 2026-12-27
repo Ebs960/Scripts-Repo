@@ -121,6 +121,7 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
         public bool[] objectiveCompleted;
         public int[] resolvedTargets;
         public int[] consecutiveTurnProgress;
+        public int[] lastObjectivePollRounds;
         public int startTurn;
         public CrisisNarrativeSnapshot narrativeSnapshot;
     }
@@ -133,6 +134,7 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
         public bool[] objectiveCompleted;
         public int[] resolvedTargets;
         public int[] consecutiveTurnProgress;
+        public int[] lastObjectivePollRounds;
         public int startTurn;
         public CrisisNarrativeSnapshot narrativeSnapshot;
 
@@ -659,7 +661,9 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
         if (actor == null || civIndex < 0 || !crisisParticipants.Contains(civIndex) || ActiveContext == null
             || !ActiveContext.spawnedActorIds.Contains(actorId) || ActiveContext.integratedActorIds.Contains(actorId)
             || !activeMissions.TryGetValue(civIndex,out var state)) return false;
-        return TryGetIntegrationObjective(actor, out var type) && IsTracking(state, type);
+        return TryGetIntegrationObjective(actor, out var type) &&
+            GetTrackedObjectives(state).Any(i => state.mission.objectives[i].type == type &&
+                MatchesFilter(state.mission.objectives[i], actor));
     }
 
     public bool TryIntegrateCrisisActor(Civilization civ, BaseUnit actor)
@@ -710,6 +714,7 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
                 objectiveCompleted = (bool[])state.objectiveCompleted.Clone(),
                 resolvedTargets = state.resolvedTargets != null ? (int[])state.resolvedTargets.Clone() : null,
                 consecutiveTurnProgress = state.consecutiveTurnProgress != null ? (int[])state.consecutiveTurnProgress.Clone() : null,
+                lastObjectivePollRounds = state.lastObjectivePollRounds != null ? (int[])state.lastObjectivePollRounds.Clone() : null,
                 startTurn = state.startTurn,
                 narrativeSnapshot = state.narrativeSnapshot
             });
@@ -753,6 +758,9 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
                 resolvedTargets = saveData.resolvedTargets != null && saveData.resolvedTargets.Length == mission.objectives.Count
                     ? saveData.resolvedTargets : mission.objectives.Select(o => Mathf.Max(0, o.targetValue)).ToArray(),
                 consecutiveTurnProgress = FitToObjectives(saveData.consecutiveTurnProgress, mission),
+                lastObjectivePollRounds = saveData.lastObjectivePollRounds != null
+                    ? FitToObjectives(saveData.lastObjectivePollRounds, mission)
+                    : Enumerable.Repeat(CurrentTurn, mission.objectives.Count).ToArray(),
                 startTurn = saveData.startTurn,
                 narrativeSnapshot = saveData.narrativeSnapshot
             };
@@ -808,6 +816,13 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
         if (activeCrisis == null)
         {
             LogCrisisDebug("HandleRoundStarted", "No active crisis after auto trigger evaluation; exiting round crisis processing.");
+            return;
+        }
+
+        if ((currentPhase == CrisisData.CrisisPhase.Active || currentPhase == CrisisData.CrisisPhase.Escalation ||
+             currentPhase == CrisisData.CrisisPhase.Climax) && HasCrisisDurationExpired(round))
+        {
+            AdvanceActivePhase(round);
             return;
         }
 
@@ -1079,10 +1094,7 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
         if(activeCrisis.mechanic==CrisisData.CrisisMechanic.AsteroidCountdown) AssignAsteroidAIProduction();
         LogCrisisDebug("AdvanceActivePhase", $"round={round} elapsed={elapsed} phase={currentPhase} duration={activeCrisis.durationTurns} escalationAt={activeCrisis.escalationAtTurn} climaxAt={activeCrisis.climaxAtTurn}");
 
-        // Check duration expiry
-        // Resolve at the following round boundary so every civilization receives the
-        // production tick while the display reads zero; interception can win on that tick.
-        if (activeCrisis.durationTurns > 0 && elapsed > activeCrisis.durationTurns)
+        if (HasCrisisDurationExpired(round))
         {
             if (activeCrisis.mechanic==CrisisData.CrisisMechanic.AsteroidCountdown)
                 ResolveAsteroidDeadline();
@@ -1100,6 +1112,7 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
             SetPhase(CrisisData.CrisisPhase.Climax);
             ReapplyWorldOverridesForCurrentPhase();
         }
+
         else if (activeCrisis.escalationAtTurn > 0 && elapsed >= activeCrisis.escalationAtTurn
                  && currentPhase == CrisisData.CrisisPhase.Active)
         {
@@ -1107,6 +1120,15 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
             SetPhase(CrisisData.CrisisPhase.Escalation);
             ReapplyWorldOverridesForCurrentPhase();
         }
+    }
+
+    private bool HasCrisisDurationExpired(int round)
+    {
+        if (activeCrisis == null || activeCrisis.durationTurns <= 0) return false;
+        int elapsed = round - crisisActiveTurn;
+        return activeCrisis.mechanic == CrisisData.CrisisMechanic.AsteroidCountdown
+            ? elapsed > activeCrisis.durationTurns
+            : elapsed >= activeCrisis.durationTurns;
     }
 
     // ═══════════════════════════════════════════════
@@ -1142,7 +1164,7 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
         foreach (int index in ActiveContext.targetCivilizationIndices)
         {
             var civ=GetCivByIndex(index);
-            if (civ == null || civ == CivilizationManager.Instance?.playerCiv) continue;
+            if (civ == null || civ.isPlayerControlled || civ == CivilizationManager.Instance?.playerCiv) continue;
             var legal=GetAvailableMissions(civ);
             if (legal.Count == 0) continue;
             var choice=legal.OrderByDescending(m=>ScoreAiMission(civ,m)).First();
@@ -1155,17 +1177,53 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
     {
         int index=GetCivIndex(civ);
         if (!activeMissions.TryGetValue(index,out var state)) return;
-        if (state.CurrentObjective?.type == MissionData.ObjectiveType.NegotiateCrisisSettlement)
+        foreach (int objectiveIndex in GetTrackedObjectives(state))
         {
-            TryNegotiateAlienSettlement(civ);
+            if (!IsStillActive(index, state)) return;
+            var objective = state.mission.objectives[objectiveIndex];
+            if (objective.type == MissionData.ObjectiveType.CompleteCrisisProject)
+            {
+               QueueAiMissionProject(civ, objective.specificProject);
+            }
+            else if (objective.type == MissionData.ObjectiveType.NegotiateCrisisSettlement)
+            {
+               TryNegotiateAlienSettlement(civ);
+            }
+            else if (objective.type == MissionData.ObjectiveType.IntegrateCrisisUnits ||
+                    objective.type == MissionData.ObjectiveType.ReintegrateCrisisUnits)
+            {
+               int remaining = Mathf.Max(0, GetObjectiveTarget(state, objectiveIndex) -
+                   GetObjectiveProgress(state, objectiveIndex));
+               foreach (var actor in FindObjectsByType<BaseUnit>()
+                   .Where(a => CanIntegrateCrisisActor(civ, a) && MatchesFilter(objective, a)).Take(remaining).ToList())
+                   TryIntegrateCrisisActor(civ, actor);
+            }
+        }
+    }
+
+    private void QueueAiMissionProject(Civilization civ, CrisisProjectData project)
+    {
+        if (project == null || civ?.cities == null || !GetAvailableCrisisProjects(civ).Contains(project)) return;
+        var cities = civ.cities.Where(city => city != null && city.owner == civ).ToList();
+        if (cities.Any(city => city.productionQueue != null &&
+            city.productionQueue.Any(entry => entry != null && entry.data == project))) return;
+        foreach (var city in cities.OrderByDescending(c => c.GetProductionPerTurn()))
+        {
+            bool alreadyStarted = ActiveContext.projectProgress.Any(progress => progress != null &&
+               progress.civilizationIndex == GetCivIndex(civ) && progress.projectName == project.projectName &&
+               (project.projectEffect == CrisisProjectData.ProjectEffect.SharedCrisisProject ||
+                ProjectBelongsToCity(progress, city)));
+            if (!alreadyStarted && civ.gold < project.goldCost) continue;
+            if (!city.QueueProduction(project)) continue;
+            var queue = city.productionQueue;
+            if (queue.Count > 1)
+            {
+               var entry = queue[queue.Count - 1];
+               queue.RemoveAt(queue.Count - 1);
+               queue.Insert(0, entry);
+            }
             return;
         }
-        if (state.CurrentObjective?.type != MissionData.ObjectiveType.IntegrateCrisisUnits
-            && state.CurrentObjective?.type != MissionData.ObjectiveType.ReintegrateCrisisUnits) return;
-        int target=GetCurrentObjectiveTarget(state);
-        foreach(var actor in FindObjectsByType<BaseUnit>()
-            .Where(a=>CanIntegrateCrisisActor(civ,a)).Take(target).ToList())
-            TryIntegrateCrisisActor(civ,actor);
     }
 
     public float ScoreAiMission(Civilization civ, MissionData mission)
@@ -1236,7 +1294,7 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
         {
             var civ=GetCivByIndex(kvp.Key);
             if (civ==null) continue;
-            PollTurnObjectives(civ,kvp.Key,kvp.Value,CurrentTurn);
+            PollTurnObjectives(civ,kvp.Key,kvp.Value,CurrentTurn, false);
             foreach (int idx in GetTrackedObjectives(kvp.Value))
                 if (IsStillActive(kvp.Key,kvp.Value)) CheckObjectiveCompletion(civ,kvp.Key,kvp.Value,idx,true);
         }
@@ -1262,23 +1320,25 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
     private void HandleUnitKilled(GameEventManager.CombatEventArgs args)
     {
         if (args == null) return;
-        var attacker = args.Attacker as CombatUnit;
+        var attacker = args.Attacker as BaseUnit;
         var attackerCivilization = args.AttackerCivilization ?? attacker?.owner;
-        if (attackerCivilization == null) return;
-        var defender = args.Defender as CombatUnit;
+        var defender = args.Defender as BaseUnit;
         if (defender == null) return;
 
-        bool isAnimal = defender.data != null && defender.data.unitType == CombatCategory.Animal;
+        if (attacker != null && attacker.crisisActorTags != CrisisActorTag.None && defender.owner != null)
+            RecordAttributedLoss(defender.owner, defender is WorkerUnit
+                ? CrisisAttributedLoss.LossKind.Worker : CrisisAttributedLoss.LossKind.Unit, attacker, 1);
+        if (attackerCivilization == null) return;
+
+        bool isAnimal = defender is CombatUnit combat && combat.data != null && combat.data.unitType == CombatCategory.Animal;
         var type = isAnimal ? MissionData.ObjectiveType.DefeatAnimals : MissionData.ObjectiveType.DefeatUnits;
-        AddProgress(attackerCivilization, type, 1, defender.data);
+        AddProgress(attackerCivilization, type, 1, defender);
         if (isAnimal)
-            AddProgress(attackerCivilization, MissionData.ObjectiveType.HuntOrForage, 1, defender.data);
+            AddProgress(attackerCivilization, MissionData.ObjectiveType.HuntOrForage, 1, defender);
         if (defender.crisisActorTags != CrisisActorTag.None)
             AddProgress(attackerCivilization, MissionData.ObjectiveType.DefeatCrisisUnits, 1, defender);
         if (ActiveContext?.spawnerActorIds != null && ActiveContext.spawnerActorIds.Remove(defender.gameObject.GetRuntimeId()))
             AddProgress(attackerCivilization, MissionData.ObjectiveType.DestroyCrisisSpawners, 1, defender);
-        if (attacker != null && attacker.crisisActorTags != CrisisActorTag.None && defender.owner != null)
-            RecordAttributedLoss(defender.owner, CrisisAttributedLoss.LossKind.Unit, attacker, 1);
     }
 
     public void RecordAttributedLoss(Civilization victim, CrisisAttributedLoss.LossKind kind, BaseUnit source, int amount=1)
@@ -1744,6 +1804,7 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
 
         activeCrisis = crisis;
         ActiveContext = data.runtimeContext ?? new CrisisRuntimeContext { crisisIdentity = crisis.crisisName, triggerTurn = data.triggerTurn };
+        RestoreTargetCity(ActiveContext);
         // Old saves only contain transient Unity object IDs, which cannot identify restored cities.
         foreach (var progress in ActiveContext.projectProgress ?? new List<CrisisProjectProgress>())
             if (progress != null && !progress.hasCityLocation && progress.cityId != -1)
@@ -1881,6 +1942,7 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
             objectiveCompleted = new bool[mission.objectives.Count],
             resolvedTargets = mission.objectives.Select(o=>ResolveObjectiveTarget(o,civ)).ToArray(),
             consecutiveTurnProgress = new int[mission.objectives.Count],
+            lastObjectivePollRounds = Enumerable.Repeat(int.MinValue, mission.objectives.Count).ToArray(),
             narrativeSnapshot = GetNarrativeSnapshot(civ),
             // Survival oaths measure the crisis, not how long the player spent reading
             // the modal. Selection is restricted to this same start turn.
@@ -2072,7 +2134,7 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
         if (crisis.scope == CrisisData.CrisisScope.City && selected.cities != null)
         {
             var city = selected.cities.Where(c => c != null).OrderBy(c => c.orderRating + c.moraleRating + c.loyalty).FirstOrDefault();
-            context.targetCityId = city != null ? city.gameObject.GetRuntimeId() : -1;
+            SetTargetCity(context, city);
         }
         return context;
     }
@@ -2243,7 +2305,40 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
             primaryGrievance=principal?.demand ?? context.riskExplanation ?? "unresolved political grievances",
             distinctDemandCount=demands.Count
         });
-        if (context.targetCityId < 0 && cities.Count > 0) context.targetCityId=cities[0].gameObject.GetRuntimeId();
+        if (context.targetCityId < 0 && cities.Count > 0) SetTargetCity(context, cities[0]);
+    }
+
+    private static void SetTargetCity(CrisisRuntimeContext context, City city)
+    {
+        context.targetCityId = city != null ? city.gameObject.GetRuntimeId() : -1;
+        context.hasTargetCityLocation = city != null;
+        if (city == null) return;
+        context.targetCityPlanetIndex = city.planetIndex;
+        context.targetCityTileIndex = city.centerTileIndex;
+    }
+
+    private static void RestoreTargetCity(CrisisRuntimeContext context)
+    {
+        if (context == null) return;
+        if (!context.hasTargetCityLocation)
+        {
+            if (context.targetCityId >= 0)
+                Debug.LogWarning("[CrisisManager] A legacy target city has no saved location and cannot be restored.");
+            context.targetCityId = -1;
+            return;
+        }
+        var city = CivilizationManager.Instance?.GetAllCivs()
+            ?.Where(c => c != null && c.cities != null)
+            .SelectMany(c => c.cities)
+            .FirstOrDefault(c => c != null && c.planetIndex == context.targetCityPlanetIndex &&
+                c.centerTileIndex == context.targetCityTileIndex);
+        if (city == null)
+        {
+            Debug.LogWarning($"[CrisisManager] Could not restore target city at planet {context.targetCityPlanetIndex}, tile {context.targetCityTileIndex}.");
+            context.targetCityId = -1;
+            return;
+        }
+        context.targetCityId = city.gameObject.GetRuntimeId();
     }
 
     private static int CountOwnedImprovements(Civilization civ, bool farmsOnly)
@@ -2309,19 +2404,22 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
     private bool IsStillActive(int civIdx, MissionState state) =>
         activeMissions.TryGetValue(civIdx, out var current) && current == state;
 
-    private void PollTurnObjectives(Civilization civ, int civIdx, MissionState state, int round)
+    private void PollTurnObjectives(Civilization civ, int civIdx, MissionState state, int round, bool allowTurnProgress = true)
     {
         foreach (int idx in GetTrackedObjectives(state))
         {
-            PollObjective(civ, civIdx, state, idx, round);
+            PollObjective(civ, civIdx, state, idx, round, allowTurnProgress);
             if (!IsStillActive(civIdx, state)) return;
         }
     }
 
-    private void PollObjective(Civilization civ, int civIdx, MissionState state, int idx, int round)
+    private void PollObjective(Civilization civ, int civIdx, MissionState state, int idx, int round, bool allowTurnProgress)
     {
         var objective = state.mission.objectives[idx];
         int before = state.objectiveProgress[idx];
+        if (state.lastObjectivePollRounds == null || state.lastObjectivePollRounds.Length != state.mission.objectives.Count)
+            state.lastObjectivePollRounds = Enumerable.Repeat(int.MinValue, state.mission.objectives.Count).ToArray();
+        bool advance = allowTurnProgress && state.lastObjectivePollRounds[idx] != round;
 
         switch (objective.type)
         {
@@ -2354,10 +2452,10 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
                 state.objectiveProgress[idx] = civ.foundedPantheons != null ? civ.foundedPantheons.Count : 0;
                 break;
             case MissionData.ObjectiveType.MaintainNetGold:
-                state.objectiveProgress[idx] = civ.cachedGoldPerTurn > 0 ? before + 1 : 0;
+                state.objectiveProgress[idx] = civ.cachedGoldPerTurn > 0 ? before + (advance ? 1 : 0) : 0;
                 break;
             case MissionData.ObjectiveType.MaintainNetFood:
-                state.objectiveProgress[idx] = civ.GetNetFoodPerTurn() >= 0 ? before + 1 : 0;
+                state.objectiveProgress[idx] = civ.GetNetFoodPerTurn() >= 0 ? before + (advance ? 1 : 0) : 0;
                 break;
             case MissionData.ObjectiveType.MaintainArmySize:
                 state.objectiveProgress[idx] = civ.combatUnits?.Count ?? 0;
@@ -2416,8 +2514,9 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
         if (objective.requiredConsecutiveTurns > 0)
         {
             bool qualifies=MeetsComparison(state.objectiveProgress[idx],state.resolvedTargets[idx],objective.comparison);
-            state.consecutiveTurnProgress[idx]=qualifies ? state.consecutiveTurnProgress[idx]+1 : 0;
+            state.consecutiveTurnProgress[idx]=qualifies ? state.consecutiveTurnProgress[idx] + (advance ? 1 : 0) : 0;
         }
+        if (advance) state.lastObjectivePollRounds[idx] = round;
         CheckObjectiveCompletion(civ, civIdx, state, idx);
     }
 
@@ -2522,7 +2621,7 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
         if (civ == null || reward == null) return;
         // Hard caps protect modded data from turning repeatable crises into a giant faucet.
         civ.gold+=Mathf.Clamp(reward.gold,0,100);
-        civ.food+=Mathf.Clamp(reward.food,0,100);
+        civ.AddFood(Mathf.Clamp(reward.food,0,100));
         civ.policyPoints+=Mathf.Clamp(reward.policyPoints,0,10);
     }
 

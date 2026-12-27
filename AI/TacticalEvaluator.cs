@@ -189,6 +189,12 @@ public static class TacticalEvaluator
             // Retreat and fortify are always allowed (survival)
             if (cmd is AIRetreatCommand || cmd is AIFortifyCommand || cmd is AIUnstoreCommand)
                 return false;
+            if (unit is CombatUnit && CrisisManager.Instance != null)
+            {
+                var target = cmd is AIAttackCommand attack ? attack.target :
+                    cmd is AIApproachCommand approach ? approach.target : null;
+                if (target != null && CrisisManager.Instance.IsMissionTarget(unit.owner, target)) return false;
+            }
 
             switch (assignment.Role)
             {
@@ -539,9 +545,19 @@ public static class TacticalEvaluator
                         }
                 }
             }
+            foreach (var actor in UnitRegistry.GetCombatUnits())
+            {
+                if (!budget.CanContinue(commands.Count)) return;
+                if (actor == null || actor.owner != null || actor.planetIndex != cu.planetIndex ||
+                    actor.data == null || actor.data.unitType == CombatCategory.Animal ||
+                    actor.crisisActorTags == CrisisActorTag.None || !cu.CanAttack(actor)) continue;
+                var cmd = new AIAttackCommand { unit = cu, target = actor, planetIndex = cu.planetIndex };
+                cmd.score = AIScorer.ScoreAttack(cu, actor, dangerMap);
+                budget.TryAdd(commands, cmd);
+            }
         }
 
-        if (needFood && AnimalManager.Instance != null)
+        if (AnimalManager.Instance != null && (needFood || HasAnimalHuntingObjective(civ)))
         {
             var ts = TileSystem.GetForPlanet(cu.planetIndex) ?? TileSystem.Instance;
             IEnumerable<CombatUnit> animalSource = context != null
@@ -552,13 +568,15 @@ public static class TacticalEvaluator
                 if (!budget.CanContinue(commands.Count)) return;
                 if (animal == null || animal.data == null || animal.data.unitType != CombatCategory.Animal) continue;
                 if (animal.planetIndex != cu.planetIndex) continue;
+                bool missionTarget = CrisisManager.Instance != null && CrisisManager.Instance.IsMissionTarget(civ, animal);
+                if (!needFood && !missionTarget) continue;
                 if (!cu.CanAttack(animal)) continue;
 
                 int dist = -1;
                 try { dist = ts != null ? ts.GetTileDistance(cu.currentTileIndex, animal.currentTileIndex) : -1; } catch { }
 
                 // If adjacent and animal is captureable, prefer a non-lethal capture action
-                if (animal.data.captureable && dist == 1)
+                if (!missionTarget && animal.data.captureable && dist == 1)
                 {
                     var cap = new AICaptureCommand { unit = cu, target = animal, planetIndex = cu.planetIndex };
                     cap.score = AIScorer.ScoreAttack(cu, animal, dangerMap) + 8f; // bias toward capture when available
@@ -580,15 +598,27 @@ public static class TacticalEvaluator
     {
         BaseUnit bestTarget = null;
         int bestDist = int.MaxValue;
+        bool bestIsMissionTarget = false;
+        void Consider(BaseUnit target)
+        {
+            if (target == null || target.planetIndex != cu.planetIndex || target.currentTileIndex < 0) return;
+            int distance = ts.GetTileDistance(cu.currentTileIndex, target.currentTileIndex);
+            if (distance <= 1 || distance > approachRange) return;
+            bool missionTarget = CrisisManager.Instance != null && CrisisManager.Instance.IsMissionTarget(civ, target);
+            if ((!bestIsMissionTarget && missionTarget) || (bestIsMissionTarget == missionTarget && distance < bestDist))
+            {
+                bestTarget = target;
+                bestDist = distance;
+                bestIsMissionTarget = missionTarget;
+            }
+        }
 
         if (context != null)
         {
             foreach (var enemy in context.GetEnemyCombatUnits(cu.planetIndex))
             {
                 if (!budget.CanContinue(commands.Count)) return;
-                if (enemy == null || enemy.currentTileIndex < 0) continue;
-                int d = ts.GetTileDistance(cu.currentTileIndex, enemy.currentTileIndex);
-                if (d > 1 && d < bestDist && d <= approachRange) { bestDist = d; bestTarget = enemy; }
+                Consider(enemy);
             }
         }
         else
@@ -602,15 +632,20 @@ public static class TacticalEvaluator
                     foreach (var enemy in otherCiv.combatUnits)
                     {
                         if (!budget.CanContinue(commands.Count)) return;
-                        if (enemy == null || enemy.planetIndex != cu.planetIndex || enemy.currentTileIndex < 0) continue;
-                        int d = ts.GetTileDistance(cu.currentTileIndex, enemy.currentTileIndex);
-                        if (d > 1 && d < bestDist && d <= approachRange) { bestDist = d; bestTarget = enemy; }
+                        Consider(enemy);
                     }
                 }
             }
+            foreach (var actor in UnitRegistry.GetCombatUnits())
+            {
+                if (!budget.CanContinue(commands.Count)) return;
+                if (actor != null && actor.owner == null && actor.data != null &&
+                    actor.data.unitType != CombatCategory.Animal && actor.crisisActorTags != CrisisActorTag.None)
+                    Consider(actor);
+            }
         }
 
-        if (needFood && AnimalManager.Instance != null)
+        if (AnimalManager.Instance != null && (needFood || HasAnimalHuntingObjective(civ)))
         {
             IEnumerable<CombatUnit> animalSource = context != null
                 ? context.GetAnimals(cu.planetIndex)
@@ -620,8 +655,8 @@ public static class TacticalEvaluator
                 if (!budget.CanContinue(commands.Count)) return;
                 if (animal == null || animal.data == null || animal.data.unitType != CombatCategory.Animal) continue;
                 if (animal.planetIndex != cu.planetIndex || animal.currentTileIndex < 0) continue;
-                int d = ts.GetTileDistance(cu.currentTileIndex, animal.currentTileIndex);
-                if (d > 1 && d < bestDist && d <= approachRange) { bestDist = d; bestTarget = animal; }
+                if (!needFood && (CrisisManager.Instance == null || !CrisisManager.Instance.IsMissionTarget(civ, animal))) continue;
+                Consider(animal);
             }
         }
 
@@ -640,9 +675,18 @@ public static class TacticalEvaluator
         if (bestApproach >= 0)
         {
             var cmd = new AIApproachCommand { unit = cu, target = bestTarget, approachTileIndex = bestApproach, planetIndex = cu.planetIndex };
-            cmd.score = bestApproachScore + 3f;
+            cmd.score = bestApproachScore + 3f + (bestIsMissionTarget ? AIScorer.W_KILL_BONUS : 0f);
             budget.TryAdd(commands, cmd);
         }
+    }
+
+    private static bool HasAnimalHuntingObjective(Civilization civ)
+    {
+        var crisis = CrisisManager.Instance;
+        return crisis != null && (crisis.IsPursuing(civ, MissionData.ObjectiveType.DefeatAnimals) ||
+            crisis.IsPursuing(civ, MissionData.ObjectiveType.DefeatCrisisUnits) ||
+            crisis.IsPursuing(civ, MissionData.ObjectiveType.HuntOrForage) ||
+            crisis.IsPursuing(civ, MissionData.ObjectiveType.GatherHuntingFood));
     }
 
     // ─────────────────────── Retreat generation ───────────────────────

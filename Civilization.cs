@@ -101,7 +101,7 @@ public class Civilization : MonoBehaviour
         if (bands == null) return;
         foreach (var band in bands)
             if (band != null && (changedTech == null || band.Data?.fireTechnology == changedTech))
-                band.RefreshFireVisual(playIgnition);
+                band.RefreshAutomaticCampfire(playIgnition);
     }
 
     /// <summary>A mobile Band sustains a pre-city civilization.</summary>
@@ -585,6 +585,24 @@ public class Civilization : MonoBehaviour
     /// <summary>Cached per-turn yield rates computed by BeginTurn. UI can read these instead of recomputing.</summary>
     [HideInInspector] public int cachedGoldPerTurn;
     [HideInInspector] public int cachedFoodPerTurn;
+    private bool foodOperatingTrackingInitialized;
+    private int foodOperatingPeriodStart;
+    private int lastFoodOperatingSurplus;
+    private bool settlingFoodUpkeep;
+
+    public int FoodOperatingPeriodStart => foodOperatingTrackingInitialized ? foodOperatingPeriodStart : food;
+    public int FoodSinceLastUpkeep => foodOperatingTrackingInitialized ? food - foodOperatingPeriodStart : 0;
+    public int FoodSurplusForPopulationGrowth => settlingFoodUpkeep
+        ? lastFoodOperatingSurplus : GetNetFoodPerTurn() + FoodSinceLastUpkeep;
+
+    public void RestoreFoodOperatingState(int periodStart, int lastSurplus)
+    {
+        foodOperatingPeriodStart = periodStart;
+        lastFoodOperatingSurplus = lastSurplus;
+        foodOperatingTrackingInitialized = true;
+    }
+
+    public int LastFoodOperatingSurplus => lastFoodOperatingSurplus;
     [HideInInspector] public int cachedSciencePerTurn;
     [HideInInspector] public int cachedCulturePerTurn;
     [HideInInspector] public int cachedPolicyPerTurn;
@@ -3147,6 +3165,11 @@ public class Civilization : MonoBehaviour
     public void BeginTurn(int round)
     {
         int foodAtTurnStart = food;
+        if (!foodOperatingTrackingInitialized)
+        {
+            foodOperatingPeriodStart = food;
+            foodOperatingTrackingInitialized = true;
+        }
         var resourceDemandThisTurn = CalculateResourceUpkeepDemandPerTurn();
         try
         {
@@ -3462,7 +3485,9 @@ public class Civilization : MonoBehaviour
 
         // 3.8) FOOD CONSUMPTION - Units and cities must eat!
         int totalFoodConsumption = GetFoodConsumptionPerTurn();
-        
+        lastFoodOperatingSurplus = (int)Math.Max(int.MinValue, Math.Min(int.MaxValue,
+            (long)food - foodOperatingPeriodStart - totalFoodConsumption));
+
         // Consume food from stockpile
         food -= totalFoodConsumption;
         bool foodShortage = food < 0;
@@ -3581,10 +3606,18 @@ public class Civilization : MonoBehaviour
             UIManager.Instance.ShowNotification($"Warning: {civData.civName} food reserves are low ({food} remaining)");
         }
 
-        if (bands != null)
-            foreach (var band in bands.ToArray())
-                if (band != null) band.ProcessFoodUpkeep(famineActive);
-
+        settlingFoodUpkeep = true;
+        try
+        {
+            if (bands != null)
+                foreach (var band in bands.ToArray())
+                    if (band != null) band.ProcessFoodUpkeep(famineActive);
+        }
+        finally
+        {
+            settlingFoodUpkeep = false;
+        }
+        foodOperatingPeriodStart = food;
         OnFoodChanged?.Invoke(food, food - foodAtTurnStart);
 
         // 6) Fire turn‐started event
@@ -5586,23 +5619,23 @@ return true;
                      (unit is WorkerUnit wu && workerUnits.Contains(wu));
         if (!owned || unit.owner != this) { reason = "Unit does not belong to this civilization."; return false; }
         if (!equipment.IsValidForUnit(unit, this)) { reason = "Equipment is incompatible or its requirements are not met."; return false; }
-        var currentEquipment = unit.GetEquippedItem(equipment.equipmentType);
+        var currentEquipment = unit.GetEquippedItemFor(equipment);
         if (currentEquipment == equipment) return true;
-        if (equipment.equipmentType == EquipmentType.Shield && unit.GetEquippedItem(EquipmentType.Weapon)?.isTwoHanded == true)
+        if (equipment.equipmentType == EquipmentType.Shield &&
+            (unit.equippedWeapon?.isTwoHanded == true || unit.equippedProjectileWeapon?.isTwoHanded == true))
         { reason = "A shield cannot be equipped with a two-handed weapon."; return false; }
         if (!ConsumeEquipment(equipment)) { reason = "Equipment is not available in the civilization stockpile."; return false; }
-        if (currentEquipment != null) AddEquipment(currentEquipment);
         var displacedShield = equipment.equipmentType == EquipmentType.Weapon && equipment.isTwoHanded
             ? unit.GetEquippedItem(EquipmentType.Shield) : null;
-        if (displacedShield != null) AddEquipment(displacedShield);
         unit.EquipItem(equipment);
-        if (unit.GetEquippedItem(equipment.equipmentType) != equipment)
+        if (unit.GetEquippedItemFor(equipment) != equipment)
         {
-            ConsumeEquipment(currentEquipment);
             AddEquipment(equipment);
             reason = "The unit rejected the equipment change.";
             return false;
         }
+        if (currentEquipment != null) AddEquipment(currentEquipment);
+        if (displacedShield != null) AddEquipment(displacedShield);
         return true;
     }
     
@@ -5619,10 +5652,26 @@ return true;
         bool owned = (unit is CombatUnit cu && combatUnits.Contains(cu)) ||
                      (unit is WorkerUnit wu && workerUnits.Contains(wu));
         if (!owned || unit.owner != this) { reason = "Unit does not belong to this civilization."; return false; }
+        var meleeWeapon = equipmentType == EquipmentType.Weapon ? unit.equippedWeapon : null;
         var currentEquipment = unit.GetEquippedItem(equipmentType);
         if (currentEquipment == null) return true;
         unit.UnequipItem(equipmentType);
         AddEquipment(currentEquipment);
+        if (meleeWeapon != null && meleeWeapon != currentEquipment) AddEquipment(meleeWeapon);
+        return true;
+    }
+
+    public bool TryUnequipWeapon(BaseUnit unit, bool projectile, out string reason)
+    {
+        reason = null;
+        if (unit == null) { reason = "A unit is required."; return false; }
+        bool owned = (unit is CombatUnit cu && combatUnits.Contains(cu)) ||
+                     (unit is WorkerUnit wu && workerUnits.Contains(wu));
+        if (!owned || unit.owner != this) { reason = "Unit does not belong to this civilization."; return false; }
+        var current = unit.GetEquippedWeapon(projectile);
+        if (current == null) return true;
+        unit.UnequipWeapon(projectile);
+        AddEquipment(current);
         return true;
     }
 
@@ -5672,7 +5721,8 @@ return true;
             foreach (var slot in UnitLoadoutTemplate.Slots)
             {
                 if (!loadout.IsConfigured(slot)) continue;
-                var desired = loadout.Get(slot); var old = unit.GetEquippedItem(slot);
+                var desired = loadout.Get(slot);
+                var old = desired != null ? unit.GetEquippedItemFor(desired) : unit.GetEquippedItem(slot);
                 if (desired == old) continue;
                 if (desired != null && !desired.IsValidForUnit(unit, null)) { reason = $"{desired.equipmentName} is not valid for {unit.UnitName}."; return false; }
                 if (desired != null && desired.requiredTechs != null && desired.requiredTechs.Any(t => t != null && (researchedTechs == null || !researchedTechs.Contains(t))))
@@ -5682,9 +5732,26 @@ return true;
                 if (desired != null && desired.equipmentType != slot) { reason = "An item is configured in the wrong slot."; return false; }
                 if (desired != null) deltas[desired] = (deltas.TryGetValue(desired, out var take) ? take : 0) - 1;
                 if (old != null) deltas[old] = (deltas.TryGetValue(old, out var give) ? give : 0) + 1;
+                if (slot == EquipmentType.Weapon && desired == null &&
+                    unit.equippedWeapon != null && unit.equippedWeapon != old)
+                {
+                    var melee = unit.equippedWeapon;
+                    deltas[melee] = (deltas.TryGetValue(melee, out var returnedMelee) ? returnedMelee : 0) + 1;
+                }
             }
-            if (loadout.weapon != null && loadout.weapon.isTwoHanded && loadout.IsConfigured(EquipmentType.Shield) && loadout.shield != null)
-            { reason = "A two-handed weapon cannot be combined with a shield."; return false; }
+            if (loadout.IsConfigured(EquipmentType.Shield) && loadout.shield != null)
+            {
+                var melee = unit.equippedWeapon;
+                var ranged = unit.equippedProjectileWeapon;
+                if (loadout.IsConfigured(EquipmentType.Weapon))
+                {
+                    if (loadout.weapon == null) { melee = null; ranged = null; }
+                    else if (BaseUnit.IsProjectileWeapon(loadout.weapon)) ranged = loadout.weapon;
+                    else melee = loadout.weapon;
+                }
+                if (melee?.isTwoHanded == true || ranged?.isTwoHanded == true)
+                { reason = "A two-handed weapon cannot be combined with a shield."; return false; }
+            }
             if (loadout.IsConfigured(EquipmentType.Weapon) && loadout.weapon != null && loadout.weapon.isTwoHanded && !loadout.IsConfigured(EquipmentType.Shield))
             {
                 var displacedShield = unit.GetEquippedItem(EquipmentType.Shield);
@@ -5702,7 +5769,7 @@ return true;
             {
                 if (!loadout.IsConfigured(slot)) continue;
                 var desired = loadout.Get(slot);
-                if (unit.GetEquippedItem(slot) == desired) continue;
+                if ((desired != null ? unit.GetEquippedItemFor(desired) : unit.GetEquippedItem(slot)) == desired) continue;
                 if (desired == null) unit.UnequipItem(slot); else unit.EquipItem(desired);
             }
             if (loadout.weapon != null && loadout.weapon.usesProjectiles) unit.TrySetActiveProjectile(loadout.projectile);
@@ -6036,14 +6103,12 @@ return true;
     // Centralized yield modification helpers that raise events for UI to subscribe to.
     public void AddFood(int amount)
     {
-        food += amount;
-        if (food > 0 && famineActive)
+        if (!foodOperatingTrackingInitialized)
         {
-            famineActive = false;
-            if (bands != null)
-                foreach (var band in bands.ToArray())
-                    if (band != null) band.ProcessFoodUpkeep(false, false);
+            foodOperatingPeriodStart = food;
+            foodOperatingTrackingInitialized = true;
         }
+        food += amount;
         OnFoodChanged?.Invoke(food, amount);
     }
 
@@ -6158,6 +6223,7 @@ return true;
 
         // Starting food stockpile for all civilizations
         food = 7;
+        RestoreFoodOperatingState(food, 0);
     }
 
     // --- Consolidated bonus aggregation & calculation (moved from BonusAggregator.cs / BonusCalculator.cs) ---

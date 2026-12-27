@@ -37,6 +37,8 @@ public enum CrisisActorTag
     public string crisisIdentity;
     public List<int> targetCivilizationIndices = new List<int>();
     public int targetCityId = -1, targetContinentId = -1, overlordIndex = -1, subjectIndex = -1;
+    public bool hasTargetCityLocation;
+    public int targetCityPlanetIndex, targetCityTileIndex;
     public int triggerTurn;
     public string riskExplanation;
     public float resolvedRisk;
@@ -95,6 +97,7 @@ public enum CrisisActorTag
 [Serializable] public class CrisisActorSaveData
 {
     public string unitName;
+    public string unitStableId, persistentId;
     public int planetIndex, tileIndex, health, originalOwnerIndex = -1;
     public CrisisActorTag tags;
     public bool isSpawner;

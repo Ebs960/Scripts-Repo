@@ -29,6 +29,8 @@ public sealed class BandStructureData : ScriptableObject
     public TechData requiredTech;
     public CultureData requiredCulture;
     public BandStructureData[] requiredStructures;
+    [Tooltip("An existing structure replaced by this upgrade, while still satisfying its prerequisites.")]
+    public BandStructureData upgradesStructure;
     public BandYieldSet yields;
     public int garrisonCapacityBonus;
     public int populationCapacityBonus;
@@ -36,6 +38,7 @@ public sealed class BandStructureData : ScriptableObject
     [Min(0)] public int winterAttritionResistance;
     [Range(0f, 1f)] public float winterFoodConsumptionReduction;
     [Min(0)] public int huntingYieldBonus;
+    [Min(0), Tooltip("Maximum distance in tiles at which hunting and trapping bonuses apply.")] public int huntingSupportRadius;
     [Min(0)] public int equipmentProductionBonus;
     [Min(0), Tooltip("Extra food per animal caught in one of this civilization's traps.")] public int trappingYieldBonus;
     [Min(0), Tooltip("Extra food from the Band's Fish action.")] public int fishingBonus;

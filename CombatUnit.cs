@@ -13,7 +13,11 @@ public class CombatUnit : BaseUnit
     public string PersistentId => string.IsNullOrEmpty(persistentId) ? (persistentId = System.Guid.NewGuid().ToString("N")) : persistentId;
     public void RestorePersistentId(string value)
     {
-        if (!string.IsNullOrEmpty(value)) persistentId = value;
+        if (!string.IsNullOrEmpty(value) && persistentId != value)
+        {
+            UnitRegistry.UnregisterPersistent(persistentId, gameObject);
+            persistentId = value;
+        }
         UnitRegistry.RegisterPersistent(PersistentId, gameObject);
     }
 
@@ -3188,6 +3192,16 @@ public class CombatUnit : BaseUnit
     /// <summary>
     /// Removes equipment from a specific slot
     /// </summary>
+    public override void UnequipWeapon(bool projectile)
+    {
+        if (GetEquippedWeapon(projectile) == null) return;
+        if (projectile) equippedProjectileWeapon = null;
+        else equippedWeapon = null;
+        UpdateEquipmentVisuals();
+        RecalculateStats();
+        RaiseEquipmentChanged();
+    }
+
     public override void UnequipItem(EquipmentType type)
     {
         bool changed = false;
@@ -3198,6 +3212,11 @@ public class CombatUnit : BaseUnit
                 if (equippedWeapon != null)
                 {
                     equippedWeapon = null;
+                    changed = true;
+                }
+                if (equippedProjectileWeapon != null)
+                {
+                    equippedProjectileWeapon = null;
                     changed = true;
                 }
                 break;

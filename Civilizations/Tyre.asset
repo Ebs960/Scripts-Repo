@@ -1,0 +1,130 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 62fc5d8f3b04c014090052f5bffbad37, type: 3}
+  m_Name: Tyre
+  m_EditorClassIdentifier: 
+  civName: Tyre
+  icon: {fileID: 0}
+  cityNames:
+  - Tyre
+  herdNames:
+  - Tyre Herd
+  - Tyre Trail Herd
+  - Tyre Plains Herd
+  - Tyre River Herd
+  availableLeaders:
+  - {fileID: 11400000, guid: fc1eca036b1f41bd95ed120d28d8b576, type: 2}
+  cultureGroup: 12
+  cultureBonuses: []
+  description: "Tyre was a Phoenician maritime city known for seaborne trade, skilled crafts, and purple dye."
+  startingTechs: []
+  startingCultures: []
+  startingPolicies: []
+  uniqueUnits: []
+  uniqueBuildings: []
+  startingBandData: {fileID: 11400000, guid: 5fd4aba38d6f41c6a17cadb0cfb90dea, type: 2}
+  startingBandGarrison:
+  - unit: {fileID: 11400000, guid: 792bc24fe24e7854ba78a98f1079695c, type: 2}
+    count: 2
+  climatePreferences: 0500000003000000
+  attackBonus: 0
+  meleeAttackBonus: 0
+  rangedAttackBonus: 0
+  cityAttackBonus: 0
+  defenseBonus: 0
+  movementBonus: 0
+  foodModifier: 0
+  productionModifier: 0.05
+  goldModifier: 0.1
+  scienceModifier: 0
+  cultureModifier: 0
+  faithModifier: 0
+  tileYieldBonuses: []
+  buildingBonuses: []
+  cityBonuses: []
+  nonStateReligionUnhappinessModifiers: []
+  unitBonuses: []
+  workerBonuses: []
+  auraBonuses: []
+  unitProductionModifiers: []
+  unitYieldBonuses: []
+  workerYieldBonuses: []
+  allWorkersWorkPoints: 0
+  equipmentBonuses: []
+  equipmentYieldBonuses: []
+  improvementBonuses: []
+  genericYieldBonuses: []
+  unitLimitModifiers: []
+  buildingLimitModifiers: []
+  citySlotModifiers: []
+  effects:
+    unitBonuses: []
+    workerBonuses: []
+    auraBonuses: []
+    unitProductionModifiers: []
+    unitYieldBonuses: []
+    workerYieldBonuses: []
+    allWorkersWorkPoints: 0
+    equipmentBonuses: []
+    equipmentYieldBonuses: []
+    tileYieldBonuses: []
+    improvementBonuses: []
+    buildingBonuses: []
+    cityBonuses: []
+    genericYieldBonuses: []
+    unitLimitModifiers: []
+    buildingLimitModifiers: []
+    citySlotModifiers: []
+    nonStateReligionUnhappinessModifiers: []
+    diseaseBonuses: []
+    attritionBonuses: []
+    herdStarvationPercentReduction: 0
+    herdYieldBonuses: []
+  diseaseBonuses: []
+  attritionBonuses: []
+  herdStarvationPercentReduction: 0
+  herdYieldBonuses: []
+  isTribe: 0
+  isCityState: 1
+  musicData: {fileID: 11400000, guid: 96eff261ae4948f4a8f783c14bd5acd8, type: 2}
+  cityVisuals:
+  - period: 0
+    villagePrefab: {fileID: 1657735428330002912, guid: 2b8ec232fd3ceac4aa47ff207a09f9f8, type: 3}
+    townPrefab: {fileID: 3273841895270631041, guid: 99de41c232fb7ee459fc93e54d99c02e, type: 3}
+    cityPrefab: {fileID: 0}
+    metropolisPrefab: {fileID: 0}
+  - period: 1
+    villagePrefab: {fileID: 4662640274315555606, guid: 804b1093c8d02bb49a48df34a2d8b18f, type: 3}
+    townPrefab: {fileID: 6272294765314595033, guid: 443a5cb8fe253744288375c9621c7962, type: 3}
+    cityPrefab: {fileID: 7617258015909336898, guid: 753df8e038475a548855ee7c00683c18, type: 3}
+    metropolisPrefab: {fileID: 0}
+  - period: 2
+    villagePrefab: {fileID: 7874768463452766653, guid: d51dff11be860f84690a993560951ec9, type: 3}
+    townPrefab: {fileID: 7544929934938396638, guid: 7dd015e45ca4fe14f942222afc223bc2, type: 3}
+    cityPrefab: {fileID: 8589323019976317103, guid: 9ecd60ea839f9d640af0eaf047747404, type: 3}
+    metropolisPrefab: {fileID: 0}
+  - period: 3
+    villagePrefab: {fileID: 7859598829035396238, guid: b4c1a58d7a235ab4d8dc6d691ab20754, type: 3}
+    townPrefab: {fileID: 7470510408926769259, guid: 773e38b62c79c6e439553bef5b6a1b02, type: 3}
+    cityPrefab: {fileID: 4734116474877383991, guid: e9d7561dde6c4044ab702cf1bdae27ca, type: 3}
+    metropolisPrefab: {fileID: 0}
+  - period: 4
+    villagePrefab: {fileID: 2927404454195862218, guid: b906b7bb61543534ea5f5e8d558525cf, type: 3}
+    townPrefab: {fileID: 7357071277067441406, guid: d87ef306e80f4f84d88d15aef03a513b, type: 3}
+    cityPrefab: {fileID: 2211171538659637127, guid: 8fd8d55d66fab2e40aad915302f7124f, type: 3}
+    metropolisPrefab: {fileID: 0}
+  cityPrefabsByAge: []
+  armyPrefabsByAge: []
+  bandPrefab: {fileID: 0}
+  herdPrefab: {fileID: 1438332890144544779, guid: dd04f59eb2b9b414494dff97aa793855, type: 3}
+  herdPackedPrefab: {fileID: 4879754943962817284, guid: 54dc96b56dfc788499505e5b091511a2, type: 3}
+  herdSettledPrefab: {fileID: 1438332890144544779, guid: dd04f59eb2b9b414494dff97aa793855, type: 3}

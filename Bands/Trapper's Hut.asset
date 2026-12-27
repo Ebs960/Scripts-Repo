@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Trapper's Hut
   m_EditorClassIdentifier: Assembly-CSharp::BandStructureData
   structureName: Trapper's Hut
-  description: Racks, snares, and drying frames bring more food home from hunts at camp and from traps set within 8 tiles.
+  description: Racks, snares, and drying frames bring more food home from hunts and traps within 8 tiles.
   icon: {fileID: 21300000, guid: 2ed2902e076c3d1449897c084f04f0ba, type: 3}
   productionCost: 12
   goldCost: 0
@@ -34,6 +34,7 @@ MonoBehaviour:
   winterAttritionResistance: 0
   winterFoodConsumptionReduction: 0
   huntingYieldBonus: 2
+  huntingSupportRadius: 8
   equipmentProductionBonus: 0
   movementBonus: 0
   forageBonus: 0

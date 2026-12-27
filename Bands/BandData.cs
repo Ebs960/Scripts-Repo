@@ -17,7 +17,7 @@ public sealed class BandVisualOverride
     public GameObject encampedVisual;
 }
 
-/// <summary>A resource an encamped or travelling Band can collect from the land around it.</summary>
+/// <summary>A resource a packed Band can collect from the land around it.</summary>
 [Serializable]
 public sealed class BandGatherableResource
 {

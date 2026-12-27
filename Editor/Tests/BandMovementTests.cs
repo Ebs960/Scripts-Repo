@@ -226,6 +226,194 @@ public sealed class BandMovementTests
     }
 
     [Test]
+    public void GatheringSuppliesAreSharedPerPlanetTileAndResourceAndRecoverAfterSave()
+    {
+        var wood = ScriptableObject.CreateInstance<ResourceData>();
+        var stone = ScriptableObject.CreateInstance<ResourceData>();
+        objects.Add(wood); objects.Add(stone);
+        wood.name = "Wood supply test"; stone.name = "Stone supply test";
+        var stock = new BandGatheringSupply();
+        Assert.That(stock.Take(Planet, 1, wood, 10, 8), Is.EqualTo(8));
+        Assert.That(stock.Available(Planet, 1, wood, 14), Is.EqualTo(2));
+        Assert.That(stock.Available(Planet, 2, wood, 14), Is.EqualTo(10));
+        Assert.That(stock.Available(Planet + 1, 1, wood, 14), Is.EqualTo(10));
+        Assert.That(stock.Available(Planet, 1, stone, 14), Is.EqualTo(10));
+
+        var snapshot = new PauseMenuManager.WorldSnapshotData { bandGatheringSupplies = stock.Export() };
+        var saved = JsonUtility.FromJson<PauseMenuManager.WorldSnapshotData>(JsonUtility.ToJson(snapshot));
+        var restored = new BandGatheringSupply();
+        restored.Import(saved.bandGatheringSupplies);
+        Assert.That(restored.Available(Planet, 1, wood, 15), Is.EqualTo(3));
+        Assert.That(restored.Take(Planet, 1, wood, 15, 20), Is.EqualTo(3));
+        Assert.That(restored.Available(Planet, 1, wood, 19), Is.Zero);
+        Assert.That(restored.Available(Planet, 1, wood, 20), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void GatherRequiresPackingAndDebitsTheActualSourceTile()
+    {
+        var owner = CreateOwner();
+        var resource = ScriptableObject.CreateInstance<ResourceData>();
+        objects.Add(resource);
+        resource.name = "Gather test";
+        band.Data.gatherableResources.Add(new BandGatherableResource
+        {
+            resource = resource, biomes = new[] { Biome.Swamp }, amount = 3
+        });
+
+        var previousGameManager = GameManager.Instance;
+        var managerObject = new GameObject("Gather test manager");
+        managerObject.SetActive(false);
+        objects.Add(managerObject);
+        var manager = managerObject.AddComponent<GameManager>();
+        typeof(GameManager).GetField("<Instance>k__BackingField", BindingFlags.Static | BindingFlags.NonPublic)
+            .SetValue(null, manager);
+        try
+        {
+            SetField(band, "state", BandState.Encamped);
+            Assert.That(band.CanGatherResources(out string reason), Is.False);
+            Assert.That(reason, Is.EqualTo("Pack your Band to gather resources"));
+            SetField(band, "state", BandState.Packed);
+            Assert.That(band.GatherResources(), Is.True);
+            Assert.That(owner.GetResourceCount(resource), Is.EqualTo(3));
+            Assert.That(band.CurrentMovePoints, Is.EqualTo(2));
+            Assert.That(band.CanGatherResources(out _), Is.False);
+            Assert.That(manager.BandGatheringSupplies.Available(Planet, 1, resource, manager.currentTurn), Is.EqualTo(7));
+            Assert.That(manager.BandGatheringSupplies.Available(Planet, 0, resource, manager.currentTurn), Is.EqualTo(10));
+        }
+        finally
+        {
+            typeof(GameManager).GetField("<Instance>k__BackingField", BindingFlags.Static | BindingFlags.NonPublic)
+                .SetValue(null, previousGameManager);
+        }
+    }
+
+    [Test]
+    public void RestoringLegacyGarrisonDoesNotDiscardTheSlotReservedForRecruitment()
+    {
+        var owner = CreateOwner();
+        band.Data.baseGarrisonCapacity = 1;
+        var queued = ScriptableObject.CreateInstance<CombatUnitData>();
+        objects.Add(queued);
+        SetField(band, "queuedUnit", queued);
+        var unit = CreateCombatUnit(owner);
+
+        Assert.That(band.TryAddToGarrison(unit), Is.False);
+        Assert.That(band.RestoreGarrisonUnit(unit), Is.True);
+        Assert.That(band.Garrison, Does.Contain(unit));
+    }
+
+    [Test]
+    public void GarrisonWeaponChangesPreserveBothWeaponSlotsAndInventory()
+    {
+        var owner = CreateOwner();
+        var unit = CreateCombatUnit(owner);
+        Assert.That(band.TryAddToGarrison(unit), Is.True);
+        var spear = ScriptableObject.CreateInstance<EquipmentData>();
+        var axe = ScriptableObject.CreateInstance<EquipmentData>();
+        var bow = ScriptableObject.CreateInstance<EquipmentData>();
+        objects.Add(spear); objects.Add(axe); objects.Add(bow);
+        spear.equipmentType = axe.equipmentType = bow.equipmentType = EquipmentType.Weapon;
+        bow.usesProjectiles = true;
+        unit.data.allowedEquipment.weapons = new[] { spear, axe, bow };
+        owner.AddEquipment(spear); owner.AddEquipment(axe); owner.AddEquipment(bow);
+
+        Assert.That(owner.TryEquipUnit(unit, spear, out _), Is.True);
+        Assert.That(owner.TryEquipUnit(unit, bow, out _), Is.True);
+        Assert.That(owner.TryEquipUnit(unit, axe, out _), Is.True);
+        Assert.That(unit.equippedWeapon, Is.SameAs(axe));
+        Assert.That(unit.equippedProjectileWeapon, Is.SameAs(bow));
+        Assert.That(owner.GetEquipmentCount(spear), Is.EqualTo(1));
+        Assert.That(owner.GetEquipmentCount(axe), Is.Zero);
+        Assert.That(owner.GetEquipmentCount(bow), Is.Zero);
+
+        Assert.That(owner.TryUnequipWeapon(unit, true, out _), Is.True);
+        Assert.That(unit.equippedWeapon, Is.SameAs(axe));
+        Assert.That(unit.equippedProjectileWeapon, Is.Null);
+        Assert.That(owner.GetEquipmentCount(bow), Is.EqualTo(1));
+        Assert.That(owner.TryEquipUnit(unit, bow, out _), Is.True);
+        Assert.That(owner.TryUnequipUnit(unit, EquipmentType.Weapon, out _), Is.True);
+        Assert.That(unit.equippedWeapon, Is.Null);
+        Assert.That(unit.equippedProjectileWeapon, Is.Null);
+        Assert.That(owner.GetEquipmentCount(axe), Is.EqualTo(1));
+        Assert.That(owner.GetEquipmentCount(bow), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void TwoHandedRangedWeaponsReturnAndBlockShields()
+    {
+        var owner = CreateOwner();
+        var unit = CreateCombatUnit(owner);
+        var bow = ScriptableObject.CreateInstance<EquipmentData>();
+        var shield = ScriptableObject.CreateInstance<EquipmentData>();
+        objects.Add(bow); objects.Add(shield);
+        bow.equipmentType = EquipmentType.Weapon;
+        bow.usesProjectiles = true;
+        bow.isTwoHanded = true;
+        shield.equipmentType = EquipmentType.Shield;
+        unit.data.allowedEquipment.weapons = new[] { bow };
+        unit.data.allowedEquipment.shields = new[] { shield };
+        owner.AddEquipment(bow); owner.AddEquipment(shield);
+
+        Assert.That(owner.TryEquipUnit(unit, shield, out _), Is.True);
+        Assert.That(owner.TryEquipUnit(unit, bow, out _), Is.True);
+        Assert.That(unit.equippedShield, Is.Null);
+        Assert.That(owner.GetEquipmentCount(shield), Is.EqualTo(1));
+        Assert.That(owner.TryEquipUnit(unit, shield, out _), Is.False);
+        Assert.That(owner.GetEquipmentCount(shield), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void StandardLoadoutChangesPreserveOrReturnBothWeaponSlots()
+    {
+        var owner = CreateOwner();
+        var unit = CreateCombatUnit(owner);
+        var spear = ScriptableObject.CreateInstance<EquipmentData>();
+        var axe = ScriptableObject.CreateInstance<EquipmentData>();
+        var bow = ScriptableObject.CreateInstance<EquipmentData>();
+        objects.Add(spear); objects.Add(axe); objects.Add(bow);
+        spear.equipmentType = axe.equipmentType = bow.equipmentType = EquipmentType.Weapon;
+        bow.usesProjectiles = true;
+        unit.data.allowedEquipment.weapons = new[] { spear, axe, bow };
+        owner.AddEquipment(spear); owner.AddEquipment(axe); owner.AddEquipment(bow);
+        Assert.That(owner.TryEquipUnit(unit, spear, out _), Is.True);
+        Assert.That(owner.TryEquipUnit(unit, bow, out _), Is.True);
+        var loadout = new UnitLoadoutTemplate();
+        loadout.Set(EquipmentType.Weapon, axe);
+
+        Assert.That(owner.TryApplyLoadout(new BaseUnit[] { unit }, loadout, out _), Is.True);
+        Assert.That(unit.equippedWeapon, Is.SameAs(axe));
+        Assert.That(unit.equippedProjectileWeapon, Is.SameAs(bow));
+        Assert.That(owner.GetEquipmentCount(spear), Is.EqualTo(1));
+        Assert.That(owner.GetEquipmentCount(bow), Is.Zero);
+
+        loadout.Set(EquipmentType.Weapon, null);
+        Assert.That(owner.TryApplyLoadout(new BaseUnit[] { unit }, loadout, out _), Is.True);
+        Assert.That(unit.equippedWeapon, Is.Null);
+        Assert.That(unit.equippedProjectileWeapon, Is.Null);
+        Assert.That(owner.GetEquipmentCount(axe), Is.EqualTo(1));
+        Assert.That(owner.GetEquipmentCount(bow), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void ReplacingCombatUnitPersistentIdRemovesOnlyItsOwnOldMapping()
+    {
+        var first = CreateCombatUnit(null);
+        first.currentTileIndex = -1;
+        first.RestorePersistentId("band-registry-old");
+        first.RestorePersistentId("band-registry-new");
+        Assert.That(UnitRegistry.GetByPersistentId("band-registry-old"), Is.Null);
+        Assert.That(UnitRegistry.GetByPersistentId("band-registry-new"), Is.SameAs(first.gameObject));
+        var replacement = CreateCombatUnit(null);
+        replacement.currentTileIndex = -1;
+        replacement.RestorePersistentId("band-registry-new");
+        UnitRegistry.Unregister(first.gameObject);
+        Assert.That(UnitRegistry.GetByPersistentId("band-registry-new"), Is.SameAs(replacement.gameObject));
+        UnitRegistry.Unregister(replacement.gameObject);
+        Assert.That(UnitRegistry.GetByPersistentId("band-registry-new"), Is.Null);
+    }
+
+    [Test]
     public void HungryAiForagesThenMovesEncampsAndQueuesDevelopmentInTheSameTurn()
     {
         var owner = CreateOwner();
@@ -245,6 +433,62 @@ public sealed class BandMovementTests
         Assert.That(band.State, Is.EqualTo(BandState.Encamped));
         Assert.That(band.CurrentMovePoints, Is.Zero);
         Assert.That(band.QueuedStructure, Is.SameAs(structure));
+    }
+
+    [Test]
+    public void AiMigratesAcrossMultipleTurnsToReachAvailableGatheringSupplies()
+    {
+        var owner = CreateOwner();
+        tileData = new[]
+        {
+            Land(Biome.Plains), Land(Biome.Plains), Land(Biome.Plains), Land(Biome.Plains),
+            Land(Biome.Plains), Land(Biome.Plains), Land(Biome.Plains), Land(Biome.Temperate)
+        };
+        SetField(tiles, "tiles", tileData);
+        SetField(tiles, "neighbors", new[]
+        {
+            new[] { 1 }, new[] { 0, 2 }, new[] { 1, 3 }, new[] { 2, 4 },
+            new[] { 3, 5 }, new[] { 4, 6 }, new[] { 5, 7 }, new[] { 6 }
+        });
+        var wood = ScriptableObject.CreateInstance<ResourceData>();
+        objects.Add(wood);
+        wood.name = "Distant gathering test";
+        band.Data.gatherableResources.Add(new BandGatherableResource
+        {
+            resource = wood, biomes = new[] { Biome.Temperate }, amount = 2
+        });
+        SetField(band, "state", BandState.Encamped);
+
+        var previousGameManager = GameManager.Instance;
+        var managerObject = new GameObject("AI gathering test manager");
+        managerObject.SetActive(false);
+        objects.Add(managerObject);
+        var manager = managerObject.AddComponent<GameManager>();
+        var instanceField = typeof(GameManager).GetField("<Instance>k__BackingField", BindingFlags.Static | BindingFlags.NonPublic);
+        instanceField.SetValue(null, manager);
+        try
+        {
+            var planner = new AIPlanner();
+            tileData[3].isMountain = true;
+            Assert.That(InvokePlanner(null, "ChooseBandGatheringDestination", band, tiles, null, null), Is.EqualTo(-1));
+            tileData[3].isMountain = false;
+
+            InvokePlanner(planner, "ExecuteBandDecisions", owner);
+            Assert.That(band.State, Is.EqualTo(BandState.Packed));
+            Assert.That(band.CurrentTileIndex, Is.EqualTo(2));
+            band.ResetForNewTurn();
+            InvokePlanner(planner, "ExecuteBandDecisions", owner);
+            Assert.That(band.CurrentTileIndex, Is.EqualTo(5));
+            band.ResetForNewTurn();
+            InvokePlanner(planner, "ExecuteBandDecisions", owner);
+            Assert.That(band.CurrentTileIndex, Is.EqualTo(6));
+            Assert.That(band.State, Is.EqualTo(BandState.Encamped));
+            Assert.That(owner.GetResourceCount(wood), Is.EqualTo(2));
+        }
+        finally
+        {
+            instanceField.SetValue(null, previousGameManager);
+        }
     }
 
     [Test]
@@ -306,6 +550,48 @@ public sealed class BandMovementTests
             Assert.That(second.currentTileIndex, Is.Zero);
             Assert.That(UnitRegistry.GetObject(second.gameObject.GetRuntimeId()), Is.SameAs(second.gameObject));
         }
+    }
+
+    [Test]
+    public void AiDeploysTheHunterInsteadOfKeepingItInCampWhenAnotherDefenderIsAvailable()
+    {
+        var owner = CreateOwner();
+        CreateOccupancy();
+        var hunter = CreateCombatUnit(owner);
+        hunter.data.huntingFoodBonusPct = .25f;
+        var guard = CreateCombatUnit(owner);
+        Assert.That(band.TryAddToGarrison(hunter), Is.True);
+        Assert.That(band.TryAddToGarrison(guard), Is.True);
+
+        InvokePlanner(null, "DeployCampArmies", owner);
+
+        Assert.That(band.Garrison, Does.Contain(guard));
+        Assert.That(band.Garrison, Has.No.Member(hunter));
+        Assert.That(hunter.isStored, Is.False);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void CombatAiSeesOwnerlessCrisisRaidersWithOrWithoutCachedContext(bool useContext)
+    {
+        var owner = CreateOwner();
+        var attacker = CreateCombatUnit(owner);
+        var raider = CreateCombatUnit(null);
+        raider.data.unitType = CombatCategory.Spearman;
+        raider.crisisActorTags = CrisisActorTag.Barbarian;
+        raider.currentTileIndex = 2;
+        AIContext context = null;
+        if (useContext)
+        {
+            context = new AIContext();
+            typeof(AIContext).GetMethod("BuildThreatSummary", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(context, new object[] { owner, Planet, new List<Civilization> { owner } });
+            Assert.That(context.GetEnemyCombatUnits(Planet), Does.Contain(raider));
+        }
+        var commands = new List<AICommand>();
+        typeof(TacticalEvaluator).GetMethod("GenerateAttacks", BindingFlags.Static | BindingFlags.NonPublic)
+            .Invoke(null, new object[] { attacker, owner, new DangerMap(), commands, false, context, new CandidateGenerationBudget(64, 0) });
+        Assert.That(commands.Exists(command => command is AIAttackCommand attack && attack.target == raider), Is.True);
     }
 
     [TestCase(AnimalBehaviorType.Prey, false)]

@@ -57,6 +57,8 @@ public sealed class BandPanel : MonoBehaviour
     private Image growthProgressFill;
     private Band band;
     private Civilization observedOwner;
+    private CombatUnit equipmentUnit;
+    private bool changingGarrisonEquipment;
     private bool garrisonExpanded;
     private ResearchHoverPopup productionPopup;
 
@@ -126,6 +128,7 @@ public sealed class BandPanel : MonoBehaviour
         Band.BandChanged -= OnBandChanged; Band.BandDestroyed -= OnBandDestroyed;
         if (observedOwner != null) observedOwner.OnFoodChanged -= OnFoodChanged;
         if (observedOwner != null) observedOwner.OnEquipmentChanged -= OnEquipmentChanged;
+        if (observedOwner != null) observedOwner.OnResourceChanged -= OnResourceChanged;
         observedOwner = null;
         productionPopup?.HideImmediately();
     }
@@ -138,13 +141,13 @@ public sealed class BandPanel : MonoBehaviour
     public void Show(Band value)
     {
         if (value != null && UIManager.Instance != null && !UIManager.Instance.TryShowPanel("BandPanel")) return;
-        band = value; selectedGarrison.Clear(); gameObject.SetActive(value != null);
+        band = value; selectedGarrison.Clear(); equipmentUnit = null; gameObject.SetActive(value != null);
         EnsureAdditionalStructureButtons(value);
         EnsureEquipmentProductionUI();
         EnsureGatheringButtons();
         if (value != null) Refresh();
     }
-    public void Hide() { band = null; selectedGarrison.Clear(); gameObject.SetActive(false); UIManager.Instance?.HidePanel("BandPanel"); }
+    public void Hide() { band = null; selectedGarrison.Clear(); equipmentUnit = null; gameObject.SetActive(false); UIManager.Instance?.HidePanel("BandPanel"); }
     public void Close() { UnitSelectionManager.Instance?.DeselectBand(); Hide(); }
 
     public void Refresh()
@@ -154,9 +157,11 @@ public sealed class BandPanel : MonoBehaviour
         {
             if (observedOwner != null) observedOwner.OnFoodChanged -= OnFoodChanged;
             if (observedOwner != null) observedOwner.OnEquipmentChanged -= OnEquipmentChanged;
+            if (observedOwner != null) observedOwner.OnResourceChanged -= OnResourceChanged;
             observedOwner = band.Owner;
             if (observedOwner != null) observedOwner.OnFoodChanged += OnFoodChanged;
             if (observedOwner != null) observedOwner.OnEquipmentChanged += OnEquipmentChanged;
+            if (observedOwner != null) observedOwner.OnResourceChanged += OnResourceChanged;
         }
         var data = band.Data; var yields = band.GetCurrentYields();
         Set(titleText, data?.displayName ?? "Band"); Set(ownerText, $"Owner  {band.Owner?.civData?.civName ?? "None"}");
@@ -165,7 +170,8 @@ public sealed class BandPanel : MonoBehaviour
             ? Mathf.CeilToInt((band.PopulationGrowthToNext - band.PopulationGrowthRemainder) / growthRate)
             : -1;
         if (band.Population >= band.MaximumPopulation || band.IsStarving) growthTurns = -1;
-        string growthEstimate = growthTurns >= 0 ? $"{growthTurns} turns to next" : "growth paused";
+        string growthEstimate = growthTurns >= 0 ? $"{growthTurns} turns to next" :
+            string.IsNullOrEmpty(band.PopulationGrowthSuspensionReason) ? "growth paused" : band.PopulationGrowthSuspensionReason;
         Set(populationText, $"Population  {band.Population}/{band.MaximumPopulation}  •  Growth {band.PopulationGrowthProgress}/{band.PopulationGrowthPointsRequired} " +
             $"(+{growthRate:0.#}/turn; {growthEstimate})");
         EnsureGrowthBar();
@@ -174,7 +180,7 @@ public sealed class BandPanel : MonoBehaviour
         int garrisonFood = band.Garrison.Where(x => x != null)
             .Sum(x => x.data != null ? x.data.foodConsumptionPerTurn : band.Owner?.defaultFoodPerCombatUnit ?? 0);
         int netFood = band.Owner != null ? band.Owner.GetNetFoodPerTurn() : 0;
-        Set(foodText, $"Civ Food  {band.Owner?.food ?? 0}  •  Band +{band.FoodPerTurn}/turn  •  Population -{band.FoodRequiredPerTurn}  •  Garrison -{garrisonFood}  •  Net {netFood:+0;-0;0}/turn");
+        Set(foodText, $"Civ Food  {band.Owner?.food ?? 0}  •  Band +{band.FoodPerTurn}/turn  •  Population -{band.FoodRequiredPerTurn}  •  Garrison -{garrisonFood}  •  Net {netFood:+0;-0;0}/turn  •  Since upkeep {band.Owner?.FoodSinceLastUpkeep ?? 0:+0;-0;0}");
         if (starvationText != null)
         {
             starvationText.gameObject.SetActive(band.IsStarving);
@@ -192,7 +198,7 @@ public sealed class BandPanel : MonoBehaviour
         Set(movementText, $"Movement  {band.CurrentMovePoints}/{band.StartingMovePoints}");
         SetYields(band.FoodPerTurn, yields.production, yields.gold, yields.science, yields.culture, yields.faith, yields.policyPoints);
         Set(structuresText, "Built  " + (band.BuiltStructures.Count == 0 ? "None" : string.Join(", ", band.BuiltStructures.Where(x => x != null).Select(x => x.structureName))));
-        RefreshProduction(yields.production); RefreshProductionButtons(); RefreshActions(); RefreshGarrison();
+        RefreshProduction(band.GetProductionYield()); RefreshProductionButtons(); RefreshActions(); RefreshGarrison();
     }
 
     private static readonly string[] YieldFallbackLabels = { "F", "P", "G", "S", "C", "Faith", "PP" };
@@ -267,7 +273,9 @@ public sealed class BandPanel : MonoBehaviour
         else { Set(productionText, "No Active Production"); Set(productionTurnsText, string.Empty); if (productionProgressFill != null) productionProgressFill.fillAmount = 0f; return; }
         Set(productionText, $"{name}  {band.ProductionProgress}/{required}");
         int remaining = Mathf.Max(0, required - band.ProductionProgress);
-        Set(productionTurnsText, productionPerTurn > 0 ? $"{Mathf.CeilToInt((float)remaining / productionPerTurn)} turns" : "No production income");
+        string blocked = band.GetProductionBlockedReason();
+        Set(productionTurnsText, !string.IsNullOrEmpty(blocked) ? blocked :
+            productionPerTurn > 0 ? $"{Mathf.CeilToInt((float)remaining / productionPerTurn)} turns" : "No production income");
         if (productionProgressFill != null) productionProgressFill.fillAmount = Mathf.Clamp01((float)band.ProductionProgress / required);
     }
 
@@ -333,7 +341,7 @@ public sealed class BandPanel : MonoBehaviour
         if (binding.structure != null)
         {
             bool offered = band.Data?.allowedStructures?.Contains(binding.structure) == true;
-            completed = band.BuiltStructures.Contains(binding.structure); inProgress = band.QueuedStructure == binding.structure;
+            completed = band.HasBuiltStructure(binding.structure); inProgress = band.QueuedStructure == binding.structure;
             available = offered && band.CanQueueStructure(binding.structure, out reason);
             if (!offered) reason = "Not available to this Band.";
             if (binding.icon != null) binding.icon.sprite = binding.structure.icon; Set(binding.nameText, binding.structure.structureName);
@@ -368,7 +376,7 @@ public sealed class BandPanel : MonoBehaviour
             available ? ResearchPopupStatus.Available : ResearchPopupStatus.Locked,
             binding.structure != null ? binding.structure.productionCost :
                 binding.equipment != null ? binding.equipment.productionCost : binding.unit?.bandProductionCost ?? 0,
-            inProgress ? band.ProductionProgress : 0, band.GetCurrentYields().production, "Production");
+            inProgress ? band.ProductionProgress : 0, band.GetProductionYield(binding.equipment), "Production");
         info.age = binding.structure != null ? "Camp structure" : binding.equipment != null ? "Equipment" : "Recruitment";
         info.description = binding.structure != null ? binding.structure.description :
             binding.equipment != null ? $"Manufacture one {binding.equipment.equipmentName} for the civilization inventory." : binding.unit?.description;
@@ -509,7 +517,12 @@ public sealed class BandPanel : MonoBehaviour
         var requirements = (data.requiredStructures ?? System.Array.Empty<BandStructureData>())
             .Where(x => x != null).Select(x => x.structureName).ToList();
         if (requirements.Count > 0) lines.Add("Requires " + string.Join(", ", requirements));
-        lines.Add(data.activeWhilePacked ? $"Packed effects: {data.packedEffectMultiplier:P0} strength" : "Active only while encamped.");
+        if (data.activeWhilePacked)
+            lines.Add($"Packed effects: {data.packedEffectMultiplier:P0} strength");
+        else
+            lines.Add(data.resourceGatheringBonus > 0
+                ? "Gathering bonus remains active while packed; other effects require encampment."
+                : "Active only while encamped.");
         return string.Join("\n", lines);
     }
 
@@ -551,10 +564,12 @@ public sealed class BandPanel : MonoBehaviour
             ? $"Catch {band.FishingFood} food from nearby water. Once per turn; costs {band.FishingMovementCost} movement.{season}"
             : fishReason);
         bool canGather = band.CanGatherResources(out string gatherReason); SetAction(gatherButton, canGather);
-        BindActionTooltip(gatherButton, "Gather Resources", canGather
-            ? "Collect " + string.Join(", ", band.GetGatherableResources().Select(x => $"{x.amount} {x.resource.resourceName}")) +
-                $". Once per turn; costs {band.GatherMovementCost} movement."
-            : gatherReason);
+        var gatheringOptions = band.GetGatheringOptions();
+        string stocks = string.Join("\n", gatheringOptions.Select(x =>
+            $"{x.resource.resourceName}: +{x.amount}, {x.available} nearby; recovers {x.resource.bandGatheringRegenerationAmount} every {Mathf.Max(1, x.resource.bandGatheringRegenerationTurns)} turns per source."));
+        BindActionTooltip(gatherButton, "Gather Resources",
+            (canGather ? $"Once per turn; costs {band.GatherMovementCost} movement." : gatherReason) +
+            (string.IsNullOrEmpty(stocks) ? "\nNo nearby supplies; migrate to find more." : "\n" + stocks));
         bool canFound = band.CanFoundSettlement(out string foundReason); SetAction(foundSettlementButton, canFound);
         BindActionTooltip(foundSettlementButton, "Found Settlement", canFound
             ? "Turn this Band into a permanent settlement." : foundReason);
@@ -575,6 +590,7 @@ public sealed class BandPanel : MonoBehaviour
     private void RefreshGarrison()
     {
         selectedGarrison.RemoveWhere(x => x == null || !band.Garrison.Contains(x));
+        if (equipmentUnit != null && !band.Garrison.Contains(equipmentUnit)) equipmentUnit = null;
         Set(garrisonHeaderText, $"Garrison Management — {band.Garrison.Count}/{band.GarrisonCapacity} {(garrisonExpanded ? "[-]" : "[+]")}");
         if (garrisonExpandedRoot != null) garrisonExpandedRoot.SetActive(garrisonExpanded);
         if (!garrisonExpanded) return;
@@ -583,14 +599,117 @@ public sealed class BandPanel : MonoBehaviour
         {
             var go = new GameObject("Garrison Unit", typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement)); go.transform.SetParent(garrisonEntriesRoot, false); go.GetComponent<LayoutElement>().preferredHeight = 28f;
             var label = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>(); label.transform.SetParent(go.transform, false); label.text = unit.UnitName; label.fontSize = 14; label.raycastTarget = false; label.alignment = TextAlignmentOptions.MidlineLeft; label.color = new Color(.93f,.87f,.74f);
-            var labelRect = label.rectTransform; labelRect.anchorMin = Vector2.zero; labelRect.anchorMax = Vector2.one; labelRect.offsetMin = new Vector2(8f, 0f); labelRect.offsetMax = new Vector2(-8f, 0f);
+            var labelRect = label.rectTransform; labelRect.anchorMin = Vector2.zero; labelRect.anchorMax = Vector2.one; labelRect.offsetMin = new Vector2(8f, 0f); labelRect.offsetMax = new Vector2(-65f, 0f);
             go.GetComponent<Image>().color = selectedGarrison.Contains(unit) ? new Color(.6f,.36f,.16f) : new Color(.13f,.12f,.11f,.85f);
             go.GetComponent<Button>().onClick.AddListener(() => { if (!selectedGarrison.Add(unit)) selectedGarrison.Remove(unit); RefreshGarrison(); });
+            var gear = new GameObject("Equipment", typeof(RectTransform), typeof(Image), typeof(Button));
+            gear.transform.SetParent(go.transform, false);
+            var gearRect = (RectTransform)gear.transform;
+            gearRect.anchorMin = new Vector2(1f, 0f); gearRect.anchorMax = Vector2.one;
+            gearRect.offsetMin = new Vector2(-60f, 2f); gearRect.offsetMax = new Vector2(-2f, -2f);
+            gear.GetComponent<Image>().color = new Color(.3f, .23f, .15f);
+            var gearLabel = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
+            gearLabel.transform.SetParent(gear.transform, false);
+            gearLabel.rectTransform.anchorMin = Vector2.zero; gearLabel.rectTransform.anchorMax = Vector2.one;
+            gearLabel.rectTransform.offsetMin = gearLabel.rectTransform.offsetMax = Vector2.zero;
+            gearLabel.text = "Gear"; gearLabel.fontSize = 13f; gearLabel.color = label.color;
+            gearLabel.alignment = TextAlignmentOptions.Center; gearLabel.raycastTarget = false;
+            gear.GetComponent<Button>().onClick.AddListener(() => { equipmentUnit = equipmentUnit == unit ? null : unit; RefreshGarrison(); });
+            if (equipmentUnit == unit) AddGarrisonEquipmentRows(unit);
         }
         nearbyArmies.Clear();
         if (band.Owner?.combatUnits != null) nearbyArmies.AddRange(band.Owner.combatUnits.Where(x => x != null && !x.isStored && CampaignArmyService.IsRepresentative(x) && x.planetIndex == band.PlanetIndex && x.currentLayer == TileLayer.Surface && x.currentTileIndex == band.CurrentTileIndex));
         if (nearbyArmyDropdown != null) { nearbyArmyDropdown.ClearOptions(); nearbyArmyDropdown.AddOptions(nearbyArmies.Select(x => x.MilitaryFormationName ?? x.UnitName).ToList()); nearbyArmyDropdown.interactable = nearbyArmies.Count > 1; }
         SetAction(formArmyButton, selectedGarrison.Count > 0 && selectedGarrison.Count <= (band.Owner?.GetMaxArmySize() ?? CampaignArmyService.DefaultArmySize)); SetAction(garrisonArmyButton, nearbyArmies.Count > 0);
+    }
+
+    private void AddGarrisonEquipmentRows(CombatUnit unit)
+    {
+        var owner = band.Owner;
+        if (owner == null || garrisonEntriesRoot == null) return;
+        AddGarrisonEquipmentRow($"Current: ATK {unit.CurrentAttack}  DEF {unit.CurrentDefense}  " +
+            $"MOVE {unit.GetTurnMovementBudget()}  WEATHER {unit.GetEquipmentWeatherDamageReduction():P0}", false,
+            "Current unit stats. Equipment changes below show raw item modifier differences.", () => { });
+        var slots = new[]
+        {
+            (type: EquipmentType.Weapon, projectile: (bool?)false, name: "Melee weapon"),
+            (type: EquipmentType.Weapon, projectile: (bool?)true, name: "Ranged weapon"),
+            (type: EquipmentType.Body, projectile: (bool?)null, name: "Armor"),
+            (type: EquipmentType.Shield, projectile: (bool?)null, name: "Shield")
+        };
+        foreach (var slot in slots)
+        {
+            var current = slot.projectile.HasValue
+                ? unit.GetEquippedWeapon(slot.projectile.Value) : unit.GetEquippedItem(slot.type);
+            AddGarrisonEquipmentRow($"{slot.name}: {current?.equipmentName ?? "None"}" +
+                (current != null ? "  [Unequip]" : string.Empty), current != null,
+                current != null ? string.Join("\n", current.GetStatLines()) : "No item equipped.",
+                () => ChangeGarrisonEquipment(unit, slot.type, slot.projectile, null));
+            foreach (var item in owner.equipmentInventory.Where(x => x.Key != null && x.Value > 0 &&
+                         x.Key.equipmentType == slot.type &&
+                         (!slot.projectile.HasValue || BaseUnit.IsProjectileWeapon(x.Key) == slot.projectile.Value) &&
+                         x.Key.IsValidForUnit(unit, owner))
+                     .OrderBy(x => x.Key.equipmentName).ToArray())
+            {
+                var choice = item.Key;
+                var displacedShield = choice.equipmentType == EquipmentType.Weapon && choice.isTwoHanded
+                    ? unit.equippedShield : null;
+                string delta = EquipmentDelta(choice, current, displacedShield);
+                string details = "Item modifier changes may differ from final unit stats.\n" + string.Join("\n", choice.GetStatLines());
+                if (choice.isTwoHanded && unit.equippedShield != null)
+                    details += "\nEquipping this weapon returns the shield to inventory.";
+                bool compatibleHands = slot.type != EquipmentType.Shield ||
+                    (unit.equippedWeapon?.isTwoHanded != true && unit.equippedProjectileWeapon?.isTwoHanded != true);
+                if (!compatibleHands) details += "\nRequires a one-handed weapon.";
+                AddGarrisonEquipmentRow($"  {choice.equipmentName} x{item.Value}  {delta}", compatibleHands,
+                    details, () => ChangeGarrisonEquipment(unit, slot.type, slot.projectile, choice));
+            }
+        }
+    }
+
+    private static string EquipmentDelta(EquipmentData item, EquipmentData current, EquipmentData displaced)
+    {
+        float weather = item.reducesWeatherDamage ? item.weatherDamageReduction : 0f;
+        float oldWeather = current != null && current.reducesWeatherDamage ? current.weatherDamageReduction : 0f;
+        if (displaced != null && displaced.reducesWeatherDamage) oldWeather += displaced.weatherDamageReduction;
+        return $"ATK {item.attackBonus - (current?.attackBonus ?? 0f) - (displaced?.attackBonus ?? 0f):+0.##;-0.##;0} " +
+            $"DEF {item.defenseBonus - (current?.defenseBonus ?? 0f) - (displaced?.defenseBonus ?? 0f):+0.##;-0.##;0} " +
+            $"MOV {item.movementBonus - (current?.movementBonus ?? 0f) - (displaced?.movementBonus ?? 0f):+0.##;-0.##;0} " +
+            $"PEN {item.armorPenetration - (current?.armorPenetration ?? 0f) - (displaced?.armorPenetration ?? 0f):+0.##;-0.##;0} " +
+            $"WEATHER {(weather - oldWeather):+0%;-0%;0%}";
+    }
+
+    private void AddGarrisonEquipmentRow(string text, bool interactable, string details, UnityEngine.Events.UnityAction action)
+    {
+        var go = new GameObject("Garrison Equipment", typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
+        go.transform.SetParent(garrisonEntriesRoot, false);
+        go.GetComponent<LayoutElement>().preferredHeight = 28f;
+        go.GetComponent<Image>().color = new Color(.10f, .13f, .18f, .95f);
+        var button = go.GetComponent<Button>(); button.interactable = interactable; button.onClick.AddListener(action);
+        var label = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
+        label.transform.SetParent(go.transform, false); label.text = text; label.fontSize = 13f;
+        label.enableAutoSizing = true; label.fontSizeMin = 9f; label.fontSizeMax = 13f;
+        label.alignment = TextAlignmentOptions.MidlineLeft; label.color = new Color(.93f, .87f, .74f); label.raycastTarget = false;
+        label.rectTransform.anchorMin = Vector2.zero; label.rectTransform.anchorMax = Vector2.one;
+        label.rectTransform.offsetMin = new Vector2(12f, 0f); label.rectTransform.offsetMax = new Vector2(-4f, 0f);
+        BindActionTooltip(button, text, details);
+    }
+
+    private void ChangeGarrisonEquipment(CombatUnit unit, EquipmentType slot, bool? projectile, EquipmentData item)
+    {
+        if (band?.Owner == null || unit == null || !band.Garrison.Contains(unit)) return;
+        bool success;
+        string reason;
+        changingGarrisonEquipment = true;
+        try
+        {
+            success = item != null ? band.Owner.TryEquipUnit(unit, item, out reason) :
+                projectile.HasValue ? band.Owner.TryUnequipWeapon(unit, projectile.Value, out reason) :
+                band.Owner.TryUnequipUnit(unit, slot, out reason);
+        }
+        finally { changingGarrisonEquipment = false; }
+        if (!success) ShowMessage(reason);
+        Refresh();
     }
 
     private void Bind(ProductionButtonBinding binding, BandStructureData data) { if (binding == null) return; binding.structure = data; binding.unit = null; Wire(binding.button, () => Queue(binding)); }
@@ -599,7 +718,17 @@ public sealed class BandPanel : MonoBehaviour
     private void TogglePackedState() { if (band == null) return; bool ok = band.State == BandState.Packed ? band.Encamp() : band.Pack(); if (!ok) ShowMessage("Not enough movement."); Refresh(); }
     private void Forage() { if (band == null) return; if (!band.CanForage(out string reason)) ShowMessage(reason); else band.Forage(); Refresh(); }
     private void Fish() { if (band == null) return; if (!band.CanFish(out string reason)) ShowMessage(reason); else band.Fish(); Refresh(); }
-    private void Gather() { if (band == null) return; if (!band.CanGatherResources(out string reason)) ShowMessage(reason); else band.GatherResources(); Refresh(); }
+    private void Gather()
+    {
+        if (band == null) return;
+        if (!band.CanGatherResources(out string reason)) ShowMessage(reason);
+        else
+        {
+            string feedback = string.Join(", ", band.GetGatherableResources().Select(x => $"+{x.amount} {x.resource.resourceName}"));
+            if (band.GatherResources()) ShowMessage(feedback);
+        }
+        Refresh();
+    }
     private void ToggleGarrison() { garrisonExpanded = !garrisonExpanded; RefreshGarrison(); }
     private void SelectAll() { selectedGarrison.Clear(); foreach (var unit in band.Garrison.Where(x => x != null)) selectedGarrison.Add(unit); RefreshGarrison(); }
     private void DeselectAll() { selectedGarrison.Clear(); RefreshGarrison(); }
@@ -609,10 +738,11 @@ public sealed class BandPanel : MonoBehaviour
     private void Splinter() { if (!band.CanSplinterNewBand(out string reason)) { ShowMessage(reason); return; } UnitSelectionManager.Instance?.BeginSplinterTargeting(); }
     private void OnBandChanged(Band changed) { if (changed == band) Refresh(); }
     private void OnFoodChanged(int amount, int delta) { Refresh(); }
-    private void OnEquipmentChanged(EquipmentData equipment, int count) { Refresh(); }
+    private void OnEquipmentChanged(EquipmentData equipment, int count) { if (!changingGarrisonEquipment) Refresh(); }
+    private void OnResourceChanged(ResourceData resource, int amount) { Refresh(); }
     private void OnBandDestroyed(Band destroyed, BandLossReason reason) { if (destroyed != band) return; UnitSelectionManager.Instance?.DeselectBand(); Hide(); }
     private void ShowMessage(string message) { Set(garrisonMessageText, message); if (!string.IsNullOrEmpty(message)) UIManager.Instance?.ShowNotification(message); }
-    private static void ClearChildren(Transform root) { if (root == null) return; for (int i=root.childCount-1;i>=0;i--) Destroy(root.GetChild(i).gameObject); }
+    private static void ClearChildren(Transform root) { if (root == null) return; for (int i=root.childCount-1;i>=0;i--) { var child = root.GetChild(i).gameObject; child.SetActive(false); Destroy(child); } }
     private static void Wire(Button button, UnityEngine.Events.UnityAction action) { if (button == null) return; button.onClick.RemoveListener(action); button.onClick.AddListener(action); }
     private static void SetAction(Button button, bool enabled) { if (button != null) button.interactable = enabled; }
     private static void Set(TMP_Text text, string value) { if (text != null) text.text = value; }

@@ -91,6 +91,9 @@ public class HudResourceCategoryWidget : MonoBehaviour
             yieldText.text = (yieldPerTurn >= 0 ? "+" : "") + yieldPerTurn.ToString("N0") + "/turn";
             yieldText.color = yieldPerTurn >= 0 ? positiveYieldColor : negativeYieldColor;
         }
+        if (popoverInstance != null)
+            popoverInstance.Show(GetCategoryDisplayName(category),
+                ResourceCategoryProviderUtility.GetMergedInventory(civ, category), breakdownItemPrefab);
     }
 
     private void ShowBreakdownPopover()
