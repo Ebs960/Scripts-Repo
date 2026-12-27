@@ -63,6 +63,39 @@ public sealed class RiverNetworkTests
         }
     }
 
+    [Test]
+    public void AdjacentRangeMountainsShareARaisedCorner()
+    {
+        var host = new GameObject("Connected Mountain Range");
+        host.SetActive(false);
+        try
+        {
+            var grid = BuildGrid();
+            var generator = host.AddComponent<PlanetGenerator>();
+            generator.data = BuildLand(grid);
+            var manager = host.AddComponent<HexMapChunkManager>();
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            typeof(HexMapChunkManager).GetField("grid", flags).SetValue(manager, grid);
+            typeof(HexMapChunkManager).GetField("planetGenerator", flags).SetValue(manager, generator);
+            int left = Tile(10, 7);
+            int right = grid.GetTileAtPosition(grid.tileCenters[left] + Vector3.right * grid.GetLookupData().s * 1.05f);
+            Assert.That(right, Is.GreaterThanOrEqualTo(0).And.Not.EqualTo(left));
+            foreach (int index in new[] { left, right })
+            {
+                generator.data[index].elevationTier = ElevationTier.Mountain;
+                generator.data[index].mountainRangeId = 2;
+                generator.data[index].mountainRangeProfile01 = .6f;
+            }
+            var corner = typeof(HexMapChunkManager).GetMethod("GetSharedCornerWorldY", flags);
+            float Height(int tile, int cornerIndex) => (float)corner.Invoke(manager, new object[] { tile, cornerIndex });
+            float connected = Height(left, 0);
+            Assert.That(Height(right, 4), Is.EqualTo(connected).Within(.0001f));
+            generator.data[right].mountainRangeId = 3;
+            Assert.That(connected, Is.GreaterThan(Height(left, 0)));
+        }
+        finally { Object.DestroyImmediate(host); }
+    }
+
     /// <summary>An island of flat land with a one-tile coast on the top and bottom rows.</summary>
     private static Dictionary<int, HexTileData> BuildLand(HexGrid grid)
     {

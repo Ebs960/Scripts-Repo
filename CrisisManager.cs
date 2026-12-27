@@ -471,12 +471,13 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
         if (!GetAvailableCrisisProjects(civ).Contains(project)) return false;
         int civIndex=GetCivIndex(civ), cityId=city.gameObject.GetRuntimeId();
         bool local=project.projectEffect!=CrisisProjectData.ProjectEffect.SharedCrisisProject;
-        var state=ActiveContext.projectProgress.FirstOrDefault(p=>p.projectName==project.projectName && p.civilizationIndex==civIndex && (!local || p.cityId==cityId));
+        var state=ActiveContext.projectProgress.FirstOrDefault(p=>p.projectName==project.projectName && p.civilizationIndex==civIndex && (!local || ProjectBelongsToCity(p,city)));
         if (state == null)
         {
             if (project.goldCost > 0 && civ.gold < project.goldCost) return false;
             civ.gold -= project.goldCost;
             state=new CrisisProjectProgress { projectName=project.projectName, civilizationIndex=civIndex, cityId=cityId,
+                hasCityLocation=true, cityPlanetIndex=city.planetIndex, cityTileIndex=city.centerTileIndex,
                 resolvedProductionCost=ResolveProjectCost(civ,project) };
             ActiveContext.projectProgress.Add(state);
         }
@@ -495,7 +496,7 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
     public bool CanQueueCrisisProject(Civilization civ, City city, CrisisProjectData project)
         => civ != null && city != null && city.owner == civ && GetAvailableCrisisProjects(civ).Contains(project)
            && (project.projectEffect==CrisisProjectData.ProjectEffect.SharedCrisisProject
-               || !(ActiveContext?.projectProgress?.Any(p=>p.civilizationIndex==GetCivIndex(civ) && p.cityId==city.gameObject.GetRuntimeId()
+               || !(ActiveContext?.projectProgress?.Any(p=>p.civilizationIndex==GetCivIndex(civ) && ProjectBelongsToCity(p,city)
                     && p.projectName==project.projectName && p.completed) ?? false));
 
     public bool IsCrisisProjectCompleted(Civilization civ, CrisisProjectData project)
@@ -515,8 +516,18 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
     {
         int index=GetCivIndex(civ); bool local=project!=null && project.projectEffect!=CrisisProjectData.ProjectEffect.SharedCrisisProject;
         return ActiveContext?.projectProgress?.FirstOrDefault(p=>p.civilizationIndex==index && p.projectName==project?.projectName
-            && (!local || p.cityId==city?.gameObject.GetRuntimeId()))?.productionInvested ?? 0;
+            && (!local || ProjectBelongsToCity(p,city)))?.productionInvested ?? 0;
     }
+
+    private static bool ProjectBelongsToCity(CrisisProjectProgress progress, City city)
+        => progress != null && city != null && (progress.hasCityLocation
+            ? progress.cityPlanetIndex == city.planetIndex && progress.cityTileIndex == city.centerTileIndex
+            : progress.cityId != -1 && progress.cityId == city.gameObject.GetRuntimeId());
+
+    private static bool PreparationBelongsToCity(AsteroidCityPreparation preparation, City city)
+        => preparation != null && city != null && (preparation.hasCityLocation
+            ? preparation.cityPlanetIndex == city.planetIndex && preparation.cityTileIndex == city.centerTileIndex
+            : preparation.cityId != -1 && preparation.cityId == city.gameObject.GetRuntimeId());
 
     private int ResolveProjectCost(Civilization civ, CrisisProjectData project)
     {
@@ -534,8 +545,13 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
         if (project.projectEffect == CrisisProjectData.ProjectEffect.EmergencyShelters || project.projectEffect == CrisisProjectData.ProjectEffect.InfrastructureHardening)
         {
             int id=city.gameObject.GetRuntimeId();
-            var prep=asteroid.cityPreparations.FirstOrDefault(p=>p.cityId==id);
-            if (prep==null) { prep=new AsteroidCityPreparation { cityId=id }; asteroid.cityPreparations.Add(prep); }
+            var prep=asteroid.cityPreparations.FirstOrDefault(p=>PreparationBelongsToCity(p,city));
+            if (prep==null)
+            {
+                prep=new AsteroidCityPreparation { cityId=id, hasCityLocation=true,
+                    cityPlanetIndex=city.planetIndex, cityTileIndex=city.centerTileIndex };
+                asteroid.cityPreparations.Add(prep);
+            }
             if (project.projectEffect==CrisisProjectData.ProjectEffect.EmergencyShelters) prep.sheltersCompleted=true;
             else prep.infrastructureHardeningCompleted=true;
             return;
@@ -1728,6 +1744,21 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
 
         activeCrisis = crisis;
         ActiveContext = data.runtimeContext ?? new CrisisRuntimeContext { crisisIdentity = crisis.crisisName, triggerTurn = data.triggerTurn };
+        // Old saves only contain transient Unity object IDs, which cannot identify restored cities.
+        foreach (var progress in ActiveContext.projectProgress ?? new List<CrisisProjectProgress>())
+            if (progress != null && !progress.hasCityLocation && progress.cityId != -1)
+            {
+                var project = crisis.crisisProjects?.FirstOrDefault(p => p != null && p.projectName == progress.projectName);
+                if (project == null || project.projectEffect != CrisisProjectData.ProjectEffect.SharedCrisisProject)
+                    Debug.LogWarning($"[CrisisManager] Cannot restore the city for legacy crisis project '{progress.projectName}'.");
+                progress.cityId = -1;
+            }
+        foreach (var preparation in ActiveContext.asteroidState?.cityPreparations ?? new List<AsteroidCityPreparation>())
+            if (preparation != null && !preparation.hasCityLocation)
+            {
+                Debug.LogWarning("[CrisisManager] Cannot restore a legacy asteroid city preparation without a saved city location.");
+                preparation.cityId = -1;
+            }
         crisisTriggerTurn = data.triggerTurn;
         crisisActiveTurn = data.activeTurn;
         currentPhase = (CrisisData.CrisisPhase)data.phase;
@@ -2105,7 +2136,7 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
             if(distance>asteroid.disruptionRadius) continue;
             float severity=GetAsteroidSeverity(distance,asteroid.epicenterRadius,asteroid.severeRadius,asteroid.disruptionRadius);
             var city=tile.controllingCity;
-            var prep=city!=null?asteroid.cityPreparations.FirstOrDefault(p=>p.cityId==city.gameObject.GetRuntimeId()):null;
+            var prep=city!=null?asteroid.cityPreparations.FirstOrDefault(p=>PreparationBelongsToCity(p,city)):null;
             if(tile.improvement!=null && UnityEngine.Random.value < ApplyAsteroidMitigation(severity,prep?.infrastructureHardeningCompleted==true,.6f))
             {
                 ImprovementManager.Instance?.SetCrisisState(asteroid.planetIndex,tileIndex,ImprovementManager.CrisisImprovementState.Destroyed);
@@ -2120,7 +2151,7 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
             var cityTile=ts.GetTileData(city.centerTileIndex); if(city.planetIndex!=asteroid.planetIndex || cityTile?.continentId!=asteroid.targetContinentId) continue;
             int distance=ts.GetWrappedHexDistance(asteroid.impactTileIndex,city.centerTileIndex); if(distance>asteroid.disruptionRadius) continue;
             float severity=GetAsteroidSeverity(distance,asteroid.epicenterRadius,asteroid.severeRadius,asteroid.disruptionRadius);
-            var prep=asteroid.cityPreparations.FirstOrDefault(p=>p.cityId==city.gameObject.GetRuntimeId());
+            var prep=asteroid.cityPreparations.FirstOrDefault(p=>PreparationBelongsToCity(p,city));
             int loss=Mathf.Min(city.level-1,Mathf.Max(0,Mathf.RoundToInt(city.level*ApplyAsteroidMitigation(severity,prep?.sheltersCompleted==true,.7f))));
             if(loss>0) { city.level-=loss; RecordAttributedLoss(city.owner,CrisisAttributedLoss.LossKind.Population,loss*PeoplePerCityLevel); }
             int buildingLosses=0;

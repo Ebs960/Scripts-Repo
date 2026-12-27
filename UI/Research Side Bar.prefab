@@ -95,9 +95,9 @@ MonoBehaviour:
   m_fontSize: 12
   m_fontSizeBase: 12
   m_fontWeight: 400
-  m_enableAutoSizing: 0
-  m_fontSizeMin: 18
-  m_fontSizeMax: 72
+  m_enableAutoSizing: 1
+  m_fontSizeMin: 7
+  m_fontSizeMax: 12
   m_fontStyle: 0
   m_HorizontalAlignment: 2
   m_VerticalAlignment: 512
@@ -283,7 +283,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -99.6, y: 0}
-  m_SizeDelta: {x: 35, y: 35}
+  m_SizeDelta: {x: 44, y: 44}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &1265911495128306724
 CanvasRenderer:
@@ -418,9 +418,9 @@ MonoBehaviour:
   m_fontSize: 12
   m_fontSizeBase: 12
   m_fontWeight: 400
-  m_enableAutoSizing: 0
-  m_fontSizeMin: 18
-  m_fontSizeMax: 72
+  m_enableAutoSizing: 1
+  m_fontSizeMin: 7
+  m_fontSizeMax: 12
   m_fontStyle: 0
   m_HorizontalAlignment: 1
   m_VerticalAlignment: 512
@@ -571,8 +571,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 20.5, y: -14.8}
-  m_SizeDelta: {x: 190, y: 11}
+  m_AnchoredPosition: {x: 20.5, y: -18}
+  m_SizeDelta: {x: 190, y: 7}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &333810158766229939
 MonoBehaviour:
@@ -693,12 +693,12 @@ RectTransform:
   m_LocalScale: {x: 1.6, y: 1.6, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 5148142068867029726}
   - {fileID: 7122845862805247865}
   - {fileID: 7936212703694859390}
   - {fileID: 3052448768307888772}
   - {fileID: 6347402739994781321}
   - {fileID: 1170507506996326861}
-  - {fileID: 5148142068867029726}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
@@ -805,6 +805,7 @@ MonoBehaviour:
   techIcon: {fileID: 6108857752361451389}
   techNameText: {fileID: 8959933235994765027}
   progressText: {fileID: 6919525186644772956}
+  turnsRemainingText: {fileID: 6919525186644772956}
   yieldIcon: {fileID: 7484297209873087047}
   yieldHoverTarget: {fileID: 7075424012632561968}
   yieldWidget: {fileID: 7528921240477439872}
@@ -1081,9 +1082,9 @@ MonoBehaviour:
   m_fontSize: 11
   m_fontSizeBase: 11
   m_fontWeight: 400
-  m_enableAutoSizing: 0
-  m_fontSizeMin: 18
-  m_fontSizeMax: 72
+  m_enableAutoSizing: 1
+  m_fontSizeMin: 7
+  m_fontSizeMax: 11
   m_fontStyle: 0
   m_HorizontalAlignment: 1
   m_VerticalAlignment: 512

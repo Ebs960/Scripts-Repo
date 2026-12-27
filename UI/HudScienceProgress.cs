@@ -156,7 +156,8 @@ public class HudScienceProgress : MonoBehaviour
     private void SetProgressLabels(string progress, string turns)
     {
         if (progressText != null)
-            progressText.text = progressText == turnsRemainingText ? $"{progress} | {turns}" : progress;
+            progressText.text = turnsRemainingText == null || progressText == turnsRemainingText
+                ? $"{progress} | {turns}" : progress;
         if (turnsRemainingText != null && turnsRemainingText != progressText)
             turnsRemainingText.text = turns;
     }

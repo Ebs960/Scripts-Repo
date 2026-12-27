@@ -50,6 +50,8 @@ and tactical cancellation through the Input System.
 The left research/culture bars are 400 x 80 at the reference HUD resolution.
 Their title/progress and yield columns do not overlap; a shared progress/turns
 text binding combines both values instead of letting one overwrite the other.
+Both bars use larger project icons and automatically fit their labels; the
+progress track sits below the text.
 Governor management separates a readable roster/candidate column, governor
 details and political actions, and city/herd holdings; candidate rows populate
 the scroll content rather than its viewport. Band production cards show compact
@@ -59,9 +61,10 @@ Herd labels accept clicks only over their name/icon, and floating herd statistic
 are decorative, non-raycasting world UI. Path markers sample the rendered terrain
 through `TileSystem.GetTileSurfacePosition`, not resource/unit colliders, and sit
 0.03 units above the ground. Procedural mountains blend broad foothills with an
-elongated ridge and fade to the shared tile boundary without changing gameplay
-elevation tiers.
-Ground now has broad, low rolling rises and dips on campaign and planetary
+elongated ridge. Adjacent tiles in the same range share raised corner heights,
+connecting their slopes without changing gameplay elevation tiers. New maps
+also use less tile-to-tile randomness along each range's height profile.
+Ground has broad rolling rises and dips on campaign and planetary
 tactical maps. Campaign plains share corner heights instead of forming isolated
 tile bumps. Tactical ground, colliders, overlays, props, and land-unit movement
 share the rendered triangle heights. River, beach, and water tiles stay level;

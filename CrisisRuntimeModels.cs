@@ -68,6 +68,8 @@ public enum CrisisActorTag
 [Serializable] public class AsteroidCityPreparation
 {
     public int cityId;
+    public bool hasCityLocation;
+    public int cityPlanetIndex, cityTileIndex;
     public bool sheltersCompleted, infrastructureHardeningCompleted;
 }
 
@@ -103,6 +105,8 @@ public enum CrisisActorTag
     public string projectName;
     public int civilizationIndex;
     public int cityId = -1;
+    public bool hasCityLocation;
+    public int cityPlanetIndex, cityTileIndex;
     public int productionInvested;
     public int resolvedProductionCost;
     public bool completed;

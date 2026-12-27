@@ -32,12 +32,12 @@ RectTransform:
   m_LocalScale: {x: 1.6, y: 1.6, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 4131769810052970615}
   - {fileID: 766539685810434218}
   - {fileID: 2835401915969161636}
   - {fileID: 3085507605260821723}
   - {fileID: 6833670824924121694}
   - {fileID: 8035461595942568199}
-  - {fileID: 4131769810052970615}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
@@ -144,6 +144,7 @@ MonoBehaviour:
   cultureIcon: {fileID: 1361606278903354058}
   cultureNameText: {fileID: 1319776962884965863}
   progressText: {fileID: 431987851283714907}
+  turnsRemainingText: {fileID: 431987851283714907}
   yieldIcon: {fileID: 427804928820305043}
   yieldHoverTarget: {fileID: 0}
   yieldWidget: {fileID: 7749009181651580018}
@@ -189,8 +190,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 20.5, y: -15.3}
-  m_SizeDelta: {x: 190, y: 11}
+  m_AnchoredPosition: {x: 20.5, y: -18}
+  m_SizeDelta: {x: 190, y: 7}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &7939586093851923236
 MonoBehaviour:
@@ -510,9 +511,9 @@ MonoBehaviour:
   m_fontSize: 12
   m_fontSizeBase: 12
   m_fontWeight: 400
-  m_enableAutoSizing: 0
-  m_fontSizeMin: 18
-  m_fontSizeMax: 72
+  m_enableAutoSizing: 1
+  m_fontSizeMin: 7
+  m_fontSizeMax: 12
   m_fontStyle: 0
   m_HorizontalAlignment: 2
   m_VerticalAlignment: 512
@@ -773,7 +774,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -99.6, y: 0}
-  m_SizeDelta: {x: 35, y: 35}
+  m_SizeDelta: {x: 44, y: 44}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &8324743077499921425
 CanvasRenderer:
@@ -908,9 +909,9 @@ MonoBehaviour:
   m_fontSize: 12
   m_fontSizeBase: 12
   m_fontWeight: 400
-  m_enableAutoSizing: 0
-  m_fontSizeMin: 18
-  m_fontSizeMax: 72
+  m_enableAutoSizing: 1
+  m_fontSizeMin: 7
+  m_fontSizeMax: 12
   m_fontStyle: 0
   m_HorizontalAlignment: 1
   m_VerticalAlignment: 512
@@ -1045,9 +1046,9 @@ MonoBehaviour:
   m_fontSize: 11
   m_fontSizeBase: 11
   m_fontWeight: 400
-  m_enableAutoSizing: 0
-  m_fontSizeMin: 18
-  m_fontSizeMax: 72
+  m_enableAutoSizing: 1
+  m_fontSizeMin: 7
+  m_fontSizeMax: 11
   m_fontStyle: 0
   m_HorizontalAlignment: 1
   m_VerticalAlignment: 512

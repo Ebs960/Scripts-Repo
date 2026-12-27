@@ -218,6 +218,7 @@ MonoBehaviour:
   _planetIndex: -1
   moveSpeed: 2
   useAnimationEventForProjectiles: 1
+  trappedTurnsRemaining: 0
   persistentId: 
   attack: 0
   meleeAttack: 0

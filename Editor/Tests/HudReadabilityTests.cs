@@ -45,6 +45,49 @@ public sealed class HudReadabilityTests
 
     [TestCase(false)]
     [TestCase(true)]
+    public void ResearchProgressIncludesTurnsWhenNoSeparateLabelIsAssigned(bool culture)
+    {
+        var root = new GameObject("Progress Labels");
+        var label = new GameObject("Progress", typeof(TextMeshProUGUI));
+        try
+        {
+            var type = culture ? typeof(HudCultureProgress) : typeof(HudScienceProgress);
+            var widget = root.AddComponent(type);
+            var text = label.GetComponent<TextMeshProUGUI>();
+            type.GetField("progressText", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(widget, text);
+            type.GetMethod("SetProgressLabels", BindingFlags.NonPublic | BindingFlags.Instance)
+                .Invoke(widget, new object[] { "6/18", "Turns: 4" });
+            Assert.That(text.text, Is.EqualTo("6/18 | Turns: 4"));
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+            Object.DestroyImmediate(label);
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ResearchPrefabKeepsTextAboveTheBarAndUsesLargerResearchIcon(bool culture)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "UI/" +
+            (culture ? "Culture Side Bar.prefab" : "Research Side Bar.prefab"));
+        var widget = culture ? (Component)prefab.GetComponent<HudCultureProgress>() : prefab.GetComponent<HudScienceProgress>();
+        var inspector = new SerializedObject(widget);
+        var progress = (TMP_Text)inspector.FindProperty("progressText").objectReferenceValue;
+        var title = (TMP_Text)inspector.FindProperty(culture ? "cultureNameText" : "techNameText").objectReferenceValue;
+        var icon = (Image)inspector.FindProperty(culture ? "cultureIcon" : "techIcon").objectReferenceValue;
+        var slider = (Slider)inspector.FindProperty("progressSlider").objectReferenceValue;
+        Assert.That(inspector.FindProperty("turnsRemainingText").objectReferenceValue, Is.EqualTo(progress));
+        Assert.That(progress.enableAutoSizing && title.enableAutoSizing, Is.True);
+        Assert.That(icon.rectTransform.rect.width, Is.GreaterThanOrEqualTo(44));
+        Assert.That(slider.transform.GetSiblingIndex(), Is.LessThan(progress.transform.GetSiblingIndex()));
+        Assert.That(slider.GetComponent<RectTransform>().anchoredPosition.y + slider.GetComponent<RectTransform>().rect.yMax,
+            Is.LessThan(progress.rectTransform.anchoredPosition.y + progress.rectTransform.rect.yMin));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
     public void ResearchTextColumnsHaveNoOverlappingRectangles(bool culture)
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "UI/" +
@@ -232,6 +275,30 @@ public sealed class HudReadabilityTests
                 previous = height;
             }
             Assert.That(Height(1), Is.EqualTo(0).Within(.0001f));
+        }
+        finally { Object.DestroyImmediate(host); }
+    }
+
+    [Test]
+    public void MountainConnectionsJoinOnlyTilesFromTheSameRange()
+    {
+        var host = new GameObject("Mountain Connections");
+        host.SetActive(false);
+        try
+        {
+            var generator = host.AddComponent<PlanetGenerator>();
+            var manager = host.AddComponent<HexMapChunkManager>();
+            typeof(HexMapChunkManager).GetField("planetGenerator", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(manager, generator);
+            generator.data[0] = new HexTileData { elevationTier = ElevationTier.Mountain, mountainRangeId = 2, mountainRangeProfile01 = .3f };
+            generator.data[1] = new HexTileData { elevationTier = ElevationTier.Mountain, mountainRangeId = 2, mountainRangeProfile01 = .7f };
+            generator.data[2] = new HexTileData { elevationTier = ElevationTier.Mountain, mountainRangeId = 3 };
+            var connect = typeof(HexMapChunkManager).GetMethod("MountainCornerConnection", BindingFlags.Instance | BindingFlags.NonPublic);
+            float Height(int a, int b) => (float)connect.Invoke(manager, new object[] { a, b });
+            Assert.That(Height(0, 1), Is.GreaterThan(0f));
+            Assert.That(Height(0, 1), Is.EqualTo(Height(1, 0)).Within(.0001f));
+            Assert.That(Height(0, 2), Is.Zero);
+            Assert.That(Height(0, -1), Is.Zero);
         }
         finally { Object.DestroyImmediate(host); }
     }

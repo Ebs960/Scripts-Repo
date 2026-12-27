@@ -2,7 +2,7 @@
 
 `Units/Paleolithic Units/Band.asset` is retained as legacy `WorkerUnitData` so old serialized references do not become missing objects. New games use `CivilizationManager.startingBandData` when it is assigned; `pioneerData` is now only the normal settler and compatibility fallback.
 
-`Improvements/Camp.asset` and `Improvements/Tent Camp.asset` are also retained. They remain permanent campsite/waystation improvements, but are not created by `Band` and are not its internal progression. Use **Tools > Campaign > Migrate Paleolithic Band Data** to create a `BandData`, then create `BandStructureData` assets for Foraging Tent, Story Circle, Stone Pile, Tool Maker, and Fishing Tent after copying the project-specific costs, icons, yields, technology, and culture references from the current Camp upgrade content.
+`Improvements/Camp.asset` and `Improvements/Tent Camp.asset` are retained for existing content, but are not the Band's internal progression. The shared Paleolithic Band data and its structures are already authored. The migration tool is for maintaining migrated content, not a required setup step for new games.
 
 Inspector setup still required: assign the shared rules/content asset to `CivilizationManager.startingBandData`; assign each civilization's prefab containing `Band` to `CivData.bandPrefab`; configure packed/encamped visual children, allowed structures/recruits, and actual starting garrison entries. Configure `CivData.armyPrefabsByAge` with one campaign army presentation prefab per supported age. A missing civ Band prefab falls back to `BandData.prefab`. These explicit assignments avoid destructive automated guesses about existing asset GUIDs.
 
@@ -74,7 +74,7 @@ instantiated and destroyed with the structure visual, so their people automatica
 while that built structure is visually present. Do not add save data for these actors, add them
 to Band population or garrison lists, or create gameplay units for them.
 
-The migration command now creates/updates the five current Paleolithic structure choices (Foraging Tent, Story Circle, Stone Pile, Tool Maker, and Fishing Tent), copying Camp unlocks, gold/resource costs, and yields where matching source content exists. It also opts Hunter, Clubman, Spear Thrower, and Raft into Band recruitment. Burial Pit remains available only for legacy saved references and visual compatibility.
+The shared Band data also offers Primitive Shelter, Advanced Tents, Trapper's Hut, and Burial Pit alongside the five original structure choices. Campfire is added automatically when its technology is researched. Some structures have no visual attachment prefab yet; missing art does not prevent construction.
 
 ## Civilization food
 
@@ -90,27 +90,35 @@ The shared Paleolithic Band starts with 25 people and pays 5 population food per
 own upkeep.
 
 Forage immediately deposits its food into civilization storage, spends at least one movement
-point, and is available once per Band per turn. Its final yield, including structure bonuses
-and the legacy foraging multiplier, is twice the old yield (8 food before bonuses).
+point, and is available once per Band per turn. The final yield doubles the base amount plus
+structure, technology, and local land bonuses, with legacy and seasonal modifiers applied
+(8 food in neutral conditions before bonuses).
 The used-forage flag survives save/load and resets on the Band's next turn.
 It is a one-off gain, not recurring income. New and splintered Bands do not create starting food.
 When loading old saves, any remaining local Band food is transferred to its owner's stockpile;
 new saves write no local food balance.
+
+Fishing and resource gathering each use movement and may each be performed once per turn.
+Fishing requires the relevant technology and nearby unfrozen water. Gathering uses eligible
+nearby terrain or resources and any researched prerequisites. These action flags are saved and
+reset on the next turn. The Band panel explains unavailable actions in their tooltips.
 
 Famine resolves after civilization income and all food upkeep. Paying the full requirement
 and ending at exactly zero is not famine. An unpaid requirement causes normal civilization
 attrition and advances each Band's famine counter; its authored grace period, population-loss
 percentage and collapse threshold still apply. Restoring a positive civilization stockpile
 ends the active famine and resets Band famine counters, without undoing damage already taken.
-Outside famine, a Band gains the sum of its built structures' `populationGrowthBonus` values
-once per turn. Packed Bands only receive bonuses from structures marked `activeWhilePacked`.
+Outside famine, an encamped Band gains its base growth plus eligible structure and technology
+bonuses once per turn, modified by civilization growth bonuses and winter conditions. Packed
+Bands do not gain population growth.
 Population growth uses the same population-change event and cached-yield recalculation as
 starvation losses; restoring food mid-turn only ends starvation and does not grant extra growth.
 Growth points carry over and are saved. Population is capped by the Band's configured capacity
 plus completed structure bonuses. Each increase costs the configured civilization-food amount,
 deducted after ordinary upkeep; positive empire food surplus can add a growth point while encamped.
 
-Winter attrition is applied to exposed Bands as population loss. Active encampment structures
+Winter attrition is applied to exposed Bands as population loss, separately from unit HP
+damage; the default maximum exposure loss is one person per winter turn. Active structures
 subtract their configured `winterAttritionResistance` from that loss; packed Bands receive only
 bonuses from structures marked `activeWhilePacked`. Shelter improvements protect Bands on their
 tile. The same structure resistance reduces winter damage to friendly combat and worker units
@@ -132,10 +140,19 @@ unit's remaining movement when immobilization is enabled. Trap duration is share
 worker units, decremented once at turn start, and saved with each unit. Trap owner, armed state,
 and remaining uses are saved per planet/tile; older saves rebuild trap state from the improvement
 on the tile. If a trap owner no longer exists, friendly-safety is not applied to ownerless animals.
-Trap kills award the trap owner an ownerless animal's `foodOnKill` yield and report one attributed
-kill event for mission progress.
-Encamped Bands with a Trapper's Hut add its `huntingYieldBonus` to food collected from ownerless
-animals defeated in tactical battles.
+Animal kills award the appropriate civilization the configured food and resources and report
+mission progress. Hunting technologies, legacies, Hunter bonuses, and eligible encampment
+structures modify food rewards; nearby Trapper's Huts also support trap catches. Trap kills
+report one attributed kill event to the trap owner.
+
+## Crises and oaths
+
+The Long Cold changes winter conditions, food consumption, foraging, and unprotected Band
+growth. Its four oaths track population survival, protected encampments, Mammoth hunting,
+and predator kills, respectively. Mission progress and crisis state are saved. Asteroid
+city preparations and local crisis projects use planet and city tile coordinates in new
+saves; older saves that recorded only transient city IDs cannot recover those specific city
+associations and produce a warning on load.
 
 The Band panel displays civilization food, Band income and population upkeep. The top-bar
 food hover breakdown lists Band food production and Band population upkeep separately;
@@ -157,11 +174,12 @@ at war and wild predators, not peaceful neighbors or harmless animals.
 Known, reachable city sites use the same score scale as the current tile. Eligible Bands
 can found later cities as well as the first, while respecting city capacity and spacing.
 Splintering is also considered before a civilization has cities, including tribal actors;
-the usual population, food-safety, movement, and destination checks still apply.
+the usual population, food-safety, movement, and destination checks still apply. The AI
+also considers winter preparation, equipment, fishing, gathering, and Hunter trap placement.
 
 ## Band management UI authoring
 
-The [Band Panel prefab](../UI/Bands/Band%20Panel.prefab) is the production Band management UI. Its compact window is scaled uniformly to two-thirds of its authored dimensions, preserving the layout and scroll behavior. It contains a fixed header and one vertical `ScrollRect`, followed by compact overview, current production, camp structures, military recruitment, collapsible garrison, and action sections. Its five structure buttons and four recruitment buttons are persistent prefab children with direct serialized asset references; runtime code never creates or positions those nine choices. Only variable garrison member rows are created at runtime. Assign `UIManager.bandPanel` to this prefab (or its scene instance). Persistent Inspector OnClick entries should remain empty because `BandPanel.Awake` wires each authored control exactly once.
+The [Band Panel prefab](../UI/Bands/Band%20Panel.prefab) is the production Band management UI. Its compact window is scaled uniformly to two-thirds of its authored dimensions, preserving the layout and scroll behavior. It contains a fixed header and one vertical `ScrollRect`, followed by overview, production, camp structures, recruitment, garrison, and action sections. Five structure buttons and four recruitment buttons are persistent prefab children with serialized asset references. Additional allowed structures, equipment choices, garrison rows, the growth bar, and fishing and gathering controls are populated at runtime. Assign `UIManager.bandPanel` to this prefab (or its scene instance). Persistent Inspector OnClick entries should remain empty because `BandPanel.Awake` wires each authored control exactly once.
 
 The shared Pack/Encamp control changes its label and action from Band state. The authored structure bindings are Foraging Tent, Story Circle, Stone Pile, Tool Maker, and Fishing Tent. Hunter, Clubman, Spear Thrower, and Raft are the authored recruitment bindings.
 

@@ -2410,6 +2410,8 @@ public class HexMapChunkManager : MonoBehaviour
     {
         float sum = GetRenderedTerrainWorldY(tileIndex);
         int count = 1;
+        int firstNeighbor = -1;
+        int secondNeighbor = -1;
         Vector3 center = grid.tileCenters[tileIndex];
         float radius = grid.GetLookupData().s;
         for (int side = 0; side < 2; side++)
@@ -2418,9 +2420,36 @@ public class HexMapChunkManager : MonoBehaviour
             float angle = Mathf.Deg2Rad * (edge * 60f);
             int neighbor = grid.GetTileAtPosition(center + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius * 1.05f);
             if (neighbor >= 0 && neighbor != tileIndex && IsSameTerrainTier(tileIndex, neighbor))
-            { sum += GetRenderedTerrainWorldY(neighbor); count++; }
+            {
+                sum += GetRenderedTerrainWorldY(neighbor);
+                count++;
+                if (firstNeighbor < 0) firstNeighbor = neighbor;
+                else secondNeighbor = neighbor;
+            }
         }
-        return sum / count;
+        float connection = 0f;
+        if (count > 1 && TryGetTile(tileIndex, out HexTileData tile) && tile.elevationTier == ElevationTier.Mountain)
+        {
+            // Every tile touching a corner considers the same pairs, keeping ridges watertight.
+            connection = Mathf.Max(MountainCornerConnection(tileIndex, firstNeighbor),
+                Mathf.Max(MountainCornerConnection(tileIndex, secondNeighbor),
+                    MountainCornerConnection(firstNeighbor, secondNeighbor)));
+        }
+        return sum / count + connection;
+    }
+
+    private float MountainCornerConnection(int first, int second)
+    {
+        if (!enableMountainShape || first < 0 || second < 0 ||
+            !TryGetTile(first, out HexTileData a) || !TryGetTile(second, out HexTileData b) ||
+            a.elevationTier != ElevationTier.Mountain || b.elevationTier != ElevationTier.Mountain ||
+            a.mountainRangeId < 0 || a.mountainRangeId != b.mountainRangeId ||
+            (mountainVisualRenderer != null &&
+                (mountainVisualRenderer.HasPlacement(first) || mountainVisualRenderer.HasPlacement(second))))
+            return 0f;
+        float aHeight = Mathf.Lerp(mountainPeakHeightShoulder, mountainPeakHeightSummit, Mathf.Clamp01(a.mountainRangeProfile01));
+        float bHeight = Mathf.Lerp(mountainPeakHeightShoulder, mountainPeakHeightSummit, Mathf.Clamp01(b.mountainRangeProfile01));
+        return (aHeight + bHeight) * 0.275f;
     }
 
     internal float GetRenderedCornerSurfaceY(int tileIndex, int corner)

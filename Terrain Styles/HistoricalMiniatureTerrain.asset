@@ -139,8 +139,8 @@ MonoBehaviour:
   hillHeightVariationSecondaryStrength: 0.05
   hillHeightVariationSecondaryScale: 8
   hillLocalReliefInfluence: 0.2
-  surfaceUndulationStrength: 0.32
-  surfaceUndulationSecondaryStrength: 0.06
+  surfaceUndulationStrength: 0.65
+  surfaceUndulationSecondaryStrength: 0.14
   groundVariantMode: 2
   mountainVariantMode: 2
   singleVariantIndex: 0

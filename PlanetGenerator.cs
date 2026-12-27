@@ -1946,8 +1946,8 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                             profile += secondaryProminence * Mathf.Exp(-2f * secondaryDistance * secondaryDistance);
                         }
                         profile += Mathf.Sin(step * 0.73f + rangeId * 1.91f) * 0.025f;
-                        // Seeded per-tile variation so neighboring peaks and saddles differ in height.
-                        profile += ((float)rangeRandom.NextDouble() - 0.5f) * mountainTileHeightVariation;
+                        // Keep local irregularity subordinate to the range-wide profile.
+                        profile += ((float)rangeRandom.NextDouble() - 0.5f) * mountainTileHeightVariation * 0.25f;
                         for (int passStep = 0; passStep < spine.Count; passStep++)
                         {
                             if (!mountainPass[spine[passStep]]) continue;
@@ -1967,7 +1967,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                     {
                         int tile = widenedOwner.Key;
                         int ownerStep = widenedOwner.Value;
-                        float flankScale = Mathf.Lerp(0.84f - mountainTileHeightVariation * 0.5f, 0.9f, (float)rangeRandom.NextDouble());
+                        float flankScale = Mathf.Lerp(0.84f - mountainTileHeightVariation * 0.12f, 0.9f, (float)rangeRandom.NextDouble());
                         mountainRangeProfile[tile] = Mathf.Clamp(mountainRangeProfile[spine[ownerStep]] * flankScale, 0.16f, 1f);
                         mountainRidgeDirection[tile] = mountainRidgeDirection[spine[ownerStep]];
                         mountainRangeId[tile] = rangeId;
