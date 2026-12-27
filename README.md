@@ -47,6 +47,19 @@ remaining/minimum movement budget on the right, including support workers.
 `Editor/Tests/HudReadabilityTests.cs` checks panel geometry, every research title,
 and tactical cancellation through the Input System.
 
+The left research/culture bars are 400 x 80 at the reference HUD resolution.
+Governor management separates a readable roster/candidate column, governor
+details and political actions, and city/herd holdings; candidate rows populate
+the scroll content rather than its viewport. Band production cards show compact
+hover details with costs, structure yields/packed effects, or base unit stats.
+
+Herd labels accept clicks only over their name/icon, and floating herd statistics
+are decorative, non-raycasting world UI. Path markers sample the rendered terrain
+through `TileSystem.GetTileSurfacePosition`, not resource/unit colliders, and sit
+0.03 units above the ground. Procedural mountains blend broad foothills with an
+elongated ridge and fade to the shared tile boundary without changing gameplay
+elevation tiers.
+
 ## Held weapon visuals
 
 To opt in to grip alignment, add a direct child named `Grip_R` to the weapon

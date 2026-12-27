@@ -194,7 +194,7 @@ public class GovernmentGovernorsUI : GovernmentScreenBase
     private void RefreshDetail(Governor governor)
     {
         string institution = GovernmentPresentation.GetInstitutionName(civ);
-        GovernmentUiUtil.SetText(grantSeatLabel, $"Grant {institution} Seat");
+        GovernmentUiUtil.SetText(grantSeatLabel, $"{institution} seat");
         GovernmentUiUtil.SetText(removeSeatLabel, $"Remove From {institution}");
         if (governor == null)
         {
@@ -216,8 +216,9 @@ public class GovernmentGovernorsUI : GovernmentScreenBase
             ? "No grievances"
             : string.Join("\n", governor.Grievances.Where(kv => kv.Value > 0).Select(kv => $"{kv.Key} x{kv.Value}")));
 
-        GovernmentUiUtil.SetText(opinionModifiersText, string.Join("\n",
-            governor.OpinionModifiers.Select(m => $"{m.reason}: {GovernmentUiUtil.Signed(m.value)}")));
+        GovernmentUiUtil.SetText(opinionModifiersText, governor.OpinionModifiers.Count == 0
+            ? "No temporary opinion modifiers."
+            : string.Join("\n", governor.OpinionModifiers.Select(m => $"{m.reason}: {GovernmentUiUtil.Signed(m.value)}")));
         RefreshHoldings(governor);
 
         bool canGrant = PoliticalActionRules.CanGrantCouncilSeat(civ, governor, out string grantReason);

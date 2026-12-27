@@ -741,7 +741,7 @@ public class UnitSelectionManager : MonoBehaviour
             for (int i = 0; i < seg.Count; i++)
             {
                 int tile = seg[i];
-                Vector3 pos = ts.GetTileSurfacePosition(tile) + Vector3.up * 0.2f;
+                Vector3 pos = ts.GetTileSurfacePosition(tile, 0.03f);
                 positions.Add(pos);
                 // If this is the last tile in the segment, mark it as a breakpoint and store the turn number (1-based)
                 bool isBreakpoint = (i == seg.Count - 1);
@@ -806,22 +806,6 @@ public class UnitSelectionManager : MonoBehaviour
 
                     Vector3 targetPos = positions[i];
 
-                    // Attempt to align to actual mesh surface via a short downward raycast.
-                    // This fixes cases where the mesh is displaced by a shader or heightmap that
-                    // doesn't match the tile elevation stored in TileData.
-                    Vector3 rayStart = targetPos + Vector3.up * 4f;
-                    if (Physics.Raycast(rayStart, Vector3.down, out var hit, 6f))
-                    {
-                        float surfaceY = hit.point.y;
-                        float delta = targetPos.y - surfaceY;
-                        // If the delta is significant, snap to the physics surface
-                        if (Mathf.Abs(delta) > 0.05f)
-                        {
-                            if (previewDebug) Debug.Log($"[USM] Adjusting preview tile {i} Y from {targetPos.y:F3} to surface {surfaceY:F3} (delta {delta:F3})");
-                            targetPos.y = surfaceY + 0.02f; // small offset above surface
-                        }
-                    }
-
                     go.SetActive(true);
                     go.transform.position = targetPos;
                     // Ensure the icon's face points toward the sky (flat on the ground).
@@ -872,7 +856,7 @@ public class UnitSelectionManager : MonoBehaviour
                 continue;
             }
             int markerTile = seg[seg.Count - 1];
-            Vector3 mpos = ts.GetTileSurfacePosition(markerTile) + Vector3.up * 0.25f;
+            Vector3 mpos = ts.GetTileSurfacePosition(markerTile, 0.03f);
             GameObject marker = GetOrCreateMarker(m);
             marker.transform.position = mpos;
             // Orient marker so its visible face points upward (flat on ground)
@@ -917,7 +901,7 @@ public class UnitSelectionManager : MonoBehaviour
     {
         if (tileIndex < 0 || ts == null) return;
 
-        Vector3 pos = ts.GetTileSurfacePosition(tileIndex) + Vector3.up * 0.25f;
+        Vector3 pos = ts.GetTileSurfacePosition(tileIndex, 0.03f);
         GameObject marker = GetOrCreateMarker(markerIndex);
         marker.transform.position = pos;
         marker.transform.forward = Vector3.up;
@@ -1117,7 +1101,7 @@ public class UnitSelectionManager : MonoBehaviour
             for (int i = 0; i < seg.Count; i++)
             {
                 int tile = seg[i];
-                Vector3 pos = ts.GetTileSurfacePosition(tile) + Vector3.up * 0.2f;
+                Vector3 pos = ts.GetTileSurfacePosition(tile, 0.03f);
                 positions.Add(pos);
                 bool isBreakpoint = (i == seg.Count - 1);
                 breakpointNumbers.Add(isBreakpoint ? (segIndex + 1) : 0);
@@ -1163,18 +1147,6 @@ public class UnitSelectionManager : MonoBehaviour
                     }
 
                     Vector3 targetPos = positions[i];
-                    Vector3 rayStart = targetPos + Vector3.up * 4f;
-                    if (Physics.Raycast(rayStart, Vector3.down, out var hit, 6f))
-                    {
-                        float surfaceY = hit.point.y;
-                        float delta = targetPos.y - surfaceY;
-                        if (Mathf.Abs(delta) > 0.05f)
-                        {
-                            if (previewDebug) Debug.Log($"[USM] Adjusting queued preview tile {i} Y from {targetPos.y:F3} to surface {surfaceY:F3} (delta {delta:F3})");
-                            targetPos.y = surfaceY + 0.02f;
-                        }
-                    }
-
                     go.SetActive(true);
                     go.transform.position = targetPos;
                     go.transform.forward = Vector3.up;
@@ -1207,7 +1179,7 @@ public class UnitSelectionManager : MonoBehaviour
                 continue;
             }
             int markerTile = seg[seg.Count - 1];
-            Vector3 mpos = ts.GetTileSurfacePosition(markerTile) + Vector3.up * 0.25f;
+            Vector3 mpos = ts.GetTileSurfacePosition(markerTile, 0.03f);
             GameObject marker = GetOrCreateMarker(mi);
             marker.transform.position = mpos;
             marker.transform.forward = Vector3.up;

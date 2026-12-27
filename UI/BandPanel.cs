@@ -52,6 +52,7 @@ public sealed class BandPanel : MonoBehaviour
     private Band band;
     private Civilization observedOwner;
     private bool garrisonExpanded;
+    private ResearchHoverPopup productionPopup;
 
     private ProductionButtonBinding[] StructureBindings => new[] { foragingTentButton, storyCircleButton, stonePileButton, toolMakerButton, fishingTentButton };
     private ProductionButtonBinding[] RecruitmentBindings => new[] { hunterButton, clubmanButton, spearThrowerButton, raftButton };
@@ -73,6 +74,12 @@ public sealed class BandPanel : MonoBehaviour
         Band.BandChanged -= OnBandChanged; Band.BandDestroyed -= OnBandDestroyed;
         if (observedOwner != null) observedOwner.OnFoodChanged -= OnFoodChanged;
         observedOwner = null;
+        productionPopup?.HideImmediately();
+    }
+
+    private void OnDestroy()
+    {
+        if (productionPopup != null) Destroy(productionPopup.gameObject);
     }
 
     public void Show(Band value)
@@ -218,7 +225,64 @@ public sealed class BandPanel : MonoBehaviour
         if (binding.completedMark != null) binding.completedMark.SetActive(completed);
         string status = completed ? "COMPLETED" : inProgress ? "IN PROGRESS" : available ? FormatCost(binding) : reason;
         Set(binding.costStatusText, status);
-        var tooltip = binding.button.GetComponent<SimpleTooltipTarget>(); if (tooltip != null) tooltip.Bind(binding.nameText?.text, available ? FormatCost(binding) : reason);
+        EnsureProductionPopup();
+        var tooltip = binding.button.GetComponent<SimpleTooltipTarget>();
+        if (tooltip == null) tooltip = binding.button.gameObject.AddComponent<SimpleTooltipTarget>();
+        var info = ResearchPopupInfo.Create(binding.nameText?.text, binding.icon?.sprite, TechAge.PaleolithicAge,
+            completed ? ResearchPopupStatus.Completed : inProgress ? ResearchPopupStatus.Active :
+            available ? ResearchPopupStatus.Available : ResearchPopupStatus.Locked,
+            binding.structure != null ? binding.structure.productionCost : binding.unit?.bandProductionCost ?? 0,
+            inProgress ? band.ProductionProgress : 0, band.GetCurrentYields().production, "Production");
+        info.age = binding.structure != null ? "Camp structure" : "Recruitment";
+        info.description = binding.structure != null ? binding.structure.description : binding.unit?.description;
+        info.bonuses = binding.structure != null ? BuildStructureDetails(binding.structure) : BuildUnitDetails(binding.unit);
+        info.economicEffects = FormatCost(binding);
+        if (!available && !completed && !inProgress) info.prerequisites = reason;
+        tooltip.Bind(productionPopup, () => info);
+    }
+
+    private void EnsureProductionPopup()
+    {
+        if (productionPopup != null) return;
+        var canvas = GetComponentInParent<Canvas>();
+        if (canvas == null)
+        {
+            Debug.LogError("[BandPanel] Production tooltips require a parent Canvas.", this);
+            return;
+        }
+        var host = new GameObject("Band Production Tooltip", typeof(RectTransform));
+        host.transform.SetParent(canvas.rootCanvas.transform, false);
+        var rect = (RectTransform)host.transform;
+        rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one;
+        rect.offsetMin = rect.offsetMax = Vector2.zero;
+        productionPopup = host.AddComponent<ResearchHoverPopup>();
+        productionPopup.font = titleText != null ? titleText.font : TMP_Settings.defaultFontAsset;
+        productionPopup.preferredWidth = 380f;
+        productionPopup.heroIconSize = 64f;
+        productionPopup.titleSectionHeight = 60f;
+        productionPopup.maximumHeightFraction = .55f;
+    }
+
+    private static string BuildStructureDetails(BandStructureData data)
+    {
+        var lines = new List<string>();
+        void Add(int amount, string label) { if (amount != 0) lines.Add($"{amount:+0;-0} {label}"); }
+        Add(data.yields.food, "Food / turn"); Add(data.yields.production, "Production / turn");
+        Add(data.yields.gold, "Gold / turn"); Add(data.yields.science, "Science / turn");
+        Add(data.yields.culture, "Culture / turn"); Add(data.yields.faith, "Faith / turn");
+        Add(data.yields.policyPoints, "Policy Points / turn");
+        Add(data.garrisonCapacityBonus, "Garrison capacity"); Add(data.populationGrowthBonus, "Population growth");
+        Add(data.movementBonus, "Movement"); Add(data.forageBonus, "Foraging bonus");
+        lines.Add(data.activeWhilePacked ? $"Packed effects: {data.packedEffectMultiplier:P0} strength" : "Active only while encamped.");
+        return string.Join("\n", lines);
+    }
+
+    private static string BuildUnitDetails(CombatUnitData data)
+    {
+        if (data == null) return string.Empty;
+        return $"Base stats (before equipment)\nHealth {data.baseHealth}  |  Defense {data.baseDefense}\n" +
+            $"Melee {data.baseMeleeAttack}  |  Ranged {data.baseRangedAttack}\n" +
+            $"Movement {data.baseMovePoints}  |  Range {data.baseRange:0.#}";
     }
 
     private string FormatCost(ProductionButtonBinding binding)

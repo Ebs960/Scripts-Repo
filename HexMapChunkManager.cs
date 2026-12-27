@@ -219,16 +219,16 @@ public class HexMapChunkManager : MonoBehaviour
 
     [Header("Mountain Shape")]
     [SerializeField] private bool enableMountainShape = true;
-    [SerializeField, Range(0f, 2f)] private float mountainPeakHeightShoulder = 0.22f;
-    [SerializeField, Range(0f, 2.5f)] private float mountainPeakHeightSummit = 1.6f;
-    [SerializeField, Range(0.2f, 1f)] private float mountainRidgeLengthShoulder = 0.72f;
-    [SerializeField, Range(0.2f, 1f)] private float mountainRidgeLengthSummit = 0.50f;
-    [SerializeField, Range(0.1f, 0.8f)] private float mountainRidgeWidthShoulder = 0.42f;
-    [SerializeField, Range(0.1f, 0.8f)] private float mountainRidgeWidthSummit = 0.23f;
-    [SerializeField, Range(0.3f, 3f)] private float mountainPeakSharpnessShoulder = 1.15f;
-    [SerializeField, Range(0.3f, 3f)] private float mountainPeakSharpnessSummit = 1.75f;
+    [SerializeField, Range(0f, 6f)] private float mountainPeakHeightShoulder = 2f;
+    [SerializeField, Range(0f, 8f)] private float mountainPeakHeightSummit = 5f;
+    [SerializeField, Range(0.2f, 1f)] private float mountainRidgeLengthShoulder = 0.95f;
+    [SerializeField, Range(0.2f, 1f)] private float mountainRidgeLengthSummit = 0.90f;
+    [SerializeField, Range(0.1f, 1f)] private float mountainRidgeWidthShoulder = 0.80f;
+    [SerializeField, Range(0.1f, 1f)] private float mountainRidgeWidthSummit = 0.65f;
+    [SerializeField, Range(0.3f, 3f)] private float mountainPeakSharpnessShoulder = 0.9f;
+    [SerializeField, Range(0.3f, 3f)] private float mountainPeakSharpnessSummit = 1.2f;
     [SerializeField, Range(0f, 0.25f)] private float mountainShapeAsymmetry = 0.08f;
-    [SerializeField, Range(0.4f, 0.95f)] private float mountainBoundaryFalloffStart = 0.70f;
+    [SerializeField, Range(0.4f, 0.95f)] private float mountainBoundaryFalloffStart = 0.90f;
 
 #if UNITY_EDITOR
     private void OnValidate()
@@ -2377,7 +2377,9 @@ public class HexMapChunkManager : MonoBehaviour
         float ridgeWidth = Mathf.Lerp(mountainRidgeWidthShoulder, mountainRidgeWidthSummit, prominence);
         float elliptical = along * along / (ridgeLength * ridgeLength) + perpendicular * perpendicular / (ridgeWidth * ridgeWidth);
         float sharpness = Mathf.Lerp(mountainPeakSharpnessShoulder, mountainPeakSharpnessSummit, prominence);
-        float crest = Mathf.Pow(Mathf.Clamp01(1f - elliptical), sharpness);
+        float ridgeCrest = Mathf.Pow(Mathf.Clamp01(1f - elliptical), sharpness);
+        float shoulder = Mathf.Pow(Mathf.Clamp01(1f - radial01 * radial01), 1.25f);
+        float crest = shoulder * 0.55f + ridgeCrest * 0.45f;
         float asymmetry = 1f + mountainShapeAsymmetry * Mathf.Sin((along * 2.1f + perpendicular * 3.7f) + tileIndex * 0.618f);
         float boundaryFalloff = 1f - SmoothStep(mountainBoundaryFalloffStart, 1f, radial01);
         float peakHeight = Mathf.Lerp(mountainPeakHeightShoulder, mountainPeakHeightSummit, prominence);

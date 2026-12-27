@@ -22,6 +22,14 @@ public class HerdWorldUI : MonoBehaviour
     {
         herd = h;
         cam = Camera.main;
+        labelCanvas = GetComponentInParent<Canvas>();
+        if (labelCanvas != null)
+        {
+            labelCanvas.renderMode = RenderMode.WorldSpace;
+            labelCanvas.worldCamera = cam;
+        }
+        foreach (var graphic in GetComponentsInChildren<UnityEngine.UI.Graphic>(true))
+            graphic.raycastTarget = false;
         _dirty = true;
         RefreshUIData();
     }

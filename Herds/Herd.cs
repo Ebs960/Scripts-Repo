@@ -679,19 +679,19 @@ public class Herd : MonoBehaviour
             scaler.dynamicPixelsPerUnit = 10;
             canvasGO.AddComponent<UnityEngine.UI.GraphicRaycaster>();
             var rect = canvasGO.GetComponent<RectTransform>();
-            rect.sizeDelta = new Vector2(2.5f, 0.9f);
-            rect.localScale = Vector3.one * 0.08f;
+            rect.sizeDelta = new Vector2(220f, 58f);
+            rect.localScale = Vector3.one * 0.008f;
 
             var bgGO = new GameObject("BG"); bgGO.transform.SetParent(canvasGO.transform, false);
             var bg = bgGO.AddComponent<UnityEngine.UI.Image>(); bg.color = new Color(0,0,0,0.4f);
             var bgRect = bgGO.GetComponent<RectTransform>(); bgRect.anchorMin = Vector2.zero; bgRect.anchorMax = Vector2.one; bgRect.offsetMin = Vector2.zero; bgRect.offsetMax = Vector2.zero;
 
             var nameGO = new GameObject("HerdName"); nameGO.transform.SetParent(canvasGO.transform, false);
-            nameTextLabel = nameGO.AddComponent<TextMeshProUGUI>(); nameTextLabel.fontSize = 22; nameTextLabel.alignment = TMPro.TextAlignmentOptions.Center;
+            nameTextLabel = nameGO.AddComponent<TextMeshProUGUI>(); nameTextLabel.fontSize = 22; nameTextLabel.alignment = TMPro.TextAlignmentOptions.Center; nameTextLabel.raycastTarget = false;
             var nameRect = nameGO.GetComponent<RectTransform>(); nameRect.anchoredPosition = new Vector2(0, 8); nameRect.sizeDelta = new Vector2(220, 28);
 
             var govGO = new GameObject("HerdGovernor"); govGO.transform.SetParent(canvasGO.transform, false);
-            governorTextLabel = govGO.AddComponent<TextMeshProUGUI>(); governorTextLabel.fontSize = 16; governorTextLabel.alignment = TMPro.TextAlignmentOptions.Center;
+            governorTextLabel = govGO.AddComponent<TextMeshProUGUI>(); governorTextLabel.fontSize = 16; governorTextLabel.alignment = TMPro.TextAlignmentOptions.Center; governorTextLabel.raycastTarget = false;
             var govRect = govGO.GetComponent<RectTransform>(); govRect.anchoredPosition = new Vector2(0, -8); govRect.sizeDelta = new Vector2(220, 20);
 
             // clickable area

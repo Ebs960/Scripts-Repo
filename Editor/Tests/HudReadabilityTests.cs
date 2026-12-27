@@ -14,6 +14,141 @@ public sealed class HudReadabilityTests
     private const string Root = "Assets/Scripts Repo/";
 
     [Test]
+    public void PlayerResearchBarsAreReadableAndClearTheVictoryButton()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "UI/Player UI.prefab");
+        var science = (RectTransform)prefab.GetComponentInChildren<HudScienceProgress>(true).transform;
+        var culture = (RectTransform)prefab.GetComponentInChildren<HudCultureProgress>(true).transform;
+        RectTransform victory = null;
+        foreach (var rect in prefab.GetComponentsInChildren<RectTransform>(true))
+            if (rect.name == "Victory Progress Button") victory = rect;
+        Assert.That(victory, Is.Not.Null);
+        Assert.That(science.parent, Is.EqualTo(culture.parent));
+        Assert.That(science.parent, Is.EqualTo(victory.parent));
+        var areas = new List<Rect>();
+        foreach (var rect in new[] { science, culture, victory })
+        {
+            var scale = new Vector2(rect.localScale.x, rect.localScale.y);
+            var size = Vector2.Scale(rect.rect.size, scale);
+            if (rect != victory)
+            {
+                Assert.That(size.x, Is.GreaterThanOrEqualTo(350), rect.name);
+                Assert.That(size.y, Is.GreaterThanOrEqualTo(75), rect.name);
+            }
+            var area = new Rect(rect.anchoredPosition + Vector2.Scale(rect.rect.min, scale), size);
+            foreach (var existing in areas) Assert.That(area.Overlaps(existing), Is.False, rect.name);
+            areas.Add(area);
+        }
+    }
+
+    [Test]
+    public void HerdLabelAcceptsItsNameButRejectsUnrelatedScreenClicksAndBehindCameraHits()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "Units/Herd Label Prefab.prefab");
+        var labelObject = Object.Instantiate(prefab);
+        var cameraObject = new GameObject("Label Camera", typeof(Camera));
+        var target = new GameObject("Herd");
+        try
+        {
+            var camera = cameraObject.GetComponent<Camera>();
+            camera.transform.position = new Vector3(0, 0, -10);
+            var label = labelObject.GetComponent<HerdLabel>();
+            label.Initialize(target.transform, "Deer", "Wild");
+            var inspector = new SerializedObject(label);
+            var name = (TMP_Text)inspector.FindProperty("herdNameText").objectReferenceValue;
+            var namePoint = RectTransformUtility.WorldToScreenPoint(camera, name.transform.position);
+            Assert.That(label.IsRaycastLocationValid(namePoint, camera), Is.True);
+            Assert.That(label.IsRaycastLocationValid(new Vector2(-10000, -10000), camera), Is.False);
+            foreach (var graphic in labelObject.GetComponentsInChildren<Graphic>(true))
+                if (graphic != name && !(graphic is Image && graphic == inspector.FindProperty("ownerIconImage").objectReferenceValue))
+                    Assert.That(graphic.raycastTarget, Is.False, graphic.name);
+            labelObject.transform.position = camera.transform.position - camera.transform.forward;
+            Assert.That(label.IsRaycastLocationValid(namePoint, camera), Is.False);
+        }
+        finally
+        {
+            Object.DestroyImmediate(labelObject);
+            Object.DestroyImmediate(cameraObject);
+            Object.DestroyImmediate(target);
+        }
+    }
+
+    [Test]
+    public void GovernorCandidatesPopulateScrollContentAndDetailsDoNotOverlap()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "UI/Government Panel UI/Governor Panel.prefab");
+        var inspector = new SerializedObject(prefab.GetComponent<GovernmentGovernorsUI>());
+        var scroll = (ScrollRect)inspector.FindProperty("candidatesScroll").objectReferenceValue;
+        Assert.That(inspector.FindProperty("candidatesListRoot").objectReferenceValue, Is.EqualTo(scroll.content));
+        var empty = (TMP_Text)inspector.FindProperty("emptyText").objectReferenceValue;
+        var roster = (ScrollRect)inspector.FindProperty("listScroll").objectReferenceValue;
+        var rosterRect = (RectTransform)roster.transform;
+        var rosterArea = new Rect(rosterRect.anchoredPosition + rosterRect.rect.min, rosterRect.rect.size);
+        Assert.That(rosterArea.Contains(empty.rectTransform.anchoredPosition), Is.True);
+        var areas = new List<Rect>();
+        foreach (string field in new[] { "nameText", "identityText", "statsText", "characterText",
+            "politicalIdentityText", "politicalStatusText", "grievancesText" })
+        {
+            var text = (TMP_Text)inspector.FindProperty(field).objectReferenceValue;
+            Assert.That(text.fontSize, Is.GreaterThanOrEqualTo(20), field);
+            var rect = text.rectTransform;
+            var area = new Rect(rect.anchoredPosition + rect.rect.min, rect.rect.size);
+            foreach (var existing in areas) Assert.That(area.Overlaps(existing), Is.False, field);
+            areas.Add(area);
+        }
+    }
+
+    [Test]
+    public void BandStructureTooltipIncludesYieldsAndPackedEffects()
+    {
+        var structure = ScriptableObject.CreateInstance<BandStructureData>();
+        try
+        {
+            structure.yields = new BandYieldSet { food = 6, science = 2 };
+            structure.garrisonCapacityBonus = 3;
+            structure.movementBonus = -1;
+            structure.activeWhilePacked = true;
+            structure.packedEffectMultiplier = .5f;
+            var build = typeof(BandPanel).GetMethod("BuildStructureDetails", BindingFlags.Static | BindingFlags.NonPublic);
+            var details = (string)build.Invoke(null, new object[] { structure });
+            Assert.That(details, Does.Contain("+6 Food / turn").And.Contain("+2 Science / turn"));
+            Assert.That(details, Does.Contain("+3 Garrison capacity").And.Contain("-1 Movement"));
+            Assert.That(details, Does.Contain("Packed effects:").And.Contain("50"));
+        }
+        finally { Object.DestroyImmediate(structure); }
+    }
+
+    [TestCase(0f)]
+    [TestCase(1f)]
+    public void MountainReliefHasBroadSlopesAndMeetsTheTileBoundary(float prominence)
+    {
+        var host = new GameObject("Mountain Profile");
+        host.SetActive(false);
+        try
+        {
+            var manager = host.AddComponent<HexMapChunkManager>();
+            var tile = new HexTileData { elevationTier = ElevationTier.Mountain, mountainRangeId = 0,
+                mountainRangeProfile01 = prominence, mountainRidgeDirectionXZ = Vector2.right };
+            var sample = typeof(HexMapChunkManager).GetMethod("SampleMountainPeak", BindingFlags.Instance | BindingFlags.NonPublic);
+            float Height(float distance) => (float)sample.Invoke(manager,
+                new object[] { tile, 0, new Vector2(0, distance), 1f, distance });
+            float peak = Height(0);
+            Assert.That(peak, Is.GreaterThanOrEqualTo(2));
+            Assert.That(Height(.6f), Is.GreaterThan(peak * .2f));
+            float previous = Height(.1f);
+            Assert.That(previous, Is.LessThan(peak * 1.1f));
+            for (int i = 2; i <= 10; i++)
+            {
+                float height = Height(i * .1f);
+                Assert.That(height, Is.InRange(0, previous + .001f));
+                previous = height;
+            }
+            Assert.That(Height(1), Is.EqualTo(0).Within(.0001f));
+        }
+        finally { Object.DestroyImmediate(host); }
+    }
+
+    [Test]
     public void UnitDetailsHaveSeparateReadableRowsInsideTheirPanel()
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "UI/UnitUI.prefab");

@@ -4,7 +4,7 @@ using UnityEngine.UI;
 using UnityEngine.EventSystems;
 
 // World-space herd label: simple camera-facing label with optional tooltip and icon
-public class HerdLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+public class HerdLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, ICanvasRaycastFilter
 {
     [Header("Parts (optional)")]
     [SerializeField] private TextMeshProUGUI herdNameText;
@@ -28,6 +28,14 @@ public class HerdLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
     {
         target = targetTransform;
         mainCam = Camera.main;
+        labelCanvas = GetComponentInParent<Canvas>();
+        if (labelCanvas != null)
+        {
+            labelCanvas.renderMode = RenderMode.WorldSpace;
+            labelCanvas.worldCamera = mainCam;
+        }
+        foreach (var graphic in GetComponentsInChildren<Graphic>(true))
+            graphic.raycastTarget = graphic == herdNameText || graphic == ownerIconImage;
         cachedHerdName = herdName;
         cachedOwnerName = ownerName;
 
@@ -71,6 +79,17 @@ public class HerdLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
     {
         if (tooltipRoot != null)
             tooltipRoot.SetActive(false);
+    }
+
+    public bool IsRaycastLocationValid(Vector2 screenPoint, Camera eventCamera)
+    {
+        var camera = eventCamera != null ? eventCamera : mainCam;
+        if (target == null || camera == null || camera.WorldToScreenPoint(transform.position).z <= 0f)
+            return false;
+        return (herdNameText != null && RectTransformUtility.RectangleContainsScreenPoint(
+            herdNameText.rectTransform, screenPoint, camera)) ||
+            (ownerIconImage != null && RectTransformUtility.RectangleContainsScreenPoint(
+                ownerIconImage.rectTransform, screenPoint, camera));
     }
 
     /// <summary>

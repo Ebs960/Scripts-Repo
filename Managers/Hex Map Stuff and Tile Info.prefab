@@ -87,16 +87,16 @@ MonoBehaviour:
   topSubdivision: 2
   mountainTopSubdivision: 3
   enableMountainShape: 1
-  mountainPeakHeightShoulder: 0.22
-  mountainPeakHeightSummit: 1.6
-  mountainRidgeLengthShoulder: 0.72
-  mountainRidgeLengthSummit: 0.5
-  mountainRidgeWidthShoulder: 0.42
-  mountainRidgeWidthSummit: 0.23
-  mountainPeakSharpnessShoulder: 1.15
-  mountainPeakSharpnessSummit: 1.75
+  mountainPeakHeightShoulder: 2
+  mountainPeakHeightSummit: 5
+  mountainRidgeLengthShoulder: 0.95
+  mountainRidgeLengthSummit: 0.9
+  mountainRidgeWidthShoulder: 0.8
+  mountainRidgeWidthSummit: 0.65
+  mountainPeakSharpnessShoulder: 0.9
+  mountainPeakSharpnessSummit: 1.2
   mountainShapeAsymmetry: 0.08
-  mountainBoundaryFalloffStart: 0.7
+  mountainBoundaryFalloffStart: 0.9
   oceanFloorDepthBelowSea: 2
   abyssalDepthBelowSea: 3.5
   trenchDepthBelowSea: 5.5
