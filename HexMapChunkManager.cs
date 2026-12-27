@@ -166,7 +166,7 @@ public class HexMapChunkManager : MonoBehaviour
     [FormerlySerializedAs("steppedHillHeightAboveSea")]
     [SerializeField] private float hillHeightAboveSea = 3.5f;
     [FormerlySerializedAs("steppedMountainHeightAboveSea")]
-    [SerializeField] private float mountainHeightAboveSea = 7.5f;
+    [SerializeField] private float mountainHeightAboveSea = 6f;
 
     [Header("Hill Height Variation (legacy / manager override)")]
     [SerializeField] private bool enableHillHeightVariation = true;
@@ -196,16 +196,16 @@ public class HexMapChunkManager : MonoBehaviour
     [SerializeField, Range(0f, 1f)]
     [Tooltip("Small vertical relief applied to the top surface of each terrain tier. Does not change gameplay elevation tier. " +
              "Hill Shape group: superseded by an active Campaign Terrain Style profile unless Manager Overrides lists Hill Shape.")]
-    private float surfaceUndulationStrength = 0.12f;
+    private float surfaceUndulationStrength = 0.32f;
     [SerializeField, Min(0.1f)]
     [Tooltip("Larger value = broader/slower rolling terrain.")]
-    private float surfaceUndulationWorldScale = 10f;
+    private float surfaceUndulationWorldScale = 18f;
     [SerializeField, Range(0f, 1f)]
     [Tooltip("Adds subtle smaller-scale macro variation. Hill Shape group.")]
-    private float surfaceUndulationSecondaryStrength = 0.035f;
+    private float surfaceUndulationSecondaryStrength = 0.06f;
     [SerializeField, Min(0.1f)]
     [Tooltip("Larger value = broader/slower rolling terrain.")]
-    private float surfaceUndulationSecondaryWorldScale = 3.5f;
+    private float surfaceUndulationSecondaryWorldScale = 7f;
     [SerializeField, Range(0f, 1f)]
     [Tooltip("Reduces curvature near the bevel to preserve clean stepped edges.")]
     private float surfaceEdgeFalloff = 0.25f;
@@ -219,8 +219,8 @@ public class HexMapChunkManager : MonoBehaviour
 
     [Header("Mountain Shape")]
     [SerializeField] private bool enableMountainShape = true;
-    [SerializeField, Range(0f, 6f)] private float mountainPeakHeightShoulder = 2f;
-    [SerializeField, Range(0f, 8f)] private float mountainPeakHeightSummit = 5f;
+    [SerializeField, Range(0f, 6f)] private float mountainPeakHeightShoulder = 1.6f;
+    [SerializeField, Range(0f, 8f)] private float mountainPeakHeightSummit = 4f;
     [SerializeField, Range(0.2f, 1f)] private float mountainRidgeLengthShoulder = 0.95f;
     [SerializeField, Range(0.2f, 1f)] private float mountainRidgeLengthSummit = 0.90f;
     [SerializeField, Range(0.1f, 1f)] private float mountainRidgeWidthShoulder = 0.80f;
@@ -879,6 +879,8 @@ public class HexMapChunkManager : MonoBehaviour
 
         float edgeMask = 1f - SmoothStep(1f - Mathf.Clamp01(surfaceEdgeFalloff), 1f, radial01);
         float micro = enableSurfaceUndulation ? SampleSurfaceUndulation(center.x + localX, worldZ) * edgeMask : 0f;
+        if (hasTile && tile.isLand && tile.elevationTier == ElevationTier.Flat && !tile.isRiver && !tile.isLake)
+            micro -= SampleSurfaceUndulation(center.x, center.z) * edgeMask;
         float carve = SampleRiverCarve(tileIndex, localX, localZ, landY, out float riverInfluence);
         // Undulation must never lift a river bed back above its water surface.
         micro *= 1f - riverInfluence;
@@ -2197,7 +2199,13 @@ public class HexMapChunkManager : MonoBehaviour
                     : Mathf.Clamp01(tile.visualRelief01 + GetHillMacroHeightOffset(tileIndex));
                 return Mathf.Lerp(hillLow, hillHigh, hillSignal);
             default:
-                return seaLevelWorldY + s.flatHeightAboveSea;
+                float flatY = seaLevelWorldY + s.flatHeightAboveSea;
+                if (grid != null && tileIndex >= 0 && tileIndex < grid.TileCount && !tile.isRiver && !tile.isLake)
+                {
+                    Vector3 center = grid.tileCenters[tileIndex];
+                    flatY += SampleSurfaceUndulation(center.x, center.z);
+                }
+                return Mathf.Max(seaLevelWorldY + 0.05f, flatY);
         }
     }
 
@@ -2360,7 +2368,11 @@ public class HexMapChunkManager : MonoBehaviour
         float mountainPeak = 0f;
         if (planetGenerator != null && planetGenerator.data != null &&
             planetGenerator.data.TryGetValue(tileIndex, out HexTileData tile))
+        {
+            if (tile.isLand && tile.elevationTier == ElevationTier.Flat && !tile.isRiver && !tile.isLake)
+                micro -= SampleSurfaceUndulation(center.x, center.z) * edgeMask;
             mountainPeak = SampleMountainPeak(tile, tileIndex, local, innerRadius, radial01);
+        }
         return stitchedY + micro + mountainPeak - SampleRiverCarve(tileIndex, WrapLocalX(local.x), local.y, stitchedY, out _);
     }
 

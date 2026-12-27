@@ -122,26 +122,16 @@ public class HudCultureProgress : MonoBehaviour
             float progressPct = civ.currentCultureProgress / (float)adoptingCulture.cultureCost;
             SetProgressValue(progressPct);
 
-            if (progressText != null)
-                progressText.text = $"{Mathf.FloorToInt(civ.currentCultureProgress)}/{adoptingCulture.cultureCost}";
-
-            if (turnsRemainingText != null)
-            {
-                float remaining = Mathf.Max(0f, adoptingCulture.cultureCost - civ.currentCultureProgress);
-                int culturePerTurn = Mathf.Max(0, civ.cachedCulturePerTurn);
-                turnsRemainingText.text = culturePerTurn > 0
-                    ? $"Turns: {Mathf.CeilToInt(remaining / culturePerTurn)}"
-                    : "Turns: —";
-            }
+            float remaining = Mathf.Max(0f, adoptingCulture.cultureCost - civ.currentCultureProgress);
+            int culturePerTurn = Mathf.Max(0, civ.cachedCulturePerTurn);
+            SetProgressLabels($"{Mathf.FloorToInt(civ.currentCultureProgress)}/{adoptingCulture.cultureCost}",
+                culturePerTurn > 0 ? $"Turns: {Mathf.CeilToInt(remaining / culturePerTurn)}" : "Turns: —");
 
         }
         else
         {
             SetProgressValue(0f);
-            if (progressText != null)
-                progressText.text = "0/0";
-            if (turnsRemainingText != null)
-                turnsRemainingText.text = "Turns: —";
+            SetProgressLabels("0/0", "Turns: —");
         }
 
         UpdateYieldDisplay(civ);
@@ -159,6 +149,14 @@ public class HudCultureProgress : MonoBehaviour
             yieldPerTurnText.text = (culturePerTurn >= 0 ? "+" : "") + culturePerTurn.ToString("N0") + "/turn";
             yieldPerTurnText.color = culturePerTurn >= 0 ? positiveYieldColor : negativeYieldColor;
         }
+    }
+
+    private void SetProgressLabels(string progress, string turns)
+    {
+        if (progressText != null)
+            progressText.text = progressText == turnsRemainingText ? $"{progress} | {turns}" : progress;
+        if (turnsRemainingText != null && turnsRemainingText != progressText)
+            turnsRemainingText.text = turns;
     }
 
     private void ShowBreakdownPopover()

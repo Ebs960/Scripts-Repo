@@ -273,7 +273,7 @@ public sealed class BattleCommandExecutor
             session);
 
         var result = combatResolver.Resolve(context, session.Random);
-        ApplyDamage(session, occupancy, defender, result.Damage);
+        ApplyDamage(session, occupancy, defender, result.Damage, attacker);
         if (!attack.IsSpecialAttack)
             BattleOnHitEffects.Apply(session, attacker, defender, selectedWeapon, attack.IsRanged, result);
         if (attack.IsSpecialAttack && attack.AttackProfile != null && attack.AttackProfile.hasSplashDamage)
@@ -328,7 +328,7 @@ public sealed class BattleCommandExecutor
                 session);
 
             var counter = combatResolver.Resolve(counterContext, session.Random);
-            ApplyDamage(session, occupancy, attacker, counter.Damage);
+            ApplyDamage(session, occupancy, attacker, counter.Damage, defender);
             BattleOnHitEffects.Apply(session, defender, attacker, counterWeapon, counterWeapon.usesRangedAttack, counter);
             if (counterWeapon.usesRangedAttack && counter.Damage > 0 && !attacker.IsDead
                 && defender.Abilities != null && defender.Abilities.rangedHitSlowsTarget)
@@ -669,7 +669,7 @@ public sealed class BattleCommandExecutor
             if (session.MapDistance(primaryTarget.CellIndex, candidate.CellIndex) > attackProfile.splashRadius)
                 continue;
             int splashDamage = Mathf.Max(CombatDamageFormula.MinimumDamage, Mathf.RoundToInt(primaryDamage * attackProfile.splashDamageMultiplier));
-            ApplyDamage(session, occupancy, candidate, splashDamage);
+            ApplyDamage(session, occupancy, candidate, splashDamage, attacker);
         }
     }
 
@@ -684,13 +684,16 @@ public sealed class BattleCommandExecutor
             && BattleUniqueAbilityRules.AllowsPostAttackMove(unit);
     }
 
-    internal static void ApplyDamage(BattleSession session, BattleOccupancy occupancy, BattleUnitState target, int damage)
+    internal static void ApplyDamage(BattleSession session, BattleOccupancy occupancy, BattleUnitState target, int damage, BattleUnitState attacker = null)
     {
         target.CurrentHealth -= damage;
         if (target.CurrentHealth <= 0)
         {
             target.CurrentHealth = 0;
             target.IsDead = true;
+            target.HasKillerAttribution = damage > 0 && attacker?.Snapshot != null;
+            target.KillerCampaignRuntimeId = target.HasKillerAttribution ? attacker.Snapshot.CampaignRuntimeId : 0;
+            target.KillerCivilizationMapActorSlot = target.HasKillerAttribution ? attacker.Snapshot.Owner?.MapActorSlot ?? -1 : -1;
             // Preserve the host's battlefield position before occupancy.Remove
             // resets CellIndex. Cargo survival and carrier recovery are resolved
             // from the destruction location, not from the sentinel cell -1.
@@ -736,6 +739,9 @@ public sealed class BattleCommandExecutor
 
             cargo.CurrentHealth = 0;
             cargo.IsDead = true;
+            cargo.HasKillerAttribution = host.HasKillerAttribution;
+            cargo.KillerCampaignRuntimeId = host.KillerCampaignRuntimeId;
+            cargo.KillerCivilizationMapActorSlot = host.KillerCivilizationMapActorSlot;
             occupancy.Remove(cargo);
         }
     }

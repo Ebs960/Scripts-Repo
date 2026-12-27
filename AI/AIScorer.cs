@@ -205,6 +205,8 @@ public static class AIScorer
         {
             score += ct.data.foodOnKill * W_FOOD_ON_KILL;
         }
+        if (CrisisManager.Instance != null && CrisisManager.Instance.IsMissionTarget(attacker.owner, defender))
+            score += W_KILL_BONUS;
 
         // Damage dealt
         int expectedDmg = Mathf.Min(attackerDmg, defenderHP);

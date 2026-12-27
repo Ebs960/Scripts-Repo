@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MissionData
   missionName: Oath of the Spear
   icon: {fileID: 0}
-  description: "The tribe must secure food by mastering the most dangerous hunts on the frozen plain. Bring down 8 mammoth herds and prove that discipline and courage can feed the people through the long cold."
+  description: Bring down 2 mammoth herds and carry home at least 40 food from hunting before the Long Cold ends. A mammoth counts toward both.
   flavorText: 'The great beasts still walk the frozen plains. We will hunt the great
     beasts. We will prove our strength. The cold will learn to fear us. We will feed
     the little ones.
@@ -39,27 +39,27 @@ MonoBehaviour:
   requiredTechs: []
   requiredCultures: []
   objectives:
-  - objectiveName: Hunt 8 Mammoth Herds
-    description: The people must be fed
+  - objectiveName: Hunt 2 Mammoth Herds
+    description: Bring down the giants of the frozen plain.
     icon: {fileID: 0}
     type: 2
-    targetValue: 8
-    biomeFilter: 
-    specificTech: {fileID: 0}
-    specificCulture: {fileID: 0}
+    targetValue: 2
+    targetMode: 0
+    targetMultiplier: 1
     specificUnit: {fileID: 11400000, guid: 92f67b8ac6e8cd6419033fe19c304add, type: 2}
-    specificUnits: []
-    specificWorkerUnits: []
-    specificCategories: 
-    specificImprovement: {fileID: 0}
-    specificImprovements: []
-    specificBuilding: {fileID: 0}
-    specificBuildings: []
+  - objectiveName: Feed the People
+    description: Collect 40 food from hunting and trapping.
+    icon: {fileID: 0}
+    type: 59
+    targetValue: 40
+    targetMode: 0
+    targetMultiplier: 1
   constraints: []
   narrativeBeats: []
   rewardTiers:
   - tierName: Big Game Hunters
     completionFlavorText: We have the power to kill big things.
     tierBadge: {fileID: 0}
-    requiredObjectivesCompleted: 1
+    requiredObjectivesCompleted: 2
     rewardLegacy: {fileID: 11400000, guid: a38ae70635a81c04ea34ff8744a14773, type: 2}
+  simultaneousObjectives: 1

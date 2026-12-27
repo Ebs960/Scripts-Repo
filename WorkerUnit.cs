@@ -99,12 +99,7 @@ public class WorkerUnit : BaseUnit
         var wb = AggregateWorkerBonusesLocal(owner, data);
         currentWorkPoints = ApplyResourceUpkeepToTurnPoints(Mathf.RoundToInt((GetBaseWorkPoints() + wb.workAdd) * (1f + wb.workPct)));
 
-        // If trapped, decrement trapped duration (was in previous worker logic)
-        if (IsTrapped)
-        {
-            var prop = typeof(BaseUnit).GetField("trappedTurnsRemaining", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-            if (prop != null) prop.SetValue(this, Mathf.Max(0, (int)prop.GetValue(this) - 1));
-        }
+        TickTrapDurationForNewTurn();
 
         CheckForHazardousBiomeDamage();
         ApplyMosquitoDamageIfNeeded(data != null ? data.unitName : UnitName);
@@ -412,6 +407,14 @@ public class WorkerUnit : BaseUnit
     public void ContributeWork()
     {
         if (currentWorkPoints <= 0) return;
+        // A Worker standing on a damaged improvement repairs it, whether the player pressed the button or the turn began.
+        if (CanRepairDisasterDamageAt(currentTileIndex))
+        {
+            PlayBuildActionAnimation();
+            RepairDisasterDamageAt(currentTileIndex);
+            currentWorkPoints = 0;
+            return;
+        }
         if (ImprovementManager.Instance == null || !ImprovementManager.Instance.HasBuildJobAtTile(currentTileIndex, planetIndex)) return;
         PlayBuildActionAnimation();
         int applied = ImprovementManager.Instance.AddWork(currentTileIndex, currentWorkPoints, planetIndex, owner);

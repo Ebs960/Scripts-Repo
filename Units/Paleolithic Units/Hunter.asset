@@ -72,7 +72,7 @@ MonoBehaviour:
   unitName: Hunter
   buildableByBand: 1
   bandProductionCost: 9
-  description: A hunter civilian support group that supports survival, exploration, and settlement growth outside direct battlefield roles.
+  description: Tracks and brings down wild animals better than any other early troop. Fights animals with +50% attack and +25% defense, brings home 25% more food, and builds Primitive Traps once Trapping is known.
   unitType: 0
   selectSound: {fileID: 8300000, guid: 1ff291a4d59df464e8803b509d348e9e, type: 3}
   selectPitchVariation: 0.08
@@ -237,3 +237,13 @@ MonoBehaviour:
     formationType: 0
     formationSpacing: 1.2
     soldierVariants: []
+  huntingFoodBonusPct: 0.25
+  trapMovementCost: 1
+  buildableTraps:
+  - {fileID: 11400000, guid: 5a9d4dc072f93cf419188c6aa6b70ead, type: 2}
+  bonusesAgainstCategories:
+  - targetCategory: 25
+    attackBonus: 0
+    attackPercent: 0.5
+    defenseBonus: 0
+    defensePercent: 0.25

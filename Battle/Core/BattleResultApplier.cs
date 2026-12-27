@@ -18,7 +18,8 @@ public sealed class BattleResultApplier
         var victor = result.WinningSide == BattleSide.Attacker
             ? preview.AttackerParty?.Owner ?? preview.Attacker?.owner
             : preview.DefenderParty?.Owner ?? preview.Defender?.owner;
-        int harvestedFood = 0;
+        var harvest = new List<(CombatUnitData prey, int food)>();
+        float hunterBonus = GetHunterFoodBonus(result, byId, victor);
 
         for (int i = 0; i < result.UnitOutcomes.Count; i++)
         {
@@ -47,8 +48,14 @@ public sealed class BattleResultApplier
                 if (result.ResolutionType != BattleResolutionType.Invalid &&
                     outcome.Side != result.WinningSide && unit.owner == null &&
                     unit.data != null && unit.data.unitType == CombatCategory.Animal)
-                    harvestedFood += Mathf.Max(0, unit.data.foodOnKill);
+                    harvest.Add((unit.data, HuntingRewards.GetFood(victor, unit.data, preview.PlanetIndex, preview.AnchorTile, hunterBonus)));
                 unit.KillFromBattle();
+                CombatUnit killer = null;
+                if (outcome.HasKillerAttribution)
+                    byId.TryGetValue(outcome.KillerCampaignRuntimeId, out killer);
+                var killerCivilization = killer?.owner ?? FindCivilizationByMapActorSlot(outcome.KillerCivilizationMapActorSlot);
+                if (outcome.HasKillerAttribution && (killer != null || killerCivilization != null))
+                    GameEventManager.Instance?.RaiseMissionUnitKilledEvent(killer, unit, killerCivilization);
                 continue;
             }
 
@@ -102,7 +109,29 @@ public sealed class BattleResultApplier
         ApplyHerdObjectiveResult(result, preview);
         ApplySiegeObjectiveResult(result, preview);
         result.CampaignApplied = true;
-        if (harvestedFood > 0) victor?.AddFood(harvestedFood);
+        foreach (var (prey, food) in harvest) HuntingRewards.Award(victor, prey, food);
+        CrisisManager.Instance?.ReportBattleResolved(result, preview, victor);
+    }
+
+    private static Civilization FindCivilizationByMapActorSlot(int mapActorSlot)
+    {
+        var civilizations = CivilizationManager.Instance?.civilizations;
+        if (mapActorSlot < 0 || civilizations == null) return null;
+        for (int i = 0; i < civilizations.Count; i++)
+            if (civilizations[i] != null && civilizations[i].MapActorSlot == mapActorSlot)
+                return civilizations[i];
+        return null;
+    }
+
+    private static float GetHunterFoodBonus(BattleResult result, Dictionary<int, CombatUnit> units, Civilization victor)
+    {
+        float best = 0f;
+        if (victor == null) return best;
+        foreach (var outcome in result.UnitOutcomes)
+            if (outcome.Participated && outcome.Side == result.WinningSide &&
+                units.TryGetValue(outcome.CampaignRuntimeId, out var unit) && unit != null && unit.data != null)
+                best = Mathf.Max(best, unit.data.huntingFoodBonusPct);
+        return best;
     }
 
     private static void ApplySiegeObjectiveResult(BattleResult result, EngagementPreview preview)
@@ -143,6 +172,8 @@ public sealed class BattleResultApplier
             band.DestroyBand(BandLossReason.AnimalAttack);
         else if (winningParty?.Owner != null)
             band.Capture(winningParty.Owner);
+        else if (victor != null)
+            band.ApplyRaid();
     }
 
     private static void ApplyHerdObjectiveResult(BattleResult result, EngagementPreview preview)

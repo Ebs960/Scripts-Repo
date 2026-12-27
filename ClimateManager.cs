@@ -51,7 +51,8 @@ public class ClimateManager : MonoBehaviour
     [Header("Season Configuration")]
     public int turnsPerSeason = 3;
     public Season currentSeason = Season.Spring;
-    public bool IsAtSeasonBoundary => TurnManager.Instance != null && TurnManager.Instance.round == seasonStartTurn;
+    public bool IsAtSeasonBoundary => TurnManager.Instance != null && TurnManager.Instance.round ==
+        (planetSeasonStartTurns.TryGetValue(0, out int homeSeasonStart) ? homeSeasonStart : seasonStartTurn);
 
     [Header("Debug")]
     public bool forceSeasonChange = false;
@@ -87,6 +88,11 @@ public class ClimateManager : MonoBehaviour
     [Header("Winter Attrition")]
     [Tooltip("HP damage applied to exposed units each turn during Winter")]
     public int winterAttritionDamage = 1;
+    [Min(0), Tooltip("People an unprotected Band loses per winter turn. Kept separate from unit damage so a harsh crisis hurts Bands through food and growth.")]
+    public int bandExposurePopulationLoss = 1;
+    [System.NonSerialized] public float crisisForagingYieldModifier;
+    [System.NonSerialized] public float crisisBandFoodConsumptionModifier;
+    [System.NonSerialized] public float crisisUnprotectedBandGrowthModifier;
     [Tooltip("If true, apply winter attrition to units that are not sheltered")]
     public bool enableWinterAttrition = true;
     private readonly Dictionary<Civilization, float> winterAttritionReductionByCiv = new();
@@ -688,7 +694,9 @@ public class ClimateManager : MonoBehaviour
                     float civReduction = GetWinterAttritionReduction(unit.owner);
 
                     float totalReduction = Mathf.Clamp01(equipReduction + civReduction);
-                    int damage = Mathf.CeilToInt(winterAttritionDamage * (1f - totalReduction));
+                    int structureResistance = GetBandWinterAttritionResistance(unit.owner, planetIndex, idx);
+                    int damage = Mathf.Max(0,
+                        Mathf.RoundToInt(winterAttritionDamage * (1f - totalReduction)) - structureResistance);
                     if (damage > 0) unit.ApplyDamage(damage);
                 }
             }
@@ -724,7 +732,9 @@ public class ClimateManager : MonoBehaviour
                     float civReductionW = GetWinterAttritionReduction(worker.owner);
 
                     float totalReductionW = Mathf.Clamp01(equipReductionW + civReductionW);
-                    int damage = Mathf.CeilToInt(winterAttritionDamage * (1f - totalReductionW));
+                    int structureResistance = GetBandWinterAttritionResistance(worker.owner, planetIndex, idx);
+                    int damage = Mathf.Max(0,
+                        Mathf.RoundToInt(winterAttritionDamage * (1f - totalReductionW)) - structureResistance);
                     if (damage > 0) worker.ApplyDamage(damage);
                 }
             }
@@ -733,6 +743,35 @@ public class ClimateManager : MonoBehaviour
                 Debug.LogWarning($"[ClimateManager] Winter attrition (worker) failed: {ex.Message}");
             }
         }
+
+        var civilizations = CivilizationManager.Instance?.GetAllCivs();
+        if (civilizations == null) return;
+        foreach (var civilization in civilizations)
+        {
+            if (civilization?.bands == null) continue;
+            for (int i = civilization.bands.Count - 1; i >= 0; i--)
+            {
+                var band = civilization.bands[i];
+                if (band == null || band.PlanetIndex != planetIndex || band.CurrentTileIndex < 0) continue;
+                var tile = ts?.GetTileData(band.CurrentTileIndex);
+                if (tile == null || (tile.improvement != null && tile.improvement.isShelter)) continue;
+                band.ApplyWinterAttrition(Mathf.Min(winterAttritionDamage, bandExposurePopulationLoss));
+            }
+        }
+    }
+
+    private static int GetBandWinterAttritionResistance(Civilization civilization, int planetIndex, int tileIndex)
+    {
+        if (civilization?.bands == null) return 0;
+        int resistance = 0;
+        foreach (var band in civilization.bands)
+        {
+            if (band == null || band.State != BandState.Encamped ||
+                band.PlanetIndex != planetIndex || band.CurrentTileIndex != tileIndex)
+                continue;
+            resistance = Mathf.Max(resistance, band.WinterAttritionResistance);
+        }
+        return resistance;
     }
 
     private float GetWinterAttritionReduction(Civilization civilization)

@@ -18,6 +18,7 @@ public sealed class BandPanel : MonoBehaviour
         public GameObject completedMark;
         [NonSerialized] public BandStructureData structure;
         [NonSerialized] public CombatUnitData unit;
+        [NonSerialized] public EquipmentData equipment;
     }
 
     [Header("Overview")]
@@ -49,6 +50,11 @@ public sealed class BandPanel : MonoBehaviour
 
     private readonly HashSet<CombatUnit> selectedGarrison = new HashSet<CombatUnit>();
     private readonly List<CombatUnit> nearbyArmies = new List<CombatUnit>();
+    private readonly List<ProductionButtonBinding> additionalStructureButtons = new List<ProductionButtonBinding>();
+    private readonly List<ProductionButtonBinding> equipmentButtons = new List<ProductionButtonBinding>();
+    private bool equipmentProductionUiBuilt;
+    private Button fishButton, gatherButton;
+    private Image growthProgressFill;
     private Band band;
     private Civilization observedOwner;
     private bool garrisonExpanded;
@@ -68,11 +74,58 @@ public sealed class BandPanel : MonoBehaviour
         if (garrisonExpandedRoot != null) garrisonExpandedRoot.SetActive(garrisonExpanded);
     }
 
+    // The growth bar is a copy of the authored production bar, placed under the population line it describes.
+    private void EnsureGrowthBar()
+    {
+        if (growthProgressFill != null || productionProgressFill == null || populationText == null) return;
+        var source = productionProgressFill.transform.parent;
+        if (source == null || source.parent != populationText.transform.parent) return;
+        var bar = Instantiate(source.gameObject, source.parent, false);
+        bar.name = "Population Growth Bar";
+        bar.transform.SetSiblingIndex(populationText.transform.GetSiblingIndex() + 1);
+        growthProgressFill = bar.GetComponentsInChildren<Image>(true).FirstOrDefault(x => x.name == productionProgressFill.name);
+    }
+
+    // Fish and Gather reuse the authored Forage button so they keep its art, fonts and sounds.
+    private void EnsureGatheringButtons()
+    {
+        if (fishButton != null || forageButton == null) return;
+        fishButton = CloneActionButton("Fish", fishingTentData != null ? fishingTentData.icon : null, Fish);
+        gatherButton = CloneActionButton("Gather Resources", stonePileData != null ? stonePileData.icon : null, Gather);
+        var grid = forageButton.transform.parent.GetComponent<GridLayoutGroup>();
+        if (grid != null) { grid.constraintCount = 3; grid.childAlignment = TextAnchor.UpperCenter; }
+    }
+
+    private Button CloneActionButton(string label, Sprite icon, UnityEngine.Events.UnityAction action)
+    {
+        var clone = Instantiate(forageButton.gameObject, forageButton.transform.parent, false);
+        clone.name = label + " Button";
+        clone.transform.SetSiblingIndex(forageButton.transform.GetSiblingIndex() + (fishButton == null ? 1 : 2));
+        var button = clone.GetComponent<Button>();
+        button.onClick.RemoveAllListeners();
+        button.onClick.AddListener(action);
+        var text = clone.GetComponentInChildren<TMP_Text>(true);
+        if (text != null) text.text = label;
+        var image = clone.GetComponentsInChildren<Image>(true).FirstOrDefault(x => x.gameObject != clone);
+        if (image != null && icon != null) { image.sprite = icon; image.preserveAspect = true; }
+        UIManager.Instance?.WireUIInteractions(clone);
+        return button;
+    }
+
+    private static void BindActionTooltip(Button button, string title, string body)
+    {
+        if (button == null) return;
+        var tooltip = button.GetComponent<SimpleTooltipTarget>();
+        if (tooltip == null) tooltip = button.gameObject.AddComponent<SimpleTooltipTarget>();
+        tooltip.Bind(title, body);
+    }
+
     private void OnEnable() { Band.BandChanged += OnBandChanged; Band.BandDestroyed += OnBandDestroyed; }
     private void OnDisable()
     {
         Band.BandChanged -= OnBandChanged; Band.BandDestroyed -= OnBandDestroyed;
         if (observedOwner != null) observedOwner.OnFoodChanged -= OnFoodChanged;
+        if (observedOwner != null) observedOwner.OnEquipmentChanged -= OnEquipmentChanged;
         observedOwner = null;
         productionPopup?.HideImmediately();
     }
@@ -86,6 +139,9 @@ public sealed class BandPanel : MonoBehaviour
     {
         if (value != null && UIManager.Instance != null && !UIManager.Instance.TryShowPanel("BandPanel")) return;
         band = value; selectedGarrison.Clear(); gameObject.SetActive(value != null);
+        EnsureAdditionalStructureButtons(value);
+        EnsureEquipmentProductionUI();
+        EnsureGatheringButtons();
         if (value != null) Refresh();
     }
     public void Hide() { band = null; selectedGarrison.Clear(); gameObject.SetActive(false); UIManager.Instance?.HidePanel("BandPanel"); }
@@ -97,13 +153,28 @@ public sealed class BandPanel : MonoBehaviour
         if (observedOwner != band.Owner)
         {
             if (observedOwner != null) observedOwner.OnFoodChanged -= OnFoodChanged;
+            if (observedOwner != null) observedOwner.OnEquipmentChanged -= OnEquipmentChanged;
             observedOwner = band.Owner;
             if (observedOwner != null) observedOwner.OnFoodChanged += OnFoodChanged;
+            if (observedOwner != null) observedOwner.OnEquipmentChanged += OnEquipmentChanged;
         }
         var data = band.Data; var yields = band.GetCurrentYields();
         Set(titleText, data?.displayName ?? "Band"); Set(ownerText, $"Owner  {band.Owner?.civData?.civName ?? "None"}");
-        Set(populationText, $"Population  {band.Population}");
-        Set(foodText, $"Civ Food  {band.Owner?.food ?? 0}  •  Band +{band.FoodPerTurn}/turn  •  Upkeep -{band.FoodRequiredPerTurn}/turn");
+        float growthRate = band.PopulationGrowthRate;
+        int growthTurns = growthRate > 0f
+            ? Mathf.CeilToInt((band.PopulationGrowthToNext - band.PopulationGrowthRemainder) / growthRate)
+            : -1;
+        if (band.Population >= band.MaximumPopulation || band.IsStarving) growthTurns = -1;
+        string growthEstimate = growthTurns >= 0 ? $"{growthTurns} turns to next" : "growth paused";
+        Set(populationText, $"Population  {band.Population}/{band.MaximumPopulation}  •  Growth {band.PopulationGrowthProgress}/{band.PopulationGrowthPointsRequired} " +
+            $"(+{growthRate:0.#}/turn; {growthEstimate})");
+        EnsureGrowthBar();
+        if (growthProgressFill != null)
+            growthProgressFill.fillAmount = Mathf.Clamp01((band.PopulationGrowthProgress + band.PopulationGrowthRemainder) / band.PopulationGrowthPointsRequired);
+        int garrisonFood = band.Garrison.Where(x => x != null)
+            .Sum(x => x.data != null ? x.data.foodConsumptionPerTurn : band.Owner?.defaultFoodPerCombatUnit ?? 0);
+        int netFood = band.Owner != null ? band.Owner.GetNetFoodPerTurn() : 0;
+        Set(foodText, $"Civ Food  {band.Owner?.food ?? 0}  •  Band +{band.FoodPerTurn}/turn  •  Population -{band.FoodRequiredPerTurn}  •  Garrison -{garrisonFood}  •  Net {netFood:+0;-0;0}/turn");
         if (starvationText != null)
         {
             starvationText.gameObject.SetActive(band.IsStarving);
@@ -111,10 +182,14 @@ public sealed class BandPanel : MonoBehaviour
             {
                 int loss = band.ConsecutiveStarvationTurns + 1 > (data?.starvationGraceTurns ?? 0)
                     ? Mathf.Max(1, Mathf.CeilToInt(band.Population * (data?.populationLossPctPerStarvingTurn ?? .1f))) : 0;
-                starvationText.text = $"CIV FAMINE {band.ConsecutiveStarvationTurns}/{data?.collapseAfterStarvationTurns ?? 0} • next loss {loss} if famine continues";
+                int turnsRemaining = Mathf.Max(0, (data?.collapseAfterStarvationTurns ?? 0) - band.ConsecutiveStarvationTurns);
+                starvationText.text = $"CIV FAMINE • next loss {loss} • collapse in {turnsRemaining} turn(s)";
             }
         }
-        Set(stateText, band.State.ToString()); Set(movementText, $"Movement  {band.CurrentMovePoints}/{data?.movementPoints ?? 0}");
+        Set(stateText, band.WinterAttritionResistance > 0
+            ? $"{band.State}  •  Winter protection {band.WinterAttritionResistance}"
+            : band.State.ToString());
+        Set(movementText, $"Movement  {band.CurrentMovePoints}/{band.StartingMovePoints}");
         SetYields(band.FoodPerTurn, yields.production, yields.gold, yields.science, yields.culture, yields.faith, yields.policyPoints);
         Set(structuresText, "Built  " + (band.BuiltStructures.Count == 0 ? "None" : string.Join(", ", band.BuiltStructures.Where(x => x != null).Select(x => x.structureName))));
         RefreshProduction(yields.production); RefreshProductionButtons(); RefreshActions(); RefreshGarrison();
@@ -188,6 +263,7 @@ public sealed class BandPanel : MonoBehaviour
         string name; int required;
         if (band.QueuedStructure != null) { name = band.QueuedStructure.structureName; required = Mathf.Max(1, band.QueuedStructure.productionCost); }
         else if (band.QueuedUnit != null) { name = band.QueuedUnit.unitName; required = Mathf.Max(1, band.QueuedUnit.bandProductionCost); }
+        else if (band.QueuedEquipment != null) { name = band.QueuedEquipment.equipmentName; required = Mathf.Max(1, band.QueuedEquipment.productionCost); }
         else { Set(productionText, "No Active Production"); Set(productionTurnsText, string.Empty); if (productionProgressFill != null) productionProgressFill.fillAmount = 0f; return; }
         Set(productionText, $"{name}  {band.ProductionProgress}/{required}");
         int remaining = Mathf.Max(0, required - band.ProductionProgress);
@@ -198,7 +274,56 @@ public sealed class BandPanel : MonoBehaviour
     private void RefreshProductionButtons()
     {
         foreach (var binding in StructureBindings) RefreshBinding(binding);
+        foreach (var binding in additionalStructureButtons) RefreshBinding(binding);
         foreach (var binding in RecruitmentBindings) RefreshBinding(binding);
+        foreach (var binding in equipmentButtons) RefreshBinding(binding);
+    }
+
+    private void EnsureAdditionalStructureButtons(Band value)
+    {
+        if (value?.Data?.allowedStructures == null || foragingTentButton?.button == null) return;
+        var configured = StructureBindings.Where(x => x?.structure != null).Select(x => x.structure).ToHashSet();
+        var additional = value.Data.allowedStructures.Where(x => x != null && !configured.Contains(x)).Distinct().ToList();
+        Transform parent = foragingTentButton.button.transform.parent;
+        while (additionalStructureButtons.Count < additional.Count)
+        {
+            var buttonObject = Instantiate(foragingTentButton.button.gameObject, parent, false);
+            buttonObject.name = $"Band Structure {additionalStructureButtons.Count + 1} Button";
+            var binding = new ProductionButtonBinding
+            {
+                button = buttonObject.GetComponent<Button>(),
+                icon = FindNamedComponent<Image>(buttonObject.transform, "Icon"),
+                nameText = FindNamedComponent<TMP_Text>(buttonObject.transform, "Name"),
+                costStatusText = FindNamedComponent<TMP_Text>(buttonObject.transform, "Cost Status"),
+                completedMark = FindNamedComponent<Transform>(buttonObject.transform, "Completed")?.gameObject
+            };
+            if (binding.button == null || binding.icon == null || binding.nameText == null ||
+                binding.costStatusText == null || binding.completedMark == null)
+            {
+                Debug.LogError("[BandPanel] The structure button template is missing one or more required child objects.", buttonObject);
+                Destroy(buttonObject);
+                return;
+            }
+            binding.button.onClick.RemoveAllListeners();
+            additionalStructureButtons.Add(binding);
+        }
+        for (int i = 0; i < additionalStructureButtons.Count; i++)
+        {
+            var binding = additionalStructureButtons[i];
+            bool visible = i < additional.Count;
+            binding.button.gameObject.SetActive(visible);
+            binding.structure = visible ? additional[i] : null;
+            binding.unit = null;
+            if (visible) Wire(binding.button, () => Queue(binding));
+        }
+    }
+
+    private static T FindNamedComponent<T>(Transform root, string name) where T : Component
+    {
+        foreach (var component in root.GetComponentsInChildren<T>(true))
+            if (component.name.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0)
+                return component;
+        return null;
     }
 
     private void RefreshBinding(ProductionButtonBinding binding)
@@ -213,6 +338,13 @@ public sealed class BandPanel : MonoBehaviour
             if (!offered) reason = "Not available to this Band.";
             if (binding.icon != null) binding.icon.sprite = binding.structure.icon; Set(binding.nameText, binding.structure.structureName);
         }
+        else if (binding.equipment != null)
+        {
+            inProgress = band.QueuedEquipment == binding.equipment;
+            available = band.CanQueueEquipment(binding.equipment, out reason);
+            if (binding.icon != null) binding.icon.sprite = binding.equipment.icon;
+            Set(binding.nameText, binding.equipment.equipmentName);
+        }
         else
         {
             bool offered = binding.unit != null && band.Data?.allowedMilitaryRecruitment?.Contains(binding.unit) == true;
@@ -223,7 +355,10 @@ public sealed class BandPanel : MonoBehaviour
         }
         binding.button.interactable = available; if (binding.icon != null) { binding.icon.enabled = binding.icon.sprite != null; binding.icon.preserveAspect = true; }
         if (binding.completedMark != null) binding.completedMark.SetActive(completed);
-        string status = completed ? "COMPLETED" : inProgress ? "IN PROGRESS" : available ? FormatCost(binding) : reason;
+        string status = binding.equipment != null
+            ? $"INVENTORY {band.Owner?.GetEquipmentCount(binding.equipment) ?? 0}  •  " +
+                (inProgress ? "IN PROGRESS" : available ? FormatCost(binding) : reason)
+            : completed ? "COMPLETED" : inProgress ? "IN PROGRESS" : available ? FormatCost(binding) : reason;
         Set(binding.costStatusText, status);
         EnsureProductionPopup();
         var tooltip = binding.button.GetComponent<SimpleTooltipTarget>();
@@ -231,14 +366,103 @@ public sealed class BandPanel : MonoBehaviour
         var info = ResearchPopupInfo.Create(binding.nameText?.text, binding.icon?.sprite, TechAge.PaleolithicAge,
             completed ? ResearchPopupStatus.Completed : inProgress ? ResearchPopupStatus.Active :
             available ? ResearchPopupStatus.Available : ResearchPopupStatus.Locked,
-            binding.structure != null ? binding.structure.productionCost : binding.unit?.bandProductionCost ?? 0,
+            binding.structure != null ? binding.structure.productionCost :
+                binding.equipment != null ? binding.equipment.productionCost : binding.unit?.bandProductionCost ?? 0,
             inProgress ? band.ProductionProgress : 0, band.GetCurrentYields().production, "Production");
-        info.age = binding.structure != null ? "Camp structure" : "Recruitment";
-        info.description = binding.structure != null ? binding.structure.description : binding.unit?.description;
-        info.bonuses = binding.structure != null ? BuildStructureDetails(binding.structure) : BuildUnitDetails(binding.unit);
+        info.age = binding.structure != null ? "Camp structure" : binding.equipment != null ? "Equipment" : "Recruitment";
+        info.description = binding.structure != null ? binding.structure.description :
+            binding.equipment != null ? $"Manufacture one {binding.equipment.equipmentName} for the civilization inventory." : binding.unit?.description;
+        info.bonuses = binding.structure != null ? BuildStructureDetails(binding.structure) :
+            binding.equipment != null ? BuildEquipmentDetails(binding.equipment) : BuildUnitDetails(binding.unit);
         info.economicEffects = FormatCost(binding);
         if (!available && !completed && !inProgress) info.prerequisites = reason;
         tooltip.Bind(productionPopup, () => info);
+    }
+
+    private string BuildEquipmentDetails(EquipmentData equipment)
+    {
+        if (equipment == null) return string.Empty;
+        var lines = new List<string> { equipment.equipmentType.ToString() };
+        if (equipment.attackBonus != 0f) lines.Add($"Attack +{equipment.attackBonus:0.#}");
+        if (equipment.defenseBonus != 0f) lines.Add($"Defense +{equipment.defenseBonus:0.#}");
+        if (equipment.movementBonus != 0f) lines.Add($"Movement +{equipment.movementBonus:0.#}");
+        var requirements = (equipment.requiredTechs ?? System.Array.Empty<TechData>())
+            .Where(x => x != null).Select(x => x.techName).ToList();
+        requirements.AddRange((equipment.requiredBandStructures ?? System.Array.Empty<BandStructureData>())
+            .Where(x => x != null).Select(x => x.structureName));
+        if (requirements.Count > 0) lines.Add("Requires " + string.Join(", ", requirements));
+        return string.Join("\n", lines);
+    }
+
+    private void EnsureEquipmentProductionUI()
+    {
+        if (equipmentProductionUiBuilt || foragingTentButton?.button == null || structuresText == null) return;
+        // The cache loads the whole catalogue; FindObjectsOfTypeAll only sees equipment something already referenced.
+        var equipment = ResourceCache.GetAllEquipment()
+            .Where(x => x != null && x.equipmentAge == TechAge.PaleolithicAge && x.productionCost > 0)
+            .OrderBy(x => x.equipmentName, StringComparer.OrdinalIgnoreCase).ToList();
+        if (equipment.Count == 0) return;
+
+        Transform structureGrid = foragingTentButton.button.transform.parent;
+        Transform sectionParent = structureGrid.parent;
+        var sectionObject = new GameObject("Equipment Production Category", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+        sectionObject.transform.SetParent(sectionParent, false);
+        sectionObject.transform.SetSiblingIndex(structureGrid.GetSiblingIndex() + 1);
+        var sectionLayout = sectionObject.GetComponent<VerticalLayoutGroup>();
+        sectionLayout.spacing = 6f;
+        sectionLayout.childAlignment = TextAnchor.UpperLeft;
+        sectionLayout.childControlWidth = true;
+        sectionLayout.childControlHeight = true;
+        sectionLayout.childForceExpandWidth = true;
+        sectionLayout.childForceExpandHeight = false;
+
+        var header = new GameObject("Equipment Header", typeof(RectTransform), typeof(TextMeshProUGUI), typeof(LayoutElement));
+        header.transform.SetParent(sectionObject.transform, false);
+        var headerText = header.GetComponent<TextMeshProUGUI>();
+        headerText.font = structuresText.font;
+        headerText.fontSharedMaterial = structuresText.fontSharedMaterial;
+        headerText.fontSize = structuresText.fontSize;
+        headerText.color = structuresText.color;
+        headerText.text = "Equipment";
+        headerText.raycastTarget = false;
+        header.GetComponent<LayoutElement>().preferredHeight = Mathf.Max(24f, structuresText.fontSize + 6f);
+
+        var gridObject = new GameObject("Equipment Grid", typeof(RectTransform), typeof(GridLayoutGroup), typeof(LayoutElement));
+        gridObject.transform.SetParent(sectionObject.transform, false);
+        var grid = gridObject.GetComponent<GridLayoutGroup>();
+        grid.cellSize = ((RectTransform)foragingTentButton.button.transform).rect.size;
+        grid.spacing = new Vector2(8f, 8f);
+        grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+        grid.constraintCount = 3;
+        grid.childAlignment = TextAnchor.UpperLeft;
+        gridObject.GetComponent<LayoutElement>().preferredHeight =
+            Mathf.Ceil(equipment.Count / 3f) * (grid.cellSize.y + grid.spacing.y);
+
+        foreach (var item in equipment)
+        {
+            var buttonObject = Instantiate(foragingTentButton.button.gameObject, gridObject.transform, false);
+            buttonObject.name = $"{item.equipmentName} Production Button";
+            var binding = new ProductionButtonBinding
+            {
+                button = buttonObject.GetComponent<Button>(),
+                icon = FindNamedComponent<Image>(buttonObject.transform, "Icon"),
+                nameText = FindNamedComponent<TMP_Text>(buttonObject.transform, "Name"),
+                costStatusText = FindNamedComponent<TMP_Text>(buttonObject.transform, "Cost Status"),
+                completedMark = FindNamedComponent<Transform>(buttonObject.transform, "Completed")?.gameObject,
+                equipment = item
+            };
+            if (binding.button == null || binding.icon == null || binding.nameText == null || binding.costStatusText == null)
+            {
+                Debug.LogError("[BandPanel] The equipment button template is missing required child objects.", buttonObject);
+                Destroy(buttonObject);
+                continue;
+            }
+            binding.button.onClick.RemoveAllListeners();
+            Wire(binding.button, () => Queue(binding));
+            UIManager.Instance?.WireUIInteractions(buttonObject);
+            equipmentButtons.Add(binding);
+        }
+        equipmentProductionUiBuilt = true;
     }
 
     private void EnsureProductionPopup()
@@ -272,7 +496,19 @@ public sealed class BandPanel : MonoBehaviour
         Add(data.yields.culture, "Culture / turn"); Add(data.yields.faith, "Faith / turn");
         Add(data.yields.policyPoints, "Policy Points / turn");
         Add(data.garrisonCapacityBonus, "Garrison capacity"); Add(data.populationGrowthBonus, "Population growth");
+        Add(data.populationCapacityBonus, "Population capacity"); Add(data.winterAttritionResistance, "Winter protection");
+        Add(data.huntingYieldBonus, "Hunting yield"); Add(data.equipmentProductionBonus, "Equipment production");
+        Add(data.trappingYieldBonus, "Food per trapped animal"); Add(data.fishingBonus, "Food when fishing");
+        Add(data.resourceGatheringBonus, "of each gathered resource");
         Add(data.movementBonus, "Movement"); Add(data.forageBonus, "Foraging bonus");
+        foreach (var delivery in data.resourcesPerTurn ?? System.Array.Empty<ResourceCost>())
+            if (delivery?.resource != null) Add(delivery.amount, $"{delivery.resource.resourceName} / turn");
+        if (data.requiresAdjacentWater) lines.Add("Food and growth require adjacent water");
+        if (data.winterFoodConsumptionReduction > 0f)
+            lines.Add($"{data.winterFoodConsumptionReduction:P0} less winter food upkeep");
+        var requirements = (data.requiredStructures ?? System.Array.Empty<BandStructureData>())
+            .Where(x => x != null).Select(x => x.structureName).ToList();
+        if (requirements.Count > 0) lines.Add("Requires " + string.Join(", ", requirements));
         lines.Add(data.activeWhilePacked ? $"Packed effects: {data.packedEffectMultiplier:P0} strength" : "Active only while encamped.");
         return string.Join("\n", lines);
     }
@@ -287,9 +523,12 @@ public sealed class BandPanel : MonoBehaviour
 
     private string FormatCost(ProductionButtonBinding binding)
     {
-        int production = binding.structure != null ? binding.structure.productionCost : Mathf.Max(1, binding.unit?.bandProductionCost ?? 1);
-        int gold = binding.structure != null ? binding.structure.goldCost : binding.unit?.goldCost ?? 0;
-        ResourceCost[] resources = binding.structure != null ? binding.structure.resourceCosts : binding.unit?.requiredResourceCosts;
+        int production = binding.structure != null ? binding.structure.productionCost :
+            binding.equipment != null ? binding.equipment.productionCost : Mathf.Max(1, binding.unit?.bandProductionCost ?? 1);
+        int gold = binding.structure != null ? binding.structure.goldCost :
+            binding.equipment != null ? 0 : binding.unit?.goldCost ?? 0;
+        ResourceCost[] resources = binding.structure != null ? binding.structure.resourceCosts :
+            binding.equipment != null ? binding.equipment.requiredResourceCosts : binding.unit?.requiredResourceCosts;
         var parts = new List<string> { $"{production} Production" }; if (gold > 0) parts.Add($"{gold} Gold");
         if (resources != null) parts.AddRange(resources.Where(x => x?.resource != null && x.amount > 0).Select(x => $"{x.amount} {x.resource.resourceName}"));
         return string.Join(" • ", parts);
@@ -302,13 +541,28 @@ public sealed class BandPanel : MonoBehaviour
         SetAction(packEncampButton, data != null && band.CurrentMovePoints >= (packed ? data.encampMovementCost : data.packMovementCost));
         bool canForage = band.CanForage(out string forageReason);
         SetAction(forageButton, canForage);
-        var forageTooltip = forageButton != null ? forageButton.GetComponent<SimpleTooltipTarget>() : null;
-        if (forageTooltip != null)
-            forageTooltip.Bind("Forage", canForage
-                ? $"Add {band.ForageFood} food to civilization storage. Once per turn; costs {band.ForageMovementCost} movement."
-                : forageReason);
+        string season = band.SeasonalForagePenalty > 0f ? $"\nSeason: -{band.SeasonalForagePenalty:P0}." : string.Empty;
+        string land = band.ForageLandBonus != 0 ? $"\nLocal land: {band.ForageLandBonus * 2:+0;-0}." : string.Empty;
+        BindActionTooltip(forageButton, "Forage", (canForage
+            ? $"Add {band.ForageFood} food to civilization storage. Once per turn; costs {band.ForageMovementCost} movement."
+            : forageReason) + land + season);
+        bool canFish = band.CanFish(out string fishReason); SetAction(fishButton, canFish);
+        BindActionTooltip(fishButton, "Fish", canFish
+            ? $"Catch {band.FishingFood} food from nearby water. Once per turn; costs {band.FishingMovementCost} movement.{season}"
+            : fishReason);
+        bool canGather = band.CanGatherResources(out string gatherReason); SetAction(gatherButton, canGather);
+        BindActionTooltip(gatherButton, "Gather Resources", canGather
+            ? "Collect " + string.Join(", ", band.GetGatherableResources().Select(x => $"{x.amount} {x.resource.resourceName}")) +
+                $". Once per turn; costs {band.GatherMovementCost} movement."
+            : gatherReason);
         bool canFound = band.CanFoundSettlement(out string foundReason); SetAction(foundSettlementButton, canFound);
+        BindActionTooltip(foundSettlementButton, "Found Settlement", canFound
+            ? "Turn this Band into a permanent settlement." : foundReason);
         bool canSplinter = band.CanSplinterNewBand(out string splinterReason); SetAction(splinterButton, canSplinter);
+        BindActionTooltip(splinterButton, "Splinter Band", canSplinter
+            ? $"Send {data.splinterPopulationCost} people to an adjacent tile as a new Band." : splinterReason);
+        BindActionTooltip(packEncampButton, packed ? "Encamp" : "Pack Camp", packed
+            ? "Settle here to build, recruit, manufacture and grow." : "Take down the camp so the Band can move. Structures and progress are kept.");
         string reason = string.Empty;
         int stateCost = packed ? data?.encampMovementCost ?? int.MaxValue : data?.packMovementCost ?? int.MaxValue;
         if (band.CurrentMovePoints < stateCost) reason = $"{(packed ? "Encamp" : "Pack")}: not enough movement.";
@@ -341,9 +595,11 @@ public sealed class BandPanel : MonoBehaviour
 
     private void Bind(ProductionButtonBinding binding, BandStructureData data) { if (binding == null) return; binding.structure = data; binding.unit = null; Wire(binding.button, () => Queue(binding)); }
     private void Bind(ProductionButtonBinding binding, CombatUnitData data) { if (binding == null) return; binding.unit = data; binding.structure = null; Wire(binding.button, () => Queue(binding)); }
-    private void Queue(ProductionButtonBinding binding) { if (band == null) return; bool ok = binding.structure != null ? band.QueueStructure(binding.structure) : band.QueueMilitaryUnit(binding.unit); if (!ok) ShowMessage("Production could not be started."); Refresh(); }
+    private void Queue(ProductionButtonBinding binding) { if (band == null) return; bool ok = binding.structure != null ? band.QueueStructure(binding.structure) : binding.equipment != null ? band.QueueEquipment(binding.equipment) : band.QueueMilitaryUnit(binding.unit); if (!ok) ShowMessage("Production could not be started."); Refresh(); }
     private void TogglePackedState() { if (band == null) return; bool ok = band.State == BandState.Packed ? band.Encamp() : band.Pack(); if (!ok) ShowMessage("Not enough movement."); Refresh(); }
     private void Forage() { if (band == null) return; if (!band.CanForage(out string reason)) ShowMessage(reason); else band.Forage(); Refresh(); }
+    private void Fish() { if (band == null) return; if (!band.CanFish(out string reason)) ShowMessage(reason); else band.Fish(); Refresh(); }
+    private void Gather() { if (band == null) return; if (!band.CanGatherResources(out string reason)) ShowMessage(reason); else band.GatherResources(); Refresh(); }
     private void ToggleGarrison() { garrisonExpanded = !garrisonExpanded; RefreshGarrison(); }
     private void SelectAll() { selectedGarrison.Clear(); foreach (var unit in band.Garrison.Where(x => x != null)) selectedGarrison.Add(unit); RefreshGarrison(); }
     private void DeselectAll() { selectedGarrison.Clear(); RefreshGarrison(); }
@@ -353,6 +609,7 @@ public sealed class BandPanel : MonoBehaviour
     private void Splinter() { if (!band.CanSplinterNewBand(out string reason)) { ShowMessage(reason); return; } UnitSelectionManager.Instance?.BeginSplinterTargeting(); }
     private void OnBandChanged(Band changed) { if (changed == band) Refresh(); }
     private void OnFoodChanged(int amount, int delta) { Refresh(); }
+    private void OnEquipmentChanged(EquipmentData equipment, int count) { Refresh(); }
     private void OnBandDestroyed(Band destroyed, BandLossReason reason) { if (destroyed != band) return; UnitSelectionManager.Instance?.DeselectBand(); Hide(); }
     private void ShowMessage(string message) { Set(garrisonMessageText, message); if (!string.IsNullOrEmpty(message)) UIManager.Instance?.ShowNotification(message); }
     private static void ClearChildren(Transform root) { if (root == null) return; for (int i=root.childCount-1;i>=0;i--) Destroy(root.GetChild(i).gameObject); }

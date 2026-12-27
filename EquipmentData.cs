@@ -155,6 +155,8 @@ public class EquipmentData : ScriptableObject
     public CultureData[] requiredCultures;
     [Tooltip("Operational building requirements for the city producing this equipment.")]
     public CityBuildingRequirement[] requiredBuildings;
+    [Tooltip("Band structures required when this item is manufactured by a Band.")]
+    public BandStructureData[] requiredBandStructures;
     public int productionCost;
     [Tooltip("Gold price when this item is purchased instantly; not required for normal production.")]
     public int goldCost;

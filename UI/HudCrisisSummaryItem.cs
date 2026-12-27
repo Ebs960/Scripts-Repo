@@ -51,28 +51,13 @@ public class HudCrisisSummaryItem : MonoBehaviour
 
     private string GetEffectsDescription(CrisisData crisis)
     {
-        if (crisis == null || crisis.worldOverrides == null || crisis.worldOverrides.Length == 0)
-            return GetContextDescription(crisis);
+        var manager = CrisisManager.Instance;
+        System.Collections.Generic.IList<CrisisData.WorldOverride> effects = manager != null && manager.ActiveCrisis == crisis
+            ? manager.GetEffectiveWorldOverrides() : (System.Collections.Generic.IList<CrisisData.WorldOverride>)crisis?.worldOverrides;
+        if (effects == null || effects.Count == 0) return GetContextDescription(crisis);
 
         var effectLines = new System.Collections.Generic.List<string>();
-
-        foreach (var overrideEntry in crisis.worldOverrides)
-        {
-            string effectText = overrideEntry.type switch
-            {
-                CrisisData.WorldOverrideType.WinterDurationTurns => $"Winter Duration: +{(int)overrideEntry.value} turns",
-                CrisisData.WorldOverrideType.DroughtChance => $"Drought Chance: +{(int)(overrideEntry.value * 100)}%",
-                CrisisData.WorldOverrideType.DroughtSeverity => $"Drought Severity: {(int)(overrideEntry.value * 100)}%",
-                CrisisData.WorldOverrideType.PreySpawnMultiplier => $"Prey Spawn: {overrideEntry.value:F1}x",
-                CrisisData.WorldOverrideType.PredatorSpawnMultiplier => $"Predator Spawn: {overrideEntry.value:F1}x",
-                CrisisData.WorldOverrideType.WinterAttritionDamage => $"Winter Damage: +{(int)overrideEntry.value}",
-                CrisisData.WorldOverrideType.FoodYieldMultiplier => $"Food Yield: {overrideEntry.value:F1}x",
-                CrisisData.WorldOverrideType.ForceWinter => "Winter forced",
-                _ => "Unknown effect"
-            };
-            effectLines.Add(effectText);
-        }
-
+        foreach (var effect in effects) if (effect != null) effectLines.Add(effect.Describe());
         string context=GetContextDescription(crisis);
         if (!string.IsNullOrEmpty(context)) effectLines.Insert(0,context);
         return string.Join("\n", effectLines);

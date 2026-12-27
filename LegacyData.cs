@@ -128,5 +128,5 @@ public class LegacyInstitutionModifiers
     public float cyberDefenseModifier, espionageDefenseModifier;
     public float subjectLibertyGrowthModifier, subjectOpinionModifier, subjectTributeModifier;
     public float governorOpinionModifier, diplomaticOpinionModifier, populationGrowthModifier;
-    public float raidYieldModifier, huntingForagingYieldModifier;
+    public float raidYieldModifier, huntingForagingYieldModifier, huntingYieldModifier;
 }

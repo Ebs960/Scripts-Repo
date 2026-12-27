@@ -98,6 +98,8 @@ public class AIPlanner
 
     internal static void DeployCampArmies(Civilization civ)
     {
+        EquipTroops(civ);
+        PlaceTraps(civ);
         int capacity = civ.GetMaxArmySize();
         foreach (var band in (civ.bands ?? new List<Band>()).ToArray())
         {
@@ -115,6 +117,59 @@ public class AIPlanner
             if (surplus.Count > 0 && !herd.FormArmy(surplus, out _))
                 Debug.LogWarning($"[AIPlanner] Could not deploy surplus troops from {herd.name}.", herd);
         }
+    }
+
+    /// <summary>Hands stockpiled gear to troops whose slot is empty or holds something weaker.</summary>
+    internal static void EquipTroops(Civilization civ)
+    {
+        if (civ?.combatUnits == null || civ.equipmentInventory == null || civ.equipmentInventory.Count == 0) return;
+        foreach (var unit in civ.combatUnits.ToArray())
+        {
+            if (unit?.data?.allowedEquipment == null || unit.currentHealth <= 0) continue;
+            var available = civ.equipmentInventory.Where(x => x.Key != null && x.Value > 0 && unit.data.allowedEquipment.Contains(x.Key))
+                .Select(x => x.Key).OrderByDescending(ScoreEquipment).ToList();
+            foreach (var item in available)
+            {
+                var current = unit.GetEquippedItem(item.equipmentType);
+                if (current != null && (ScoreEquipment(item) <= ScoreEquipment(current) ||
+                    (item.equipmentType == EquipmentType.Weapon && item.usesProjectiles != current.usesProjectiles))) continue;
+                civ.TryEquipUnit(unit, item, out _);
+            }
+        }
+    }
+
+    private static float ScoreEquipment(EquipmentData item) => item == null ? 0f :
+        item.attackBonus + item.meleeAttackBonus + item.rangedAttackBonus + item.defenseBonus * 1.2f + item.weatherDamageReduction * 8f;
+
+    /// <summary>Hunters set a trap where animals are close and no other trap already covers the ground.</summary>
+    internal static void PlaceTraps(Civilization civ)
+    {
+        if (civ?.combatUnits == null || ImprovementManager.Instance == null || AnimalManager.Instance == null) return;
+        var nearby = new List<CombatUnit>();
+        foreach (var unit in civ.combatUnits.ToArray())
+        {
+            if (unit?.data?.buildableTraps == null || unit.data.buildableTraps.Length == 0) continue;
+            var trap = ImprovementManager.GetUnlockedTrap(unit);
+            if (trap == null || !ImprovementManager.Instance.CanPlaceTrap(unit, trap, out _) ||
+                ImprovementManager.Instance.GetNearestTrapForAnimals(unit.planetIndex, unit.currentTileIndex, 3).HasValue) continue;
+            if (AnimalManager.Instance.QueryActiveAnimalsNear(unit.planetIndex, unit.currentTileIndex, 5, nearby) > 0)
+                ImprovementManager.Instance.TryPlaceTrap(unit, trap, out _);
+        }
+    }
+
+    /// <summary>What a technology is worth to a people who still live in Bands. Zero once every Band has settled.</summary>
+    internal static float ScoreBandTech(Civilization civ, TechData tech)
+    {
+        var data = civ?.bands?.FirstOrDefault(x => x?.Data != null)?.Data;
+        if (data == null || tech == null) return 0f;
+        bool harshWinter = CrisisManager.Instance != null && CrisisManager.Instance.IsWinterCrisisLooming;
+        float score = tech == data.fireTechnology ? 30f : 0f;
+        foreach (var structure in data.allowedStructures)
+            if (structure != null && structure.requiredTech == tech)
+                score += structure.isShelterStructure ? (harshWinter ? 20f : 12f)
+                    : 4f + (structure.yields.food + structure.forageBonus + structure.populationGrowthBonus) * 2f;
+        score += tech.bandPopulationCapacityBonus * .4f + tech.trappingFoodBonus + tech.huntingYieldModifier * 20f;
+        return score;
     }
 
     private static bool CanDeployAtCamp(GameObject camp, int planetIndex, int tileIndex)
@@ -186,11 +241,20 @@ public class AIPlanner
             // Cover the empire's shortfall without consuming movement when reserves are healthy.
             if (foodDanger && band.CanForage(out _)) band.Forage();
             foodDanger = IsBandFoodDanger(civ);
+            if (foodDanger && band.CanFish(out _)) band.Fish();
+            foodDanger = IsBandFoodDanger(civ);
+
+            bool preparing = IsWinterNear(band.PlanetIndex);
+            // Leaving fire and shelter in deep winter costs more than a predator at a guarded camp.
+            if (nearbyThreat && preparing && band.IsProtectedEncampment && band.Garrison.Count > 0) nearbyThreat = false;
+            bool mustHoldCamp = !nearbyThreat && band.State == BandState.Encamped && (band.IsProtectedEncampment || band.QueuedStructure != null) &&
+                (preparing || (CrisisManager.Instance != null &&
+                    CrisisManager.Instance.IsPursuing(civ, MissionData.ObjectiveType.MaintainProtectedEncampment)));
 
             int destination = -1;
-            if (!nearbyThreat && civ.CanFoundMoreCities() && band.Data.canFoundSettlement)
+            if (!nearbyThreat && !preparing && civ.CanFoundMoreCities() && band.Data.canFoundSettlement)
                 destination = ChooseMateriallyBetterCitySite(band, ts, occupancy, dangerMap);
-            if (band.State == BandState.Encamped && !nearbyThreat && (destination < 0 || foodDanger) &&
+            if (band.State == BandState.Encamped && !nearbyThreat && !mustHoldCamp && (destination < 0 || foodDanger) &&
                 TryFoundBandSettlement(band))
                 continue;
 
@@ -222,11 +286,11 @@ public class AIPlanner
                 }
                 // Tile food is not Band income: a safe camp can build its way out of a deficit.
                 if (nearbyThreat || !band.Encamp()) continue;
-                if (TryFoundBandSettlement(band)) continue;
+                if (!preparing && TryFoundBandSettlement(band)) continue;
             }
 
             foodDanger = IsBandFoodDanger(civ);
-            if (band.QueuedStructure == null && band.QueuedUnit == null)
+            if (band.QueuedStructure == null && band.QueuedUnit == null && band.QueuedEquipment == null)
             {
                 // Account for the once-per-turn forage income before adding recurring unit upkeep.
                 int sustainableFood = civ.GetNetFoodPerTurn() +
@@ -234,7 +298,8 @@ public class AIPlanner
                     civ.bands.Where(x => x != null && x.QueuedUnit != null).Sum(x => x.QueuedUnit.foodConsumptionPerTurn);
                 var recruit = band.Data.allowedMilitaryRecruitment
                     .Where(x => x != null && x.foodConsumptionPerTurn <= sustainableFood && band.CanQueueMilitaryUnit(x, out _))
-                    .OrderBy(x => Mathf.Max(1, x.bandProductionCost))
+                    .OrderByDescending(x => x.huntingFoodBonusPct > 0f && CountHunters(civ) < 2)
+                    .ThenBy(x => Mathf.Max(1, x.bandProductionCost))
                     .ThenBy(x => x.goldCost)
                     .FirstOrDefault();
                 if (band.Garrison.Count == 0 && recruit != null)
@@ -245,21 +310,61 @@ public class AIPlanner
                 {
                     var structure = band.Data.allowedStructures
                         .Where(x => x != null && band.CanQueueStructure(x, out _))
-                        .OrderByDescending(x => ScoreBandStructure(x, foodDanger || civ.GetNetFoodPerTurn() < 0, band))
+                        .OrderByDescending(x => ScoreBandStructure(x, foodDanger || civ.GetNetFoodPerTurn() < 0, band, preparing))
                         .FirstOrDefault();
                     if (structure != null) band.QueueStructure(structure);
-                    else if (!foodDanger && band.Garrison.Count < Mathf.Min(2, band.GarrisonCapacity) && recruit != null)
+                    else if (!foodDanger && recruit != null && (band.Garrison.Count < Mathf.Min(2, band.GarrisonCapacity) ||
+                        (recruit.huntingFoodBonusPct > 0f && CountHunters(civ) < 2)))
                         band.QueueMilitaryUnit(recruit);
+                    else if (ChooseEquipment(civ, band, preparing) is EquipmentData equipment) band.QueueEquipment(equipment);
                 }
             }
+            // Splintering needs movement too, so it goes before the optional work below.
             TryExpandBand(civ, band);
+            // The camp is staying put, so spend what is left of the day on food and materials.
+            if (band.State == BandState.Encamped)
+            {
+                if (band.CanForage(out _)) band.Forage();
+                if (band.CanFish(out _)) band.Fish();
+                if (band.CanGatherResources(out _)) band.GatherResources();
+            }
         }
     }
 
     private static bool IsBandFoodDanger(Civilization civ)
     {
         int deficit = Mathf.Max(0, -civ.GetNetFoodPerTurn());
-        return civ.food <= 0 || civ.food < deficit * 2;
+        // A long winter raises upkeep and cuts yields, so build a deeper reserve once it is foretold.
+        int turns = CrisisManager.Instance != null && CrisisManager.Instance.IsWinterCrisisLooming ? 4 : 2;
+        return civ.food <= 0 || civ.food < deficit * turns;
+    }
+
+    private static bool IsWinterNear(int planetIndex)
+    {
+        if (CrisisManager.Instance != null && CrisisManager.Instance.IsWinterCrisisLooming) return true;
+        return ClimateManager.Instance != null && (ClimateManager.Instance.GetSeasonForPlanet(planetIndex) == Season.Winter ||
+            ClimateManager.Instance.GetTurnsUntilWinter(planetIndex) <= 2);
+    }
+
+    private static int CountHunters(Civilization civ) =>
+        civ.combatUnits?.Count(x => x != null && x.data != null && x.data.huntingFoodBonusPct > 0f) ?? 0;
+
+    /// <summary>The best item some soldier on this planet has an empty slot for and nobody has made yet.</summary>
+    private static EquipmentData ChooseEquipment(Civilization civ, Band band, bool preparing)
+    {
+        if (civ.combatUnits == null) return null;
+        var troops = civ.combatUnits.Where(x => x?.data?.allowedEquipment != null && x.planetIndex == band.PlanetIndex && x.currentHealth > 0).ToList();
+        if (troops.Count == 0) return null;
+        EquipmentData best = null;
+        float bestScore = 0f;
+        foreach (var item in ResourceCache.GetAllEquipment())
+        {
+            if (item == null || item.equipmentAge != TechAge.PaleolithicAge || civ.HasEquipment(item) || !band.CanQueueEquipment(item, out _) ||
+                !troops.Any(x => x.data.allowedEquipment.Contains(item) && x.GetEquippedItem(item.equipmentType) == null)) continue;
+            float score = ScoreEquipment(item) + (preparing ? item.weatherDamageReduction * 40f : 0f) - item.productionCost * .1f;
+            if (score > bestScore) { bestScore = score; best = item; }
+        }
+        return best;
     }
 
     private static bool TryFoundBandSettlement(Band band)
@@ -386,11 +491,15 @@ public class AIPlanner
         return false;
     }
 
-    private static float ScoreBandStructure(BandStructureData structure, bool foodDanger, Band band)
+    private static float ScoreBandStructure(BandStructureData structure, bool foodDanger, Band band, bool preparing = false)
     {
         float score = structure.yields.production * 5f + structure.populationGrowthBonus * 4f +
                       structure.forageBonus * 3f +
                       structure.garrisonCapacityBonus;
+        score += structure.populationCapacityBonus * .3f + structure.equipmentProductionBonus + structure.resourceGatheringBonus * 2f +
+                 structure.trappingYieldBonus + structure.huntingYieldBonus;
+        if (preparing) score += structure.winterAttritionResistance * 5f + structure.winterFoodConsumptionReduction * 60f;
+        if (structure.requiresAdjacentWater && !band.HasAdjacentWater(false)) return score - 100f;
         if (foodDanger) score += structure.yields.food * 10f + structure.forageBonus * 8f;
         if (band.Garrison.Count >= band.GarrisonCapacity) score += structure.garrisonCapacityBonus * 5f;
         score -= Mathf.Max(0, structure.productionCost - band.ProductionProgress) * .05f;

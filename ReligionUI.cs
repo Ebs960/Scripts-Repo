@@ -114,6 +114,7 @@ public class ReligionUI : MonoBehaviour
     private bool _refreshPending;
     private bool _generatedCloseButton;
     private string _selectedReligionDetails;
+    private string _selectedPantheonDetails;
     private string _selectedUpgradeDetails;
     private readonly List<PantheonData> _upgradeOptions = new List<PantheonData>();
     private readonly List<ReligionFoundingInfo> _religionOptions = new List<ReligionFoundingInfo>();
@@ -174,6 +175,50 @@ public class ReligionUI : MonoBehaviour
         EnsureDropdownIcons(pantheonUpgradeDropdown);
         EnsureDropdownIcons(religionDropdown);
         EnsureScrollableDetails();
+        if (beliefDescriptionText != null) beliefDescriptionText.fontSize = Mathf.Max(18f, beliefDescriptionText.fontSize);
+        ConfigurePantheonHover(pantheonDropdown, false);
+        ConfigurePantheonHover(pantheonUpgradeDropdown, true);
+    }
+
+    private void ConfigurePantheonHover(TMP_Dropdown dropdown, bool upgrade)
+    {
+        if (dropdown == null) return;
+        var popup = ResearchHoverPopup.GetOrCreate(this, null);
+        if (popup == null)
+        {
+            Debug.LogError("[ReligionUI] Pantheon hover details require a parent Canvas.", this);
+            return;
+        }
+        var hover = dropdown.GetComponent<PantheonDropdownHover>() ?? dropdown.gameObject.AddComponent<PantheonDropdownHover>();
+        hover.Bind(dropdown, popup, index => BuildPantheonPopupInfo(index, upgrade));
+    }
+
+    private ResearchPopupInfo BuildPantheonPopupInfo(int index, bool upgrade)
+    {
+        var options = upgrade ? _upgradeOptions : availablePantheons;
+        if (playerCiv == null || index < 0 || index >= options.Count) return null;
+        var spirit = options[index];
+        var pantheon = upgrade ? spirit.upgradedPantheon : spirit;
+        if (pantheon == null) return null;
+        bool owned = playerCiv.foundedPantheons != null && playerCiv.foundedPantheons.Contains(pantheon);
+        string reason;
+        bool available = upgrade ? playerCiv.CanUpgradePantheon(spirit, out reason) : playerCiv.CanFoundPantheon(pantheon, out reason);
+        int cost = upgrade ? pantheon.faithCost : playerCiv.GetPantheonCost(pantheon);
+        return new ResearchPopupInfo
+        {
+            name = pantheon.pantheonName,
+            icon = pantheon.icon,
+            age = pantheon.tier.ToString(),
+            status = owned ? ResearchPopupStatus.Completed : available ? ResearchPopupStatus.Available : ResearchPopupStatus.Locked,
+            description = BuildPantheonEffectSummary(pantheon),
+            prerequisites = owned || available ? null : reason,
+            cost = cost,
+            progress = owned ? cost : Mathf.Clamp(playerCiv.faith, 0, cost),
+            currency = "Faith",
+            progressLabelOverride = owned ? "Already founded" : $"Cost: {cost} Faith | Faith available: {playerCiv.faith}",
+            economicEffects = pantheon.canUpgradeToGod && pantheon.upgradedPantheon != null
+                ? $"Can upgrade to {pantheon.upgradedPantheon.pantheonName} ({pantheon.upgradedPantheon.faithCost} Faith)." : null
+        };
     }
 
     private static void EnsureDropdownIcons(TMP_Dropdown dropdown)
@@ -385,6 +430,9 @@ public class ReligionUI : MonoBehaviour
         }
 
         var summary = new StringBuilder();
+
+        if (!string.IsNullOrEmpty(_selectedPantheonDetails))
+            summary.AppendLine("Selected pantheon:\n" + _selectedPantheonDetails + "\n");
 
         summary.AppendLine($"Founded Religion: {(playerCiv.foundedReligion != null ? playerCiv.foundedReligion.religionName : "None")}");
         summary.AppendLine($"State Religion: {(playerCiv.StateReligion != null ? playerCiv.StateReligion.religionName : "None")}");
@@ -852,8 +900,11 @@ public class ReligionUI : MonoBehaviour
             canFound = playerCiv.CanFoundPantheon(pantheon, out reason);
             details = $"\nCost: {playerCiv.GetPantheonCost(pantheon)} Faith";
         }
+        var info = BuildPantheonPopupInfo(index, false);
+        _selectedPantheonDetails = info != null ? $"<b>{info.name}</b>\n{info.BuildProgressLabel()}\n{info.BuildBody()}" : string.Empty;
         if (pantheonCostText != null) pantheonCostText.text = count + details + "\n" + (canFound ? "Available" : reason);
         if (foundPantheonButton != null) foundPantheonButton.interactable = canFound;
+        RefreshReligionSummaryText();
     }
     
     /// <summary>

@@ -125,9 +125,9 @@ MonoBehaviour:
   farDetailMultiplier: 0.35
   flatHeightAboveSea: 0.45
   hillHeightAboveSea: 2
-  mountainHeightAboveSea: 5.5
+  mountainHeightAboveSea: 4.5
   hillHeightVariation: 0.55
-  mountainHeightVariation: 3
+  mountainHeightVariation: 2.4
   minimumFlatToHillStep: 0.6
   minimumHillToMountainStep: 1
   riverMinimumDepthBelowBank: 0.18
@@ -139,8 +139,8 @@ MonoBehaviour:
   hillHeightVariationSecondaryStrength: 0.05
   hillHeightVariationSecondaryScale: 8
   hillLocalReliefInfluence: 0.2
-  surfaceUndulationStrength: 0.12
-  surfaceUndulationSecondaryStrength: 0.04
+  surfaceUndulationStrength: 0.32
+  surfaceUndulationSecondaryStrength: 0.06
   groundVariantMode: 2
   mountainVariantMode: 2
   singleVariantIndex: 0

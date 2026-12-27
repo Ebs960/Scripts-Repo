@@ -612,7 +612,7 @@ public class CultureUI : MonoBehaviour
         var improvements = ResourceCache.GetAllImprovements();
         if (improvements != null)
             foreach (var imp in improvements)
-                if (imp != null)
+                if (imp != null && !imp.retiredFromConstruction)
                 {
                     if (imp.requiredCultures != null)
                     {
@@ -655,6 +655,16 @@ public class CultureUI : MonoBehaviour
             foreach (var g in governments)
                 if (g != null && g.requiredCultures != null && System.Array.IndexOf(g.requiredCultures, culture) >= 0)
                     AddUniqueUnlock(unlockItems, g.governmentName);
+        foreach (var structure in Resources.FindObjectsOfTypeAll<BandStructureData>())
+            if (structure != null && structure.requiredCulture == culture)
+            {
+                string detail = string.IsNullOrEmpty(structure.structureName) ? structure.name : structure.structureName;
+                if (structure.populationCapacityBonus != 0)
+                    detail += $" (+{structure.populationCapacityBonus} Band capacity)";
+                if (structure.populationGrowthBonus != 0)
+                    detail += $" (+{structure.populationGrowthBonus} Band growth)";
+                AddUniqueUnlock(unlockItems, $"Band structure: {detail}");
+            }
         if (culture.unlockedReligions != null)
             foreach (var r in culture.unlockedReligions)
                 if (r != null) AddUniqueUnlock(unlockItems, r.religionName);

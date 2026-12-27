@@ -145,6 +145,7 @@ public class SubjectManager : MonoBehaviour, ISaveGameParticipant
         Debug.Log($"[SubjectManager] Vassal contract created: {contract.overlordCivName} → {contract.subjectCivName} " +
                   $"(gold {goldPct:P0})");
         RaiseContractChanged(overlord, subject);
+        CrisisManager.Instance?.ReportSubjectRestored(overlord, subject);
         return contract;
     }
 

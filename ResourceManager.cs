@@ -550,9 +550,11 @@ public class ResourceManager : MonoBehaviour
         
         var rd = inst.data;
         float forageMultiplier = 1f + (civ != null ? civ.ActiveLegacyHuntingForagingYieldModifier : 0f);
+        float seasonalFood = ClimateManager.Instance != null
+            ? Mathf.Clamp01(1f + ClimateManager.Instance.crisisForagingYieldModifier) : 1f;
         // Use centralized civ helpers where available so UI events fire immediately.
         if (rd.forageFood != 0)
-            civ.AddFood(Mathf.RoundToInt(rd.forageFood * forageMultiplier));
+            civ.AddFood(Mathf.RoundToInt(rd.forageFood * forageMultiplier * seasonalFood));
         if (rd.forageGold != 0)
             civ.AddGold(Mathf.RoundToInt(rd.forageGold * forageMultiplier));
         // Science and culture currently don't have centralized Add helpers; update fields directly.

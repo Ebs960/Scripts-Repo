@@ -1224,6 +1224,8 @@ public class CivilizationManager : MonoBehaviour
         
         // Base score from tech age (prefer current era)
         score += 10f;
+        score += AIPlanner.ScoreBandTech(civ, tech);
+        if (leader == null) return score;
         
         // Bonus for leader focus areas
             

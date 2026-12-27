@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MissionData
   missionName: Oath of Blood
   icon: {fileID: 0}
-  description: "Predators have turned every night march into a gamble for survival. Slay the beasts stalking the tribe and kill at least 9 major predators before fear and attrition consume our people."
+  description: Kill 5 dangerous predators before the Long Cold ends. Wolves, dire wolves, sabretooths, tigers, and bears all count.
   flavorText: 'Eyes shine beyond the firelight. Shadows move where no wind blows.
     The predators grow bold with hunger. They circle. They wait. The cries of the
     taken echo through the night. Our people cannot keep living as prey. We must
@@ -43,24 +43,19 @@ MonoBehaviour:
   requiredTechs: []
   requiredCultures: []
   objectives:
-  - objectiveName: Get Vengeance
-    description: Kill the beasts who kill our tribe
+  - objectiveName: Take Vengeance
+    description: Kill 5 of the beasts that hunt our tribe.
     icon: {fileID: 0}
     type: 2
-    targetValue: 9
-    biomeFilter: 
-    specificTech: {fileID: 0}
-    specificCulture: {fileID: 0}
-    specificUnit: {fileID: 0}
+    targetValue: 5
+    targetMode: 0
+    targetMultiplier: 1
     specificUnits:
     - {fileID: 11400000, guid: 833915041baa8db4ea6d2d01e1df614b, type: 2}
     - {fileID: 11400000, guid: cb5f6325b7f612240afec3401ae65710, type: 2}
-    specificWorkerUnits: []
-    specificCategories: 
-    specificImprovement: {fileID: 0}
-    specificImprovements: []
-    specificBuilding: {fileID: 0}
-    specificBuildings: []
+    - {fileID: 11400000, guid: ac8d9b3f859bb7546ab9ab590a7fef79, type: 2}
+    - {fileID: 11400000, guid: 18a1069a66481364087b2da393adfa94, type: 2}
+    - {fileID: 11400000, guid: 3e359971cffe5ff428b67f7b28bcc51f, type: 2}
   constraints: []
   narrativeBeats: []
   rewardTiers:

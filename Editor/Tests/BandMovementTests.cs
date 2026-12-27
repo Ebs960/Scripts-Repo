@@ -51,6 +51,7 @@ public sealed class BandMovementTests
         var movementObject = new GameObject("BandMovementTestController");
         objects.Add(movementObject);
         movement = movementObject.AddComponent<UnitMovementController>();
+        instanceField.SetValue(null, movement);
 
         var bandObject = new GameObject("BandMovementTestBand");
         objects.Add(bandObject);
@@ -177,17 +178,30 @@ public sealed class BandMovementTests
         structure.forageBonus = bonus;
         SetField(band, "builtStructures", new List<BandStructureData> { structure });
 
-        Assert.That(band.Forage(), Is.EqualTo(expected));
-        Assert.That(owner.food, Is.EqualTo(expected));
-        Assert.That(band.CurrentMovePoints, Is.EqualTo(2));
-        LogAssert.Expect(LogType.Warning, "[Band] Cannot forage: This Band has already foraged this turn.");
-        Assert.That(band.Forage(), Is.Zero);
-        Assert.That(owner.food, Is.EqualTo(expected));
-        Assert.That(band.CurrentMovePoints, Is.EqualTo(2));
+        int successfulForages = 0;
+        System.Action<Band, int> onForaged = (_, __) => successfulForages++;
+        Band.BandForaged += onForaged;
+        try
+        {
+            Assert.That(band.Forage(), Is.EqualTo(expected));
+            Assert.That(owner.food, Is.EqualTo(expected));
+            Assert.That(band.CurrentMovePoints, Is.EqualTo(2));
+            Assert.That(successfulForages, Is.EqualTo(1));
+            LogAssert.Expect(LogType.Warning, "[Band] Cannot forage: This Band has already foraged this turn.");
+            Assert.That(band.Forage(), Is.Zero);
+            Assert.That(owner.food, Is.EqualTo(expected));
+            Assert.That(successfulForages, Is.EqualTo(1));
+            Assert.That(band.CurrentMovePoints, Is.EqualTo(2));
 
-        band.ResetForNewTurn();
-        Assert.That(band.Forage(), Is.EqualTo(expected));
-        Assert.That(owner.food, Is.EqualTo(expected * 2));
+            band.ResetForNewTurn();
+            Assert.That(band.Forage(), Is.EqualTo(expected));
+            Assert.That(owner.food, Is.EqualTo(expected * 2));
+            Assert.That(successfulForages, Is.EqualTo(2));
+        }
+        finally
+        {
+            Band.BandForaged -= onForaged;
+        }
     }
 
     [Test]
@@ -216,6 +230,7 @@ public sealed class BandMovementTests
     {
         var owner = CreateOwner();
         owner.food = 0;
+        band.Data.baseFishingFood = 0;
         tileData[2].food = 5;
         var structure = ScriptableObject.CreateInstance<BandStructureData>();
         objects.Add(structure);
@@ -319,6 +334,7 @@ public sealed class BandMovementTests
     public void AiCanSplinterBeforeHavingAnyCities()
     {
         var owner = CreateOwner();
+        band.Data.baseFishingFood = 0;
         SetField(band, "population", 40);
 
         InvokePlanner(new AIPlanner(), "ExecuteBandDecisions", owner);
@@ -328,7 +344,8 @@ public sealed class BandMovementTests
         Assert.That(owner.bands, Has.Count.EqualTo(2));
         Assert.That(band.Population, Is.EqualTo(20));
         Assert.That(owner.bands[1].Population, Is.EqualTo(20));
-        Assert.That(owner.food, Is.EqualTo(100));
+        Assert.That(band.HasForagedThisTurn, Is.True);
+        Assert.That(owner.food, Is.EqualTo(108));
     }
 
     private Civilization CreateOwner()

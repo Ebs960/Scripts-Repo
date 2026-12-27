@@ -125,6 +125,9 @@ public static class ReligionEffectDescriptions
         if (bonuses != null)
         {
             AppendPantheonModifiers(parts, bonuses);
+            AppendUnlocked(parts, bonuses.unlockedCombatUnits, "Units");
+            AppendUnlocked(parts, bonuses.unlockedWorkerUnits, "Workers");
+            AppendUnlocked(parts, bonuses.unlockedBuildings, "Buildings");
             AppendImprovementBonuses(parts, bonuses.improvementBonuses, compact);
             AppendHerdYieldBonuses(parts, bonuses.herdYieldBonuses, compact);
             AppendAttritionBonuses(parts, bonuses.attritionBonuses);
@@ -141,6 +144,9 @@ public static class ReligionEffectDescriptions
     {
         if (bonuses == null) return;
         AppendSignedInt(parts, bonuses.attackBonus, "Attack");
+        AppendSignedInt(parts, bonuses.meleeAttackBonus, "Melee Attack");
+        AppendSignedInt(parts, bonuses.rangedAttackBonus, "Ranged Attack");
+        AppendSignedInt(parts, bonuses.cityAttackBonus, "City Attack");
         AppendSignedInt(parts, bonuses.defenseBonus, "Defense");
         AppendSignedInt(parts, bonuses.movementBonus, "Movement");
         AppendSignedPercent(parts, bonuses.foodModifier, "Food");
@@ -149,6 +155,15 @@ public static class ReligionEffectDescriptions
         AppendSignedPercent(parts, bonuses.scienceModifier, "Science");
         AppendSignedPercent(parts, bonuses.cultureModifier, "Culture");
         AppendSignedPercent(parts, bonuses.faithModifier, "Faith");
+    }
+
+    private static void AppendUnlocked(List<string> parts, UnityEngine.Object[] assets, string label)
+    {
+        if (assets == null) return;
+        var names = new List<string>();
+        foreach (var asset in assets)
+            if (asset != null) names.Add(asset.name);
+        if (names.Count > 0) parts.Add($"Unlocks {label}: {string.Join(", ", names)}");
     }
 
     private static void AppendSharedYieldModifiers(List<string> parts,

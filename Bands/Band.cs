@@ -5,7 +5,7 @@ using System.Linq;
 using UnityEngine;
 
 public enum BandState { Packed, Encamped }
-public enum BandLossReason { Starvation, AnimalAttack, Scripted, ConvertedToSettlement }
+public enum BandLossReason { Starvation, AnimalAttack, WinterAttrition, Scripted, ConvertedToSettlement, Raid }
 
 /// <summary>
 /// A campaign proto-settlement. Deliberately does not inherit BaseUnit and has no combat
@@ -35,9 +35,13 @@ public sealed class Band : MonoBehaviour
     [SerializeField] private int currentTileIndex = -1;
     [SerializeField] private BandState state = BandState.Packed;
     [SerializeField] private int population;
+    [SerializeField, Min(0)] private int populationGrowthProgress;
     [SerializeField] private int consecutiveStarvationTurns;
     [SerializeField] private int currentMovePoints;
     [SerializeField] private bool hasForagedThisTurn;
+    [SerializeField] private bool hasFishedThisTurn;
+    [SerializeField] private bool hasGatheredThisTurn;
+    [SerializeField] private float populationGrowthRemainder;
     [SerializeField] private int moveOrderDestination = -1;
     [SerializeField] private List<int> moveOrderPath = new List<int>();
     [SerializeField] private int moveOrderNextStep;
@@ -45,6 +49,7 @@ public sealed class Band : MonoBehaviour
     [SerializeField] private List<BandStructureData> builtStructures = new List<BandStructureData>();
     [SerializeField] private BandStructureData queuedStructure;
     [SerializeField] private CombatUnitData queuedUnit;
+    [SerializeField] private EquipmentData queuedEquipment;
     [SerializeField] private int productionProgress;
     private readonly List<GameObject> structureVisuals = new List<GameObject>();
     private GameObject stateVisual;
@@ -63,7 +68,14 @@ public sealed class Band : MonoBehaviour
     public static event Action<Band> BandStarvationStarted, BandStarvationEnded, BandGarrisonChanged;
     public static event Action<Band> BandChanged;
     public static event Action<Band, int, int> BandPopulationChanged;
+    public static event Action<Band, int> BandPopulationGrown, BandForaged, BandFished;
+    public static event Action<Band, ResourceData, int> BandResourceGathered;
+    /// <summary>People who actually died. Splintering and founding a settlement never raise this.</summary>
+    public static event Action<Band, int, BandLossReason> BandPopulationLost;
     public static event Action<Band, BandStructureData> BandStructureCompleted;
+    public static event Action<Band, BandStructureData> BandStructureActivated;
+    public static event Action<Band, ScriptableObject> BandProductionCompleted;
+    public static event Action<Band, EquipmentData> BandEquipmentProduced;
     public static event Action<Band, Band> BandSplintered;
 
     public BandData Data => data;
@@ -73,9 +85,19 @@ public sealed class Band : MonoBehaviour
     public int CurrentTileIndex => currentTileIndex;
     public BandState State => state;
     public int Population => population;
+    public int MaximumPopulation => Mathf.Max(1, (data != null ? data.maximumPopulation : 40) +
+        builtStructures.Where(x => x != null && (state == BandState.Encamped || x.activeWhilePacked))
+            .Sum(x => x.populationCapacityBonus) +
+        (owner?.researchedTechs?.Where(x => x != null).Sum(x => Mathf.Max(0, x.bandPopulationCapacityBonus)) ?? 0));
+    public int PopulationGrowthProgress => populationGrowthProgress;
+    public int PopulationGrowthPointsRequired => data != null ? Mathf.Max(1, data.growthPointsPerPopulation) : 5;
+    public int PopulationGrowthToNext => Mathf.Max(0, PopulationGrowthPointsRequired - populationGrowthProgress);
     public int ConsecutiveStarvationTurns => consecutiveStarvationTurns;
     public int CurrentMovePoints => currentMovePoints;
     public bool HasForagedThisTurn => hasForagedThisTurn;
+    public bool HasFishedThisTurn => hasFishedThisTurn;
+    public bool HasGatheredThisTurn => hasGatheredThisTurn;
+    public float PopulationGrowthRemainder => populationGrowthRemainder;
     public int StartingMovePoints => data == null ? 0 : Mathf.Max(0, data.movementPoints + builtStructures.Where(x => x != null).Sum(x => x.movementBonus));
     public int MoveOrderDestination => moveOrderDestination;
     public IReadOnlyList<int> MoveOrderPath => moveOrderPath;
@@ -86,15 +108,160 @@ public sealed class Band : MonoBehaviour
     public IReadOnlyList<BandStructureData> BuiltStructures => builtStructures;
     public BandStructureData QueuedStructure => queuedStructure;
     public CombatUnitData QueuedUnit => queuedUnit;
+    public EquipmentData QueuedEquipment => queuedEquipment;
     public int ProductionProgress => productionProgress;
     public bool IsStarving => owner != null && owner.famineActive && consecutiveStarvationTurns > 0;
-    public int FoodRequiredPerTurn => data == null ? 0 : Mathf.Max(0, data.baseFoodConsumptionPerTurn) + Mathf.CeilToInt(population / (float)Mathf.Max(1, data.populationPerFoodUnit));
+    public int FoodRequiredPerTurn
+    {
+        get
+        {
+            if (data == null) return 0;
+            int baseCost = Mathf.Max(0, data.baseFoodConsumptionPerTurn) +
+                Mathf.CeilToInt(population / (float)Mathf.Max(1, data.populationPerFoodUnit));
+            if (!IsWinter) return baseCost;
+            float reduction = ActiveStructures.Sum(x => Mathf.Clamp01(x.winterFoodConsumptionReduction));
+            float crisisIncrease = Mathf.Max(0f, ClimateManager.Instance.crisisBandFoodConsumptionModifier);
+            // The epsilon keeps float error from rounding an exact cost up by one.
+            return Mathf.CeilToInt(baseCost * (1f + crisisIncrease) * (1f - Mathf.Clamp01(reduction)) - .0001f);
+        }
+    }
     public int FoodPerTurn => data == null || owner == null ? 0 : Mathf.RoundToInt(GetCurrentYields().food * (1f + owner.foodModifier));
+    public int PopulationGrowthPerTurn => Mathf.FloorToInt(PopulationGrowthRate + .0001f);
+    /// <summary>Growth points per turn including percentage modifiers; fractions carry over between turns.</summary>
+    public float PopulationGrowthRate
+    {
+        get
+        {
+            if (state != BandState.Encamped || data == null) return 0f;
+            int points = Mathf.Max(0, data.encampedGrowthPointsPerTurn);
+            points += builtStructures.Where(x => x != null && IsWaterRequirementMet(x)).Sum(x => x.populationGrowthBonus);
+            points += SumTech(x => x.bandPopulationGrowthBonus);
+            if (owner != null && owner.GetNetFoodPerTurn() > 0)
+                points += Mathf.Max(0, data.positiveFoodSurplusGrowthBonus);
+            float rate = Mathf.Max(0, points) * Mathf.Max(0f, 1f + (owner != null ? owner.TotalPopulationGrowthModifier : 0f));
+            if (IsWinter && !IsWinterProtected)
+                rate *= Mathf.Clamp01(1f + ClimateManager.Instance.crisisUnprotectedBandGrowthModifier);
+            return rate;
+        }
+    }
+
+    private IEnumerable<BandStructureData> ActiveStructures =>
+        builtStructures.Where(x => x != null && (state == BandState.Encamped || x.activeWhilePacked));
+    private int SumTech(Func<TechData, int> selector) =>
+        owner?.researchedTechs?.Where(x => x != null).Sum(x => Mathf.Max(0, selector(x))) ?? 0;
+    private HexTileData CurrentTile => currentTileIndex < 0 ? null
+        : (TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance)?.GetTileData(currentTileIndex);
+    private bool IsWinter => ClimateManager.Instance != null &&
+        ClimateManager.Instance.GetSeasonForPlanet(planetIndex) == Season.Winter;
+
+    /// <summary>True while an active fire or shelter, or a shelter improvement on the tile, keeps the Band warm.</summary>
+    public bool IsWinterProtected => ActiveStructures.Any(x => x.winterAttritionResistance > 0) ||
+        CurrentTile?.improvement?.isShelter == true;
+    public bool HasActiveCampfire => state == BandState.Encamped && data != null && data.campfireStructure != null &&
+        builtStructures.Contains(data.campfireStructure);
+    public bool HasShelterStructure => builtStructures.Any(x => x != null && x.isShelterStructure);
+    /// <summary>An encamped Band with fire and at least one shelter structure.</summary>
+    public bool IsProtectedEncampment => HasActiveCampfire && HasShelterStructure;
+
+    private bool IsWaterRequirementMet(BandStructureData structure) =>
+        !structure.requiresAdjacentWater || HasAdjacentWater(false);
+
+    private IEnumerable<HexTileData> SurroundingTiles(bool includeOwn)
+    {
+        var tiles = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
+        if (tiles == null || currentTileIndex < 0) yield break;
+        if (includeOwn && tiles.GetTileData(currentTileIndex) is HexTileData own) yield return own;
+        foreach (int neighbor in tiles.GetNeighbors(currentTileIndex))
+            if (tiles.GetTileData(neighbor) is HexTileData tile) yield return tile;
+    }
+
+    /// <summary>Rivers, lakes, coasts and seas count; lava does not. Frozen water only counts when allowed.</summary>
+    public bool HasAdjacentWater(bool mustBeOpen) => SurroundingTiles(true).Any(x =>
+        x.IsWaterTile && x.biome != Biome.Lava && (!mustBeOpen || !x.isFrozen));
+
+    /// <summary>Food the surrounding land adds to or removes from a forage before multipliers.</summary>
+    public int ForageLandBonus
+    {
+        get
+        {
+            var tile = CurrentTile;
+            if (tile == null) return 0;
+            int bonus = 0;
+            switch (tile.biome)
+            {
+                case Biome.Temperate: case Biome.Tropical: case Biome.Swamp: case Biome.River: case Biome.Lake:
+                    bonus = 1; break;
+                case Biome.Desert: case Biome.Tundra: case Biome.Glacier: case Biome.Arctic: case Biome.IcicleField:
+                case Biome.Volcanic: case Biome.Ashlands: case Biome.Scorched: case Biome.Hellscape:
+                    bonus = -1; break;
+            }
+            if (tile.isMountain) bonus--;
+            if (SurroundingTiles(false).Any(x => x.isRiver || x.isLake)) bonus++;
+            if (SurroundingTiles(true).Any(x => x.resource != null && x.resource.canBeForaged && x.resource.forageFood > 0)) bonus++;
+            return bonus;
+        }
+    }
+
+    /// <summary>0..1 share of forage and catch lost to the season. A crisis penalty replaces the ordinary winter one.</summary>
+    public float SeasonalForagePenalty
+    {
+        get
+        {
+            float crisis = ClimateManager.Instance != null ? -ClimateManager.Instance.crisisForagingYieldModifier : 0f;
+            return Mathf.Clamp01(Mathf.Max(crisis, IsWinter && data != null ? data.winterForagePenalty : 0f));
+        }
+    }
+    private float ForageMultiplier => Mathf.Max(0f, 1f + (owner != null ? owner.ActiveLegacyHuntingForagingYieldModifier : 0f)) *
+        (1f - SeasonalForagePenalty);
     public int ForageMovementCost => data == null ? 1 : Mathf.Max(1, data.forageMovementCost);
-    public int ForageFood => data == null ? 0 : 2 * Mathf.Max(0, Mathf.RoundToInt(
-        (data.baseForageFood + builtStructures.Where(x => x != null).Sum(x => x.forageBonus)) *
-        (1f + (owner != null ? owner.ActiveLegacyHuntingForagingYieldModifier : 0f))));
-    public int GarrisonCapacity => Mathf.Max(0, data != null ? data.baseGarrisonCapacity : 0) + builtStructures.Where(x => x != null).Sum(x => x.garrisonCapacityBonus);
+    public int ForageFood => data == null || data.baseForageFood <= 0 ? 0 : Mathf.Max(0, Mathf.RoundToInt(2f * ForageMultiplier *
+        Mathf.Max(1, data.baseForageFood + builtStructures.Where(x => x != null).Sum(x => x.forageBonus) +
+            SumTech(x => x.bandForagingBonus) + ForageLandBonus)));
+    public int FishingMovementCost => data == null ? 1 : Mathf.Max(1, data.fishingMovementCost);
+    public int FishingFood => data == null ? 0 : Mathf.Max(0, Mathf.RoundToInt(ForageMultiplier *
+        (data.baseFishingFood + ActiveStructures.Sum(x => x.fishingBonus) +
+            Mathf.Min(2, SurroundingTiles(true).Count(x => x.IsWaterTile && !x.isFrozen && x.resource != null && x.resource.forageFood > 0)))));
+    public int GatherMovementCost => data == null ? 1 : Mathf.Max(1, data.gatherMovementCost);
+    public int GarrisonCapacity => Mathf.Max(0,
+        (data != null ? data.baseGarrisonCapacity : 0) + builtStructures.Where(x => x != null).Sum(x => x.garrisonCapacityBonus));
+    public int WinterAttritionResistance => ActiveStructures.Sum(x => Mathf.Max(0, x.winterAttritionResistance)) +
+        SumTech(x => x.bandWinterResistanceBonus);
+    public int TrappingYieldBonus => builtStructures
+        .Where(x => x != null && state == BandState.Encamped)
+        .Sum(x => Mathf.Max(0, x.trappingYieldBonus));
+    public int HuntingYieldBonus => builtStructures
+        .Where(x => x != null && state == BandState.Encamped)
+        .Sum(x => Mathf.Max(0, x.huntingYieldBonus));
+
+    public void ApplyWinterAttrition(int damage)
+    {
+        if (this == null || damage <= 0 || population <= 0) return;
+        int loss = Mathf.Max(0, damage - WinterAttritionResistance);
+        if (loss == 0) return;
+        int oldPopulation = population;
+        population = Mathf.Max(0, population - loss);
+        BandPopulationChanged?.Invoke(this, oldPopulation, population);
+        BandPopulationLost?.Invoke(this, oldPopulation - population, BandLossReason.WinterAttrition);
+        owner?.RecalculateCachedYieldRates();
+        if (population == 0)
+            DestroyBand(BandLossReason.WinterAttrition);
+        else
+            NotifyChanged();
+    }
+
+    /// <summary>Ownerless raiders cannot hold a Band, so an undefended camp loses people and stores instead.</summary>
+    public void ApplyRaid(float populationLossPct = .25f)
+    {
+        if (population <= 0) return;
+        int oldPopulation = population;
+        population = Mathf.Max(0, population - Mathf.Max(1, Mathf.CeilToInt(population * Mathf.Clamp01(populationLossPct))));
+        BandPopulationChanged?.Invoke(this, oldPopulation, population);
+        BandPopulationLost?.Invoke(this, oldPopulation - population, BandLossReason.Raid);
+        if (owner != null && owner.food > 0) owner.AddFood(-Mathf.CeilToInt(owner.food * .25f));
+        owner?.RecalculateCachedYieldRates();
+        if (population == 0) DestroyBand(BandLossReason.Raid);
+        else NotifyChanged();
+    }
 
     public void Initialize(BandData bandData, Civilization bandOwner, int startPlanet, int startTile,
         IEnumerable<StartingBandGarrisonEntry> startingGarrisonOverride = null, bool spawnStartingGarrison = true,
@@ -105,8 +272,10 @@ public sealed class Band : MonoBehaviour
         WorldSpatialIndex.Bands.Set(this, planetIndex, currentTileIndex);
         state = BandState.Packed; population = Mathf.Max(1, startingPopulationOverride ?? data.startingPopulation);
         consecutiveStarvationTurns = 0; currentMovePoints = Mathf.Max(0, data.movementPoints);
-        hasForagedThisTurn = false;
+        hasForagedThisTurn = hasFishedThisTurn = hasGatheredThisTurn = false;
+        populationGrowthRemainder = 0f;
         owner?.RegisterBand(this);
+        SyncAutomaticStructures();
         UnitRegistry.Register(gameObject);
         PositionVisual(); RegisterOccupancy(); RefreshVisual();
         EnsureWorldUI();
@@ -120,22 +289,37 @@ public sealed class Band : MonoBehaviour
     public void RestoreState(string savedId, BandState savedState, int savedPopulation, int savedFood,
         int savedStarvationTurns, int savedMovePoints, IEnumerable<BandStructureData> structures,
         BandStructureData savedQueuedStructure, CombatUnitData savedQueuedUnit, int savedProgress,
-        bool savedHasForagedThisTurn = false)
+        bool savedHasForagedThisTurn = false, int savedPopulationGrowthProgress = 0,
+        EquipmentData savedQueuedEquipment = null)
     {
         if (!string.IsNullOrEmpty(savedId)) persistentId = savedId;
         state = savedState;
-        population = Mathf.Max(0, savedPopulation);
+        population = savedPopulation > 0
+            ? savedPopulation
+            : (data != null ? Mathf.Max(1, data.startingPopulation) : 0);
         builtStructures = structures != null ? structures.Where(x => x != null).Distinct().ToList() : new List<BandStructureData>();
+        SyncAutomaticStructures();
         // Old saves held food locally. New saves leave that legacy field at zero.
         if (savedFood > 0) owner?.AddFood(savedFood);
         consecutiveStarvationTurns = Mathf.Max(0, savedStarvationTurns);
+        populationGrowthProgress = Mathf.Max(0, savedPopulationGrowthProgress);
         currentMovePoints = Mathf.Max(0, savedMovePoints);
         hasForagedThisTurn = savedHasForagedThisTurn;
         queuedStructure = savedQueuedStructure;
         queuedUnit = savedQueuedUnit;
+        queuedEquipment = savedQueuedEquipment;
         productionProgress = Mathf.Max(0, savedProgress);
         PositionVisual(); RegisterOccupancy(); RefreshVisual();
         owner?.RecalculateCachedYieldRates();
+        NotifyChanged();
+    }
+
+    /// <summary>Restores the per-turn actions and growth fraction added after the original save format.</summary>
+    public void RestoreActionState(bool fished, bool gathered, float growthRemainder)
+    {
+        hasFishedThisTurn = fished;
+        hasGatheredThisTurn = gathered;
+        populationGrowthRemainder = Mathf.Clamp(growthRemainder, 0f, .9999f);
         NotifyChanged();
     }
 
@@ -154,7 +338,11 @@ public sealed class Band : MonoBehaviour
 
     public void ResetForNewTurn()
     {
-        hasForagedThisTurn = false;
+        SyncAutomaticStructures();
+        hasForagedThisTurn = hasFishedThisTurn = hasGatheredThisTurn = false;
+        if (owner != null)
+            foreach (var delivery in ActiveStructures.Where(x => x.resourcesPerTurn != null).SelectMany(x => x.resourcesPerTurn))
+                if (delivery?.resource != null && delivery.amount > 0) owner.AddResource(delivery.resource, delivery.amount);
         currentMovePoints = Mathf.Max(0, data.movementPoints + builtStructures.Where(x => x != null).Sum(x => x.movementBonus));
         if (this != null && state == BandState.Encamped) ProcessProduction(GetProductionYield());
         if (this != null) NotifyChanged();
@@ -167,7 +355,7 @@ public sealed class Band : MonoBehaviour
         {
             if (state == BandState.Packed && !structure.activeWhilePacked) continue;
             float multiplier = state == BandState.Packed ? Mathf.Clamp01(structure.packedEffectMultiplier) : 1f;
-            result.food += Mathf.RoundToInt(structure.yields.food * multiplier);
+            if (IsWaterRequirementMet(structure)) result.food += Mathf.RoundToInt(structure.yields.food * multiplier);
             result.production += Mathf.RoundToInt(structure.yields.production * multiplier);
             result.gold += Mathf.RoundToInt(structure.yields.gold * multiplier);
             result.science += Mathf.RoundToInt(structure.yields.science * multiplier);
@@ -180,12 +368,19 @@ public sealed class Band : MonoBehaviour
 
     public void ProcessFoodUpkeep(bool famine)
     {
+        ProcessFoodUpkeep(famine, true);
+    }
+
+    public void ProcessFoodUpkeep(bool famine, bool allowPopulationGrowth)
+    {
+        SyncAutomaticStructures();
         if (!famine || FoodRequiredPerTurn == 0)
         {
             bool wasStarving = consecutiveStarvationTurns > 0;
             consecutiveStarvationTurns = 0;
             if (wasStarving) BandStarvationEnded?.Invoke(this);
             if (wasStarving) NotifyChanged();
+            if (!famine && allowPopulationGrowth) ApplyPopulationGrowth();
             return;
         }
         if (consecutiveStarvationTurns == 0) BandStarvationStarted?.Invoke(this);
@@ -193,14 +388,68 @@ public sealed class Band : MonoBehaviour
         if (consecutiveStarvationTurns > data.starvationGraceTurns)
         {
             int old = population;
-            population -= Mathf.Max(1, Mathf.CeilToInt(population * data.populationLossPctPerStarvingTurn));
-            BandPopulationChanged?.Invoke(this, old, population);
-            owner?.RecalculateCachedYieldRates();
+            int loss = Mathf.Max(1, Mathf.CeilToInt(population * Mathf.Clamp01(data.populationLossPctPerStarvingTurn)));
+            population = Mathf.Max(0, population - loss);
+            if (population != old)
+            {
+                BandPopulationChanged?.Invoke(this, old, population);
+                BandPopulationLost?.Invoke(this, old - population, BandLossReason.Starvation);
+                owner?.RecalculateCachedYieldRates();
+            }
         }
-        if (population <= 0 || consecutiveStarvationTurns >= data.collapseAfterStarvationTurns)
+        if (population <= 0 || consecutiveStarvationTurns >= Mathf.Max(1, data.collapseAfterStarvationTurns))
             DestroyBand(BandLossReason.Starvation);
         else
             NotifyChanged();
+    }
+
+    private void SyncAutomaticStructures()
+    {
+        var campfire = data != null ? data.campfireStructure : null;
+        if (campfire == null || owner == null || data.fireTechnology == null ||
+            owner.researchedTechs == null || !owner.researchedTechs.Contains(data.fireTechnology) ||
+            builtStructures.Contains(campfire))
+            return;
+        builtStructures.Add(campfire);
+        RefreshStructureVisuals();
+        BandStructureActivated?.Invoke(this, campfire);
+        owner.RecalculateCachedYieldRates();
+        NotifyChanged();
+    }
+
+    private void ApplyPopulationGrowth()
+    {
+        int foodCost = data != null ? Mathf.Max(0, data.foodCostPerPopulation) : 5;
+        if (population <= 0 || population >= MaximumPopulation || owner == null ||
+            state != BandState.Encamped || owner.famineActive || owner.food < foodCost)
+            return;
+
+        populationGrowthRemainder += PopulationGrowthRate;
+        int growthPerTurn = Mathf.FloorToInt(populationGrowthRemainder + .0001f);
+        if (growthPerTurn <= 0) return;
+        populationGrowthRemainder = Mathf.Max(0f, populationGrowthRemainder - growthPerTurn);
+        populationGrowthProgress = (int)Math.Min(int.MaxValue,
+            (long)populationGrowthProgress + growthPerTurn);
+        bool changed = false;
+        int oldPopulation = population;
+        while (population < MaximumPopulation &&
+               populationGrowthProgress >= PopulationGrowthPointsRequired &&
+               owner.food >= foodCost)
+        {
+            populationGrowthProgress -= PopulationGrowthPointsRequired;
+            population++;
+            owner.AddFood(-foodCost);
+            changed = true;
+        }
+        if (population >= MaximumPopulation)
+            populationGrowthProgress = Mathf.Min(populationGrowthProgress, PopulationGrowthPointsRequired - 1);
+        if (changed)
+        {
+            BandPopulationChanged?.Invoke(this, oldPopulation, population);
+            BandPopulationGrown?.Invoke(this, population - oldPopulation);
+            owner.RecalculateCachedYieldRates();
+        }
+        NotifyChanged();
     }
 
     public bool Pack()
@@ -300,8 +549,77 @@ public sealed class Band : MonoBehaviour
         currentMovePoints -= ForageMovementCost;
         hasForagedThisTurn = true;
         owner.AddFood(gathered);
+        BandForaged?.Invoke(this, gathered);
         NotifyChanged();
         return gathered;
+    }
+
+    public bool CanFish(out string reason)
+    {
+        reason = string.Empty;
+        if (data == null || owner == null) { reason = "This Band has no owner or data."; return false; }
+        if (data.fishingTechnology != null && !owner.researchedTechs.Contains(data.fishingTechnology))
+        { reason = $"Requires {data.fishingTechnology.techName}."; return false; }
+        if (hasFishedThisTurn) { reason = "This Band has already fished this turn."; return false; }
+        if (!HasAdjacentWater(false)) { reason = "Requires water next to the Band."; return false; }
+        if (!HasAdjacentWater(true)) { reason = "The nearby water is frozen."; return false; }
+        if (currentMovePoints < FishingMovementCost) { reason = "Not enough movement to fish."; return false; }
+        if (FishingFood <= 0) { reason = "This Band cannot catch food."; return false; }
+        return true;
+    }
+
+    public int Fish()
+    {
+        if (!CanFish(out _)) return 0;
+        int caught = FishingFood;
+        currentMovePoints -= FishingMovementCost;
+        hasFishedThisTurn = true;
+        owner.AddFood(caught);
+        BandFished?.Invoke(this, caught);
+        NotifyChanged();
+        return caught;
+    }
+
+    /// <summary>Resources the Gather action would collect here, with their amounts.</summary>
+    public List<ResourceCost> GetGatherableResources()
+    {
+        var result = new List<ResourceCost>();
+        if (data?.gatherableResources == null || owner == null) return result;
+        int bonus = SumTech(x => x.bandGatheringBonus) + ActiveStructures.Sum(x => x.resourceGatheringBonus);
+        foreach (var entry in data.gatherableResources)
+        {
+            if (entry?.resource == null || (entry.requiredTech != null && !owner.researchedTechs.Contains(entry.requiredTech))) continue;
+            if (!SurroundingTiles(true).Any(x => x.resource == entry.resource || (x.isLand &&
+                ((entry.foundInHighGround && (x.isHill || x.isMountain)) ||
+                 (entry.biomes != null && Array.IndexOf(entry.biomes, x.biome) >= 0))))) continue;
+            result.Add(new ResourceCost { resource = entry.resource, amount = entry.amount + bonus });
+        }
+        return result;
+    }
+
+    public bool CanGatherResources(out string reason)
+    {
+        reason = string.Empty;
+        if (data == null || owner == null) { reason = "This Band has no owner or data."; return false; }
+        if (hasGatheredThisTurn) { reason = "This Band has already gathered resources this turn."; return false; }
+        if (currentMovePoints < GatherMovementCost) { reason = "Not enough movement to gather."; return false; }
+        if (GetGatherableResources().Count == 0) { reason = "No wood, stone or other gatherable resource is nearby."; return false; }
+        return true;
+    }
+
+    public bool GatherResources()
+    {
+        if (!CanGatherResources(out _)) return false;
+        var gathered = GetGatherableResources();
+        currentMovePoints -= GatherMovementCost;
+        hasGatheredThisTurn = true;
+        foreach (var item in gathered)
+        {
+            owner.AddResource(item.resource, item.amount);
+            BandResourceGathered?.Invoke(this, item.resource, item.amount);
+        }
+        NotifyChanged();
+        return true;
     }
 
     public bool QueueStructure(BandStructureData structure)
@@ -309,7 +627,7 @@ public sealed class Band : MonoBehaviour
         if (!CanQueueStructure(structure, out _)) return false;
         if (!ResourceCost.Consume(owner, structure.resourceCosts)) return false;
         if (structure.goldCost > 0) owner.gold -= structure.goldCost;
-        queuedStructure = structure; queuedUnit = null; productionProgress = 0; NotifyChanged(); return true;
+        queuedStructure = structure; queuedUnit = null; queuedEquipment = null; productionProgress = 0; NotifyChanged(); return true;
     }
 
     public bool CanQueueStructure(BandStructureData structure, out string reason)
@@ -319,10 +637,13 @@ public sealed class Band : MonoBehaviour
         if (structure == null || data == null || !data.allowedStructures.Contains(structure)) { reason = "Not available to this Band"; return false; }
         if (builtStructures.Contains(structure)) { reason = "Completed"; return false; }
         if (queuedStructure == structure) { reason = "In progress"; return false; }
-        if (queuedStructure != null || queuedUnit != null) { reason = "Production already active"; return false; }
+        if (queuedStructure != null || queuedUnit != null || queuedEquipment != null) { reason = "Production already active"; return false; }
         if (owner == null) { reason = "No owner"; return false; }
         if (structure.requiredTech != null && !owner.researchedTechs.Contains(structure.requiredTech)) { reason = "Requires technology"; return false; }
         if (structure.requiredCulture != null && !owner.researchedCultures.Contains(structure.requiredCulture)) { reason = "Requires culture"; return false; }
+        foreach (var required in structure.requiredStructures ?? Array.Empty<BandStructureData>())
+            if (required != null && !builtStructures.Contains(required))
+            { reason = $"Requires {required.structureName}"; return false; }
         if (owner.gold < structure.goldCost) { reason = $"Requires {structure.goldCost} Gold"; return false; }
         if (!ResourceCost.CanAfford(owner, structure.resourceCosts)) { reason = "Missing resources"; return false; }
         return true;
@@ -333,7 +654,7 @@ public sealed class Band : MonoBehaviour
         if (!CanQueueMilitaryUnit(unit, out _)) return false;
         if (!ResourceCost.Consume(owner, unit.requiredResourceCosts, unit.hasSubstituteResourceCosts)) return false;
         if (unit.goldCost > 0) owner.gold -= unit.goldCost;
-        queuedUnit = unit; queuedStructure = null; productionProgress = 0; NotifyChanged(); return true;
+        queuedUnit = unit; queuedStructure = null; queuedEquipment = null; productionProgress = 0; NotifyChanged(); return true;
     }
 
     public bool CanQueueMilitaryUnit(CombatUnitData unit, out string reason)
@@ -347,7 +668,35 @@ public sealed class Band : MonoBehaviour
         { reason = "Missing strategic resources"; return false; }
         if (garrison.Count >= GarrisonCapacity) { reason = "Garrison full"; return false; }
         if (queuedUnit == unit) { reason = "In progress"; return false; }
-        if (queuedStructure != null || queuedUnit != null) { reason = "Production already active"; return false; }
+        if (queuedStructure != null || queuedUnit != null || queuedEquipment != null) { reason = "Production already active"; return false; }
+        return true;
+    }
+
+    public bool QueueEquipment(EquipmentData equipment)
+    {
+        if (!CanQueueEquipment(equipment, out _)) return false;
+        if (!equipment.ConsumeProductionResources(owner)) return false;
+        queuedEquipment = equipment; queuedStructure = null; queuedUnit = null; productionProgress = 0;
+        NotifyChanged();
+        return true;
+    }
+
+    public bool CanQueueEquipment(EquipmentData equipment, out string reason)
+    {
+        reason = string.Empty;
+        if (state != BandState.Encamped) { reason = "Encamp to manufacture equipment"; return false; }
+        if (equipment == null) { reason = "No equipment selected"; return false; }
+        if (owner == null || !equipment.CanBeProducedBy(owner)) { reason = "Technology, culture, or resource requirements not met"; return false; }
+        // A camp is the workshop for its own age; later equipment still needs its city building.
+        if (equipment.equipmentAge != TechAge.PaleolithicAge &&
+            equipment.requiredBuildings != null && equipment.requiredBuildings.Length > 0)
+        { reason = "This equipment requires city production"; return false; }
+        foreach (var required in equipment.requiredBandStructures ?? Array.Empty<BandStructureData>())
+            if (required != null && !builtStructures.Contains(required))
+            { reason = $"Requires {required.structureName}"; return false; }
+        if (queuedStructure != null || queuedUnit != null || queuedEquipment != null)
+        { reason = "Production already active"; return false; }
+        if (equipment.productionCost <= 0) { reason = "This equipment has no production cost"; return false; }
         return true;
     }
 
@@ -359,11 +708,20 @@ public sealed class Band : MonoBehaviour
         {
             var completed = queuedStructure; builtStructures.Add(completed); queuedStructure = null; productionProgress = 0;
             RefreshStructureVisuals(); BandStructureCompleted?.Invoke(this, completed);
+            BandProductionCompleted?.Invoke(this, completed);
             owner?.RecalculateCachedYieldRates();
+        }
+        else if (queuedEquipment != null && productionProgress >= Mathf.Max(1, queuedEquipment.productionCost))
+        {
+            var completed = queuedEquipment; queuedEquipment = null; productionProgress = 0;
+            owner?.AddEquipment(completed);
+            BandEquipmentProduced?.Invoke(this, completed);
+            BandProductionCompleted?.Invoke(this, completed);
         }
         else if (queuedUnit != null && productionProgress >= Mathf.Max(1, queuedUnit.bandProductionCost))
         {
             var completed = queuedUnit; queuedUnit = null; productionProgress = 0; SpawnAndGarrison(completed);
+            BandProductionCompleted?.Invoke(this, completed);
             owner?.RecalculateCachedYieldRates();
         }
         NotifyChanged();
@@ -490,8 +848,11 @@ public sealed class Band : MonoBehaviour
         if (!CanSplinterNewBand(targetTileIndex, out reason)) return null;
 
         currentMovePoints -= data.splinterMovementCost;
+        int previousPopulation = population;
         // Guards against a misconfigured minimum/cost pair ever zeroing out the source Band.
         population = Mathf.Max(1, population - data.splinterPopulationCost);
+        if (population != previousPopulation)
+            BandPopulationChanged?.Invoke(this, previousPopulation, population);
 
         var ts = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
         Vector3 spawnPosition = ts != null ? ts.GetTileSurfacePosition(targetTileIndex) : transform.position;
@@ -511,7 +872,10 @@ public sealed class Band : MonoBehaviour
         }
 
         newBand.Initialize(data, owner, planetIndex, targetTileIndex, null, false, data.splinterPopulationCost);
-        newBand.builtStructures.Clear(); // Splinters never inherit built structures; the campfire is unlocked separately via researched tech.
+        newBand.builtStructures.Clear(); // Splinters never inherit built structures; only the researched campfire carries over.
+        newBand.SyncAutomaticStructures();
+        BandPopulationChanged?.Invoke(newBand, 0, newBand.population);
+        owner?.RecalculateCachedYieldRates();
         BandSplintered?.Invoke(this, newBand);
         NotifyChanged();
         return newBand;
@@ -530,14 +894,21 @@ public sealed class Band : MonoBehaviour
     public void DestroyBand(BandLossReason reason)
     {
         UnitMovementController.Instance?.CancelBandMove(this, true);
-        if (reason == BandLossReason.Starvation || reason == BandLossReason.Scripted)
-            FormArmy(garrison.ToList(), out _);
-        else
-            foreach (var unit in garrison.ToList())
-            {
-                garrison.Remove(unit);
-                if (unit != null) { owner?.combatUnits.Remove(unit); Destroy(unit.gameObject); }
-            }
+        if (reason != BandLossReason.ConvertedToSettlement && population > 0)
+        {
+            int dead = population;
+            population = 0;
+            BandPopulationLost?.Invoke(this, dead, reason);
+        }
+        if (reason == BandLossReason.Starvation || reason == BandLossReason.Scripted || reason == BandLossReason.WinterAttrition)
+            FormArmy(garrison.Where(x => x != null && x.currentHealth > 0)
+                .Take(owner != null ? owner.GetMaxArmySize() : CampaignArmyService.DefaultArmySize).ToList(), out _);
+        // Anyone still inside has no camp left to return to.
+        foreach (var unit in garrison.ToList())
+        {
+            garrison.Remove(unit);
+            if (unit != null) { owner?.combatUnits.Remove(unit); Destroy(unit.gameObject); }
+        }
         CleanupLifecycle();
         RefreshOwnerVision(owner); BandDestroyed?.Invoke(this, reason); Destroy(gameObject);
     }
@@ -586,7 +957,15 @@ public sealed class Band : MonoBehaviour
         BandChanged?.Invoke(this);
     }
 
-    private int GetProductionYield() => Mathf.Max(0, data.encampedYields.production + builtStructures.Where(x => x != null).Sum(x => x.yields.production));
+    private int GetProductionYield()
+    {
+        int production = data.encampedYields.production +
+            builtStructures.Where(x => x != null).Sum(x => x.yields.production);
+        if (queuedEquipment != null)
+            production += builtStructures.Where(x => x != null && (state == BandState.Encamped || x.activeWhilePacked))
+                .Sum(x => x.equipmentProductionBonus);
+        return Mathf.Max(0, production);
+    }
     private void SpawnStartingGarrison(IEnumerable<StartingBandGarrisonEntry> startingGarrisonOverride)
     {
         var entries = startingGarrisonOverride != null ? startingGarrisonOverride.ToList() : data.startingGarrison;

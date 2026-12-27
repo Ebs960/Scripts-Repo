@@ -68,3 +68,4 @@ MonoBehaviour:
   pantheonCapIncrease: 0
   unlocksUnitStacking: 0
   unitStackSizeGranted: 2
+  huntingYieldModifier: 0.1

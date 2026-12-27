@@ -102,6 +102,40 @@ and ending at exactly zero is not famine. An unpaid requirement causes normal ci
 attrition and advances each Band's famine counter; its authored grace period, population-loss
 percentage and collapse threshold still apply. Restoring a positive civilization stockpile
 ends the active famine and resets Band famine counters, without undoing damage already taken.
+Outside famine, a Band gains the sum of its built structures' `populationGrowthBonus` values
+once per turn. Packed Bands only receive bonuses from structures marked `activeWhilePacked`.
+Population growth uses the same population-change event and cached-yield recalculation as
+starvation losses; restoring food mid-turn only ends starvation and does not grant extra growth.
+Growth points carry over and are saved. Population is capped by the Band's configured capacity
+plus completed structure bonuses. Each increase costs the configured civilization-food amount,
+deducted after ordinary upkeep; positive empire food surplus can add a growth point while encamped.
+
+Winter attrition is applied to exposed Bands as population loss. Active encampment structures
+subtract their configured `winterAttritionResistance` from that loss; packed Bands receive only
+bonuses from structures marked `activeWhilePacked`. Shelter improvements protect Bands on their
+tile. The same structure resistance reduces winter damage to friendly combat and worker units
+standing with an encamped Band. `winterFoodConsumptionReduction` lowers the Band's total food
+upkeep during Winter, and is capped at 100%. Encamped structures with `huntingYieldBonus` add
+that much food to each ownerless animal casualty harvested after a tactical battle. When a Band
+queues equipment, its `equipmentProductionBonus` adds production each turn until that item is
+complete.
+
+Successful Band foraging, encampment, completed structure production, and population growth now
+report mission progress. `HuntOrForage` also advances when a civilization kills an animal, while
+the existing `DefeatAnimals` objective remains available. New Band-specific objective types are
+appended to `MissionData.ObjectiveType` to preserve saved enum values.
+
+## Traps and hunting
+
+Entering a trap tile consumes one use, applies its configured damage, and immediately removes the
+unit's remaining movement when immobilization is enabled. Trap duration is shared by combat and
+worker units, decremented once at turn start, and saved with each unit. Trap owner, armed state,
+and remaining uses are saved per planet/tile; older saves rebuild trap state from the improvement
+on the tile. If a trap owner no longer exists, friendly-safety is not applied to ownerless animals.
+Trap kills award the trap owner an ownerless animal's `foodOnKill` yield and report one attributed
+kill event for mission progress.
+Encamped Bands with a Trapper's Hut add its `huntingYieldBonus` to food collected from ownerless
+animals defeated in tactical battles.
 
 The Band panel displays civilization food, Band income and population upkeep. The top-bar
 food hover breakdown lists Band food production and Band population upkeep separately;

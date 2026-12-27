@@ -18,6 +18,11 @@ MonoBehaviour:
   - objectiveName: Tiger Slayers
     description: "Defeat {Objective0Target} predators spawned by the crisis."
     type: 21
+    specificUnits:
+    - {fileID: 11400000, guid: cb5f6325b7f612240afec3401ae65710, type: 2}
+    - {fileID: 11400000, guid: 18a1069a66481364087b2da393adfa94, type: 2}
+    useCrisisActorTagFilter: 1
+    targetCrisisActorTags: 1
     targetValue: 2
     targetMode: 4
     targetMultiplier: 0.35

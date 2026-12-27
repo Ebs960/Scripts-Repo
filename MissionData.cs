@@ -49,7 +49,10 @@ public class MissionData : ScriptableObject
     [Min(0), Tooltip("0 uses the crisis duration; otherwise the mission fails this many turns after it starts.")]
     public int completionDeadlineTurns;
 
-    [Header("Objectives (completed sequentially)")]
+    [Tooltip("Track every objective from the start instead of unlocking them one after another.")]
+    public bool simultaneousObjectives;
+
+    [Header("Objectives (completed sequentially unless simultaneous)")]
     public List<Objective> objectives = new List<Objective>();
 
     [Header("Mission Constraints")]
@@ -110,6 +113,7 @@ public class MissionData : ScriptableObject
         public BuildingData specificBuilding;
         [Tooltip("If set, only these specific buildings count")]
         public BuildingData[] specificBuildings;
+        public BandStructureData specificBandStructure;
         [Tooltip("If set, only this crisis project counts")]
         public CrisisProjectData specificProject;
         [Tooltip("If enabled, only crisis actors carrying one of these tags count.")]
@@ -152,6 +156,10 @@ public class MissionData : ScriptableObject
         CurrentInfectedCities,
         IntegrateCrisisUnits,
         NegotiateCrisisSettlement,
+        EncampBand, BuildBandStructure, GrowBandPopulation,
+        PreserveStartingPopulation, MaintainBandCount, MaintainEncampedBand, MaintainProtectedEncampment,
+        MaintainBandStructure, MaintainActiveCampfires, GatherHuntingFood, GatherForagedFood, TrapAnimals,
+        ManufactureEquipment, GatherResources, MaintainMaximumStarvationTurns,
     }
 
     [System.Serializable]
@@ -184,6 +192,7 @@ public class MissionData : ScriptableObject
         MaintainBuildingCount,
         NoCityLosses, NoCrisisInfrastructureLosses, NoPopulationLossFromCrisis,
         MaximumPopulationLossPercent, MaximumCrisisDamage, NoCrisisUnitLosses,
+        NoBandLosses, NoBandDestruction, NoBandCapture, NoStarvation, MinimumBandPopulation, MinimumBandCount,
     }
 
     public enum CountComparison

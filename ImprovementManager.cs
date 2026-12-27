@@ -14,6 +14,13 @@ public class ImprovementManager : MonoBehaviour
     {
         string key=CrisisKey(planetIndex,tileIndex);
         if (state==CrisisImprovementState.Healthy) crisisStates.Remove(key); else crisisStates[key]=state;
+        // Crisis damage uses the disaster flag so it stops yields and can be repaired the same way.
+        var tiles=TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
+        var tile=tiles != null ? tiles.GetTileData(tileIndex) : null;
+        if (tile?.improvement == null) return;
+        tile.isDisasterDamaged=state!=CrisisImprovementState.Healthy;
+        tiles.SetTileData(tileIndex,tile);
+        SimulationCacheEpoch.BumpWorld();
     }
     public bool ClearCrisisDamage(int planetIndex, int tileIndex)
     {
@@ -305,6 +312,12 @@ public class ImprovementManager : MonoBehaviour
         if (GameManager.Instance != null)
         {
             GameManager.Instance.OnPlanetReady += HandlePlanetReady;
+        }
+        // OnEnable can run before TurnManager exists; without this, repairs would never finish.
+        if (TurnManager.Instance != null)
+        {
+            TurnManager.Instance.OnRoundStarted -= HandleRoundStartedForRepairs;
+            TurnManager.Instance.OnRoundStarted += HandleRoundStartedForRepairs;
         }
     }
 
@@ -707,6 +720,101 @@ public class ImprovementManager : MonoBehaviour
             var job = jobs.Find(j => j.tileIndex == d.tileIndex);
             if (job == null) continue;
             job.assignedWorkerPersistentIds = new List<string>(d.assignedWorkerPersistentIds ?? new List<string>());
+        }
+    }
+
+    public List<PauseMenuManager.TrapSaveData> ExportTrapStates()
+    {
+        var result = new List<PauseMenuManager.TrapSaveData>(traps.Count);
+        foreach (var trap in traps.Values)
+        {
+            if (trap.data == null) continue;
+            result.Add(new PauseMenuManager.TrapSaveData
+            {
+                planetIndex = trap.planetIndex,
+                tileIndex = trap.tileIndex,
+                ownerMapActorSlot = trap.owner != null ? trap.owner.MapActorSlot : -1,
+                improvementAssetName = trap.data.name,
+                usesLeft = Mathf.Max(0, trap.usesLeft),
+                armed = trap.armed
+            });
+        }
+        result.Sort((left, right) =>
+        {
+            int planetCompare = left.planetIndex.CompareTo(right.planetIndex);
+            return planetCompare != 0 ? planetCompare : left.tileIndex.CompareTo(right.tileIndex);
+        });
+        return result;
+    }
+
+    public void ImportTrapStates(List<PauseMenuManager.TrapSaveData> savedStates)
+    {
+        traps.Clear();
+        var civilizations = CivilizationManager.Instance?.GetAllCivs();
+        foreach (var saved in savedStates ?? new List<PauseMenuManager.TrapSaveData>())
+        {
+            if (saved == null || string.IsNullOrEmpty(saved.improvementAssetName))
+            {
+                Debug.LogWarning("[ImprovementManager] Skipped a saved trap with missing or invalid improvement data.");
+                continue;
+            }
+
+            var ts = TileSystem.GetForPlanet(saved.planetIndex) ?? TileSystem.Instance;
+            var tile = ts != null ? ts.GetTileData(saved.tileIndex) : null;
+            var data = tile != null ? tile.improvement : null;
+            if (data == null || !data.isTrap ||
+                !string.Equals(data.name, saved.improvementAssetName, System.StringComparison.Ordinal))
+            {
+                Debug.LogWarning($"[ImprovementManager] Skipped saved trap at planet {saved.planetIndex}, tile {saved.tileIndex}: the tile no longer has that trap.");
+                continue;
+            }
+
+            Civilization owner = null;
+            if (saved.ownerMapActorSlot >= 0 && civilizations != null)
+                owner = civilizations.FirstOrDefault(c => c != null && c.MapActorSlot == saved.ownerMapActorSlot);
+            if (saved.ownerMapActorSlot >= 0 && owner == null)
+                Debug.LogWarning($"[ImprovementManager] Saved trap owner {saved.ownerMapActorSlot} is unavailable; restoring the trap as ownerless.");
+            int usesLeft = Mathf.Max(0, saved.usesLeft);
+            long key = ((long)saved.planetIndex << 32) ^ (uint)saved.tileIndex;
+            traps[key] = new TrapRuntime
+            {
+                planetIndex = saved.planetIndex,
+                tileIndex = saved.tileIndex,
+                owner = owner,
+                data = data,
+                usesLeft = usesLeft,
+                armed = saved.armed && usesLeft > 0
+            };
+        }
+
+        RebuildMissingTrapStates();
+    }
+
+    private void RebuildMissingTrapStates()
+    {
+        var planets = GameManager.Instance?.GetPlanetData();
+        if (planets == null) return;
+        foreach (var planet in planets)
+        {
+            var ts = TileSystem.GetForPlanet(planet.Key) ?? TileSystem.Instance;
+            if (ts == null || !ts.IsReady()) continue;
+            for (int tileIndex = 0; tileIndex < ts.TileCount; tileIndex++)
+            {
+                var tile = ts.GetTileData(tileIndex);
+                var data = tile != null ? tile.improvement : null;
+                if (data == null || !data.isTrap) continue;
+                long key = ((long)planet.Key << 32) ^ (uint)tileIndex;
+                if (traps.ContainsKey(key)) continue;
+                traps[key] = new TrapRuntime
+                {
+                    planetIndex = planet.Key,
+                    tileIndex = tileIndex,
+                    owner = tile.improvementOwner,
+                    data = data,
+                    usesLeft = Mathf.Max(1, data.trapMaxTriggers),
+                    armed = true
+                };
+            }
         }
     }
 
@@ -1331,6 +1439,7 @@ public class ImprovementManager : MonoBehaviour
 
         tileData.isDisasterDamaged = false;
         ts?.SetTileData(job.tileIndex, tileData);
+        CrisisManager.Instance?.ClearOrRepairCrisisImprovement(job.owner, job.planetIndex, job.tileIndex);
     }
 
     /// <summary>
@@ -1353,7 +1462,7 @@ public class ImprovementManager : MonoBehaviour
                 if (!(tileData?.improvement == null || !tileData.improvement.isTrap))
                 {
                     // Friendly safe
-                    if (!(trap.data.trapFriendlySafe && unit.owner == trap.owner))
+                    if (!(trap.data.trapFriendlySafe && trap.owner != null && unit.owner == trap.owner))
                     {
                         // Category filter
                         var cat = unit.data != null ? unit.data.unitType : CombatCategory.Spearman;
@@ -1363,7 +1472,8 @@ public class ImprovementManager : MonoBehaviour
                         if (affects)
                         {
                             int dmg = Mathf.Max(0, trap.data.trapDamage);
-                            if (dmg > 0) unit.ApplyDamage(dmg);
+                            if (dmg > 0 && unit.ApplyDamage(dmg))
+                                CreditTrapKill(unit, trap.owner);
                             if (trap.data.trapImmobilize && trap.data.trapImmobilizeTurns > 0)
                             {
                                 unit.ApplyTrap(trap.data.trapImmobilizeTurns);
@@ -1429,13 +1539,14 @@ public class ImprovementManager : MonoBehaviour
                 if (!(tileData?.improvement == null || !tileData.improvement.isTrap))
                 {
                     // Friendly safe
-                    if (!(trap.data.trapFriendlySafe && worker.owner == trap.owner))
+                    if (!(trap.data.trapFriendlySafe && trap.owner != null && worker.owner == trap.owner))
                     {
                         // If trap is animals-only, skip workers
                         if (!trap.data.trapAffectsAnimalsOnly)
                         {
                             int dmg = Mathf.Max(0, trap.data.trapDamage);
-                            if (dmg > 0) worker.ApplyDamage(dmg);
+                            if (dmg > 0 && worker.ApplyDamage(dmg))
+                                CreditTrapKill(worker, trap.owner);
                             if (trap.data.trapImmobilize && trap.data.trapImmobilizeTurns > 0)
                             {
                                 worker.ApplyTrap(trap.data.trapImmobilizeTurns);
@@ -1475,6 +1586,65 @@ public class ImprovementManager : MonoBehaviour
                 }
             }
         }
+    }
+
+    private static void CreditTrapKill(BaseUnit victim, Civilization trapOwner)
+    {
+        if (victim == null || trapOwner == null) return;
+        if (victim is CombatUnit animal && HuntingRewards.IsAnimal(animal.data))
+        {
+            HuntingRewards.Award(trapOwner, animal.data, HuntingRewards.GetFood(trapOwner, animal.data,
+                animal.planetIndex, animal.currentTileIndex, 0f, true));
+            CrisisManager.Instance?.ReportCrisisOutcome(trapOwner, MissionData.ObjectiveType.TrapAnimals, animal.data);
+        }
+        GameEventManager.Instance?.RaiseMissionUnitKilledEvent(null, victim, trapOwner);
+    }
+
+    /// <summary>The trap this unit's civilization can currently have it place, or null when none is unlocked.</summary>
+    public static ImprovementData GetUnlockedTrap(CombatUnit unit)
+    {
+        if (unit?.owner == null || unit.data?.buildableTraps == null) return null;
+        foreach (var trap in unit.data.buildableTraps)
+            if (trap != null && trap.isTrap && trap.AreRequirementsMet(unit.owner)) return trap;
+        return null;
+    }
+
+    public bool CanPlaceTrap(CombatUnit unit, ImprovementData trap, out string reason)
+    {
+        reason = string.Empty;
+        if (unit == null || unit.owner == null || unit.data?.buildableTraps == null ||
+            System.Array.IndexOf(unit.data.buildableTraps, trap) < 0 || trap == null || !trap.isTrap)
+        { reason = "This unit cannot build traps."; return false; }
+        if (!trap.AreRequirementsMet(unit.owner)) { reason = "Requires Trapping."; return false; }
+        if (unit.isStored || unit.IsBandGarrisoned || unit.IsTransported || unit.IsTrapped || unit.isMoving)
+        { reason = "The unit must be standing free on the map."; return false; }
+        if (unit.currentMovePoints < unit.data.trapMovementCost) { reason = "Not enough movement to build a trap."; return false; }
+        var tiles = TileSystem.GetForPlanet(unit.planetIndex) ?? TileSystem.Instance;
+        var tile = tiles != null ? tiles.GetTileData(unit.currentTileIndex) : null;
+        if (tile == null || !tile.isLand || !tile.isPassable || tile.isMountain) { reason = "Traps need open, passable land."; return false; }
+        if (tile.HasCity && tile.controllingCity.centerTileIndex == unit.currentTileIndex) { reason = "Traps cannot be built in a settlement."; return false; }
+        if (tile.improvement != null || tile.district != null || HasBuildJobAtTile(unit.currentTileIndex, unit.planetIndex))
+        { reason = "This tile is already in use."; return false; }
+        if (trap.allowedBiomes != null && trap.allowedBiomes.Length > 0 && System.Array.IndexOf(trap.allowedBiomes, tile.biome) < 0)
+        { reason = "This trap does not work in this terrain."; return false; }
+        if (tile.owner == null && !trap.canBuildInNeutralTerritory) { reason = "Requires your own territory."; return false; }
+        if (tile.owner != null && tile.owner != unit.owner && !trap.canBuildInEnemyTerritory)
+        { reason = "This tile belongs to another civilization."; return false; }
+        if (!trap.CanPayBuildCosts(unit.owner)) { reason = "Missing resources."; return false; }
+        return true;
+    }
+
+    /// <summary>Hunters finish a trap on the spot; it goes through the normal build job so costs, visuals and saves match Worker builds.</summary>
+    public bool TryPlaceTrap(CombatUnit unit, ImprovementData trap, out string reason)
+    {
+        if (!CanPlaceTrap(unit, trap, out reason)) return false;
+        if (!CreateBuildJob(trap, unit.currentTileIndex, unit.owner, unit.planetIndex))
+        { reason = "The trap could not be placed here."; return false; }
+        var job = FindBuildJob(unit.currentTileIndex, unit.planetIndex);
+        job.remainingWork = 0;
+        CompleteJob(job);
+        unit.DeductMovePoints(unit.data.trapMovementCost);
+        return true;
     }
 
     public int DamageFort(int tileIndex, int damage, int planetIndex = -1)

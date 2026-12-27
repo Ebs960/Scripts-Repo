@@ -11,6 +11,7 @@ public static class CampaignEngagementService
         {
             if (!attacker.TryConsumeAttackPoint()) { reason = "Attacker has no actions remaining."; return null; }
             if (attacker.data != null && attacker.data.unitType == CombatCategory.Animal) defender.DestroyBand(BandLossReason.AnimalAttack);
+            else if (attacker.owner == null) defender.ApplyRaid();
             else defender.Capture(attacker.owner);
             return null;
         }

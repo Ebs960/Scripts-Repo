@@ -123,6 +123,20 @@ public class TechData : ScriptableObject
     public float cultureModifier;               // Percentage modifier (e.g. 0.1 = +10%)
     public float faithModifier;                 // Percentage modifier (e.g. 0.1 = +10%)
     public float policyPointsModifier;          // Percentage modifier (e.g. 0.1 = +10%)
+    [Min(0), Tooltip("Additive population capacity for every owned Band.")]
+    public int bandPopulationCapacityBonus;
+    [Min(0), Tooltip("Additional Band population growth points per encamped turn.")]
+    public int bandPopulationGrowthBonus;
+    [Min(0), Tooltip("Extra food before multipliers when a Band forages.")]
+    public int bandForagingBonus;
+    [Min(0), Tooltip("Extra units of each resource when a Band gathers.")]
+    public int bandGatheringBonus;
+    [Min(0), Tooltip("Flat winter attrition resistance for every owned Band.")]
+    public int bandWinterResistanceBonus;
+    [Tooltip("Percent bonus to food from killed animals. 0.10 = +10%.")]
+    public float huntingYieldModifier;
+    [Min(0), Tooltip("Extra food from each animal caught in an owned trap.")]
+    public int trappingFoodBonus;
 
     [Header("Flat Bonuses")]
     [Tooltip("Flat food bonus per turn (e.g. +2 food per turn)")]

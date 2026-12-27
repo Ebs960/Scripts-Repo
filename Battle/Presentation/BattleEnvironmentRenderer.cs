@@ -38,7 +38,12 @@ public sealed class BattleEnvironmentRenderer : MonoBehaviour
         {
             BattleCell cell=session.Map.Cells[i];BattleBiomeVisualProfile profile=database?.Get(cell.Biome);
             if(profile!=null&&!cell.IsWater)
-                foreach(var placement in BattleEnvironmentLayout.Generate(cell,profile,session.RandomSeed,BattleBoardLayout.HexRadius,RiverDirection(session.Map,cell,layout),FeatureDirection(session.Map,cell,layout,c=>c.IsWater)))Spawn(profile,placement,layout.GetCellCenter(i));
+                foreach(var placement in BattleEnvironmentLayout.Generate(cell,profile,session.RandomSeed,BattleBoardLayout.HexRadius,RiverDirection(session.Map,cell,layout),FeatureDirection(session.Map,cell,layout,c=>c.IsWater)))
+                {
+                    Vector3 center=layout.GetCellCenter(i);
+                    center.y+=layout.GetGroundRelief(i,center+placement.LocalPosition);
+                    Spawn(profile,placement,center);
+                }
             CreateFeatures(session.Map,cell,layout.GetCellCenter(i),layout,profile);
         }
         CreateFortifications(session,layout);
@@ -56,6 +61,7 @@ public sealed class BattleEnvironmentRenderer : MonoBehaviour
                 _=>visual?.strongpointPrefab
             };
             Vector3 center=layout.GetCellCenter(structure.CellIndex);
+            center.y+=layout.GetGroundRelief(structure.CellIndex,center);
             if(prefab!=null){var instance=Instantiate(prefab,transform);instance.name=$"{structure.Kind} {structure.StructureId}";instance.transform.position=transform.TransformPoint(center);instance.transform.localScale*=S;foreach(var c in instance.GetComponentsInChildren<Collider>(true))c.enabled=false;spawned.Add(instance);continue;}
             Color color=visual!=null?visual.fallbackColor:profile.material switch
             { BattleFortificationMaterial.Wood=>new Color(.38f,.2f,.08f),BattleFortificationMaterial.Stone=>new Color(.42f,.43f,.46f),BattleFortificationMaterial.Earthwork=>new Color(.3f,.24f,.13f),_=>Color.gray };
@@ -172,12 +178,13 @@ public sealed class BattleEnvironmentRenderer : MonoBehaviour
     private void FinalizeGrassBatches(){grassBatches.Clear();foreach(var source in grassInstances)for(int offset=0;offset<source.Value.Count;offset+=1023){int count=Mathf.Min(1023,source.Value.Count-offset);var matrices=new Matrix4x4[count];source.Value.CopyTo(offset,matrices,0,count);grassBatches.Add(new GrassBatch{Key=source.Key,Matrices=matrices});}grassInstances.Clear();}
     private void CreateFeatures(BattleMap map,BattleCell cell,Vector3 center,BattleBoardLayout layout,BattleBiomeVisualProfile profile)
     {
+        Vector3 Grounded(Vector3 point) { point.y+=layout.GetGroundRelief(cell.BattleIndex,point);return point; }
         if(cell.HasRiver)CreateRiver(map,cell,center,layout);
         if(cell.HasBeach)CreateConnectedFeature("Shoreline",map,cell,center,layout,c=>c.IsWater,.3f*S,new Color(.72f,.62f,.38f));
         if(cell.IsWater)CreateWaterSurface(map,cell,center,layout);
-        if(cell.HasPort&&!HasPrefab(profile?.portPrefabs))CreateStrip("Port Pier",center+new Vector3(.65f,.12f,0f)*S,new Vector3(.9f,.12f,.22f)*S,90f,new Color(.3f,.2f,.12f));
-        if(cell.HasHardCover&&!HasPrefab(profile?.hardCoverPrefabs))CreateStrip("Hard Cover",center+new Vector3(-.75f,.16f,.2f)*S,new Vector3(.5f,.3f,.16f)*S,20f,new Color(.28f,.28f,.25f));
-        else if(cell.HasSoftCover&&!HasPrefab(profile?.softCoverPrefabs))CreateStrip("Soft Cover",center+new Vector3(-.75f,.1f,.2f)*S,new Vector3(.55f,.18f,.18f)*S,20f,new Color(.18f,.32f,.12f));
+        if(cell.HasPort&&!HasPrefab(profile?.portPrefabs))CreateStrip("Port Pier",Grounded(center+new Vector3(.65f,.12f,0f)*S),new Vector3(.9f,.12f,.22f)*S,90f,new Color(.3f,.2f,.12f));
+        if(cell.HasHardCover&&!HasPrefab(profile?.hardCoverPrefabs))CreateStrip("Hard Cover",Grounded(center+new Vector3(-.75f,.16f,.2f)*S),new Vector3(.5f,.3f,.16f)*S,20f,new Color(.28f,.28f,.25f));
+        else if(cell.HasSoftCover&&!HasPrefab(profile?.softCoverPrefabs))CreateStrip("Soft Cover",Grounded(center+new Vector3(-.75f,.1f,.2f)*S),new Vector3(.55f,.18f,.18f)*S,20f,new Color(.18f,.32f,.12f));
     }
     private GameObject CreateStrip(string name,Vector3 position,Vector3 scale,float yaw,Color color){var go=GameObject.CreatePrimitive(PrimitiveType.Cube);go.name=name;go.transform.SetParent(transform,false);go.transform.localPosition=position;go.transform.localRotation=Quaternion.Euler(0f,yaw,0f);go.transform.localScale=scale;var c=go.GetComponent<Collider>();if(c!=null)Destroy(c);var r=go.GetComponent<Renderer>();r.sharedMaterial=featureMaterial;var block=SharedBlock();block.SetColor("_BaseColor",color);block.SetColor("_Color",color);r.SetPropertyBlock(block);spawned.Add(go);return go;}
     private void CreateWaterSurface(BattleMap map,BattleCell cell,Vector3 center,BattleBoardLayout layout)

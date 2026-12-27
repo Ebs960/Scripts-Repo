@@ -10,28 +10,68 @@ public sealed class BattleCellView : MonoBehaviour, IPointerClickHandler, IPoint
     public const float GroundSurfaceOffset = .06f * BattleBoardLayout.Scale;
     private Renderer ground;
     private Renderer overlay;
+    private Mesh groundMesh, overlayMesh;
     private MaterialPropertyBlock properties;
     public int CellIndex { get; private set; }
     public event Action<int, PointerEventData.InputButton> Clicked;
     public event Action<int> PointerEntered;
     public event Action<int> PointerExited;
 
-    public void Initialize(BattleCell cell, Vector3 center, Material groundMaterial, Material overlayMaterial,BattleGroundSurface surface)
+    public void Initialize(BattleCell cell, Vector3 center, Material groundMaterial, Material overlayMaterial,BattleGroundSurface surface, BattleBoardLayout layout = null)
     {
         CellIndex = cell.BattleIndex; transform.localPosition = center;
+        if (layout != null && !layout.HasRollingGround) layout = null;
         const float s = BattleBoardLayout.Scale;
         float height = Mathf.Max(.12f * s, center.y + .12f * s);
+        if (layout != null && !cell.IsWater && !cell.HasRiver && !cell.HasBeach)
+            height += BattleBoardLayout.GroundReliefStrength * 2f;
         var groundObject = new GameObject("Terrain", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
-        groundObject.transform.SetParent(transform, false); groundObject.transform.localPosition = new Vector3(0f, -center.y * .5f, 0f);
+        groundObject.transform.SetParent(transform, false); groundObject.transform.localPosition = new Vector3(0f, layout != null ? GroundSurfaceOffset - height * .5f : -center.y * .5f, 0f);
         groundObject.transform.localScale = new Vector3(1f, height, 1f);
-        groundObject.GetComponent<MeshFilter>().sharedMesh = GetHexMesh(); groundObject.GetComponent<MeshCollider>().sharedMesh = GetHexMesh();
+        groundMesh = layout != null ? CreateReliefMesh(layout, center, height, 1f, false) : null;
+        groundObject.GetComponent<MeshFilter>().sharedMesh = groundMesh != null ? groundMesh : GetHexMesh();
+        groundObject.GetComponent<MeshCollider>().sharedMesh = groundObject.GetComponent<MeshFilter>().sharedMesh;
         ground = groundObject.GetComponent<MeshRenderer>(); ground.sharedMaterial = groundMaterial;
         var overlayObject = new GameObject("Overlay", typeof(MeshFilter), typeof(MeshRenderer)); overlayObject.transform.SetParent(transform, false);
         float groundTop = groundObject.transform.localPosition.y + height * .5f;
         overlayObject.transform.localPosition = new Vector3(0f, groundTop + .015f * s, 0f); overlayObject.transform.localScale = new Vector3(.94f,.02f * s,.94f);
-        overlayObject.GetComponent<MeshFilter>().sharedMesh = GetHexMesh(); overlay = overlayObject.GetComponent<MeshRenderer>(); overlay.sharedMaterial = overlayMaterial;
+        overlayMesh = layout != null ? CreateReliefMesh(layout, center, .02f * s, .94f, true) : null;
+        overlayObject.GetComponent<MeshFilter>().sharedMesh = overlayMesh != null ? overlayMesh : GetHexMesh(); overlay = overlayObject.GetComponent<MeshRenderer>(); overlay.sharedMaterial = overlayMaterial;
         properties = new MaterialPropertyBlock(); SetGroundSurface(cell,surface); SetOverlay(BattlePresenter.CellOverlay.None, false);
-        AddTerrainCues(cell);
+        AddTerrainCues(cell, layout);
+    }
+
+    private Mesh CreateReliefMesh(BattleBoardLayout layout, Vector3 center, float height, float footprint, bool deformBottom)
+    {
+        Mesh mesh = Instantiate(GetHexMesh());
+        mesh.name = deformBottom ? "Tactical Ground Overlay" : "Tactical Rolling Ground";
+        Vector3[] vertices = mesh.vertices;
+        for (int i = 0; i < vertices.Length; i++)
+        {
+            if (!deformBottom && vertices[i].y < 0f) continue;
+            Vector3 point = center + new Vector3(vertices[i].x * footprint, 0f, vertices[i].z * footprint);
+            vertices[i].y += layout.GetGroundRelief(CellIndex, point) / height;
+        }
+        mesh.vertices = vertices; mesh.RecalculateNormals(); mesh.RecalculateBounds();
+        Vector3[] normals = mesh.normals;
+        for (int i = 0; i < 7; i++)
+        {
+            Vector3 point = center + new Vector3(vertices[i].x * footprint, 0f, vertices[i].z * footprint);
+            Vector3 normal = layout.GetGroundNormal(point);
+            normals[i] = new Vector3(normal.x * footprint, normal.y * height, normal.z * footprint).normalized;
+        }
+        mesh.normals = normals;
+        return mesh;
+    }
+
+    private void OnDestroy()
+    {
+        foreach (Mesh mesh in new[] { groundMesh, overlayMesh })
+            if (mesh != null)
+            {
+                if (Application.isPlaying) Destroy(mesh);
+                else DestroyImmediate(mesh);
+            }
     }
 
     public void OnPointerClick(PointerEventData eventData)
@@ -82,11 +122,12 @@ public sealed class BattleCellView : MonoBehaviour, IPointerClickHandler, IPoint
         if ((s & BattlePresenter.CellOverlay.Invalid) != 0) return new Color(.45f,.05f,.05f,.25f);
         return new Color(.2f,.6f,.3f,.42f);
     }
-    private void AddTerrainCues(BattleCell c)
+    private void AddTerrainCues(BattleCell c, BattleBoardLayout layout)
     {
         if (!c.IsObjective) return;
         var cue = GameObject.CreatePrimitive(PrimitiveType.Cylinder);cue.name="Objective";
         cue.transform.SetParent(transform, false); const float s = BattleBoardLayout.Scale; cue.transform.localPosition = new Vector3(.45f,.18f,-.25f) * s; cue.transform.localScale = new Vector3(.12f,.7f,.12f) * s;
+        if (layout != null) cue.transform.localPosition += Vector3.up * layout.GetGroundRelief(CellIndex, transform.localPosition + cue.transform.localPosition);
         var collider = cue.GetComponent<Collider>(); if (collider != null) Destroy(collider);
     }
     private static Mesh GetHexMesh()

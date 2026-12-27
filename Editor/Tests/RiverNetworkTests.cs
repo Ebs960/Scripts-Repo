@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -11,6 +12,55 @@ public sealed class RiverNetworkTests
         var grid = new HexGrid();
         grid.GenerateFlatGrid(Columns, Rows, 240f, 200f);
         return grid;
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void CampaignPlainsRollAcrossTilesWithoutDoublingTheirCenterRelief(bool styled)
+    {
+        var host = new GameObject("Rolling Campaign Ground"); host.SetActive(false);
+        CampaignTerrainStyleProfile profile = null;
+        try
+        {
+            var grid = BuildGrid();
+            var generator = host.AddComponent<PlanetGenerator>();
+            generator.data = BuildLand(grid);
+            var manager = host.AddComponent<HexMapChunkManager>();
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            void Set(string name, object value) => typeof(HexMapChunkManager).GetField(name, flags).SetValue(manager, value);
+            Set("grid", grid); Set("planetGenerator", generator); Set("mapWidth", grid.HorizontalPeriod);
+            if (styled)
+            {
+                profile = ScriptableObject.CreateInstance<CampaignTerrainStyleProfile>();
+                Set("campaignTerrainStyle", profile);
+            }
+            Set("enableSurfaceUndulation", false);
+            int reference = Columns * 2 + 3;
+            float levelHeight = manager.GetRenderedTerrainWorldY(reference);
+            Set("enableSurfaceUndulation", true);
+            float minimum = float.MaxValue, maximum = float.MinValue;
+            for (int i = Columns; i < grid.TileCount - Columns; i++)
+            {
+                Vector3 center = grid.tileCenters[i];
+                float height = manager.GetRenderedTerrainWorldY(i);
+                minimum = Mathf.Min(minimum, height); maximum = Mathf.Max(maximum, height);
+                Assert.That(manager.SampleRenderedTerrainSurfaceY(i, center.x, center.z),
+                    Is.EqualTo(height).Within(.0001f));
+                Assert.That(height - levelHeight, Is.InRange(-.381f, .381f));
+                if (i % Columns != Columns - 1)
+                    Assert.That(Mathf.Abs(height - manager.GetRenderedTerrainWorldY(i + 1)), Is.LessThan(.5f));
+            }
+            Assert.That(maximum - minimum, Is.GreaterThan(.08f));
+            generator.data[reference].isRiver = true;
+            generator.data[reference + 1].isLake = true;
+            Assert.That(manager.GetRenderedTerrainWorldY(reference), Is.EqualTo(levelHeight).Within(.0001f));
+            Assert.That(manager.GetRenderedTerrainWorldY(reference + 1), Is.EqualTo(levelHeight).Within(.0001f));
+        }
+        finally
+        {
+            Object.DestroyImmediate(host);
+            if (profile != null) Object.DestroyImmediate(profile);
+        }
     }
 
     /// <summary>An island of flat land with a one-tile coast on the top and bottom rows.</summary>

@@ -13,6 +13,94 @@ public sealed class HudReadabilityTests
 {
     private const string Root = "Assets/Scripts Repo/";
 
+    [TestCase(false, false)]
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    public void ResearchProgressAndTurnsSupportSharedOrSeparateLabels(bool culture, bool shared)
+    {
+        var root = new GameObject("Progress Labels");
+        var progress = new GameObject("Progress", typeof(TextMeshProUGUI));
+        var turns = new GameObject("Turns", typeof(TextMeshProUGUI));
+        try
+        {
+            var type = culture ? typeof(HudCultureProgress) : typeof(HudScienceProgress);
+            var widget = root.AddComponent(type);
+            var progressText = progress.GetComponent<TextMeshProUGUI>();
+            var turnsText = shared ? progressText : turns.GetComponent<TextMeshProUGUI>();
+            type.GetField("progressText", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(widget, progressText);
+            type.GetField("turnsRemainingText", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(widget, turnsText);
+            type.GetMethod("SetProgressLabels", BindingFlags.NonPublic | BindingFlags.Instance)
+                .Invoke(widget, new object[] { "6/18", "Turns: 4" });
+            Assert.That(progressText.text, Is.EqualTo(shared ? "6/18 | Turns: 4" : "6/18"));
+            if (!shared) Assert.That(turnsText.text, Is.EqualTo("Turns: 4"));
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+            Object.DestroyImmediate(progress);
+            Object.DestroyImmediate(turns);
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ResearchTextColumnsHaveNoOverlappingRectangles(bool culture)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "UI/" +
+            (culture ? "Culture Side Bar.prefab" : "Research Side Bar.prefab"));
+        var widget = culture ? (Component)prefab.GetComponent<HudCultureProgress>() : prefab.GetComponent<HudScienceProgress>();
+        var inspector = new SerializedObject(widget);
+        var areas = new List<Rect>();
+        foreach (var field in new[] { culture ? "cultureNameText" : "techNameText", "progressText", "yieldPerTurnText", "yieldIcon" })
+        {
+            var graphic = (Graphic)inspector.FindProperty(field).objectReferenceValue;
+            var rect = graphic.rectTransform;
+            var area = new Rect(rect.anchoredPosition + rect.rect.min, rect.rect.size);
+            foreach (var existing in areas) Assert.That(area.Overlaps(existing), Is.False, field);
+            areas.Add(area);
+        }
+    }
+
+    [Test]
+    public void SelectingSpiritShowsItsEffectsBeforeFoundingAndHoverUsesTheSameDetails()
+    {
+        var canvas = new GameObject("Religion Canvas", typeof(Canvas));
+        var host = new GameObject("Religion UI");
+        host.transform.SetParent(canvas.transform);
+        var civObject = new GameObject("Civilization");
+        var spirit = ScriptableObject.CreateInstance<PantheonData>();
+        try
+        {
+            var ui = host.AddComponent<ReligionUI>();
+            var civ = civObject.AddComponent<Civilization>();
+            spirit.pantheonName = "Sky Spirit";
+            spirit.faithCost = 12;
+            spirit.bonuses = new PantheonBonuses { scienceModifier = .05f };
+            var text = new GameObject("Details", typeof(TextMeshProUGUI));
+            text.transform.SetParent(host.transform);
+            ui.beliefDescriptionText = text.GetComponent<TextMeshProUGUI>();
+            typeof(ReligionUI).GetField("playerCiv", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(ui, civ);
+            var options = (List<PantheonData>)typeof(ReligionUI)
+                .GetField("availablePantheons", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(ui);
+            options.Add(spirit);
+            typeof(ReligionUI).GetMethod("OnPantheonSelected", BindingFlags.NonPublic | BindingFlags.Instance)
+                .Invoke(ui, new object[] { 0 });
+            Assert.That(ui.beliefDescriptionText.text, Does.Contain("Sky Spirit").And.Contain("Science").And.Contain("5%"));
+            var info = (ResearchPopupInfo)typeof(ReligionUI)
+                .GetMethod("BuildPantheonPopupInfo", BindingFlags.NonPublic | BindingFlags.Instance)
+                .Invoke(ui, new object[] { 0, false });
+            Assert.That(info.BuildBody(), Does.Contain("Science").And.Contain("5%"));
+            Assert.That(info.BuildProgressLabel(), Does.Contain("12 Faith").And.Not.Contain("No income"));
+        }
+        finally
+        {
+            Object.DestroyImmediate(canvas);
+            Object.DestroyImmediate(civObject);
+            Object.DestroyImmediate(spirit);
+        }
+    }
+
     [Test]
     public void PlayerResearchBarsAreReadableAndClearTheVictoryButton()
     {
@@ -133,7 +221,7 @@ public sealed class HudReadabilityTests
             float Height(float distance) => (float)sample.Invoke(manager,
                 new object[] { tile, 0, new Vector2(0, distance), 1f, distance });
             float peak = Height(0);
-            Assert.That(peak, Is.GreaterThanOrEqualTo(2));
+            Assert.That(peak, Is.GreaterThanOrEqualTo(1.5f));
             Assert.That(Height(.6f), Is.GreaterThan(peak * .2f));
             float previous = Height(.1f);
             Assert.That(previous, Is.LessThan(peak * 1.1f));

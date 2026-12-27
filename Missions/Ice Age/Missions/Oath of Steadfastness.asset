@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MissionData
   missionName: Oath of Steadfastness
   icon: {fileID: 0}
-  description: Survive all 13 turns of the Long Cold while maintaining at least one qualifying shelter.
+  description: Raise an encampment with fire and a Primitive Shelter or Advanced Tents, then hold a protected encampment for 8 turns in a row. Packing up or losing your last protected encampment starts the count again.
   flavorText: "The cold tightens around us. Snow buries the paths we once followed,
     and hunger waits beyond every frozen hill. If we wander, we weaken. If we scatter,
     we die. Here we build our shelter. Here we defend our fire. Predators will test
@@ -37,38 +37,15 @@ MonoBehaviour:
   requiredTechs: []
   requiredCultures: []
   objectives:
-  - objectiveName: Protect the Tribe
-    description: Don't let anyone fall to the wayside
+  - objectiveName: Hold a Protected Encampment
+    description: Keep at least one encamped Band with fire and a shelter for 8 consecutive turns.
     icon: {fileID: 0}
-    type: 0
-    targetValue: 13
-    biomeFilter: 
-    specificTech: {fileID: 0}
-    specificCulture: {fileID: 0}
-    specificUnit: {fileID: 0}
-    specificUnits: []
-    specificWorkerUnits: []
-    specificCategories: 
-    specificImprovement: {fileID: 0}
-    specificImprovements: []
-    specificBuilding: {fileID: 0}
-    specificBuildings: []
-  constraints:
-  - type: 1
-    activatesAfterObjectiveIndex: -1
+    type: 56
     targetValue: 1
-    comparison: 1
-    failureFlavorText: The final shelter was lost while the Oath of Steadfastness was active.
-    specificUnit: {fileID: 0}
-    specificUnits: []
-    specificWorkerUnits: []
-    specificCategories: 
-    specificImprovement: {fileID: 0}
-    specificImprovements:
-    - {fileID: 11400000, guid: 30aae2b8223c4524ba8b5f890b3f8d45, type: 2}
-    - {fileID: 11400000, guid: 92093c864b27103459bfe482443a77b5, type: 2}
-    specificBuilding: {fileID: 0}
-    specificBuildings: []
+    targetMode: 0
+    targetMultiplier: 1
+    requiredConsecutiveTurns: 8
+  constraints: []
   narrativeBeats: []
   rewardTiers:
   - tierName: Hold the Fort

@@ -105,7 +105,7 @@ public class CampaignTerrainStyleProfile : ScriptableObject
     [Header("Elevation Heights")]
     public float flatHeightAboveSea = 0.45f;
     public float hillHeightAboveSea = 1.75f;
-    public float mountainHeightAboveSea = 5.00f;
+    public float mountainHeightAboveSea = 4.00f;
     [Range(0f, 2f)] public float hillHeightVariation = 0.45f;
     [Range(0f, 3f)] public float mountainHeightVariation = 1.25f;
     [Min(0.1f)] public float minimumFlatToHillStep = 0.60f;
@@ -128,8 +128,8 @@ public class CampaignTerrainStyleProfile : ScriptableObject
     [Tooltip("Share of a Hill tile's height taken from its own relief instead of the broad regional signal. " +
              "Low values make neighboring hills form one coherent upland.")]
     public float hillLocalReliefInfluence = 0.20f;
-    [Range(0f, 1f)] public float surfaceUndulationStrength = 0.05f;
-    [Range(0f, 1f)] public float surfaceUndulationSecondaryStrength = 0f;
+    [Range(0f, 1f)] public float surfaceUndulationStrength = 0.32f;
+    [Range(0f, 1f)] public float surfaceUndulationSecondaryStrength = 0.06f;
 
     [Header("Surface Variation")]
     public CampaignSurfaceVariantMode groundVariantMode = CampaignSurfaceVariantMode.SingleVariant;

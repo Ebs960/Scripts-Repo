@@ -48,6 +48,8 @@ remaining/minimum movement budget on the right, including support workers.
 and tactical cancellation through the Input System.
 
 The left research/culture bars are 400 x 80 at the reference HUD resolution.
+Their title/progress and yield columns do not overlap; a shared progress/turns
+text binding combines both values instead of letting one overwrite the other.
 Governor management separates a readable roster/candidate column, governor
 details and political actions, and city/herd holdings; candidate rows populate
 the scroll content rather than its viewport. Band production cards show compact
@@ -59,6 +61,22 @@ through `TileSystem.GetTileSurfacePosition`, not resource/unit colliders, and si
 0.03 units above the ground. Procedural mountains blend broad foothills with an
 elongated ridge and fade to the shared tile boundary without changing gameplay
 elevation tiers.
+Ground now has broad, low rolling rises and dips on campaign and planetary
+tactical maps. Campaign plains share corner heights instead of forming isolated
+tile bumps. Tactical ground, colliders, overlays, props, and land-unit movement
+share the rendered triangle heights. River, beach, and water tiles stay level;
+gameplay elevation tiers, movement costs, and air/naval/space heights are unchanged.
+Mountain foundations and summit relief are approximately 20% lower, retaining
+the broad slopes. Selecting a spirit shows its cost and effects in the religion
+details panel before founding. Hovering the collapsed selector or individual
+pantheon/upgrade choices uses the same effect summary, including unlocked content.
+
+## Wildlife and resource spawning
+
+Initial animal populations and per-turn spawn attempts receive a 35% increase
+after the existing prevalence/crisis adjustments. Fractional extra animals use
+stochastic rounding; existing population caps and turn windows are unchanged.
+Iron Ore has a 2% base spawn chance per eligible tile (previously 4%).
 
 ## Held weapon visuals
 

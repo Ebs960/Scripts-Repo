@@ -2736,6 +2736,13 @@ public class UIManager : MonoBehaviour
                 "building",
                 GetBuildingConstraintTargetLabel(constraint),
                 mission),
+            MissionData.ConstraintType.NoBandLosses => $"Lose no Bands to destruction or capture{activationText}.",
+            MissionData.ConstraintType.NoBandDestruction => $"Lose no Bands to destruction{activationText}.",
+            MissionData.ConstraintType.NoBandCapture => $"Lose no Bands to capture{activationText}.",
+            MissionData.ConstraintType.NoStarvation => $"Never let a Band starve{activationText}.",
+            MissionData.ConstraintType.MaximumPopulationLossPercent => $"Lose no more than {constraint.targetValue}% of your starting population{activationText}.",
+            MissionData.ConstraintType.MinimumBandPopulation => $"Keep at least {constraint.targetValue} people in your Bands{activationText}.",
+            MissionData.ConstraintType.MinimumBandCount => $"Keep at least {constraint.targetValue} Band(s){activationText}.",
             _ => string.IsNullOrWhiteSpace(constraint.failureFlavorText)
                 ? $"Must satisfy mission constraint{activationText}."
                 : constraint.failureFlavorText.Trim(),

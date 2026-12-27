@@ -38,10 +38,10 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
     }
     [Serializable] private sealed class UnitSave
     {
-        public int id, runtimeId, side, health, cell, move, actions, reinforcementGroup, occupancyBand, depth, carrier, withdrawal, tacticalExit;
+        public int id, runtimeId, side, health, cell, move, actions, reinforcementGroup, occupancyBand, depth, carrier, withdrawal, tacticalExit, killerRuntimeId, killerCivSlot;
         public int startingTile, startingLayer, startingSlot;
         public string formation;
-        public bool moved, acted, defending, waiting, waited, reserve, retreated, dead, attacked, entered, embarked, countered, revealed;
+        public bool moved, acted, defending, waiting, waited, reserve, retreated, dead, attacked, entered, embarked, countered, revealed, killerAttributed;
         public bool firstMelee, breakthrough, postMove, concealed, concealBroken, aimReady;
         public int sprintCooldown;
         public float commanderAttack, commanderDefense;
@@ -64,7 +64,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         public List<CommanderOutcomeSave> commanders = new();
     }
     [Serializable] private sealed class ResultUnitSave
-    { public int runtimeId, side, health, withdrawal, tacticalExit, xp, carrier, tile, slot; public bool died, retreated, participated, embarked; public List<int> retreatPath = new(); public string retreatFailure; }
+    { public int runtimeId, side, health, withdrawal, tacticalExit, xp, carrier, tile, slot, killerRuntimeId, killerCivSlot; public bool died, retreated, participated, embarked, killerAttributed; public List<int> retreatPath = new(); public string retreatFailure; }
     [Serializable] private sealed class PlacementFailureSave
     { public int runtimeId, side, originalTile, requestedTile; public bool deepSpace; public string reason; }
     [Serializable] private sealed class CommanderOutcomeSave
@@ -1817,6 +1817,9 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
                 Side = u.Side,
                 FinalHealth = Mathf.Max(0, u.CurrentHealth),
                 Died = u.IsDead || u.CurrentHealth <= 0,
+                HasKillerAttribution = u.HasKillerAttribution,
+                KillerCampaignRuntimeId = u.KillerCampaignRuntimeId,
+                KillerCivilizationMapActorSlot = u.KillerCivilizationMapActorSlot,
                 Retreated = u.HasRetreated,
                 Participated = u.HasEnteredBattle,
                 WithdrawalCampaignTile = u.WithdrawalCampaignTile,
@@ -2011,7 +2014,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
                     formation=u.Snapshot.FormationId, startingTile=u.Snapshot.StartingCampaignTile, startingLayer=(int)u.Snapshot.StartingLayer, startingSlot=u.Snapshot.StartingStackSlot,
                     cell=u.CellIndex, move=u.CurrentMovePoints, actions=u.CurrentActionPoints, reinforcementGroup=u.ReinforcementGroupId,
                     occupancyBand=u.OccupancyBand, depth=(int)u.DepthBand, carrier=u.CarrierOrTransportBattleUnitId,
-                    withdrawal=u.WithdrawalCampaignTile, tacticalExit=u.WithdrawalTacticalExit, moved=u.HasMoved, acted=u.HasActed, defending=u.IsDefending, waiting=u.IsWaiting,
+                    withdrawal=u.WithdrawalCampaignTile, tacticalExit=u.WithdrawalTacticalExit, killerRuntimeId=u.KillerCampaignRuntimeId, killerCivSlot=u.KillerCivilizationMapActorSlot, killerAttributed=u.HasKillerAttribution, moved=u.HasMoved, acted=u.HasActed, defending=u.IsDefending, waiting=u.IsWaiting,
                     waited=u.HasWaitedThisTurn, reserve=u.IsReserve, retreated=u.HasRetreated, dead=u.IsDead, attacked=u.HasAttackedThisTurn,
                     entered=u.HasEnteredBattle, embarked=u.IsEmbarked, countered=u.CounterAttackedThisActivation, revealed=u.RevealedByAttack, firstMelee=u.FirstMeleeBonusUsed, breakthrough=u.BreakthroughUsedThisTurn, postMove=u.PostAttackMoveGranted, concealed=u.IsConcealed, concealBroken=u.ConcealmentBroken, aimReady=u.IsAimReady, sprintCooldown=u.SprintCooldownRemaining,
                     commanderAttack=u.CommanderAttackMultiplier, commanderDefense=u.CommanderDefenseMultiplier };
@@ -2102,7 +2105,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
             ActiveBattleState.Occupancy.Remove(u);
             u.CurrentHealth=d.health; u.CurrentMovePoints=d.move; u.CurrentActionPoints=d.actions; u.ReinforcementGroupId=d.reinforcementGroup;
             u.OccupancyBand=d.occupancyBand; u.DepthBand=(BattleDepthBand)d.depth; u.CarrierOrTransportBattleUnitId=d.carrier;
-            u.WithdrawalCampaignTile=d.withdrawal; u.WithdrawalTacticalExit=d.tacticalExit; u.HasMoved=d.moved; u.HasActed=d.acted; u.IsDefending=d.defending; u.IsWaiting=d.waiting;
+            u.WithdrawalCampaignTile=d.withdrawal; u.WithdrawalTacticalExit=d.tacticalExit; u.KillerCampaignRuntimeId=d.killerRuntimeId; u.KillerCivilizationMapActorSlot=d.killerAttributed ? d.killerCivSlot : -1; u.HasKillerAttribution=d.killerAttributed; u.HasMoved=d.moved; u.HasActed=d.acted; u.IsDefending=d.defending; u.IsWaiting=d.waiting;
             u.HasWaitedThisTurn=d.waited; u.IsReserve=d.reserve; u.HasRetreated=d.retreated; u.IsDead=d.dead; u.HasAttackedThisTurn=d.attacked;
             u.HasEnteredBattle=d.entered; u.IsEmbarked=d.embarked; u.CounterAttackedThisActivation=d.countered; u.RevealedByAttack=d.revealed; u.FirstMeleeBonusUsed=d.firstMelee; u.BreakthroughUsedThisTurn=d.breakthrough; u.PostAttackMoveGranted=d.postMove; u.IsConcealed=d.concealed; u.ConcealmentBroken=d.concealBroken; u.IsAimReady=d.aimReady; u.SprintCooldownRemaining=d.sprintCooldown;
             u.CommanderAttackMultiplier=d.commanderAttack; u.CommanderDefenseMultiplier=d.commanderDefense;
@@ -2149,7 +2152,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         var s = new ResultSave { battleId=result.BattleId, winningSide=(int)result.WinningSide, resolution=(int)result.ResolutionType, finalRound=result.FinalRound, autoResolved=result.WasAutoResolved, campaignApplied=result.CampaignApplied, playerInvolved=result.WasPlayerInvolved };
         foreach (var u in result.UnitOutcomes) s.units.Add(new ResultUnitSave { runtimeId=u.CampaignRuntimeId, side=(int)u.Side, health=u.FinalHealth,
             withdrawal=u.WithdrawalCampaignTile, xp=u.ExperienceGained, carrier=u.CarrierOrTransportCampaignRuntimeId, tile=u.SuggestedCampaignTile,
-            tacticalExit=u.WithdrawalTacticalExit, slot=u.SuggestedStackSlot, died=u.Died, retreated=u.Retreated, participated=u.Participated, embarked=u.IsEmbarked,
+            tacticalExit=u.WithdrawalTacticalExit, slot=u.SuggestedStackSlot, killerRuntimeId=u.KillerCampaignRuntimeId, killerCivSlot=u.KillerCivilizationMapActorSlot, killerAttributed=u.HasKillerAttribution, died=u.Died, retreated=u.Retreated, participated=u.Participated, embarked=u.IsEmbarked,
             retreatPath=new List<int>(u.RetreatPath), retreatFailure=u.RetreatFailureReason });
         foreach (var f in result.PlacementFailures) s.placementFailures.Add(new PlacementFailureSave { runtimeId=f.CampaignRuntimeId,
             side=(int)f.Side, originalTile=f.OriginalTile, requestedTile=f.RequestedTile, deepSpace=f.IsDeepSpace, reason=f.Reason });
@@ -2164,7 +2167,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         var r = new BattleResult { BattleId=saved.battleId, WinningSide=(BattleSide)saved.winningSide, ResolutionType=(BattleResolutionType)saved.resolution, FinalRound=saved.finalRound, WasAutoResolved=saved.autoResolved, CampaignApplied=saved.campaignApplied, WasPlayerInvolved=saved.playerInvolved };
         foreach (var u in saved.units) r.UnitOutcomes.Add(new BattleUnitOutcome { CampaignRuntimeId=u.runtimeId, Side=(BattleSide)u.side, FinalHealth=u.health,
             WithdrawalCampaignTile=u.withdrawal, ExperienceGained=u.xp, CarrierOrTransportCampaignRuntimeId=u.carrier, SuggestedCampaignTile=u.tile,
-            SuggestedStackSlot=u.slot, WithdrawalTacticalExit=u.tacticalExit, Died=u.died, Retreated=u.retreated, Participated=u.participated, IsEmbarked=u.embarked,
+            SuggestedStackSlot=u.slot, WithdrawalTacticalExit=u.tacticalExit, HasKillerAttribution=u.killerAttributed, KillerCampaignRuntimeId=u.killerRuntimeId, KillerCivilizationMapActorSlot=u.killerAttributed ? u.killerCivSlot : -1, Died=u.died, Retreated=u.retreated, Participated=u.participated, IsEmbarked=u.embarked,
             RetreatPath=u.retreatPath != null ? new List<int>(u.retreatPath) : new List<int>(), RetreatFailureReason=u.retreatFailure });
         if (saved.placementFailures != null) foreach (var f in saved.placementFailures) r.PlacementFailures.Add(new BattlePlacementFailure {
             CampaignRuntimeId=f.runtimeId, Side=(BattleSide)f.side, OriginalTile=f.originalTile, RequestedTile=f.requestedTile,

@@ -545,6 +545,13 @@ public class Civilization : MonoBehaviour
     [Tooltip("Currently promoted legacies (max governed by maxActiveLegacies)")]
     public List<LegacyData> activeLegacies = new List<LegacyData>();
     public float ActiveLegacyHuntingForagingYieldModifier => activeLegacies == null ? 0f : activeLegacies.Where(l=>l!=null && l.institutions!=null).Sum(l=>l.institutions.huntingForagingYieldModifier);
+    /// <summary>Policy plus promoted-legacy population growth. Legacies are read live so loading a save never double-applies them.</summary>
+    public float TotalPopulationGrowthModifier => populationGrowthModifier +
+        (activeLegacies == null ? 0f : activeLegacies.Where(l=>l!=null && l.institutions!=null).Sum(l=>l.institutions.populationGrowthModifier));
+    /// <summary>Percent bonus to food from killed animals.</summary>
+    public float HuntingYieldModifier => ActiveLegacyHuntingForagingYieldModifier +
+        (activeLegacies == null ? 0f : activeLegacies.Where(l=>l!=null && l.institutions!=null).Sum(l=>l.institutions.huntingYieldModifier)) +
+        (researchedTechs == null ? 0f : researchedTechs.Where(t=>t!=null).Sum(t=>t.huntingYieldModifier));
     public float ActiveLegacyRaidYieldModifier => activeLegacies == null ? 0f : activeLegacies.Where(l=>l!=null && l.institutions!=null).Sum(l=>l.institutions.raidYieldModifier);
     [Tooltip("Maximum number of legacies that can be promoted at once")]
     public int maxActiveLegacies = 4;
@@ -2664,6 +2671,10 @@ public class Civilization : MonoBehaviour
             foreach (var policy in activePolicies)
                 Accumulate(policy?.attritionBonuses);
 
+        if (activeLegacies != null)
+            foreach (var legacy in activeLegacies)
+                Accumulate(legacy?.attritionBonuses);
+
         foreach (var pantheonBonuses in EnumeratePantheonBonuses())
             Accumulate(pantheonBonuses?.attritionBonuses);
 
@@ -3523,6 +3534,7 @@ public class Civilization : MonoBehaviour
                         while (city.faminePopulationLossProgress >= 1f && city.level > 1)
                         {
                             city.level--;
+                            CrisisManager.Instance?.ReportCityPopulationDeath(this);
                             city.faminePopulationLossProgress -= 1f;
                         }
                         city.RefreshCityVisual();
@@ -3590,6 +3602,10 @@ public class Civilization : MonoBehaviour
     /// </summary>
     [HideInInspector] public bool markedForRemoval = false;
 
+    /// <summary>A living Band or Herd keeps a civilization in the game even without cities or units.</summary>
+    public bool HasMobileSettlement =>
+        (bands != null && bands.Exists(b => b != null)) || (herds != null && herds.Exists(h => h != null));
+
     /// <summary>
     /// Prune null entries and flag this civ for removal if empty.
     /// Does NOT destroy the GameObject — TurnManager does that safely during its prune pass.
@@ -3606,7 +3622,7 @@ public class Civilization : MonoBehaviour
             bool hasCombat = combatUnits != null && combatUnits.Count > 0;
             bool hasWorkers = workerUnits != null && workerUnits.Count > 0;
 
-            if (!hasCities && !hasCombat && !hasWorkers)
+            if (!hasCities && !hasCombat && !hasWorkers && !HasMobileSettlement)
             {
                 markedForRemoval = true;
             }
@@ -3634,7 +3650,7 @@ public class Civilization : MonoBehaviour
             bool hasCombat = combatUnits != null && combatUnits.Count > 0;
             bool hasWorkers = workerUnits != null && workerUnits.Count > 0;
 
-            if (!hasCities && !hasCombat && !hasWorkers)
+            if (!hasCities && !hasCombat && !hasWorkers && !HasMobileSettlement)
             {
                 Debug.Log($"[Civilization] {civData?.civName ?? "(unknown)"} has no cities or units — self-terminating.");
 
@@ -6026,7 +6042,7 @@ return true;
             famineActive = false;
             if (bands != null)
                 foreach (var band in bands.ToArray())
-                    if (band != null) band.ProcessFoodUpkeep(false);
+                    if (band != null) band.ProcessFoodUpkeep(false, false);
         }
         OnFoodChanged?.Invoke(food, amount);
     }
@@ -6061,7 +6077,8 @@ return true;
         int cityConsumption = 0;
         int bandConsumption = 0;
         
-        // Units
+        // Garrisoned CombatUnits remain in combatUnits and pay normal unit upkeep here;
+        // Band consumption below is population upkeep only.
         if (combatUnits != null)
         {
             foreach (var u in combatUnits)

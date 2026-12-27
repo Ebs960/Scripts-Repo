@@ -126,9 +126,21 @@ public class PauseMenuManager : MonoBehaviour
     }
 
     [Serializable]
+    public class TrapSaveData
+    {
+        public int planetIndex;
+        public int tileIndex;
+        public int ownerMapActorSlot = -1;
+        public string improvementAssetName;
+        public int usesLeft;
+        public bool armed;
+    }
+
+    [Serializable]
     public class WorldSnapshotData
     {
         public List<ImprovementManager.JobAssignmentSaveData> jobAssignments = new List<ImprovementManager.JobAssignmentSaveData>();
+        public List<TrapSaveData> trapStates = new List<TrapSaveData>();
         public List<CombatUnitSaveData> combatUnits = new List<CombatUnitSaveData>();
         public List<WorkerUnitSaveData> workerUnits = new List<WorkerUnitSaveData>();
         public List<BandSaveData> bands = new List<BandSaveData>();
@@ -142,6 +154,7 @@ public class PauseMenuManager : MonoBehaviour
         public bool HasState()
         {
             return (jobAssignments != null && jobAssignments.Count > 0)
+                || (trapStates != null && trapStates.Count > 0)
                 || (combatUnits != null && combatUnits.Count > 0)
                 || (workerUnits != null && workerUnits.Count > 0)
                 || (bands != null && bands.Count > 0)
@@ -346,6 +359,7 @@ public class PauseMenuManager : MonoBehaviour
         public int currentHealth;
         public int experience;
         public int level;
+        public int trappedTurnsRemaining;
         public bool hasActedThisTurn;
         public SpaceLocation spaceLocation;
         public int currentSpaceMovementPoints;
@@ -381,6 +395,7 @@ public class PauseMenuManager : MonoBehaviour
         public int currentHealth;
         public int experience;
         public int level;
+        public int trappedTurnsRemaining;
         public int currentWorkPoints;
         public int currentMovePoints;
         public float posX, posY, posZ;

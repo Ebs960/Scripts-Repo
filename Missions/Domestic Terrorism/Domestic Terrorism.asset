@@ -96,7 +96,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: d3a65ce3bad9480688cb6ccec35bd4ce, type: 2}
   - {fileID: 11400000, guid: 2b239d2b6f9c4b19bb672187c8b9e43a, type: 2}
   crisisActorUnits: []
-  initialCrisisActorCount: 1
+  initialCrisisActorCount: 3
   worldOverrides: []
   escalationWorldOverrides: []
   climaxWorldOverrides: []

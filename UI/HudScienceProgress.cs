@@ -112,25 +112,17 @@ public class HudScienceProgress : MonoBehaviour
             if (researchTech.scienceCost <= 0)
             {
                 SetProgressValue(0f);
-                if (progressText != null) progressText.text = "0/0";
-                if (turnsRemainingText != null) turnsRemainingText.text = "Turns: 0";
+                SetProgressLabels("0/0", "Turns: 0");
             }
             else
             {
                 float progressPct = civ.currentTechProgress / (float)researchTech.scienceCost;
                 SetProgressValue(progressPct);
 
-                if (progressText != null)
-                    progressText.text = $"{Mathf.FloorToInt(civ.currentTechProgress)}/{researchTech.scienceCost}";
-
-                if (turnsRemainingText != null)
-                {
-                    float remaining = Mathf.Max(0f, researchTech.scienceCost - civ.currentTechProgress);
-                    int sciencePerTurn = Mathf.Max(0, civ.cachedSciencePerTurn);
-                    turnsRemainingText.text = sciencePerTurn > 0
-                        ? $"Turns: {Mathf.CeilToInt(remaining / sciencePerTurn)}"
-                        : "Turns: —";
-                }
+                float remaining = Mathf.Max(0f, researchTech.scienceCost - civ.currentTechProgress);
+                int sciencePerTurn = Mathf.Max(0, civ.cachedSciencePerTurn);
+                SetProgressLabels($"{Mathf.FloorToInt(civ.currentTechProgress)}/{researchTech.scienceCost}",
+                    sciencePerTurn > 0 ? $"Turns: {Mathf.CeilToInt(remaining / sciencePerTurn)}" : "Turns: —");
             }
 
         }
@@ -141,10 +133,7 @@ public class HudScienceProgress : MonoBehaviour
             if (techIcon != null)
                 techIcon.sprite = placeholderTechIcon;
             SetProgressValue(0f);
-            if (progressText != null)
-                progressText.text = "0/0";
-            if (turnsRemainingText != null)
-                turnsRemainingText.text = "Turns: —";
+            SetProgressLabels("0/0", "Turns: —");
         }
 
         UpdateYieldDisplay(civ);
@@ -162,6 +151,14 @@ public class HudScienceProgress : MonoBehaviour
             yieldPerTurnText.text = (sciencePerTurn >= 0 ? "+" : "") + sciencePerTurn.ToString("N0") + "/turn";
             yieldPerTurnText.color = sciencePerTurn >= 0 ? positiveYieldColor : negativeYieldColor;
         }
+    }
+
+    private void SetProgressLabels(string progress, string turns)
+    {
+        if (progressText != null)
+            progressText.text = progressText == turnsRemainingText ? $"{progress} | {turns}" : progress;
+        if (turnsRemainingText != null && turnsRemainingText != progressText)
+            turnsRemainingText.text = turns;
     }
 
     private void ShowBreakdownPopover()

@@ -846,6 +846,15 @@ public class CombatUnitData : ScriptableObject
 
     [Header("Yield")]
     public int foodOnKill;
+    [Tooltip("Resources the killer's civilization collects from this animal in addition to food.")]
+    public ResourceCost[] resourcesOnKill;
+
+    [Header("Hunting & Trapping")]
+    [Tooltip("Extra food this unit brings home from animals it helps kill. 0.25 = +25%.")]
+    [Range(0f, 2f)] public float huntingFoodBonusPct;
+    [Tooltip("Trap improvements this unit can place on its own tile without a Worker.")]
+    public ImprovementData[] buildableTraps;
+    [Min(1), Tooltip("Movement points spent when placing a trap.")] public int trapMovementCost = 1;
     
     [Header("Per-Turn Yields")]
     [Tooltip("Flat yields this unit provides each turn while alive (added to owning civilization)")]

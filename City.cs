@@ -829,6 +829,7 @@ if (UIManager.Instance != null)
             while (di.accumulatedPopulationLoss >= 1f && level > 1)
             {
                 level--;
+                CrisisManager.Instance?.ReportCityPopulationDeath(owner);
                 di.accumulatedPopulationLoss -= 1f;
             }
 
@@ -881,6 +882,7 @@ if (UIManager.Instance != null)
                 while (effect.accumulatedPopulationLoss >= 1f && level > 1)
                 {
                     level--;
+                    CrisisManager.Instance?.ReportCityPopulationDeath(owner);
                     effect.accumulatedPopulationLoss -= 1f;
                 }
             }
@@ -2388,7 +2390,10 @@ Destroy(oldTuple.instance);
 
     void ProcessGrowth()
     {
-        foodStorage += GetFoodPerTurn(); // Assuming GetFoodPerTurn is implemented correctly
+        int growthFood = GetFoodPerTurn();
+        if (growthFood > 0 && owner != null)
+            growthFood = Mathf.RoundToInt(growthFood * Mathf.Max(0f, 1f + owner.TotalPopulationGrowthModifier));
+        foodStorage += growthFood;
         if (foodStorage >= foodGrowthRequirement)
         {
             int oldLevel = level;
@@ -2839,7 +2844,10 @@ Destroy(oldTuple.instance);
 
             buildingRepairTurnsRemaining[i]--;
             if (buildingRepairTurnsRemaining[i] <= 0)
+            {
                 SetBuildingDisasterDamaged(i, false);
+                CrisisManager.Instance?.ReportBuildingRepaired(this, builtBuildings[i].data);
+            }
         }
     }
 
@@ -4279,6 +4287,7 @@ Destroy(oldTuple.instance);
             // This prevents a city panel opened during the siege from retaining the old owner,
             // old production availability, or stale political overlays.
             CityUI.NotifyOwnershipChanged(this);
+            CrisisManager.Instance?.ReportCityCaptured(this, oldOwner, attackerCiv);
             if (UnitVisionManager.Instance != null)
             {
                 UnitVisionManager.Instance.UpdateVisionForCiv(UnitVisionManager.GetCivIndex(oldOwner));

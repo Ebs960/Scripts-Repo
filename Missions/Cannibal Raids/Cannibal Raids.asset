@@ -64,6 +64,7 @@ MonoBehaviour:
   escalationAtTurn: 0
   climaxAtTurn: 0
   earliestTurn: 0
+  automaticSchedulingPriority: 50
   latestTurn: 0
   useAgeWindow: 1
   minimumAge: 1
@@ -90,7 +91,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 3ebb4072ca404795be911eaecc335651, type: 2}
   - {fileID: 11400000, guid: 849c5bc5f85a404597c14da8992292d8, type: 2}
   crisisActorUnits: []
-  initialCrisisActorCount: 1
+  initialCrisisActorCount: 2
   worldOverrides: []
   escalationWorldOverrides: []
   climaxWorldOverrides: []

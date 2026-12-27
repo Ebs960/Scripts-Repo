@@ -42,6 +42,7 @@ MonoBehaviour:
     isOrbitalGateway: 0
   workCost: 6
   buildGoldCost: 0
+  retiredFromConstruction: 1
   buildResourceCosts:
   - resource: {fileID: 11400000, guid: 12667ab8105402e4daffbddf9589d544, type: 2}
     amount: 1

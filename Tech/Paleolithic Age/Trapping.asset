@@ -51,22 +51,7 @@ MonoBehaviour:
   allWorkersWorkPoints: 0
   equipmentBonuses: []
   equipmentYieldBonuses: []
-  improvementBonuses:
-  - improvement: {fileID: 11400000, guid: 92093c864b27103459bfe482443a77b5, type: 2}
-    foodAdd: 1
-    productionAdd: 0
-    goldAdd: 0
-    scienceAdd: 0
-    cultureAdd: 0
-    faithAdd: 0
-    policyPointsAdd: 0
-    foodPct: 0
-    productionPct: 0
-    goldPct: 0
-    sciencePct: 0
-    culturePct: 0
-    faithPct: 0
-    policyPointsPct: 0
+  improvementBonuses: []
   buildingBonuses: []
   genericYieldBonuses: []
   additionalGovernorSlots: 0
@@ -75,3 +60,4 @@ MonoBehaviour:
   buildingLimitModifiers: []
   cityCapIncrease: 0
   pantheonCapIncrease: 0
+  trappingFoodBonus: 3

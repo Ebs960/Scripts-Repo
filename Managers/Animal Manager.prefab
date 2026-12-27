@@ -59,7 +59,7 @@ MonoBehaviour:
     initialCount: 2
     spawnRate: 1
     maxCount: 10
-    allowedBiomes: 1300000008000000
+    allowedBiomes: 130000000800000014000000
   - unitData: {fileID: 11400000, guid: e53b1330c0b943849975be332b1d8835, type: 2}
     initialCount: 2
     spawnRate: 1
@@ -74,7 +74,21 @@ MonoBehaviour:
     initialCount: 2
     spawnRate: 1
     maxCount: 10
-    allowedBiomes: 080000000500000013000000
+    allowedBiomes: 08000000050000001300000014000000
+  - unitData: {fileID: 11400000, guid: 92f67b8ac6e8cd6419033fe19c304add, type: 2}
+    initialCount: 4
+    spawnRate: 1
+    maxCount: 8
+    allowedBiomes: 0800000014000000070000000500000004000000
+    earliestSpawnTurn: 0
+    latestSpawnTurn: 80
+  - unitData: {fileID: 11400000, guid: ac8d9b3f859bb7546ab9ab590a7fef79, type: 2}
+    initialCount: 3
+    spawnRate: 1
+    maxCount: 10
+    allowedBiomes: 050000000800000004000000
+    earliestSpawnTurn: 0
+    latestSpawnTurn: 0
   debugSpawning: 0
   animalSpawnBatchSize: 10
   animalSpawnFramesBetweenBatches: 0

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MissionData
   missionName: Oath of the Hearth
   icon: {fileID: 0}
-  description: Survive all 13 turns of the Long Cold without losing a combat or worker unit.
+  description: Endure the entire Long Cold. Keep at least 90% of the people you had when it began, and lose no Band to destruction or capture. Splitting a Band or founding a settlement does not count as a loss.
   flavorText: 'The cold takes the careless and the slow. Hunger divides the selfish
     from the strong. If we leave our wounded behind, the tribe grows smaller with
     every storm. We gather close to the fire. We share what we hunt. We carry those
@@ -45,40 +45,38 @@ MonoBehaviour:
   requiredTechs: []
   requiredCultures: []
   objectives:
-  - objectiveName: Keep Everyone Alive
-    description: Lose no one. Not even one member of our people
+  - objectiveName: Endure the Long Cold
+    description: Survive until the ice breaks.
     icon: {fileID: 0}
     type: 0
     targetValue: 13
-    biomeFilter: 
-    specificTech: {fileID: 0}
-    specificCulture: {fileID: 0}
-    specificUnit: {fileID: 0}
-    specificUnits: []
-    specificWorkerUnits: []
-    specificCategories: 
-    specificImprovement: {fileID: 0}
-    specificImprovements: []
-    specificBuilding: {fileID: 0}
-    specificBuildings: []
+    targetMode: 0
+    targetMultiplier: 1
+    completionTiming: 1
+  - objectiveName: Keep the People Alive
+    description: Preserve at least 90% of your starting population. Every death counts, including starvation.
+    icon: {fileID: 0}
+    type: 53
+    targetValue: 90
+    targetMode: 0
+    targetMultiplier: 1
+    completionTiming: 1
   constraints:
-  - type: 0
+  - type: 9
     activatesAfterObjectiveIndex: -1
     targetValue: 0
     comparison: 0
-    failureFlavorText: A member of the tribe was lost while the Oath of the Hearth was active.
-    specificUnit: {fileID: 0}
-    specificUnits: []
-    specificWorkerUnits: []
-    specificCategories: 
-    specificImprovement: {fileID: 0}
-    specificImprovements: []
-    specificBuilding: {fileID: 0}
-    specificBuildings: []
+    failureFlavorText: A whole Band was lost while the Oath of the Hearth was sworn.
+  - type: 6
+    activatesAfterObjectiveIndex: -1
+    targetValue: 10
+    comparison: 0
+    failureFlavorText: Too many of our people were lost to the cold and to hunger.
   narrativeBeats: []
   rewardTiers:
   - tierName: No Man Left Behind
     completionFlavorText: We protected all of us, even the weak/
     tierBadge: {fileID: 0}
-    requiredObjectivesCompleted: 1
+    requiredObjectivesCompleted: 2
     rewardLegacy: {fileID: 11400000, guid: fb023f75c2a78a94e8e8db5cc56a2a6d, type: 2}
+  simultaneousObjectives: 1

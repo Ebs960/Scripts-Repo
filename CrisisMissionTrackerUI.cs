@@ -279,9 +279,17 @@ public class CrisisMissionTrackerUI : MonoBehaviour
         if (missionObjectiveText != null)
             missionObjectiveText.text = MissionNarrativeFormatter.Resolve(BuildObjectiveSummary(objective, target), state.mission, subscribedCrisisManager, playerCiv, state);
         if (progressText != null)
-            progressText.text = isSurviveObjective ? $"{Mathf.Max(0, target - current)} left" : $"{Mathf.Min(current, target)}/{target}";
+            progressText.text = isSurviveObjective ? $"{Mathf.Max(0, target - current)} left" : FormatProgress(objective, current, target);
         SetFill(progressFill, subscribedCrisisManager.GetCurrentObjectiveProgress01(state));
         if (footerText != null) footerText.text = "Click for mission details";
+    }
+
+    private static string FormatProgress(MissionData.Objective objective, int progress, int target)
+    {
+        if (objective == null) return $"{Mathf.Min(progress, target)}/{target}";
+        if (objective.requiredConsecutiveTurns > 0) return $"{Mathf.Min(progress, target)}/{target} consecutive turns";
+        return objective.type == MissionData.ObjectiveType.PreserveStartingPopulation || objective.type == MissionData.ObjectiveType.PreservePopulation
+            ? $"{progress}% (keep {target}%)" : $"{Mathf.Min(progress, target)}/{target}";
     }
 
     private static void SetFill(RectTransform fill, float amount)
@@ -356,12 +364,12 @@ public class CrisisMissionTrackerUI : MonoBehaviour
                     if (objective == null) continue;
 
                     bool completed = state.objectiveCompleted != null && i < state.objectiveCompleted.Length && state.objectiveCompleted[i];
-                    bool isCurrent = !completed && i == state.currentObjectiveIndex;
-                    int progress = state.objectiveProgress != null && i < state.objectiveProgress.Length ? state.objectiveProgress[i] : 0;
-                    int target = Mathf.Max(1, state.resolvedTargets != null && i < state.resolvedTargets.Length ? state.resolvedTargets[i] : objective.targetValue);
+                    bool isCurrent = !completed && (state.mission.simultaneousObjectives || i == state.currentObjectiveIndex);
+                    int progress = subscribedCrisisManager.GetObjectiveProgress(state, i);
+                    int target = Mathf.Max(1, subscribedCrisisManager.GetObjectiveTarget(state, i));
                     string progressLabel = objective.type == MissionData.ObjectiveType.SurviveTurns
                         ? $"{Mathf.Max(0, target - progress)} turns remaining"
-                        : $"{Mathf.Min(progress, target)}/{target}";
+                        : FormatProgress(objective, progress, target);
                     string description = MissionNarrativeFormatter.Resolve(
                         !string.IsNullOrWhiteSpace(objective.description) ? objective.description : BuildObjectiveSummary(objective, objective.targetValue),
                         state.mission, subscribedCrisisManager, playerCiv, state);
@@ -369,7 +377,7 @@ public class CrisisMissionTrackerUI : MonoBehaviour
                     var row = Instantiate(objectiveRowPrefab, objectiveListRoot, false);
                     row.Bind(
                         i + 1,
-                        BuildObjectiveHeader(objective, i, state.currentObjectiveIndex, completed),
+                        BuildObjectiveHeader(objective, isCurrent, completed),
                         description,
                         progressLabel,
                         completed ? 1f : (float)progress / target,
@@ -452,18 +460,13 @@ public class CrisisMissionTrackerUI : MonoBehaviour
             builder.AppendLine(description.Trim());
         }
 
-        if (crisis.worldOverrides != null && crisis.worldOverrides.Length > 0)
+        var effects = subscribedCrisisManager.GetEffectiveWorldOverrides();
+        if (effects.Count > 0)
         {
             builder.AppendLine();
             builder.AppendLine("Effects:");
-            for (int i = 0; i < crisis.worldOverrides.Length; i++)
-            {
-                var ov = crisis.worldOverrides[i];
-                if (ov == null) continue;
-                builder.AppendLine($"- {FormatWorldOverride(ov)}");
-            }
+            foreach (var effect in effects) builder.AppendLine($"- {effect.Describe()}");
         }
-
         return builder.ToString().Trim();
     }
 
@@ -480,13 +483,13 @@ public class CrisisMissionTrackerUI : MonoBehaviour
             var objective = state.mission.objectives[i];
             if (objective == null) continue;
 
-            int progress = state.objectiveProgress != null && i < state.objectiveProgress.Length ? state.objectiveProgress[i] : 0;
-            int target = Mathf.Max(1, state.resolvedTargets != null && i < state.resolvedTargets.Length ? state.resolvedTargets[i] : objective.targetValue);
+            int progress = subscribedCrisisManager.GetObjectiveProgress(state, i);
+            int target = Mathf.Max(1, subscribedCrisisManager.GetObjectiveTarget(state, i));
             bool completed = state.objectiveCompleted != null && i < state.objectiveCompleted.Length && state.objectiveCompleted[i];
-            string marker = completed ? "[Done]" : i == state.currentObjectiveIndex ? "[Current]" : "[Next]";
+            string marker = completed ? "[Done]" : state.mission.simultaneousObjectives || i == state.currentObjectiveIndex ? "[Current]" : "[Next]";
             string progressText = objective.type == MissionData.ObjectiveType.SurviveTurns
                 ? $"{Mathf.Max(0, target - progress)} left"
-                : $"{Mathf.Min(progress, target)}/{target}";
+                : FormatProgress(objective, progress, target);
 
             builder.AppendLine();
             builder.AppendLine($"{marker} {MissionNarrativeFormatter.Resolve(BuildObjectiveSummary(objective, target),state.mission,subscribedCrisisManager,ResolvePlayerCivilization(),state)}");
@@ -526,9 +529,9 @@ public class CrisisMissionTrackerUI : MonoBehaviour
         }
     }
 
-    private string BuildObjectiveHeader(MissionData.Objective objective, int index, int currentIndex, bool completed)
+    private string BuildObjectiveHeader(MissionData.Objective objective, bool current, bool completed)
     {
-        string prefix = completed ? "Complete" : index == currentIndex ? "Current" : "Upcoming";
+        string prefix = completed ? "Complete" : current ? "Current" : "Upcoming";
         return $"{prefix}: {BuildObjectiveSummary(objective, objective != null ? objective.targetValue : 0)}";
     }
 
@@ -557,31 +560,6 @@ public class CrisisMissionTrackerUI : MonoBehaviour
             case CrisisData.CrisisPhase.Climax: return "Climax";
             case CrisisData.CrisisPhase.Resolution: return "Resolution";
             default: return "Dormant";
-        }
-    }
-
-    private string FormatWorldOverride(CrisisData.WorldOverride worldOverride)
-    {
-        switch (worldOverride.type)
-        {
-            case CrisisData.WorldOverrideType.WinterDurationTurns:
-                return $"Winter lasts {Mathf.RoundToInt(worldOverride.value)} turns";
-            case CrisisData.WorldOverrideType.ForceWinter:
-                return "Winter persists for the entire crisis";
-            case CrisisData.WorldOverrideType.DroughtChance:
-                return $"Drought chance +{worldOverride.value * 100f:0.#}%";
-            case CrisisData.WorldOverrideType.DroughtSeverity:
-                return $"Drought severity +{worldOverride.value * 100f:0.#}%";
-            case CrisisData.WorldOverrideType.PreySpawnMultiplier:
-                return $"Prey spawn x{worldOverride.value:0.##}";
-            case CrisisData.WorldOverrideType.PredatorSpawnMultiplier:
-                return $"Predator spawn x{worldOverride.value:0.##}";
-            case CrisisData.WorldOverrideType.WinterAttritionDamage:
-                return $"Winter attrition +{Mathf.RoundToInt(worldOverride.value)}";
-            case CrisisData.WorldOverrideType.FoodYieldMultiplier:
-                return $"Food yield {(worldOverride.value >= 0f ? "+" : string.Empty)}{worldOverride.value * 100f:0.#}%";
-            default:
-                return worldOverride.type.ToString();
         }
     }
 }

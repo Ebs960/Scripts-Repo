@@ -72,17 +72,22 @@ public sealed class BattleUnitView : MonoBehaviour
     /// Walks a smoothed version of the cell path at constant speed with eased start and stop,
     /// turning gradually to follow the curve.
     /// </summary>
-    public System.Collections.IEnumerator Traverse(IReadOnlyList<Vector3> path, float speed)
+    public System.Collections.IEnumerator Traverse(IReadOnlyList<Vector3> path, float speed, System.Func<Vector3, float> groundRelief = null)
     {
         presenting = true;
         hasDesiredFacing = false;
         settleVelocity = Vector3.zero;
-        var points = new List<Vector3> { transform.position };
+        Vector3 start = transform.position;
+        if (groundRelief != null) start.y -= groundRelief(start);
+        var points = new List<Vector3> { start };
         var distances = new List<float> { 0f };
         for (int i = 0; i < path.Count; i++)
         {
             Vector3 center = path[i];
-            Vector3 end = i + 1 < path.Count ? Vector3.Lerp(center, path[i + 1], UnitVisualMotion.CornerCut) : center;
+            if (groundRelief != null) center.y -= groundRelief(center);
+            Vector3 next = i + 1 < path.Count ? path[i + 1] : center;
+            if (groundRelief != null && i + 1 < path.Count) next.y -= groundRelief(next);
+            Vector3 end = i + 1 < path.Count ? Vector3.Lerp(center, next, UnitVisualMotion.CornerCut) : center;
             UnitVisualMotion.AppendCurve(points, distances, points[points.Count - 1], center, end, UnitVisualMotion.SamplesPerTile);
         }
 
@@ -97,7 +102,9 @@ public sealed class BattleUnitView : MonoBehaviour
             {
                 float dt = Mathf.Min(Time.unscaledDeltaTime, .05f);
                 UnitVisualMotion.Advance(cruise, acceleration, length, dt, ref velocity, ref travelled);
-                transform.position = UnitVisualMotion.Sample(points, distances, travelled);
+                Vector3 position = UnitVisualMotion.Sample(points, distances, travelled);
+                if (groundRelief != null) position.y += groundRelief(position);
+                transform.position = position;
                 UnitVisualMotion.Turn(figureRoot, points, distances, travelled,
                     UnitVisualMotion.Lookahead * BattleBoardLayout.Scale, UnitVisualMotion.TurnSpeed, dt);
                 animationAdapter?.SetLocomotionScale(Mathf.Lerp(.55f, 1f, velocity / cruise));

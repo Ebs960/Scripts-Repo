@@ -14,6 +14,7 @@ public class ResearchPopupInfo
     public float cost;
     public float progress;
     public string currency;
+    public string progressLabelOverride;
     public int? turnsRemaining;
     public bool canStart;
     public string actionLabel;
@@ -44,6 +45,7 @@ public class ResearchPopupInfo
 
     public string BuildProgressLabel()
     {
+        if (!string.IsNullOrEmpty(progressLabelOverride)) return progressLabelOverride;
         string amount = $"{progress:0} / {cost:0} {currency}";
         if (status == ResearchPopupStatus.Completed) return amount;
         if (!turnsRemaining.HasValue) return amount + "  |  No income";

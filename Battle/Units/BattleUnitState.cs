@@ -23,6 +23,9 @@ public sealed class BattleUnitState
     public bool IsDead;
     public bool HasAttackedThisTurn;
     public bool HasEnteredBattle;
+    public bool HasKillerAttribution;
+    public int KillerCampaignRuntimeId;
+    public int KillerCivilizationMapActorSlot = -1;
     public int SpecialAttackCooldownRemaining;
     public int SpecialAttackUsesRemaining = -1;
     public int WithdrawalCampaignTile = -1;

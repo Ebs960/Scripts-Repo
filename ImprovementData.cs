@@ -353,6 +353,8 @@ public class ImprovementData : ScriptableObject
     public TradeNodeCapability tradeNodeCapability = new TradeNodeCapability();
 
     [Header("Construction")]
+    [Tooltip("Retired from new construction while preserving existing saved instances.")]
+    public bool retiredFromConstruction;
     [Tooltip("How many work points required to finish")]
     public int workCost;
     [Tooltip("Gold consumed when this improvement build starts.")]
@@ -675,7 +677,7 @@ public class ImprovementData : ScriptableObject
     /// </summary>
     public bool AreRequirementsMet(Civilization civ)
     {
-        if (civ == null) return false;
+        if (civ == null || retiredFromConstruction) return false;
         if (requiredTechs != null)
             foreach (var tech in requiredTechs)
                 if (tech != null && !civ.researchedTechs.Contains(tech))

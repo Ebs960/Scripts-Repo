@@ -79,3 +79,5 @@ MonoBehaviour:
   earthquakeDamageReductionPct: 0
   floodDamageReductionPct: 0
   stormDamageReductionPct: 0
+  requiredBandStructures:
+  - {fileID: 11400000, guid: 1ce063573841c1946935b174126bd229, type: 2}

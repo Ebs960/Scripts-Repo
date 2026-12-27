@@ -17,6 +17,20 @@ public sealed class BandVisualOverride
     public GameObject encampedVisual;
 }
 
+/// <summary>A resource an encamped or travelling Band can collect from the land around it.</summary>
+[Serializable]
+public sealed class BandGatherableResource
+{
+    public ResourceData resource;
+    [Tooltip("Optional technology required before this resource can be gathered.")]
+    public TechData requiredTech;
+    [Tooltip("The resource is available when the Band's tile or a neighbour has one of these biomes.")]
+    public Biome[] biomes;
+    [Tooltip("The resource is also available next to hills or mountains.")]
+    public bool foundInHighGround;
+    [Min(1)] public int amount = 1;
+}
+
 /// <summary>Authoring data for a mobile, non-combat proto-settlement.</summary>
 [CreateAssetMenu(fileName = "NewBandData", menuName = "Data/Band Data")]
 public sealed class BandData : ScriptableObject
@@ -30,6 +44,11 @@ public sealed class BandData : ScriptableObject
 
     [Header("Population and civilization food upkeep")]
     [Min(1)] public int startingPopulation = 30;
+    [Min(1)] public int maximumPopulation = 40;
+    [Min(1)] public int growthPointsPerPopulation = 5;
+    [Min(0)] public int foodCostPerPopulation = 5;
+    [Min(0)] public int encampedGrowthPointsPerTurn = 1;
+    [Min(0)] public int positiveFoodSurplusGrowthBonus = 1;
     [Min(0)] public int baseFoodConsumptionPerTurn = 1;
     [Min(1)] public int populationPerFoodUnit = 10;
     [Min(0)] public int starvationGraceTurns = 2;
@@ -42,11 +61,20 @@ public sealed class BandData : ScriptableObject
     [Min(0)] public int encampMovementCost = 1;
     [Min(1)] public int forageMovementCost = 1;
     [Min(0)] public int baseForageFood = 4;
+    [Range(0f, 1f), Tooltip("Foraging and fishing penalty in an ordinary winter. A harsher crisis penalty replaces it.")]
+    public float winterForagePenalty = .1f;
+    [Tooltip("Technology that enables the Fish action next to open water.")]
+    public TechData fishingTechnology;
+    [Min(1)] public int fishingMovementCost = 1;
+    [Min(0)] public int baseFishingFood = 4;
+    [Min(1)] public int gatherMovementCost = 1;
+    public List<BandGatherableResource> gatherableResources = new List<BandGatherableResource>();
     [Min(0)] public int visionRange = 2;
 
     [Header("Garrison and production")]
     [Min(0)] public int baseGarrisonCapacity = 4;
     public List<StartingBandGarrisonEntry> startingGarrison = new List<StartingBandGarrisonEntry>();
+    public BandStructureData campfireStructure;
     public List<BandStructureData> allowedStructures = new List<BandStructureData>();
     public List<CombatUnitData> allowedMilitaryRecruitment = new List<CombatUnitData>();
 

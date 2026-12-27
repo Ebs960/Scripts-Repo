@@ -20,7 +20,7 @@ MonoBehaviour:
   selectPitchVariation: 0.1
   allowedBiomes: 0500000006000000080000000300000002000000160000001a000000230000002500000026000000
   allowedUnderwaterBiomes: 
-  spawnChance: 0.04
+  spawnChance: 0.02
   isOrbitalResource: 0
   requiredTechsToReveal: []
   requiredCulturesToReveal: []

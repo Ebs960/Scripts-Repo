@@ -794,6 +794,7 @@ public class UnitInfoPanel : MonoBehaviour
         UpdateOrbitControls(currentCombatUnit);
         UpdateUpgradeActionState(currentCombatUnit);
         UpdateFortifyActionState(currentCombatUnit);
+        UpdateTrapActionState();
         UpdateStackInfo(currentCombatUnit);
         campaignArmyPanel?.Refresh();
     }
@@ -1229,7 +1230,7 @@ UpdateUnitInfoForCombatUnit();
                 captureButton.gameObject.SetActive(true);
                 captureButton.interactable=true;
                 var label=captureButton.GetComponentInChildren<TextMeshProUGUI>(); if (label != null) label.text="Offer Integration";
-                AddTooltipToButton(captureButton,"Offer Integration","Peacefully incorporate this Mutant crisis actor into your civilization.");
+                AddTooltipToButton(captureButton,"Offer Integration","Peacefully bring this crisis unit into your civilization.");
                 captureAction = () => CrisisManager.Instance.TryIntegrateCrisisActor(player, combatUnit);
                 captureButton.onClick.AddListener(captureAction);
                 return;
@@ -1360,8 +1361,12 @@ UpdateUnitInfoForWorkerUnit();
             var txt = startBuildButton.GetComponentInChildren<TextMeshProUGUI>();
             string actionLabel = hasJob ? "Contribute Work"
                 : pendingUnitBuildIndex >= 0 ? "Start Unit Build" : "Build";
+            bool canRepair = workerUnit.CanRepairDisasterDamageAt(workerUnit.currentTileIndex);
+            if (canRepair) actionLabel = "Repair";
             if (txt != null) txt.text = actionLabel;
-            AddTooltipToButton(startBuildButton, actionLabel, hasJob
+            AddTooltipToButton(startBuildButton, actionLabel, canRepair
+                ? "Repair the damaged improvement here. Takes one turn and has no cost."
+                : hasJob
                 ? workerUnit.currentWorkPoints > 0 ? "Contribute this worker's available work points to the assigned job." : "No work points remain this turn."
                 : pendingUnitBuildIndex >= 0 ? "Place the selected unit build on a valid adjacent tile."
                 : buildOptions.Count > 0 ? "Choose an improvement to begin placement." : "No improvement is available here.");
@@ -1376,7 +1381,7 @@ UpdateUnitInfoForWorkerUnit();
 
         bool hasJob = workerUnit != null && ImprovementManager.Instance != null &&
                       ImprovementManager.Instance.HasAnyJobAtTile(workerUnit.currentTileIndex, workerUnit.planetIndex);
-        if (hasJob)
+        if (hasJob || (workerUnit != null && workerUnit.CanRepairDisasterDamageAt(workerUnit.currentTileIndex)))
         {
             startBuildButton.interactable = workerUnit.currentWorkPoints > 0;
             return;
@@ -1585,15 +1590,61 @@ UpdateUnitInfoForWorkerUnit();
         RefreshStartBuildButtonState(currentWorkerUnit);
     }
 
+    /// <summary>The army member who can build traps, preferring one that can still act.</summary>
+    private CombatUnit FindTrapBuilder(out ImprovementData trap)
+    {
+        trap = null;
+        CombatUnit builder = null;
+        if (currentCombatUnit?.owner == null || !currentCombatUnit.owner.isPlayerControlled) return null;
+        foreach (var member in CampaignArmyService.GetMembers(currentCombatUnit))
+        {
+            if (member?.data?.buildableTraps == null || member.data.buildableTraps.Length == 0) continue;
+            var unlocked = ImprovementManager.GetUnlockedTrap(member);
+            if (builder == null) { builder = member; trap = unlocked; }
+            if (unlocked == null || ImprovementManager.Instance == null ||
+                !ImprovementManager.Instance.CanPlaceTrap(member, unlocked, out _)) continue;
+            trap = unlocked;
+            return member;
+        }
+        return builder;
+    }
+
+    // Combat units never use the Worker build button, so Hunters borrow it for traps.
+    private void UpdateTrapActionState()
+    {
+        if (startBuildButton == null) return;
+        var builder = FindTrapBuilder(out var trap);
+        if (builder == null) return;
+        string reason = "Requires Trapping.";
+        bool canPlace = trap != null && ImprovementManager.Instance != null &&
+            ImprovementManager.Instance.CanPlaceTrap(builder, trap, out reason);
+        startBuildButton.gameObject.SetActive(true);
+        startBuildButton.interactable = canPlace;
+        var label = startBuildButton.GetComponentInChildren<TextMeshProUGUI>();
+        if (label != null) label.text = "Build Trap";
+        AddTooltipToButton(startBuildButton, "Build Trap", canPlace
+            ? $"Place a {trap.improvementName} on this tile. Deals {trap.trapDamage} damage to animals, holds them for {trap.trapImmobilizeTurns} turn(s) and collects their food. Costs {builder.data.trapMovementCost} movement."
+            : reason);
+    }
+
     private void OnStartBuildButtonClicked()
     {
+        if (currentCombatUnit != null)
+        {
+            var builder = FindTrapBuilder(out var trap);
+            if (builder == null || trap == null || ImprovementManager.Instance == null) return;
+            if (!ImprovementManager.Instance.TryPlaceTrap(builder, trap, out string reason))
+                UIManager.Instance?.ShowNotification(reason);
+            UpdateUnitInfoForCombatUnit();
+            return;
+        }
         if (currentWorkerUnit == null) return;
         currentWorkerUnit.ClearFortify();
 
         // If there's an existing job on this tile, treat the button as "Contribute Work"
         bool hasJob = ImprovementManager.Instance != null &&
                       ImprovementManager.Instance.HasAnyJobAtTile(currentWorkerUnit.currentTileIndex, currentWorkerUnit.planetIndex);
-        if (hasJob)
+        if (hasJob || currentWorkerUnit.CanRepairDisasterDamageAt(currentWorkerUnit.currentTileIndex))
         {
             OnContributeWorkClicked();
             return;

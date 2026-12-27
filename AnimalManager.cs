@@ -23,6 +23,7 @@ public class AnimalManager : MonoBehaviour
     }
 
     public static AnimalManager Instance { get; private set; }
+    private const float SpawnRateMultiplier = 1.35f;
 
     [System.Serializable]
     public class AnimalSpawnRule
@@ -219,6 +220,7 @@ public class AnimalManager : MonoBehaviour
             if (effectiveMult <= 0f) continue;
             int count = Mathf.CeilToInt(rule.initialCount * effectiveMult);
             if (count < 1 && effectiveMult > 0f) count = 1;
+            count = ScaleSpawnCount(count);
 
             // Build candidate list once for this rule (avoid rescanning the map per spawn)
             var candidates = new List<int>();
@@ -536,6 +538,21 @@ public class AnimalManager : MonoBehaviour
         SpawnNewAnimals();
         yield return null;
         yield return StartCoroutine(MoveAllAnimalsCoroutine());
+        CrisisManager.Instance?.ProcessCrisisActorTurns();
+    }
+
+    /// <summary>Moves an ownerless crisis unit with predator logic, marching on <paramref name="fallbackTile"/> when nothing is in range.</summary>
+    public void ProcessHostileActorTurn(CombatUnit unit, int searchRange, int fallbackTile) =>
+        ProcessSingleAnimalTurn(unit, searchRange, fallbackTile);
+
+    /// <summary>Spawns one animal at an exact tile, outside the ordinary spawn rules. The caller checks the tile is free.</summary>
+    public CombatUnit SpawnAnimal(CombatUnitData data, int planetIndex, int tileIndex) =>
+        data == null ? null : SpawnAnimalAtTile(FindRule(data.name) ?? new AnimalSpawnRule { unitData = data }, planetIndex, tileIndex);
+
+    /// <summary>Wildlife is not part of a save, so a loaded world is restocked instead of starting empty.</summary>
+    public void RepopulateAfterLoad(int planetIndex)
+    {
+        if (!HasAnyLiveAnimalsOnPlanet(planetIndex)) SpawnInitialAnimalsOnPlanet(planetIndex);
     }
 
     private void UpdateEcologyTiers()
@@ -647,6 +664,15 @@ public class AnimalManager : MonoBehaviour
         }
     }
 
+    private static int ScaleSpawnCount(int baselineCount)
+    {
+        float scaled = baselineCount * SpawnRateMultiplier;
+        int count = Mathf.FloorToInt(scaled);
+        float remainder = scaled - count;
+        // Stochastic rounding avoids turning a 35% increase into a doubling for one-animal spawn rules.
+        return count + (remainder > 0f && Random.value < remainder ? 1 : 0);
+    }
+
     void SpawnNewAnimals()
     {
         int prevalence = GameManager.Instance != null ? GameManager.Instance.animalPrevalence : 3;
@@ -683,6 +709,7 @@ public class AnimalManager : MonoBehaviour
             if (maxCount < 1 && effectiveMult > 0f) maxCount = 1;
             int spawnRate = Mathf.CeilToInt(rule.spawnRate * effectiveMult);
             if (spawnRate < 1 && effectiveMult > 0f) spawnRate = 1;
+            spawnRate = ScaleSpawnCount(spawnRate);
             int toSpawn = Mathf.Min(spawnRate, maxCount - already);
 
             for (int i = 0; i < toSpawn; i++)
@@ -854,7 +881,7 @@ public class AnimalManager : MonoBehaviour
         return true;
     }
 
-    private void ProcessSingleAnimalTurn(CombatUnit unit)
+    private void ProcessSingleAnimalTurn(CombatUnit unit, int hostileRange = 0, int fallbackTile = -1)
     {
         if (unit == null || unit.data == null)
             return;
@@ -881,7 +908,12 @@ public class AnimalManager : MonoBehaviour
             int movePointsBefore = unit.currentMovePoints;
             bool wasMovingBefore = unit.isMoving;
             bool moved = false;
-            switch (unit.data.animalBehavior)
+            if (hostileRange > 0)
+            {
+                moved = HandlePredatorMovement(unit, hostileRange) || (fallbackTile >= 0 && MoveToward(unit, fallbackTile));
+                if (!moved) break;
+            }
+            else switch (unit.data.animalBehavior)
             {
                 case AnimalBehaviorType.Predator:
                     moved = HandlePredatorMovement(unit);
@@ -932,13 +964,26 @@ public class AnimalManager : MonoBehaviour
     /// <summary>
     /// Handle movement for predator animals - actively hunt civilization units
     /// </summary>
-    private bool HandlePredatorMovement(CombatUnit predator)
+    private bool MoveToward(CombatUnit unit, int targetTile)
+    {
+        var tiles = TileSystem.GetForPlanet(unit.planetIndex) ?? TileSystem.Instance;
+        if (tiles == null) return false;
+        int best = -1, bestDistance = tiles.GetTileDistance(unit.currentTileIndex, targetTile);
+        foreach (int destination in GetReachableAnimalDestinations(unit, GetAnimalSearchRange(unit)))
+        {
+            int distance = tiles.GetTileDistance(destination, targetTile);
+            if (distance >= 0 && distance < bestDistance) { best = destination; bestDistance = distance; }
+        }
+        return best >= 0 && TryMoveAnimalTo(unit, best);
+    }
+
+    private bool HandlePredatorMovement(CombatUnit predator, int searchRange = 3)
     {
         // Check if predator has movement points
     if (predator.currentMovePoints <= 0) return false;
 
-        var target = FindNearestCivilizationUnit(predator);
-        var bandTarget = FindNearestBand(predator);
+        var target = FindNearestCivilizationUnit(predator, searchRange);
+        var bandTarget = FindNearestBand(predator, searchRange);
         if (target == null && bandTarget == null) return false;
 
         var ts = TileSystem.GetForPlanet(predator.planetIndex) ?? TileSystem.Instance;
@@ -1127,6 +1172,9 @@ public class AnimalManager : MonoBehaviour
             if (tile == null) continue;
 
             if (!tile.isLand && !allowsWater) continue;
+            if (!tile.isPassable && tile.isLand) continue;
+            if (rule.allowedBiomes != null && rule.allowedBiomes.Length > 0 &&
+                !System.Array.Exists(rule.allowedBiomes, b => b == tile.biome)) continue;
             if (continentManager != null && !continentManager.CanAnimalSpawnOnTile(rule.unitData, i)) continue;
             if (IsTileOccupiedByUnitOrCity(pIndex, i)) continue;
 
@@ -1138,11 +1186,11 @@ public class AnimalManager : MonoBehaviour
     }
 
     // Instantiate and register an animal at the specified tile index (shared helper)
-    private void SpawnAnimalAtTile(AnimalSpawnRule rule, int pIndex, int chosenIndex)
+    private CombatUnit SpawnAnimalAtTile(AnimalSpawnRule rule, int pIndex, int chosenIndex)
     {
         var planet = GameManager.Instance?.GetPlanetGenerator(pIndex);
         var ts = TileSystem.GetForPlanet(pIndex) ?? TileSystem.Instance;
-        if (ts == null) return;
+        if (ts == null) return null;
 
         // Match ResourceManager placement: surface-aware position (includes tile elevation)
         Vector3 surfacePos = ts.GetTileSurfacePosition(chosenIndex, 0f);
@@ -1152,7 +1200,7 @@ public class AnimalManager : MonoBehaviour
         if (animalPrefab == null)
         {
             Debug.LogError($"[AnimalManager] Cannot spawn animal {rule.unitData.unitName}: prefab not found in Addressables. Make sure prefab is marked as Addressable with address matching unitName.");
-            return;
+            return null;
         }
 
         var go = Instantiate(animalPrefab, surfacePos, Quaternion.identity);
@@ -1183,7 +1231,7 @@ public class AnimalManager : MonoBehaviour
         {
             Debug.LogError($"[AnimalManager] Spawned prefab for {rule.unitData.unitName} is missing CombatUnit component.");
             Destroy(go);
-            return;
+            return null;
         }
 
         unit.Initialize(rule.unitData, null);
@@ -1304,6 +1352,7 @@ public class AnimalManager : MonoBehaviour
         };
 
         if (debugSpawning) Debug.Log($"[AnimalManager] Spawned {rule?.unitData?.unitName ?? "<unknown>"} at tile {chosenIndex} on planet {pIndex}");
+        return unit;
     }
 
     private IEnumerator VerifySpawnedAnimal(CombatUnit unit, int pIndex, int tileIndex)

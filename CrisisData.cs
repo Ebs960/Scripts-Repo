@@ -70,6 +70,8 @@ public class CrisisData : ScriptableObject
     public int earliestTurn;
     [Tooltip("Latest game turn this crisis can trigger. 0 = no limit.")]
     public int latestTurn;
+    [Tooltip("Automatic scheduling priority. Higher values are considered first; ties use activation window and crisis name.")]
+    public int automaticSchedulingPriority;
 
     [Header("Age, Season, Scope & Repetition")]
     public bool useAgeWindow;
@@ -142,6 +144,29 @@ public class CrisisData : ScriptableObject
     {
         public WorldOverrideType type;
         public float value;
+
+        /// <summary>Player-facing summary shared by every crisis UI.</summary>
+        public string Describe()
+        {
+            string percent = $"{(value >= 0f ? "+" : string.Empty)}{value * 100f:0.#}%";
+            switch (type)
+            {
+                case WorldOverrideType.WinterDurationTurns: return $"Winter lasts {Mathf.RoundToInt(value)} turns";
+                case WorldOverrideType.ForceWinter: return "Winter persists for the entire crisis";
+                case WorldOverrideType.DroughtChance: return $"Drought chance {percent}";
+                case WorldOverrideType.DroughtSeverity: return $"Drought severity {percent}";
+                case WorldOverrideType.PreySpawnMultiplier: return $"Prey spawn x{value:0.##}";
+                case WorldOverrideType.PredatorSpawnMultiplier: return $"Predator spawn x{value:0.##}";
+                case WorldOverrideType.WinterAttritionDamage: return $"Exposed units lose {Mathf.RoundToInt(value)} health per turn";
+                case WorldOverrideType.FoodYieldMultiplier: return $"Food yield {percent}";
+                case WorldOverrideType.GoldYieldMultiplier: return $"Gold yield {percent}";
+                case WorldOverrideType.ForagingYieldModifier: return $"Foraging and fishing {percent}";
+                case WorldOverrideType.BandFoodConsumptionModifier: return $"Band food consumption {percent}";
+                case WorldOverrideType.UnprotectedBandGrowthModifier:
+                    return value <= -1f ? "Unprotected Bands stop growing" : $"Unprotected Band growth {percent}";
+                default: return type.ToString();
+            }
+        }
     }
 
     public enum WorldOverrideType
@@ -154,6 +179,10 @@ public class CrisisData : ScriptableObject
         WinterAttritionDamage,
         FoodYieldMultiplier,
         ForceWinter,
+        ForagingYieldModifier,
+        BandFoodConsumptionModifier,
+        UnprotectedBandGrowthModifier,
+        GoldYieldMultiplier,
     }
 }
 

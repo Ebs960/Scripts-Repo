@@ -12,10 +12,12 @@ public sealed class AncientUnitBattleTests
     private readonly List<Object> objects = new();
     private BattleRuleset rules;
     private BattleCombatResolver resolver;
+    private GameEventManager previousGameEventManager;
 
     [SetUp]
     public void SetUp()
     {
+        previousGameEventManager = GameEventManager.Instance;
         rules = ScriptableObject.CreateInstance<BattleRuleset>();
         objects.Add(rules);
         resolver = new BattleCombatResolver(rules);
@@ -24,6 +26,8 @@ public sealed class AncientUnitBattleTests
     [TearDown]
     public void TearDown()
     {
+        typeof(GameEventManager).GetProperty(nameof(GameEventManager.Instance))
+            .SetValue(null, previousGameEventManager);
         foreach (var obj in objects) Object.DestroyImmediate(obj);
         objects.Clear();
     }
@@ -40,6 +44,8 @@ public sealed class AncientUnitBattleTests
 
         Assert.That(executor.Execute(session, occupancy, Attack(attacker, first), out var reason), Is.True, reason);
         Assert.That(first.IsDead, Is.EqualTo(killFirstTarget));
+        Assert.That(first.KillerCampaignRuntimeId,
+            Is.EqualTo(killFirstTarget ? attacker.Snapshot.CampaignRuntimeId : 0));
         Assert.That(second.CurrentHealth, Is.EqualTo(100));
         Assert.That(attacker.CurrentMovePoints, Is.Zero);
         Assert.That(attacker.CurrentActionPoints, Is.EqualTo(1));
@@ -210,6 +216,10 @@ public sealed class AncientUnitBattleTests
         Assert.That(result.UnitOutcomes.FindAll(o => o.Died).Count, Is.EqualTo(1));
         Assert.That(result.UnitOutcomes.Find(o => o.Died).CampaignRuntimeId,
             Is.EqualTo((clubsAttack ? preview.DefenderUnits : preview.AttackerUnits)[0].CampaignRuntimeId));
+        var casualty = result.UnitOutcomes.Find(o => o.Died);
+        Assert.That(casualty.HasKillerAttribution, Is.True);
+        Assert.That(result.UnitOutcomes.Find(o => o.CampaignRuntimeId == casualty.KillerCampaignRuntimeId)?.Side,
+            Is.EqualTo(clubsAttack ? BattleSide.Attacker : BattleSide.Defender));
         foreach (var snapshot in preview.AttackerUnits)
             Assert.That(snapshot.SourceUnit.currentHealth, Is.EqualTo(snapshot.StartingHealth), "Forecasts must not damage campaign units.");
         foreach (var snapshot in preview.DefenderUnits)
@@ -380,10 +390,12 @@ public sealed class AncientUnitBattleTests
         Assert.That(attacker.CurrentMovePoints, Is.EqualTo(cliff ? 0 : 1));
     }
 
-    [TestCase(BattleResolutionType.Elimination, true, 10)]
-    [TestCase(BattleResolutionType.AutoResolved, true, 10)]
-    [TestCase(BattleResolutionType.AutoResolved, false, 0)]
-    public void BattleResultsHarvestOnlyParticipatingDeerOnce(BattleResolutionType resolution, bool participated, int expectedFood)
+    [TestCase(BattleResolutionType.Elimination, true, true, 10)]
+    [TestCase(BattleResolutionType.AutoResolved, true, true, 10)]
+    [TestCase(BattleResolutionType.AutoResolved, false, false, 0)]
+    [TestCase(BattleResolutionType.AutoResolved, true, false, 10)]
+    public void BattleResultsHarvestAndDispatchOnlyAttributedParticipatingKillsOnce(
+        BattleResolutionType resolution, bool participated, bool attributed, int expectedFood)
     {
         var host = new GameObject("Wildlife harvest test");
         objects.Add(host);
@@ -398,14 +410,56 @@ public sealed class AncientUnitBattleTests
         var deer = deerObject.AddComponent<BattleResultTestUnit>();
         typeof(CombatUnit).GetField("<data>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)
             .SetValue(deer, AssetDatabase.LoadAssetAtPath<CombatUnitData>("Assets/Scripts Repo/Units/Animals/Deer.asset"));
+        var hunterSnapshot = new BattleUnitSnapshot(hunter, null, 2, 1);
         var snapshot = new BattleUnitSnapshot(deer, null, 2, 1);
         var preview = new EngagementPreview { Attacker = hunter };
+        preview.AttackerUnits.Add(hunterSnapshot);
         preview.DefenderUnits.Add(snapshot);
         var result = new BattleResult { WinningSide = BattleSide.Attacker, ResolutionType = resolution };
+        var eventManager = CreateGameEventManager();
+        int missionKillCount = 0;
+        eventManager.OnMissionUnitKilled += args =>
+        {
+            missionKillCount++;
+            Assert.That(args.Attacker, Is.SameAs(hunter));
+            Assert.That(args.AttackerCivilization, Is.SameAs(victor));
+            Assert.That(args.Defender, Is.SameAs(deer));
+            Assert.That(args.IsLethal, Is.True);
+        };
+        var missionObject = ScriptableObject.CreateInstance<MissionData>();
+        objects.Add(missionObject);
+        missionObject.objectives.Add(new MissionData.Objective
+        {
+            objectiveName = "Defeat animals",
+            type = MissionData.ObjectiveType.DefeatAnimals,
+            targetValue = 10,
+        });
+        typeof(Civilization).GetProperty(nameof(Civilization.MapActorSlot))
+            .SetValue(victor, 123);
+        var crisisHost = new GameObject("Mission progress test");
+        crisisHost.SetActive(false);
+        objects.Add(crisisHost);
+        var crisisManager = crisisHost.AddComponent<CrisisManager>();
+        var missionState = new CrisisManager.MissionState
+        {
+            mission = missionObject,
+            objectiveProgress = new[] { 0 },
+            objectiveCompleted = new[] { false },
+            resolvedTargets = new[] { 10 },
+            consecutiveTurnProgress = new[] { 0 },
+        };
+        ((Dictionary<int, CrisisManager.MissionState>)typeof(CrisisManager)
+            .GetField("activeMissions", BindingFlags.Instance | BindingFlags.NonPublic)
+            .GetValue(crisisManager))[victor.MapActorSlot] = missionState;
+        typeof(CrisisManager).GetMethod("TrySubscribeToGameEvents", BindingFlags.Instance | BindingFlags.NonPublic)
+            .Invoke(crisisManager, null);
         result.UnitOutcomes.Add(new BattleUnitOutcome
         {
             CampaignRuntimeId = snapshot.CampaignRuntimeId, Side = BattleSide.Defender,
             Participated = participated, Died = true,
+            HasKillerAttribution = participated && attributed,
+            KillerCampaignRuntimeId = participated && attributed ? hunterSnapshot.CampaignRuntimeId : 0,
+            KillerCivilizationMapActorSlot = participated && attributed ? victor.MapActorSlot : -1,
         });
 
         var applier = new BattleResultApplier();
@@ -413,6 +467,8 @@ public sealed class AncientUnitBattleTests
         applier.Apply(result, preview);
         Assert.That(victor.food, Is.EqualTo(expectedFood));
         Assert.That(deer.Deaths, Is.EqualTo(participated ? 1 : 0));
+        Assert.That(missionKillCount, Is.EqualTo(participated && attributed ? 1 : 0));
+        Assert.That(missionState.objectiveProgress[0], Is.EqualTo(participated && attributed ? 1 : 0));
     }
 
     private sealed class BattleResultTestUnit : CombatUnit
@@ -420,6 +476,16 @@ public sealed class AncientUnitBattleTests
         public int Deaths { get; private set; }
         public void SetOwner(Civilization civilization) => owner = civilization;
         public override void KillFromBattle(BaseUnit killer = null) => Deaths++;
+    }
+
+    private GameEventManager CreateGameEventManager()
+    {
+        var host = new GameObject("Mission kill event test");
+        host.SetActive(false);
+        objects.Add(host);
+        var manager = host.AddComponent<GameEventManager>();
+        typeof(GameEventManager).GetProperty(nameof(GameEventManager.Instance)).SetValue(null, manager);
+        return manager;
     }
 
     private (BattleManager manager, EngagementPreview preview) CreateClubmenSheepPreview(bool clubsAttack)

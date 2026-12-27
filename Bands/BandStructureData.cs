@@ -28,9 +28,24 @@ public sealed class BandStructureData : ScriptableObject
     public ResourceCost[] resourceCosts;
     public TechData requiredTech;
     public CultureData requiredCulture;
+    public BandStructureData[] requiredStructures;
     public BandYieldSet yields;
     public int garrisonCapacityBonus;
+    public int populationCapacityBonus;
     public int populationGrowthBonus;
+    [Min(0)] public int winterAttritionResistance;
+    [Range(0f, 1f)] public float winterFoodConsumptionReduction;
+    [Min(0)] public int huntingYieldBonus;
+    [Min(0)] public int equipmentProductionBonus;
+    [Min(0), Tooltip("Extra food per animal caught in one of this civilization's traps.")] public int trappingYieldBonus;
+    [Min(0), Tooltip("Extra food from the Band's Fish action.")] public int fishingBonus;
+    [Min(0), Tooltip("Extra units of every resource collected by the Gather Resources action.")] public int resourceGatheringBonus;
+    [Tooltip("Resources delivered to the civilization every turn while this structure is active.")]
+    public ResourceCost[] resourcesPerTurn;
+    [Tooltip("Food and population growth from this structure need open water next to the Band.")]
+    public bool requiresAdjacentWater;
+    [Tooltip("Counts as a shelter for protected-encampment objectives.")]
+    public bool isShelterStructure;
     public int movementBonus;
     public int forageBonus;
     public bool activeWhilePacked;

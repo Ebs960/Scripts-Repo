@@ -2859,7 +2859,10 @@ public class GameManager : MonoBehaviour
         var snapshot = new PauseMenuManager.WorldSnapshotData();
 
         if (ImprovementManager.Instance != null)
+        {
             snapshot.jobAssignments = ImprovementManager.Instance.ExportJobAssignments();
+            snapshot.trapStates = ImprovementManager.Instance.ExportTrapStates();
+        }
 
         if (civilizationManager != null)
         {
@@ -3067,6 +3070,7 @@ public class GameManager : MonoBehaviour
                             currentHealth = unit.currentHealth,
                             experience = unit.experience,
                             level = unit.level,
+                            trappedTurnsRemaining = unit.TrappedTurnsRemaining,
                             hasActedThisTurn = unit.hasActedThisTurn,
                             spaceLocation = unit.spaceLocation,
                             currentSpaceMovementPoints = unit.currentSpaceMovementPoints,
@@ -3111,6 +3115,7 @@ public class GameManager : MonoBehaviour
                             currentHealth = worker.currentHealth,
                             experience = worker.experience,
                             level = worker.level,
+                            trappedTurnsRemaining = worker.TrappedTurnsRemaining,
                             currentWorkPoints = worker.currentWorkPoints,
                             currentMovePoints = worker.currentMovePoints,
                             posX = worker.transform.position.x,
@@ -3140,13 +3145,20 @@ public class GameManager : MonoBehaviour
                             state = band.State,
                             movementPoints = band.CurrentMovePoints,
                             hasForagedThisTurn = band.HasForagedThisTurn,
+                            hasFishedThisTurn = band.HasFishedThisTurn,
+                            hasGatheredThisTurn = band.HasGatheredThisTurn,
+                            populationGrowthRemainder = band.PopulationGrowthRemainder,
                             moveOrderDestination = band.MoveOrderDestination,
                             moveOrderPath = new List<int>(band.MoveOrderPath),
                             moveOrderNextStep = band.MoveOrderNextStep,
                             population = band.Population,
+                            populationGrowthProgress = band.PopulationGrowthProgress,
                             consecutiveStarvationTurns = band.ConsecutiveStarvationTurns,
                             queuedStructureId = band.QueuedStructure != null ? band.QueuedStructure.name : null,
                             queuedCombatUnitDataId = band.QueuedUnit != null ? band.QueuedUnit.unitName : null,
+                            queuedEquipmentId = band.QueuedEquipment != null
+                                ? (!string.IsNullOrEmpty(band.QueuedEquipment.stableId) ? band.QueuedEquipment.stableId : band.QueuedEquipment.equipmentName)
+                                : null,
                             productionProgress = band.ProductionProgress
                         };
                         foreach (var structure in band.BuiltStructures)
@@ -3485,6 +3497,16 @@ public class GameManager : MonoBehaviour
             }
         }
 
+        try
+        {
+            ImprovementManager.Instance?.ImportTrapStates(worldSnapshot.trapStates);
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning($"Failed to restore trap states: {e.Message}");
+            restoreError = "Saved trap states could not be restored: " + e.Message;
+        }
+
         if (saveData.spaceWorld != null && AdmiralManager.Instance == null &&
             saveData.participantStates != null && saveData.participantStates.Any(s => s != null && s.key == "AdmiralManager_v1"))
             new GameObject("AdmiralManager").AddComponent<AdmiralManager>();
@@ -3535,6 +3557,7 @@ public class GameManager : MonoBehaviour
             CivilizationManager.Instance.playerCiv = savedPlayer;
         SetCurrentPlanet(saveData.currentPlanetIndex);
         yield return null;
+        AnimalManager.Instance?.RepopulateAfterLoad(saveData.currentPlanetIndex);
         if (Camera.main != null)
         {
             Camera.main.transform.position = saveData.cameraPosition;
@@ -4101,6 +4124,7 @@ public class GameManager : MonoBehaviour
                 unit.crisisOriginalOwnerCivIndex = usd.crisisOriginalOwnerCivIndex;
                 unit.RestoreState(usd.currentHealth, usd.experience, usd.level,
                                   usd.hasActedThisTurn, (TileLayer)usd.currentLayer);
+                unit.RestoreTrapState(usd.trappedTurnsRemaining);
 
                 // Restore unit missile inventory
                 if (usd.storedMissileNames != null && usd.storedMissileNames.Count > 0)
@@ -4171,6 +4195,7 @@ public class GameManager : MonoBehaviour
                 worker.RestoreState(wsd.currentHealth, wsd.currentWorkPoints, wsd.currentMovePoints,
                                     (TileLayer)wsd.currentLayer);
                 worker.RestoreProgression(wsd.experience, wsd.level);
+                worker.RestoreTrapState(wsd.trappedTurnsRemaining);
 
                 if (!civ.workerUnits.Contains(worker))
                     civ.workerUnits.Add(worker);
@@ -4193,6 +4218,8 @@ public class GameManager : MonoBehaviour
         var bandLookup = BuildAssetLookup(bandAssets, b => string.IsNullOrEmpty(b.id) ? b.name : b.id);
         var structureLookup = BuildAssetLookup(bandAssets.SelectMany(b => b.allowedStructures ?? new List<BandStructureData>())
             .Concat(Resources.FindObjectsOfTypeAll<BandStructureData>()).Where(x => x != null).Distinct(), s => s.structureName);
+        var equipmentLookup = BuildAssetLookup(ResourceCache.GetAllEquipment().Where(x => x != null),
+            e => string.IsNullOrEmpty(e.stableId) ? e.equipmentName : e.stableId);
         var restoredBands = new List<Band>();
 
         foreach (var saved in snapshot.bands ?? new List<BandSaveData>())
@@ -4209,12 +4236,14 @@ public class GameManager : MonoBehaviour
             var structures = ResolveAssets(saved.builtStructureIds, structureLookup);
             structureLookup.TryGetValue(saved.queuedStructureId ?? string.Empty, out var queuedStructure);
             combatUnitDataLookup.TryGetValue(saved.queuedCombatUnitDataId ?? string.Empty, out var queuedUnit);
+            equipmentLookup.TryGetValue(saved.queuedEquipmentId ?? string.Empty, out var queuedEquipment);
             band.RestoreState(saved.persistentId, saved.state, saved.population, saved.foodReserve,
                 saved.consecutiveStarvationTurns, saved.movementPoints, structures, queuedStructure, queuedUnit, saved.productionProgress,
-                saved.hasForagedThisTurn);
+                saved.hasForagedThisTurn, saved.populationGrowthProgress, queuedEquipment);
             if (saved.state == BandState.Packed && saved.moveOrderPath != null &&
                 saved.moveOrderNextStep >= 0 && saved.moveOrderNextStep < saved.moveOrderPath.Count)
                 band.SetMoveOrder(saved.moveOrderDestination, saved.moveOrderPath, saved.moveOrderNextStep);
+            band.RestoreActionState(saved.hasFishedThisTurn, saved.hasGatheredThisTurn, saved.populationGrowthRemainder);
             foreach (string unitId in saved.garrisonCombatUnitPersistentIds ?? new List<string>())
             {
                 var unit = UnitRegistry.GetByPersistentId(unitId)?.GetComponent<CombatUnit>();

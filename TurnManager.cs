@@ -252,7 +252,7 @@ public class TurnManager : MonoBehaviour
                     bool hasCombat = c.combatUnits != null && c.combatUnits.Count > 0;
                     bool hasWorkers = c.workerUnits != null && c.workerUnits.Count > 0;
 
-                    if (!hasCities && !hasCombat && !hasWorkers)
+                    if (!hasCities && !hasCombat && !hasWorkers && !c.HasMobileSettlement)
                     {
                         Debug.Log($"TurnManager: Removing empty civilization '{c.civData?.civName ?? "(unknown)"}'");
                         civs.RemoveAt(pi);

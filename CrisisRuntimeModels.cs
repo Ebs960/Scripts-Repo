@@ -22,6 +22,8 @@ public enum CrisisActorTag
     public int civilizationIndex, population, cityCount, buildingCount, improvementCount, farms;
     public int militaryUnits, robotUnits, gold, food, startingTradeRoutes;
     public float tradeIncome, goldIncome, averageOrder, averageHappiness;
+    /// <summary>Head count: 10 per city level plus every Band member. Zero in saves made before Bands were tracked.</summary>
+    public int people, bandCount, bandPopulation;
 }
 
 [Serializable] public class CrisisActorCountSnapshot
@@ -41,6 +43,7 @@ public enum CrisisActorTag
     public List<int> spawnedActorIds = new List<int>();
     public List<CrisisActorCountSnapshot> actorCountsAtActivation = new List<CrisisActorCountSnapshot>();
     public List<int> integratedActorIds = new List<int>();
+    public List<int> spawnerActorIds = new List<int>();
     public List<int> alienSettlementCivilizationIndices = new List<int>();
     public List<int> damagedInfrastructureIds = new List<int>();
     public List<CrisisInfrastructureRecord> infrastructureStates = new List<CrisisInfrastructureRecord>();
@@ -81,6 +84,18 @@ public enum CrisisActorTag
     public int tileIndex;
     public ImprovementManager.CrisisImprovementState state;
     public int warningUntilTurn;
+    /// <summary>Set for a disabled city building; empty for a tile improvement.</summary>
+    public string buildingName;
+    public int civilizationIndex = -1;
+}
+
+/// <summary>Ownerless crisis units are not part of the civilization save, so the crisis stores them itself.</summary>
+[Serializable] public class CrisisActorSaveData
+{
+    public string unitName;
+    public int planetIndex, tileIndex, health, originalOwnerIndex = -1;
+    public CrisisActorTag tags;
+    public bool isSpawner;
 }
 
 [Serializable] public class CrisisProjectProgress
@@ -95,7 +110,7 @@ public enum CrisisActorTag
 
 [Serializable] public class CrisisAttributedLoss
 {
-    public enum LossKind { Unit, Worker, Population, City, Building, Improvement }
+    public enum LossKind { Unit, Worker, Population, City, Building, Improvement, BandDestroyed, BandCaptured, Starvation }
     public LossKind kind;
     public int victimCivilizationIndex = -1;
     public int sourceActorId = -1;
@@ -120,9 +135,52 @@ public static class CrisisOccurrenceRules
     public static bool CanTrigger(CrisisData crisis, CrisisOccurrenceRecord record, int turn, bool presentInLegacyHistory=false)
     {
         if (crisis == null) return false;
-        if (record == null) return !presentInLegacyHistory;
-        if (crisis.repeatMode == CrisisData.CrisisRepeatMode.OneTime) return record.occurrenceCount == 0;
-        if (crisis.maximumOccurrences > 0 && record.occurrenceCount >= crisis.maximumOccurrences) return false;
-        return record.lastResolutionTurn < 0 || turn-record.lastResolutionTurn >= crisis.cooldownTurns;
+        int occurrenceCount = record != null ? record.occurrenceCount : 0;
+        if (presentInLegacyHistory && occurrenceCount == 0)
+            occurrenceCount = 1;
+
+        if (crisis.repeatMode == CrisisData.CrisisRepeatMode.OneTime)
+            return occurrenceCount == 0;
+        if (crisis.maximumOccurrences > 0 && occurrenceCount >= crisis.maximumOccurrences)
+            return false;
+        if (occurrenceCount == 0)
+            return true;
+
+        // Old saves may record completion only in the legacy history set, without a
+        // resolution turn. Treat that entry as a completed occurrence; without a
+        // timestamp, only a zero-cooldown repeat can safely be admitted.
+        if (record == null || record.lastResolutionTurn < 0)
+            return crisis.cooldownTurns <= 0;
+        return turn >= record.lastResolutionTurn
+            && (long)turn - record.lastResolutionTurn >= crisis.cooldownTurns;
+    }
+}
+
+public static class CrisisSchedulingPriority
+{
+    public static int Compare(CrisisData left, CrisisData right)
+    {
+        if (ReferenceEquals(left, right))
+            return 0;
+        if (left == null)
+            return 1;
+        if (right == null)
+            return -1;
+
+        int priorityCompare = right.automaticSchedulingPriority.CompareTo(left.automaticSchedulingPriority);
+        if (priorityCompare != 0)
+            return priorityCompare;
+
+        int earliestCompare = left.earliestTurn.CompareTo(right.earliestTurn);
+        if (earliestCompare != 0)
+            return earliestCompare;
+
+        int latestLeft = left.latestTurn > 0 ? left.latestTurn : int.MaxValue;
+        int latestRight = right.latestTurn > 0 ? right.latestTurn : int.MaxValue;
+        int latestCompare = latestLeft.CompareTo(latestRight);
+        if (latestCompare != 0)
+            return latestCompare;
+
+        return string.Compare(left.crisisName, right.crisisName, StringComparison.OrdinalIgnoreCase);
     }
 }

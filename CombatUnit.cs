@@ -2494,11 +2494,7 @@ public class CombatUnit : BaseUnit
         // Warfare depth systems (fatigue recovery, status effect ticks)
         ProcessWarfareSystems();
 
-        // If trapped, decrement duration (trappedTurnsRemaining is in BaseUnit)
-        if (IsTrapped)
-        {
-            trappedTurnsRemaining = Mathf.Max(0, trappedTurnsRemaining - 1);
-        }
+        TickTrapDurationForNewTurn();
 
         // Check for damage from hazardous biomes
         CheckForHazardousBiomeDamage();

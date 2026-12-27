@@ -14,22 +14,22 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LegacyData
   legacyName: No Man Left Behind
   icon: {fileID: 21300000, guid: b92e050d96a6de14a9667f8e6cb95726, type: 3}
-  description: Shared stores and common purpose help every member of the community endure.
+  description: No one is abandoned to the cold. All Bands and cities grow 10% faster.
   flavorText: 
   bannerImage: {fileID: 21300000, guid: b92e050d96a6de14a9667f8e6cb95726, type: 3}
   policyPointCost: 50
   goldCost: 50
   attackBonus: 0
-  defenseBonus: 0.03
+  defenseBonus: 0
   movementBonus: 0
   attackModifier: 0
   defenseModifier: 0
   movementModifier: 0
-  foodModifier: 0.08
+  foodModifier: 0
   productionModifier: 0
   goldModifier: 0
   scienceModifier: 0
-  cultureModifier: 0.08
+  cultureModifier: 0
   faithModifier: 0
   policyBiases:
   - policy: {fileID: 11400000, guid: 3dc619635f28bb544b17579357aba52b, type: 2}
@@ -52,3 +52,5 @@ MonoBehaviour:
     multiplier: 1.1
   - trait: 2
     multiplier: 1.15
+  institutions:
+    populationGrowthModifier: 0.1

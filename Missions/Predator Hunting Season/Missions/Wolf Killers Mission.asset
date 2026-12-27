@@ -18,6 +18,11 @@ MonoBehaviour:
   - objectiveName: Wolf Killers
     description: "Defeat {Objective0Target} predators threatening the settlement."
     type: 21
+    specificUnits:
+    - {fileID: 11400000, guid: ac8d9b3f859bb7546ab9ab590a7fef79, type: 2}
+    - {fileID: 11400000, guid: 833915041baa8db4ea6d2d01e1df614b, type: 2}
+    useCrisisActorTagFilter: 1
+    targetCrisisActorTags: 1
     targetValue: 2
     targetMode: 4
     targetMultiplier: 0.5

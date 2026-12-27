@@ -34,6 +34,7 @@ public class GameEventManager : MonoBehaviour
     public event Action<CombatEventArgs> OnCombatStarted;
     public event Action<CombatEventArgs> OnDamageApplied;
     public event Action<CombatEventArgs> OnUnitKilled;
+    public event Action<CombatEventArgs> OnMissionUnitKilled;
     public event Action<UnitLostEventArgs> OnUnitLost;
 
     // Tactical battle lifecycle events
@@ -181,15 +182,17 @@ public class GameEventManager : MonoBehaviour
     public class CombatEventArgs : GameEventArgs
     {
         public MonoBehaviour Attacker { get; private set; }
+        public Civilization AttackerCivilization { get; private set; }
         public MonoBehaviour Defender { get; private set; }
         public int Damage { get; private set; }
         public bool IsCounterAttack { get; private set; }
         public bool IsLethal { get; private set; }
         
-        public void Setup(MonoBehaviour attacker, MonoBehaviour defender, int damage, bool isCounter = false, bool isLethal = false)
+        public void Setup(MonoBehaviour attacker, MonoBehaviour defender, int damage, bool isCounter = false, bool isLethal = false, Civilization attackerCivilization = null)
         {
             Initialize();
             Attacker = attacker;
+            AttackerCivilization = attackerCivilization;
             Defender = defender;
             Damage = damage;
             IsCounterAttack = isCounter;
@@ -199,6 +202,7 @@ public class GameEventManager : MonoBehaviour
         public override void Reset()
         {
             Attacker = null;
+            AttackerCivilization = null;
             Defender = null;
             Damage = 0;
             IsCounterAttack = false;
@@ -397,6 +401,16 @@ public class GameEventManager : MonoBehaviour
         var args = GetCombatEventArgs();
         args.Setup(attacker, defender, damage, false, true);
         OnUnitKilled.Invoke(args);
+        ReturnCombatEventArgs(args);
+    }
+
+    public void RaiseMissionUnitKilledEvent(MonoBehaviour attacker, MonoBehaviour defender, Civilization attackerCivilization = null)
+    {
+        if (OnMissionUnitKilled == null) return;
+
+        var args = GetCombatEventArgs();
+        args.Setup(attacker, defender, 0, false, true, attackerCivilization ?? (attacker as BaseUnit)?.owner);
+        OnMissionUnitKilled.Invoke(args);
         ReturnCombatEventArgs(args);
     }
 

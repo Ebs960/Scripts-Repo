@@ -39,3 +39,7 @@ MonoBehaviour:
   visualAttachmentPrefab: {fileID: 919132149155446097, guid: 6dc4b52ed09653b439c9e5c67da9fe6f, type: 3}
   civilizationVisualOverrides: []
   cultureGroupVisualOverrides: []
+  resourceGatheringBonus: 1
+  resourcesPerTurn:
+  - resource: {fileID: 11400000, guid: e427caeeba215d640a24944aa420566b, type: 2}
+    amount: 1

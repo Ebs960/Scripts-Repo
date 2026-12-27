@@ -654,7 +654,7 @@ public class TechUI : MonoBehaviour
         var improvements = ResourceCache.GetAllImprovements();
         if (improvements != null)
             foreach (var imp in improvements)
-                if (imp != null)
+                if (imp != null && !imp.retiredFromConstruction)
                 {
                     if (imp.requiredTechs != null)
                     {
@@ -698,6 +698,25 @@ public class TechUI : MonoBehaviour
                 if (g != null && g.requiredTechs != null && System.Array.IndexOf(g.requiredTechs, tech) >= 0)
                     AddUniqueUnlock(unlockItems, g.governmentName);
 
+        foreach (var structure in Resources.FindObjectsOfTypeAll<BandStructureData>())
+            if (structure != null && structure.requiredTech == tech)
+            {
+                string detail = string.IsNullOrEmpty(structure.structureName) ? structure.name : structure.structureName;
+                if (structure.populationCapacityBonus != 0)
+                    detail += $" (+{structure.populationCapacityBonus} Band capacity)";
+                if (structure.populationGrowthBonus != 0)
+                    detail += $" (+{structure.populationGrowthBonus} Band growth)";
+                AddUniqueUnlock(unlockItems, $"Band structure: {detail}");
+            }
+        foreach (var bandData in Resources.FindObjectsOfTypeAll<BandData>())
+            if (bandData != null && bandData.fishingTechnology == tech)
+                AddUniqueUnlock(unlockItems, "Band action: Fish next to open water");
+        if (combatUnits != null)
+            foreach (var hunter in combatUnits)
+                foreach (var trap in hunter?.buildableTraps ?? System.Array.Empty<ImprovementData>())
+                    if (trap?.requiredTechs != null && System.Array.IndexOf(trap.requiredTechs, tech) >= 0)
+                        AddUniqueUnlock(unlockItems, $"{hunter.unitName} action: Build {trap.improvementName}");
+
         // Also show directly-referenced unlocks on TechData itself
         if (tech.unlockedReligions != null)
             foreach (var r in tech.unlockedReligions)
@@ -711,9 +730,26 @@ public class TechUI : MonoBehaviour
         info.otherUnlocks = ResearchPopupInfo.JoinRelevant(unlockItems.Except(buildingUnlocks).Except(improvementUnlocks).ToList());
         info.yields = FormatYieldInfo(tech);
         info.bonuses = ResearchPopupInfo.FormatBonuses(tech.attackBonus, tech.defenseBonus, tech.movementBonus);
+        if (tech.bandPopulationCapacityBonus > 0)
+            info.bonuses = JoinInfo(info.bonuses, $"+{tech.bandPopulationCapacityBonus} Band population capacity");
+        if (tech.bandPopulationGrowthBonus > 0)
+            info.bonuses = JoinInfo(info.bonuses, $"+{tech.bandPopulationGrowthBonus} Band growth points / turn");
+        if (tech.bandWinterResistanceBonus > 0)
+            info.bonuses = JoinInfo(info.bonuses, $"+{tech.bandWinterResistanceBonus} Band winter protection");
+        if (tech.bandForagingBonus > 0)
+            info.bonuses = JoinInfo(info.bonuses, $"+{tech.bandForagingBonus * 2} food when a Band forages");
+        if (tech.bandGatheringBonus > 0)
+            info.bonuses = JoinInfo(info.bonuses, $"+{tech.bandGatheringBonus} of each resource a Band gathers");
+        if (tech.huntingYieldModifier != 0f)
+            info.bonuses = JoinInfo(info.bonuses, $"{tech.huntingYieldModifier:+0%;-0%} food from hunting");
+        if (tech.trappingFoodBonus > 0)
+            info.bonuses = JoinInfo(info.bonuses, $"+{tech.trappingFoodBonus} food from each trapped animal");
         info.economicEffects = BuildEconomicImpact(tech);
         return info;
     }
+
+    private static string JoinInfo(string existing, string addition) =>
+        string.IsNullOrEmpty(existing) ? addition : existing + "\n" + addition;
 
     private string FormatYieldInfo(TechData tech)
     {

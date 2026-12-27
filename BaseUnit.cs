@@ -642,8 +642,9 @@ public abstract class BaseUnit : MonoBehaviour
     protected bool engagedInMelee = false;
 
     // Trap immobilization
-    protected int trappedTurnsRemaining = 0;
+    [SerializeField, Min(0)] protected int trappedTurnsRemaining = 0;
     public bool IsTrapped => trappedTurnsRemaining > 0;
+    public int TrappedTurnsRemaining => trappedTurnsRemaining;
     
     // Winter penalty flag
     public bool hasWinterPenalty { get; set; }
@@ -2918,7 +2919,10 @@ public abstract class BaseUnit : MonoBehaviour
                     else if (deadWorker != null && deadWorker.data != null)
                         food = deadWorker.data.foodOnKill;
 
-                    if (food > 0 && attacker.owner != null)
+                    if (deadCombat != null && HuntingRewards.IsAnimal(deadCombat.data))
+                        HuntingRewards.Award(attacker.owner, deadCombat.data, HuntingRewards.GetFood(attacker.owner, deadCombat.data,
+                            planetIndex, currentTileIndex, (attacker as CombatUnit)?.data?.huntingFoodBonusPct ?? 0f));
+                    else if (food > 0 && attacker.owner != null)
                         attacker.owner.AddFood(food);
                 }
 
@@ -3022,7 +3026,23 @@ public abstract class BaseUnit : MonoBehaviour
     /// </summary>
     public void ApplyTrap(int turns)
     {
+        if (turns <= 0 || currentHealth <= 0) return;
         trappedTurnsRemaining = Mathf.Max(trappedTurnsRemaining, turns);
+        if (currentMovePoints > 0)
+            DeductMovePoints(currentMovePoints);
+    }
+
+    public void RestoreTrapState(int turns)
+    {
+        trappedTurnsRemaining = Mathf.Max(0, turns);
+        if (IsTrapped && currentMovePoints > 0)
+            DeductMovePoints(currentMovePoints);
+    }
+
+    protected void TickTrapDurationForNewTurn()
+    {
+        if (trappedTurnsRemaining > 0)
+            trappedTurnsRemaining--;
     }
 
     #endregion

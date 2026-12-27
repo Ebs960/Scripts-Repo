@@ -91,6 +91,101 @@ public sealed class BattlePreviewPrefabTests
     }
 
     [Test]
+    public void RollingGroundHasBoundedGradualRisesAndDips()
+    {
+        var map = new BattleMap();
+        for (int r = -8; r <= 8; r++)
+            for (int q = -8; q <= 8; q++)
+                map.AddCell(new BattleCell { BattleIndex = map.CellCount, LocalQ = q, LocalR = r });
+        var session = new BattleSession(1, 0, 0, 12, 12345, map,
+            new List<BattleUnitState>(), default, new List<BattleReinforcementGroup>());
+        var layout = BattleBoardLayout.Build(session);
+        float minimum = float.MaxValue, maximum = float.MinValue;
+        for (int i = 0; i < map.CellCount; i++)
+        {
+            Vector3 center = layout.GetCellCenter(i);
+            float height = layout.GetGroundRelief(i, center);
+            minimum = Mathf.Min(minimum, height); maximum = Mathf.Max(maximum, height);
+            Assert.That(height, Is.InRange(-BattleBoardLayout.GroundReliefStrength, BattleBoardLayout.GroundReliefStrength));
+            Assert.That(layout.GetGroundRelief(center), Is.EqualTo(height).Within(.0001f));
+            var unit = new BattleUnitState { CellIndex = i };
+            Assert.That(layout.GetUnitPosition(session, unit).y,
+                Is.EqualTo(center.y + BattleBoardLayout.DomainHeight(unit.Domain, unit.DepthBand) + height).Within(.0001f));
+            if (map.TryGetBattleIndex(map.Cells[i].LocalQ + 1, map.Cells[i].LocalR, out int neighbor))
+                Assert.That(Mathf.Abs(height - layout.GetGroundRelief(neighbor, layout.GetCellCenter(neighbor))),
+                    Is.LessThan(.3f));
+        }
+        Assert.That(minimum, Is.LessThan(-.1f));
+        Assert.That(maximum, Is.GreaterThan(.1f));
+    }
+
+    [Test]
+    public void RollingTerrainColliderOverlaysAndSharedEdgesMatchTheirHeightSampler()
+    {
+        var map = new BattleMap();
+        map.AddCell(new BattleCell { BattleIndex = 0 });
+        map.AddCell(new BattleCell { BattleIndex = 1, LocalQ = 1 });
+        var session = new BattleSession(1, 0, 0, 12, 12345, map,
+            new List<BattleUnitState>(), default, new List<BattleReinforcementGroup>());
+        var layout = BattleBoardLayout.Build(session);
+        var material = new Material(Resources.Load<Shader>("BattleTerrainArray")); objects.Add(material);
+        var sharedCorners = new List<Vector3>();
+        int matches = 0;
+        for (int cell = 0; cell < 2; cell++)
+        {
+            var host = new GameObject("Rolling Cell"); objects.Add(host);
+            host.AddComponent<BattleCellView>().Initialize(map.Cells[cell], layout.GetCellCenter(cell),
+                material, material, default, layout);
+            var terrain = host.transform.Find("Terrain");
+            var mesh = terrain.GetComponent<MeshFilter>().sharedMesh;
+            Assert.That(terrain.GetComponent<MeshCollider>().sharedMesh, Is.SameAs(mesh));
+            for (int i = 0; i < 7; i++)
+            {
+                Vector3 point = terrain.TransformPoint(mesh.vertices[i]);
+                Assert.That(point.y, Is.EqualTo(layout.GetCellCenter(cell).y + BattleCellView.GroundSurfaceOffset
+                    + layout.GetGroundRelief(cell, point)).Within(.0001f));
+                if (cell == 0 && i < 6) sharedCorners.Add(point);
+                else if (i < 6)
+                    foreach (var corner in sharedCorners)
+                        if (Vector2.Distance(new Vector2(point.x, point.z), new Vector2(corner.x, corner.z)) < .001f)
+                        { Assert.That(point.y, Is.EqualTo(corner.y).Within(.0001f)); matches++; }
+            }
+            var overlay = host.transform.Find("Overlay");
+            var overlayVertices = overlay.GetComponent<MeshFilter>().sharedMesh.vertices;
+            for (int i = 0; i < 7; i++)
+            {
+                Vector3 point = overlay.TransformPoint(overlayVertices[i]);
+                Assert.That(point.y, Is.EqualTo(layout.GetCellCenter(cell).y + BattleCellView.GroundSurfaceOffset
+                    + layout.GetGroundRelief(cell, point) + .025f * BattleBoardLayout.Scale).Within(.0001f));
+            }
+        }
+        Assert.That(matches, Is.EqualTo(2));
+    }
+
+    [TestCase(BattleTheater.PlanetaryJoint)]
+    [TestCase(BattleTheater.Underwater)]
+    [TestCase(BattleTheater.DeepSpace)]
+    public void RollingGroundLeavesWaterRiverBeachAndNonGroundTheatersLevel(BattleTheater theater)
+    {
+        var map = new BattleMap();
+        map.AddCell(new BattleCell { BattleIndex = 0, IsWater = true });
+        map.AddCell(new BattleCell { BattleIndex = 1, LocalQ = 1, HasRiver = true });
+        map.AddCell(new BattleCell { BattleIndex = 2, LocalQ = 2, HasBeach = true });
+        map.AddCell(new BattleCell { BattleIndex = 3, LocalQ = 6 });
+        var session = new BattleSession(1, theater, 0, 0, 0, 12, 12345, map,
+            new List<BattleUnitState>(), default, new List<BattleReinforcementGroup>());
+        var layout = BattleBoardLayout.Build(session);
+        for (int cell = 0; cell < 3; cell++)
+        {
+            Vector3 center = layout.GetCellCenter(cell);
+            foreach (var vertex in BattleCellView.GetSurfaceMesh().vertices)
+                Assert.That(layout.GetGroundRelief(cell, center + vertex), Is.EqualTo(0f).Within(.0001f));
+        }
+        if (theater != BattleTheater.PlanetaryJoint)
+            Assert.That(layout.GetGroundRelief(3, layout.GetCellCenter(3)), Is.EqualTo(0f));
+    }
+
+    [Test]
     public void FlatTerrainHasUpwardNormalsIndependentOfItsCliffWalls()
     {
         var obj=new GameObject("Cell");objects.Add(obj);
@@ -169,7 +264,9 @@ public sealed class BattlePreviewPrefabTests
         var environment=obj.AddComponent<BattleEnvironmentRenderer>();environment.Build(session,layout,database);
         Assert.That(environment.SpawnedObjectCount,Is.EqualTo(1));
         var renderer=obj.GetComponentInChildren<MeshRenderer>();
-        Assert.That(renderer.bounds.min.y,Is.EqualTo(obj.transform.position.y+layout.GetCellCenter(0).y+BattleCellView.GroundSurfaceOffset).Within(.001f));
+        Vector3 propPosition=obj.transform.InverseTransformPoint(renderer.bounds.center);
+        Assert.That(renderer.bounds.min.y,Is.EqualTo(obj.transform.position.y+layout.GetCellCenter(0).y
+            +BattleCellView.GroundSurfaceOffset+layout.GetGroundRelief(0,propPosition)).Within(.001f));
     }
 
     [Test]

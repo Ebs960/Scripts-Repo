@@ -1,0 +1,353 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+public sealed class BandCrisisMissionTests
+{
+    private const int Planet = 987656;
+    private const string Root = "Assets/Scripts Repo/";
+    private readonly List<Object> objects = new List<Object>();
+    private HexTileData[] land;
+    private TileSystem tiles;
+    private ClimateManager climate, previousClimate;
+    private CrisisManager crisis, previousCrisis;
+    private Civilization owner;
+    private Band band;
+    private BandData data;
+
+    private static void Set(object target, string name, object value)
+    {
+        for (var type = target.GetType(); type != null; type = type.BaseType)
+        {
+            var field = type.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            if (field == null) continue;
+            field.SetValue(target, value);
+            return;
+        }
+        Assert.Fail($"{target.GetType().Name} has no field {name}");
+    }
+
+    private static T Get<T>(object target, string name) => (T)target.GetType()
+        .GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(target);
+
+    private static void SetInstance<T>(T value) => typeof(T).GetField("<Instance>k__BackingField",
+        BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, value);
+
+    private static Dictionary<int, TileSystem> TileRegistry => (Dictionary<int, TileSystem>)typeof(TileSystem)
+        .GetField("_byPlanetIndex", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+
+    private T Asset<T>() where T : ScriptableObject
+    {
+        var asset = ScriptableObject.CreateInstance<T>();
+        objects.Add(asset);
+        return asset;
+    }
+
+    private T Host<T>(string name, bool active = true) where T : Component
+    {
+        var host = new GameObject(name);
+        objects.Add(host);
+        host.SetActive(active);
+        return host.AddComponent<T>();
+    }
+
+    [SetUp]
+    public void SetUp()
+    {
+        previousClimate = ClimateManager.Instance;
+        previousCrisis = CrisisManager.Instance;
+
+        tiles = Host<TileSystem>("Mission test tiles", false);
+        tiles.planetIndex = Planet;
+        tiles.isReady = true;
+        land = new[]
+        {
+            new HexTileData { biome = Biome.Plains, isLand = true, isPassable = true },
+            new HexTileData { biome = Biome.Plains, isLand = true, isPassable = true },
+        };
+        Set(tiles, "tiles", land);
+        Set(tiles, "neighbors", new[] { new[] { 1 }, new[] { 0 } });
+        TileRegistry.Add(Planet, tiles);
+
+        climate = Host<ClimateManager>("Mission test climate", false);
+        SetInstance(climate);
+        SetSeason(Season.Spring);
+        crisis = Host<CrisisManager>("Mission test crisis", false);
+        crisis.enableCrisisDebugLogging = false;
+        SetInstance(crisis);
+
+        owner = Host<Civilization>("Mission test owner", false);
+        owner.food = 100;
+        typeof(Civilization).GetProperty(nameof(Civilization.MapActorSlot)).SetValue(owner, 77);
+
+        data = Asset<BandData>();
+        data.startingPopulation = 25;
+        data.baseFoodConsumptionPerTurn = 2;
+        data.positiveFoodSurplusGrowthBonus = 0;
+        data.starvationGraceTurns = 0;
+        data.collapseAfterStarvationTurns = 9;
+        data.campfireStructure = Asset<BandStructureData>();
+        data.campfireStructure.winterAttritionResistance = 2;
+        band = Host<Band>("Mission test band");
+        Set(band, "data", data);
+        Set(band, "owner", owner);
+        Set(band, "population", 25);
+        Set(band, "planetIndex", Planet);
+        Set(band, "currentTileIndex", 0);
+        Set(band, "currentMovePoints", 3);
+        Set(band, "state", BandState.Encamped);
+        owner.bands.Add(band);
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        typeof(CrisisManager).GetMethod("UnsubscribeFromBandEvents", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(crisis, null);
+        for (int i = objects.Count - 1; i >= 0; i--)
+            if (objects[i] != null) Object.DestroyImmediate(objects[i]);
+        objects.Clear();
+        TileRegistry.Remove(Planet);
+        SetInstance(previousClimate);
+        SetInstance(previousCrisis);
+    }
+
+    private void SetSeason(Season season) => Get<Dictionary<int, Season>>(climate, "planetSeasons")[Planet] = season;
+
+    private BandStructureData Build(System.Action<BandStructureData> configure)
+    {
+        var structure = Asset<BandStructureData>();
+        configure(structure);
+        Set(band, "builtStructures", new List<BandStructureData>(band.BuiltStructures) { structure });
+        return structure;
+    }
+
+    private CrisisManager.MissionState Begin(MissionData mission)
+    {
+        var active = Asset<CrisisData>();
+        active.crisisName = "Test cold";
+        active.crisisMissions = new List<MissionData> { mission };
+        Set(crisis, "activeCrisis", active);
+        Set(crisis, "currentPhase", CrisisData.CrisisPhase.Active);
+        var context = new CrisisRuntimeContext();
+        context.targetCivilizationIndices.Add(owner.MapActorSlot);
+        context.baselines.Add(new CrisisBaselineSnapshot { civilizationIndex = owner.MapActorSlot, people = 25 });
+        typeof(CrisisManager).GetProperty(nameof(CrisisManager.ActiveContext)).SetValue(crisis, context);
+        var state = new CrisisManager.MissionState
+        {
+            mission = mission,
+            objectiveProgress = new int[mission.objectives.Count],
+            objectiveCompleted = new bool[mission.objectives.Count],
+            resolvedTargets = mission.objectives.Select(o => o.targetValue).ToArray(),
+            consecutiveTurnProgress = new int[mission.objectives.Count],
+        };
+        ActiveMissions[owner.MapActorSlot] = state;
+        typeof(CrisisManager).GetMethod("TrySubscribeToBandEvents", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(crisis, null);
+        return state;
+    }
+
+    private Dictionary<int, CrisisManager.MissionState> ActiveMissions =>
+        Get<Dictionary<int, CrisisManager.MissionState>>(crisis, "activeMissions");
+
+    private void Poll(CrisisManager.MissionState state, int round) => typeof(CrisisManager)
+        .GetMethod("PollTurnObjectives", BindingFlags.Instance | BindingFlags.NonPublic)
+        .Invoke(crisis, new object[] { owner, owner.MapActorSlot, state, round });
+
+    private static T Load<T>(string path) where T : Object
+    {
+        var asset = AssetDatabase.LoadAssetAtPath<T>(Root + path);
+        Assert.That(asset, Is.Not.Null, path);
+        return asset;
+    }
+
+    [Test]
+    public void SteadfastnessNeedsFireAndShelterAndPackingRestartsTheStreak()
+    {
+        var state = Begin(Load<MissionData>("Missions/Ice Age/Missions/Oath of Steadfastness.asset"));
+        Poll(state, 1);
+        Assert.That(crisis.GetObjectiveProgress(state, 0), Is.Zero);
+
+        Set(band, "builtStructures", new List<BandStructureData> { data.campfireStructure });
+        Build(x => x.isShelterStructure = true);
+        for (int round = 2; round <= 8; round++) Poll(state, round);
+        Assert.That(crisis.GetObjectiveProgress(state, 0), Is.EqualTo(7));
+        Assert.That(crisis.GetObjectiveTarget(state, 0), Is.EqualTo(8));
+
+        Assert.That(band.Pack(), Is.True);
+        Assert.That(band.Encamp(), Is.True);
+        Assert.That(crisis.GetObjectiveProgress(state, 0), Is.Zero);
+        Assert.That(ActiveMissions, Does.ContainKey(owner.MapActorSlot));
+        for (int round = 9; round <= 16; round++) Poll(state, round);
+        Assert.That(ActiveMissions, Does.Not.ContainKey(owner.MapActorSlot));
+    }
+
+    [Test]
+    public void SpearOathTracksMammothsAndFoodAtTheSameTime()
+    {
+        var mammoth = Load<CombatUnitData>("Units/Animals/Mammoth.asset");
+        var deer = Load<CombatUnitData>("Units/Animals/Deer.asset");
+        var state = Begin(Load<MissionData>("Missions/Ice Age/Missions/Oath of the Spear.asset"));
+
+        crisis.AddProgress(owner, MissionData.ObjectiveType.GatherHuntingFood, 40, deer);
+        crisis.AddProgress(owner, MissionData.ObjectiveType.DefeatAnimals, 1, deer);
+        Assert.That(state.objectiveCompleted, Is.EqualTo(new[] { false, true }));
+        crisis.AddProgress(owner, MissionData.ObjectiveType.DefeatAnimals, 1, mammoth);
+        Assert.That(ActiveMissions, Does.ContainKey(owner.MapActorSlot));
+        crisis.AddProgress(owner, MissionData.ObjectiveType.DefeatAnimals, 1, mammoth);
+        Assert.That(ActiveMissions, Does.Not.ContainKey(owner.MapActorSlot));
+    }
+
+    [Test]
+    public void HearthOathCountsDeathsButNotSplinteringAndFailsPastTenPercent()
+    {
+        var state = Begin(Load<MissionData>("Missions/Ice Age/Missions/Oath of the Hearth.asset"));
+        band.ApplyWinterAttrition(2);
+        Poll(state, 1);
+        Assert.That(state.objectiveProgress[1], Is.EqualTo(92));
+        Assert.That(ActiveMissions, Does.ContainKey(owner.MapActorSlot));
+
+        band.ApplyWinterAttrition(1);
+        Assert.That(ActiveMissions, Does.Not.ContainKey(owner.MapActorSlot));
+    }
+
+    [Test]
+    public void FoundingASettlementIsNotALossButDestroyingABandIs()
+    {
+        var mission = Asset<MissionData>();
+        mission.objectives.Add(new MissionData.Objective { type = MissionData.ObjectiveType.SurviveTurns, targetValue = 99 });
+        mission.constraints = new[] { new MissionData.MissionConstraint { type = MissionData.ConstraintType.NoBandLosses } };
+        Begin(mission);
+        var handler = typeof(CrisisManager).GetMethod("HandleBandDestroyed", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        handler.Invoke(crisis, new object[] { band, BandLossReason.ConvertedToSettlement });
+        Assert.That(ActiveMissions, Does.ContainKey(owner.MapActorSlot));
+        handler.Invoke(crisis, new object[] { band, BandLossReason.Starvation });
+        Assert.That(ActiveMissions, Does.Not.ContainKey(owner.MapActorSlot));
+    }
+
+    [Test]
+    public void CrisisWinterRaisesUpkeepAndOnlyStopsGrowthWithoutWarmth()
+    {
+        data.encampedGrowthPointsPerTurn = 2;
+        SetSeason(Season.Winter);
+        Assert.That(band.FoodRequiredPerTurn, Is.EqualTo(5));
+        climate.crisisBandFoodConsumptionModifier = .2f;
+        climate.crisisUnprotectedBandGrowthModifier = -1f;
+        Assert.That(band.FoodRequiredPerTurn, Is.EqualTo(6));
+        Assert.That(band.PopulationGrowthRate, Is.Zero);
+
+        Set(band, "builtStructures", new List<BandStructureData> { data.campfireStructure });
+        Assert.That(band.PopulationGrowthRate, Is.EqualTo(2f));
+    }
+
+    [TestCase(0f, 7)]
+    [TestCase(-.2f, 6)]
+    [TestCase(-.5f, 4)]
+    public void CrisisForagePenaltyReplacesTheOrdinaryWinterPenalty(float crisisModifier, int expected)
+    {
+        SetSeason(Season.Winter);
+        climate.crisisForagingYieldModifier = crisisModifier;
+        Assert.That(band.ForageFood, Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void FishingNeedsTheTechnologyAndOpenWaterAndWorksOncePerTurn()
+    {
+        data.fishingTechnology = Asset<TechData>();
+        land[1].isRiver = true;
+        Assert.That(band.CanFish(out _), Is.False);
+        owner.researchedTechs.Add(data.fishingTechnology);
+        land[1].freezeAmount = 1f;
+        Assert.That(band.CanFish(out string reason), Is.False);
+        Assert.That(reason, Does.Contain("frozen"));
+
+        land[1].freezeAmount = 0f;
+        Assert.That(band.Fish(), Is.EqualTo(4));
+        Assert.That(owner.food, Is.EqualTo(104));
+        Assert.That(band.CanFish(out _), Is.False);
+    }
+
+    [Test]
+    public void GatheringDeliversOnlyWhatTheSurroundingLandOffers()
+    {
+        var wood = Asset<ResourceData>();
+        var stone = Asset<ResourceData>();
+        data.gatherableResources.Add(new BandGatherableResource { resource = wood, biomes = new[] { Biome.Temperate } });
+        data.gatherableResources.Add(new BandGatherableResource { resource = stone, foundInHighGround = true });
+        Assert.That(band.CanGatherResources(out _), Is.False);
+
+        land[1].biome = Biome.Temperate;
+        Assert.That(band.GatherResources(), Is.True);
+        Assert.That(owner.GetResourceCount(wood), Is.EqualTo(1));
+        Assert.That(owner.GetResourceCount(stone), Is.Zero);
+        Assert.That(band.CanGatherResources(out _), Is.False);
+    }
+
+    [Test]
+    public void FractionalGrowthBonusAccumulatesInsteadOfBeingRoundedAway()
+    {
+        data.encampedGrowthPointsPerTurn = 1;
+        var legacy = Asset<LegacyData>();
+        legacy.institutions.populationGrowthModifier = .5f;
+        owner.activeLegacies.Add(legacy);
+
+        band.ProcessFoodUpkeep(false);
+        Assert.That(band.PopulationGrowthProgress, Is.EqualTo(1));
+        band.ProcessFoodUpkeep(false);
+        Assert.That(band.PopulationGrowthProgress, Is.EqualTo(3));
+    }
+
+    [Test]
+    public void OathLegaciesDeliverTheirPromisedBonuses()
+    {
+        owner.activeLegacies.Add(Load<LegacyData>("Missions/Ice Age/Legacies/Hold the Fort.asset"));
+        owner.activeLegacies.Add(Load<LegacyData>("Missions/Ice Age/Legacies/No Man Left Behind.asset"));
+        owner.activeLegacies.Add(Load<LegacyData>("Missions/Ice Age/Legacies/Big Game Hunters.asset"));
+
+        Assert.That(owner.GetAttritionModifierTotals().winterDamageReductionPct, Is.EqualTo(.2f).Within(.001f));
+        Assert.That(owner.TotalPopulationGrowthModifier, Is.EqualTo(.1f).Within(.001f));
+        Assert.That(HuntingRewards.GetFood(owner, Load<CombatUnitData>("Units/Animals/Deer.asset"), Planet, 0), Is.EqualTo(12));
+    }
+
+    [Test]
+    public void ACivilizationWithOnlyABandIsStillAlive()
+    {
+        owner.CheckAndFlagIfEmpty();
+        Assert.That(owner.markedForRemoval, Is.False);
+        owner.bands.Clear();
+        owner.CheckAndFlagIfEmpty();
+        Assert.That(owner.markedForRemoval, Is.True);
+    }
+
+    [Test]
+    public void ShippedCrisesAndMissionsAreFullyConfigured()
+    {
+        var prefabCrises = AssetDatabase.FindAssets("t:CrisisData", new[] { Root + "Missions" })
+            .Select(g => AssetDatabase.LoadAssetAtPath<CrisisData>(AssetDatabase.GUIDToAssetPath(g))).ToList();
+        Assert.That(prefabCrises, Has.Count.EqualTo(18));
+        foreach (var shipped in prefabCrises)
+        {
+            Assert.That(shipped.crisisMissions, Is.Not.Empty, shipped.name);
+            foreach (var mission in shipped.crisisMissions)
+            {
+                Assert.That(mission, Is.Not.Null, shipped.name);
+                Assert.That(mission.objectives, Is.Not.Empty, mission.name);
+                Assert.That(mission.rewardTiers, Has.Some.Matches<MissionData.RewardTier>(t => t.rewardLegacy != null &&
+                    t.requiredObjectivesCompleted <= mission.objectives.Count), mission.name);
+                foreach (var objective in mission.objectives)
+                    Assert.That(System.Enum.IsDefined(typeof(MissionData.ObjectiveType), objective.type), Is.True, mission.name);
+            }
+        }
+        var cold = prefabCrises.Single(c => c.crisisName == "The Long Cold");
+        var hunt = prefabCrises.Single(c => c.crisisName == "Predator Hunting Season");
+        Assert.That(cold.maximumAge, Is.EqualTo(TechAge.PaleolithicAge));
+        Assert.That(cold.climaxWorldOverrides, Has.Some.Matches<CrisisData.WorldOverride>(o =>
+            o.type == CrisisData.WorldOverrideType.ForagingYieldModifier && Mathf.Approximately(o.value, -.5f)));
+        Assert.That(hunt.worldOverrides, Has.All.Matches<CrisisData.WorldOverride>(o =>
+            o.type == CrisisData.WorldOverrideType.PredatorSpawnMultiplier));
+        Assert.That(CrisisSchedulingPriority.Compare(cold, hunt), Is.LessThan(0));
+    }
+}

@@ -61,3 +61,4 @@ MonoBehaviour:
   buildingLimitModifiers: []
   cityCapIncrease: 0
   pantheonCapIncrease: 0
+  bandGatheringBonus: 1

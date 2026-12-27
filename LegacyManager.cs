@@ -58,7 +58,7 @@ public class LegacyManager : MonoBehaviour
 
     /// <summary>
     /// Award a legacy to a civilization (earned from mission completion).
-    /// Does not promote it automatically — the player must spend resources to promote.
+    /// Promotes it immediately when a slot is free; otherwise it waits for the player to make room.
     /// </summary>
     public void AwardLegacy(Civilization civ, LegacyData legacy)
     {
@@ -68,6 +68,8 @@ public class LegacyManager : MonoBehaviour
         civ.earnedLegacies.Add(legacy);
         OnLegacyEarned?.Invoke(civ, legacy);
         Debug.Log($"[LegacyManager] {civ.civData?.civName} earned legacy '{legacy.legacyName}'");
+        // A reward should work as soon as it is earned; with every slot taken the player still chooses what to swap.
+        if (CanPromote(civ, legacy)) PromoteLegacy(civ, legacy);
     }
 
     /// <summary>

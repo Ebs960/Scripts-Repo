@@ -62,7 +62,7 @@ MonoBehaviour:
   bevelDrop: 0.05
   flatHeightAboveSea: 0.75
   hillHeightAboveSea: 3.5
-  mountainHeightAboveSea: 7.5
+  mountainHeightAboveSea: 6
   enableHillHeightVariation: 1
   hillHeightVariation: 1.15
   hillHeightVariationWorldScale: 12
@@ -78,17 +78,17 @@ MonoBehaviour:
   mountainHeightVariationSecondaryScale: 6
   mountainHeightVariationSeed: 19081
   enableSurfaceUndulation: 1
-  surfaceUndulationStrength: 0.15
-  surfaceUndulationWorldScale: 10
-  surfaceUndulationSecondaryStrength: 0.04
-  surfaceUndulationSecondaryWorldScale: 3.5
+  surfaceUndulationStrength: 0.32
+  surfaceUndulationWorldScale: 18
+  surfaceUndulationSecondaryStrength: 0.06
+  surfaceUndulationSecondaryWorldScale: 7
   surfaceEdgeFalloff: 0.186
   surfaceUndulationSeed: 1337
   topSubdivision: 2
   mountainTopSubdivision: 3
   enableMountainShape: 1
-  mountainPeakHeightShoulder: 2
-  mountainPeakHeightSummit: 5
+  mountainPeakHeightShoulder: 1.6
+  mountainPeakHeightSummit: 4
   mountainRidgeLengthShoulder: 0.95
   mountainRidgeLengthSummit: 0.9
   mountainRidgeWidthShoulder: 0.8
