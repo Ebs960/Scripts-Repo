@@ -126,22 +126,39 @@ MonoBehaviour:
   flatHeightAboveSea: 0.45
   hillHeightAboveSea: 2
   mountainHeightAboveSea: 4.5
-  hillHeightVariation: 0.55
+  hillHeightVariation: 1.5
   mountainHeightVariation: 2.4
   minimumFlatToHillStep: 0.6
   minimumHillToMountainStep: 1
   regionalLandRelief: 3.2
   regionalLandReliefScaleHexes: 4
-  smoothLandTransitionLimit: 3.5
+  smoothLandTransitionLimit: 6
   riverMinimumDepthBelowBank: 0.18
   riverMaximumDepthBelowBank: 0.3
+  enableGeographicalElevation: 1
+  continentalScaleHexes: 36
+  continentalElevationStrength: 3.2
+  regionalScaleHexes: 12
+  regionalElevationStrength: 2.2
+  localScaleHexes: 3
+  localElevationStrength: 1.2
+  surfaceScaleHexes: 0.8
+  surfaceElevationStrength: 0.18
+  generatedElevationInfluence: 2.2
+  inlandWaterElevationRange: 5
+  coastalReliefFalloff: {x: 0.15, y: 0.4, z: 0.7, w: 0.9}
+  riverReliefFalloff: {x: 0.2, y: 0.55, z: 0.85, w: 1}
+  lakeReliefFalloff: {x: 0.2, y: 0.55, z: 0.85, w: 1}
+  riverBankHeight: 0.35
+  lakeBankHeight: 0.3
+  rockyCoastStrength: 0.15
   enableHillCrown: 1
   hillCrownHeight: 0.4
   hillCrownSharpness: 1.25
   hillHeightVariationWorldScale: 24
-  hillHeightVariationSecondaryStrength: 0.05
+  hillHeightVariationSecondaryStrength: 0.45
   hillHeightVariationSecondaryScale: 8
-  hillLocalReliefInfluence: 0.2
+  hillLocalReliefInfluence: 0.65
   surfaceUndulationStrength: 0.65
   surfaceUndulationSecondaryStrength: 0.14
   groundVariantMode: 2
@@ -152,7 +169,7 @@ MonoBehaviour:
   bevelWidth: 0.06
   bevelDrop: 0.05
   topSubdivision: 2
-  mountainTopSubdivision: 3
+  mountainTopSubdivision: 4
   smoothTopNormals: 1
   campaignAmbientFloor: 0.4
   campaignDirectionalStrength: 0.6

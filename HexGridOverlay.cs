@@ -330,9 +330,6 @@ public class HexGridOverlay : MonoBehaviour
             
             tilesInRange++;
             
-            // Stepped tops are flat, so every outline corner shares the authoritative tile Y.
-            float visualYCenter = chunkManager.GetRenderedTerrainWorldY(i) + heightOffset;
-            
             // Simpler rendering: draw a closed hexagon per tile using shared corner positions when available.
             LineRenderer lr = GetOrCreateLineRenderer();
             lr.loop = true;
@@ -345,7 +342,7 @@ public class HexGridOverlay : MonoBehaviour
                 {
                     int cornerIdx = grid.tileCorners[i][c];
                     Vector3 cornerPos = grid.CornerVertices[cornerIdx];
-                    cornerPos.y = visualYCenter; // flat Y across tile for consistent outlines
+                    cornerPos.y = chunkManager.SampleRenderedTerrainSurfaceY(i, cornerPos.x, cornerPos.z) + heightOffset;
                     lr.SetPosition(c, cornerPos);
                 }
                 lr.enabled = true;
@@ -353,15 +350,16 @@ public class HexGridOverlay : MonoBehaviour
             }
             else
             {
-                // Fallback: compute around center (flat Y)
+                // Fallback: compute around center.
                 lr.positionCount = 6;
                 for (int c = 0; c < 6; c++)
                 {
                     Vector3 cornerWorld = new Vector3(
                         tileCenter.x + HEX_CORNERS[c].x * hexRadius,
-                        visualYCenter,
+                        0f,
                         tileCenter.z + HEX_CORNERS[c].y * hexRadius
                     );
+                    cornerWorld.y = chunkManager.SampleRenderedTerrainSurfaceY(i, cornerWorld.x, cornerWorld.z) + heightOffset;
                     lr.SetPosition(c, cornerWorld);
                 }
                 lr.enabled = true;

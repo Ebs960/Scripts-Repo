@@ -138,6 +138,60 @@ public sealed class RiverNetworkTests
         }
     }
 
+    [Test]
+    public void GeographicalReliefUsesGeneratedElevationAndIndependentWaterLevels()
+    {
+        var host = new GameObject("Geographical terrain"); host.SetActive(false);
+        var profile = ScriptableObject.CreateInstance<CampaignTerrainStyleProfile>();
+        try
+        {
+            profile.enableGeographicalElevation = true;
+            profile.continentalElevationStrength = 0f;
+            profile.regionalElevationStrength = 0f;
+            profile.localElevationStrength = 0f;
+            profile.generatedElevationInfluence = 4f;
+            var grid = BuildGrid();
+            var generator = host.AddComponent<PlanetGenerator>();
+            generator.data = BuildLand(grid);
+            foreach (var tile in generator.data.Values) tile.elevation = 5f;
+            int low = Tile(5, 5), high = Tile(10, 5);
+            generator.data[high].elevation = 6.5f;
+            int ocean = Tile(0, 10), coast = Tile(1, 10);
+            generator.data[ocean].isLand = false;
+            generator.data[ocean].waterType = TileWaterType.Ocean;
+            int river = Tile(15, 10), lake = Tile(19, 10);
+            generator.data[river].isRiver = true;
+            generator.data[river].waterType = TileWaterType.River;
+            generator.data[river].waterElevation = 8f;
+            generator.data[river].renderedRiverSurface01 = .7f;
+            generator.data[lake].isLand = false;
+            generator.data[lake].isLake = true;
+            generator.data[lake].waterType = TileWaterType.Lake;
+            generator.data[lake].waterElevation = 8f;
+
+            var manager = host.AddComponent<HexMapChunkManager>();
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            void Set(string name, object value) => typeof(HexMapChunkManager).GetField(name, flags).SetValue(manager, value);
+            Set("grid", grid); Set("planetGenerator", generator); Set("mapWidth", grid.HorizontalPeriod);
+            Set("campaignTerrainStyle", profile);
+            var waterHeight = typeof(HexMapChunkManager).GetMethod("GetTileWaterSurfaceY", flags);
+            float Water(int index) => (float)waterHeight.Invoke(manager, new object[] { index, generator.data[index], 0f });
+
+            Assert.That(manager.GetRenderedTerrainWorldY(high) - manager.GetRenderedTerrainWorldY(low), Is.GreaterThan(1f));
+            Assert.That(manager.GetRenderedTerrainWorldY(coast), Is.LessThan(manager.GetRenderedTerrainWorldY(low)));
+            float riverWater = Water(river);
+            Assert.That(Water(lake), Is.GreaterThan(riverWater));
+            generator.data[river].elevation += 3f;
+            typeof(HexMapChunkManager).GetMethod("ResolveTerrainStyle", flags).Invoke(manager, null);
+            Assert.That(Water(river), Is.EqualTo(riverWater).Within(.0001f));
+        }
+        finally
+        {
+            Object.DestroyImmediate(host);
+            Object.DestroyImmediate(profile);
+        }
+    }
+
     [TestCase(10)]
     [TestCase(Columns - 1)]
     public void ModerateTierTransitionsShareCornersIncludingAtWrap(int column)
@@ -175,11 +229,13 @@ public sealed class RiverNetworkTests
         }
     }
 
-    [Test]
-    public void AdjacentRangeMountainsShareARaisedCorner()
+    [TestCase(10, 3)]
+    [TestCase(Columns - 1, -1)]
+    public void AdjacentMountainsShareRidgesAcrossRangeIdsAndWrap(int column, int neighborRange)
     {
         var host = new GameObject("Connected Mountain Range");
         host.SetActive(false);
+        var profile = ScriptableObject.CreateInstance<CampaignTerrainStyleProfile>();
         try
         {
             var grid = BuildGrid();
@@ -187,9 +243,10 @@ public sealed class RiverNetworkTests
             generator.data = BuildLand(grid);
             var manager = host.AddComponent<HexMapChunkManager>();
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
-            typeof(HexMapChunkManager).GetField("grid", flags).SetValue(manager, grid);
-            typeof(HexMapChunkManager).GetField("planetGenerator", flags).SetValue(manager, generator);
-            int left = Tile(10, 7);
+            void Set(string name, object value) => typeof(HexMapChunkManager).GetField(name, flags).SetValue(manager, value);
+            Set("grid", grid); Set("planetGenerator", generator); Set("mapWidth", grid.HorizontalPeriod);
+            Set("campaignTerrainStyle", profile);
+            int left = Tile(column, 7);
             int right = grid.GetTileAtPosition(grid.tileCenters[left] + Vector3.right * grid.GetLookupData().s * 1.05f);
             Assert.That(right, Is.GreaterThanOrEqualTo(0).And.Not.EqualTo(left));
             foreach (int index in new[] { left, right })
@@ -197,15 +254,44 @@ public sealed class RiverNetworkTests
                 generator.data[index].elevationTier = ElevationTier.Mountain;
                 generator.data[index].mountainRangeId = 2;
                 generator.data[index].mountainRangeProfile01 = .6f;
+                generator.data[index].visualRelief01 = .6f;
             }
             var corner = typeof(HexMapChunkManager).GetMethod("GetSharedCornerWorldY", flags);
             float Height(int tile, int cornerIndex) => (float)corner.Invoke(manager, new object[] { tile, cornerIndex });
             float connected = Height(left, 0);
             Assert.That(Height(right, 4), Is.EqualTo(connected).Within(.0001f));
-            generator.data[right].mountainRangeId = 3;
-            Assert.That(connected, Is.GreaterThan(Height(left, 0)));
+            generator.data[right].mountainRangeId = neighborRange;
+            Assert.That(Height(left, 0), Is.EqualTo(connected).Within(.0001f));
+
+            float radius = grid.GetLookupData().s;
+            Vector3 center = grid.tileCenters[left];
+            for (int i = 1; i < 4; i++)
+            {
+                float x = center.x + radius * .8660254f;
+                float z = center.z + radius * (i / 4f - .5f);
+                Assert.That(manager.SampleRenderedTerrainSurfaceY(left, x, z),
+                    Is.EqualTo(manager.SampleRenderedTerrainSurfaceY(right, x, z)).Within(.001f));
+            }
+
+            var samplePeak = typeof(HexMapChunkManager).GetMethod("SampleMountainPeak", flags);
+            float Peak(Vector2 local, float radial) => (float)samplePeak.Invoke(manager,
+                new object[] { generator.data[left], left, local, radius, radial });
+            float summit = Peak(Vector2.zero, 0f);
+            Vector2 edge = new Vector2(radius * .8660254f, 0f);
+            float saddle = Peak(edge, 1f);
+            Assert.That(saddle, Is.GreaterThan(.1f));
+            generator.data[right].elevationTier = ElevationTier.Hill;
+            Assert.That(Peak(edge, 1f), Is.EqualTo(0f).Within(.0001f));
+            Assert.That(Peak(Vector2.zero, 0f), Is.EqualTo(summit).Within(.0001f));
+            generator.data[right].elevationTier = ElevationTier.Mountain;
+            generator.data[right].isRiver = true;
+            Assert.That(Peak(edge, 1f), Is.EqualTo(0f).Within(.0001f));
         }
-        finally { Object.DestroyImmediate(host); }
+        finally
+        {
+            Object.DestroyImmediate(host);
+            Object.DestroyImmediate(profile);
+        }
     }
 
     /// <summary>An island of flat land with a one-tile coast on the top and bottom rows.</summary>

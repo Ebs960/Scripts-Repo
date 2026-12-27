@@ -185,6 +185,10 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
     // Public property to access the seed
     public int Seed => seed;
 
+    /// <summary>Maps generated land elevation onto a common presentation range without changing gameplay tiers.</summary>
+    public float NormalizeGeneratedLandElevation(float elevation) =>
+        Mathf.InverseLerp(flatElevationMin, hillElevationMax, elevation);
+
     // --- Continent Parameters (Stamping) ---
     [Header("Continent Generation (Stamping)")]
     [Tooltip("The target number of continents. Placement is deterministic for common counts (1-8). Higher counts might revert to random spread.")]

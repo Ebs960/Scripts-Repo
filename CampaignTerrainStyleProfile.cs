@@ -126,6 +126,28 @@ public class CampaignTerrainStyleProfile : ScriptableObject
     [Tooltip("Depth of river surfaces below flat ground where they reach the sea.")]
     public float riverMaximumDepthBelowBank = 0.30f;
 
+    [Header("Geographical Elevation")]
+    public bool enableGeographicalElevation;
+    [Min(1f)] public float continentalScaleHexes = 36f;
+    [Min(0f)] public float continentalElevationStrength = 3.2f;
+    [Min(1f)] public float regionalScaleHexes = 12f;
+    [Min(0f)] public float regionalElevationStrength = 2.2f;
+    [Min(1f)] public float localScaleHexes = 3f;
+    [Min(0f)] public float localElevationStrength = 1.2f;
+    [Min(0.1f)] public float surfaceScaleHexes = 0.8f;
+    [Min(0f)] public float surfaceElevationStrength = 0.18f;
+    [Min(0f)] public float generatedElevationInfluence = 2.2f;
+    [Min(0f)] public float inlandWaterElevationRange = 5f;
+    [Tooltip("Relief retained one, two, three and four tiles from coastal water.")]
+    public Vector4 coastalReliefFalloff = new Vector4(0.15f, 0.4f, 0.7f, 0.9f);
+    [Tooltip("Relief retained one, two, three and four tiles from a river.")]
+    public Vector4 riverReliefFalloff = new Vector4(0.2f, 0.55f, 0.85f, 1f);
+    [Tooltip("Relief retained one, two, three and four tiles from a lake.")]
+    public Vector4 lakeReliefFalloff = new Vector4(0.2f, 0.55f, 0.85f, 1f);
+    [Min(0f)] public float riverBankHeight = 0.35f;
+    [Min(0f)] public float lakeBankHeight = 0.3f;
+    [Range(0f, 1f)] public float rockyCoastStrength = 0.15f;
+
     [Header("Hill Shape")]
     public bool enableHillCrown = true;
     [Min(0f)] public float hillCrownHeight = 0.20f;

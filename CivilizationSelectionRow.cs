@@ -66,7 +66,12 @@ public sealed class CivilizationSelectionRow : MonoBehaviour
             selectButton.interactable = civ != null;
             if (rowArtwork != null && selectButton.targetGraphic is Image background)
                 background.sprite = rowArtwork;
+            DiplomacyUI.PrepareButtonArtwork(selectButton, 1.9f);
         }
+        if (transform is RectTransform rect)
+            rect.sizeDelta = new Vector2(rect.sizeDelta.x, 90f);
+        if (civilizationNameText != null) civilizationNameText.fontSize = 24f;
+        if (relationshipText != null) relationshipText.fontSize = 18f;
     }
 
     private void Select()

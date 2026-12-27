@@ -15,7 +15,7 @@ MonoBehaviour:
   stableId: equipment.throwing.axe
   equipmentName: Throwing Axe
   icon: {fileID: 21300000, guid: 4ac4af8040acedf49bac81ffba7223b9, type: 3}
-  equipmentPrefab: {fileID: 0}
+  equipmentPrefab: {fileID: 7584326232635147634, guid: 24f4fb84eac243979e03dc4f3a43937a, type: 3}
   equipmentAge: 7
   rarity: 0
   gameplayTags:

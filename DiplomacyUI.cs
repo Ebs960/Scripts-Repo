@@ -362,11 +362,42 @@ public class DiplomacyUI : MonoBehaviour
         if (actionButtonSprite != null)
             foreach (var button in GetComponentsInChildren<Button>(true))
                 if (button != null && button.targetGraphic is Image image) image.sprite = actionButtonSprite;
+        foreach (var button in GetComponentsInChildren<Button>(true))
+            PrepareButtonArtwork(button, 2.2f);
         if (itemPickerSprite != null && itemPickerPanel != null)
         {
             var image = itemPickerPanel.GetComponent<Image>();
             if (image != null) image.sprite = itemPickerSprite;
         }
+    }
+
+    internal static void PrepareButtonArtwork(Button button, float verticalScale)
+    {
+        if (button == null || !(button.GetComponent<Image>() is Image hit)) return;
+        var existing = button.transform.Find("Art");
+        var art = existing != null ? existing.GetComponent<Image>() : null;
+        if (art == null)
+        {
+            var child = new GameObject("Art", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            child.transform.SetParent(button.transform, false);
+            child.transform.SetAsFirstSibling();
+            art = child.GetComponent<Image>();
+            var rect = art.rectTransform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+            rect.localScale = new Vector3(1f, verticalScale, 1f);
+            art.sprite = hit.sprite;
+            art.color = hit.color;
+            art.type = hit.type;
+            art.preserveAspect = hit.preserveAspect;
+            art.raycastTarget = false;
+        }
+        hit.sprite = null;
+        hit.color = Color.clear;
+        hit.raycastTarget = true;
+        button.targetGraphic = art;
     }
 
     private static void AddTooltip(GameObject target, string title, string description)

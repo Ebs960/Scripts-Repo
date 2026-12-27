@@ -15,7 +15,7 @@ MonoBehaviour:
   stableId: equipment.iron.halberd
   equipmentName: Iron Halberd
   icon: {fileID: 21300000, guid: 73f1cb7c3edf87a42941a16b4e7c4f00, type: 3}
-  equipmentPrefab: {fileID: 0}
+  equipmentPrefab: {fileID: 7584326232635147634, guid: af7b9601dbdc42369899c41dfbd05677, type: 3}
   equipmentAge: 8
   rarity: 2
   gameplayTags:

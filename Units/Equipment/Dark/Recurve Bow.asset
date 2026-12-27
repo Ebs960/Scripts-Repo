@@ -15,7 +15,7 @@ MonoBehaviour:
   stableId: equipment.recurve.bow
   equipmentName: Recurve Bow
   icon: {fileID: 21300000, guid: 5d954e5b8ee188346bf532abe3b00794, type: 3}
-  equipmentPrefab: {fileID: 0}
+  equipmentPrefab: {fileID: 7584326232635147634, guid: 8d9836c9ba6a4de3bf98a7f27e94eb6f, type: 3}
   equipmentAge: 7
   rarity: 0
   gameplayTags:

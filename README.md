@@ -82,17 +82,19 @@ Herd labels accept clicks only over their name/icon, and floating herd statistic
 are decorative, non-raycasting world UI. Path markers sample the rendered terrain
 through `TileSystem.GetTileSurfacePosition`, not resource/unit colliders, and sit
 0.03 units above the ground. Procedural mountains blend broad foothills with an
-elongated ridge. Adjacent tiles in the same range share raised corner heights,
-connecting their slopes without changing gameplay elevation tiers. New maps
+elongated ridge. Adjacent mountain tiles share raised corners and connecting
+saddles, even when their generated range IDs differ, without bridging water or
+changing gameplay elevation tiers. New maps
 also use less tile-to-tile randomness along each range's height profile.
 Ground has broad rolling rises and dips on campaign and planetary
-tactical maps. The campaign style adds seeded, wrap-periodic regional elevation
-to land centers, incorporating generated relief while retaining flat river and
-lake levels. Land corners blend across tiers where height differences are moderate;
-larger tier changes retain cliffs. Meshes, picking and placed objects use the
-same rendered surface. Tactical ground, colliders, overlays, props, and land-unit movement
-share the rendered triangle heights. River and lake levels remain unchanged;
-gameplay elevation tiers, movement costs, and air/naval/space heights are unchanged.
+tactical maps. The active campaign style combines generated elevation with
+seeded, wrap-periodic continental, regional, local and surface relief.
+Coastal, river and lake distances reduce land relief near water; inland water
+levels are calculated separately from the banks. Land corners blend across tiers
+where height differences are moderate; larger tier changes retain cliffs.
+Gameplay elevation tiers, movement costs, and air/naval/space heights are unchanged.
+Tactical ground, colliders, overlays, props, and land-unit movement share the
+rendered triangle heights.
 Mountain foundations and summit relief are approximately 20% lower, retaining
 the broad slopes. Selecting a spirit shows its cost and effects in the religion
 details panel before founding. Hovering the collapsed selector or individual
@@ -113,7 +115,7 @@ match the unit's hand socket (+Z toward the head for the clubs). Size the model
 in its prefab; it scales with the unit. A weapon without `Grip_R` retains
 pivot-based attachment, and explicit animation profile poses still take precedence.
 
-Hide, Wood, Bronze, and Iron Shields use culture-group prefab overrides on their
+Hide, Wood, Bronze, Iron, Kite, and Steel Buckler shields use culture-group prefab overrides on their
 existing equipment assets. The campaign unit, formation soldiers, and tactical figures
 all use the owning civilization's culture group. In Edit mode, ownerless
 units use the prefab's Equipment Preview Culture. Shields attach like clubs:
@@ -124,7 +126,8 @@ the left palm. Size and facing are authored on each shield's mesh child.
 ## Cultural unit models
 
 Citizen Spearmen, Divine Spearmen, Royal Guard, Sacred Swordsmen, Noble Swordsmen,
-Patrician Phalanx, and Sacred Chariot use nine culture-specific prefab addresses on their existing unit data.
+Patrician Phalanx, Provincial Auxiliaries, and Sacred Chariot use nine culture-specific
+prefab addresses on their existing unit data.
 Models, HDRP materials, and textures live in the matching regional model folders.
 Normal textures use the Normal Map importer with sRGB disabled.
 Armor replacements are visual-only prefabs with `UnitAnimationRigBinding`,

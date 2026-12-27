@@ -15,7 +15,26 @@ MonoBehaviour:
   stableId: equipment.kite.shield
   equipmentName: Kite Shield
   icon: {fileID: 21300000, guid: 7fecc6212389feb46b3a9e3a42667b43, type: 3}
-  equipmentPrefab: {fileID: 0}
+  equipmentPrefab: {fileID: 4771503000000000011, guid: 592328063dde4eaa9df13523e6a28ca1, type: 3}
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    prefab: {fileID: 4771503000000000011, guid: 592328063dde4eaa9df13523e6a28ca1, type: 3}
+  - cultureGroup: 1
+    prefab: {fileID: 4771503000000000011, guid: 387a385090bc4a5882f0b8b7d4eea98c, type: 3}
+  - cultureGroup: 2
+    prefab: {fileID: 4771503000000000011, guid: 23e3ae40baf04198b65785d49f2bb00c, type: 3}
+  - cultureGroup: 3
+    prefab: {fileID: 4771503000000000011, guid: d046b7e573804a4bb1afa0576bb7f141, type: 3}
+  - cultureGroup: 4
+    prefab: {fileID: 4771503000000000011, guid: cc11675eedbd42b3b952ebef11149f1f, type: 3}
+  - cultureGroup: 9
+    prefab: {fileID: 4771503000000000011, guid: 124dcd6a1d744a5cbaaf0a24992a32ec, type: 3}
+  - cultureGroup: 10
+    prefab: {fileID: 4771503000000000011, guid: b8497eca3ade4ffb836ddf60b4fd1ee3, type: 3}
+  - cultureGroup: 12
+    prefab: {fileID: 4771503000000000011, guid: 40e7c82f09c34cf9ae83c68f9ff33762, type: 3}
+  - cultureGroup: 13
+    prefab: {fileID: 4771503000000000011, guid: 885d06660fc34992bca14f4ae87d7acb, type: 3}
   equipmentAge: 7
   rarity: 0
   gameplayTags:
