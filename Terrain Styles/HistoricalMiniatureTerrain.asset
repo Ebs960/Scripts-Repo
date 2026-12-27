@@ -130,6 +130,9 @@ MonoBehaviour:
   mountainHeightVariation: 2.4
   minimumFlatToHillStep: 0.6
   minimumHillToMountainStep: 1
+  regionalLandRelief: 3.2
+  regionalLandReliefScaleHexes: 4
+  smoothLandTransitionLimit: 3.5
   riverMinimumDepthBelowBank: 0.18
   riverMaximumDepthBelowBank: 0.3
   enableHillCrown: 1

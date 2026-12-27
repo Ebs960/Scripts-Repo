@@ -2815,8 +2815,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
             if (!mountainPass[i] && isMountain) elevTier = ElevationTier.Mountain;
             else if (isHill) elevTier = ElevationTier.Hill;
 
-            // Preserve simulation detail before the campaign renderer intentionally replaces
-            // absolute simulation elevation with its categorical world-space tier contract.
+            // Preserve simulation detail for the campaign renderer's presentation-only relief.
             float actualTierRelief = elevTier == ElevationTier.Mountain
                 ? Mathf.InverseLerp(mountainElevationMin, mountainElevationMax, finalElevation)
                 : elevTier == ElevationTier.Hill

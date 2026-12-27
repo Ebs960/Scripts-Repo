@@ -65,9 +65,12 @@ elongated ridge. Adjacent tiles in the same range share raised corner heights,
 connecting their slopes without changing gameplay elevation tiers. New maps
 also use less tile-to-tile randomness along each range's height profile.
 Ground has broad rolling rises and dips on campaign and planetary
-tactical maps. Campaign plains share corner heights instead of forming isolated
-tile bumps. Tactical ground, colliders, overlays, props, and land-unit movement
-share the rendered triangle heights. River, beach, and water tiles stay level;
+tactical maps. The campaign style adds seeded, wrap-periodic regional elevation
+to land centers, incorporating generated relief while retaining flat river and
+lake levels. Land corners blend across tiers where height differences are moderate;
+larger tier changes retain cliffs. Meshes, picking and placed objects use the
+same rendered surface. Tactical ground, colliders, overlays, props, and land-unit movement
+share the rendered triangle heights. River and lake levels remain unchanged;
 gameplay elevation tiers, movement costs, and air/naval/space heights are unchanged.
 Mountain foundations and summit relief are approximately 20% lower, retaining
 the broad slopes. Selecting a spirit shows its cost and effects in the religion

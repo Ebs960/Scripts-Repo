@@ -111,6 +111,15 @@ public class CampaignTerrainStyleProfile : ScriptableObject
     [Min(0.1f)] public float minimumFlatToHillStep = 0.60f;
     [Min(0.1f)] public float minimumHillToMountainStep = 1.00f;
     [Min(0f)]
+    [Tooltip("Additional broad land elevation, in world units. Zero retains the original tier-based terrain.")]
+    public float regionalLandRelief;
+    [Min(1f)]
+    [Tooltip("Scale of regional land elevation in hex radii.")]
+    public float regionalLandReliefScaleHexes = 4f;
+    [Min(0f)]
+    [Tooltip("Largest difference between land centers that can share a sloping corner. Larger differences retain tier cliffs.")]
+    public float smoothLandTransitionLimit = 3.5f;
+    [Min(0f)]
     [Tooltip("Depth of lake surfaces, and of rivers at their source, below flat ground. Keep above the bevel drop so water never overtops its bank.")]
     public float riverMinimumDepthBelowBank = 0.18f;
     [Min(0f)]

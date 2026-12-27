@@ -64,6 +64,97 @@ public sealed class RiverNetworkTests
     }
 
     [Test]
+    public void RegionalReliefVariesPlainsWithoutChangingWaterOrGameplayElevation()
+    {
+        var host = new GameObject("Regional Campaign Ground"); host.SetActive(false);
+        var profile = ScriptableObject.CreateInstance<CampaignTerrainStyleProfile>();
+        try
+        {
+            var grid = BuildGrid();
+            var generator = host.AddComponent<PlanetGenerator>();
+            generator.data = BuildLand(grid);
+            int river = Tile(10, 7);
+            generator.data[river].isRiver = true;
+            generator.data[river].waterType = TileWaterType.River;
+            var manager = host.AddComponent<HexMapChunkManager>();
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            void Set(string name, object value) => typeof(HexMapChunkManager).GetField(name, flags).SetValue(manager, value);
+            Set("grid", grid); Set("planetGenerator", generator); Set("mapWidth", grid.HorizontalPeriod);
+            Set("campaignTerrainStyle", profile);
+            var resolve = typeof(HexMapChunkManager).GetMethod("ResolveTerrainStyle", flags);
+            var waterHeight = typeof(HexMapChunkManager).GetMethod("GetTileWaterSurfaceY", flags);
+            float originalBank = manager.GetRenderedTerrainWorldY(river);
+            float originalWater = (float)waterHeight.Invoke(manager, new object[] { river, generator.data[river], 0f });
+
+            profile.regionalLandRelief = 3.2f;
+            resolve.Invoke(manager, null);
+            float minimum = float.MaxValue, maximum = float.MinValue;
+            for (int i = Columns; i < grid.TileCount - Columns; i++)
+            {
+                if (i == river) continue;
+                var tile = generator.data[i];
+                Vector3 center = grid.tileCenters[i];
+                float height = manager.GetRenderedTerrainWorldY(i);
+                minimum = Mathf.Min(minimum, height);
+                maximum = Mathf.Max(maximum, height);
+                Assert.That(height, Is.GreaterThan(generator.SeaLevelWorldY));
+                Assert.That(manager.SampleRenderedTerrainSurfaceY(i, center.x, center.z), Is.EqualTo(height).Within(.0001f));
+                Assert.That(tile.elevation, Is.EqualTo(1f));
+                Assert.That(tile.elevationTier, Is.EqualTo(ElevationTier.Flat));
+            }
+            Assert.That(maximum - minimum, Is.GreaterThan(1f));
+            Assert.That(manager.GetRenderedTerrainWorldY(river), Is.EqualTo(originalBank).Within(.0001f));
+            Assert.That((float)waterHeight.Invoke(manager, new object[] { river, generator.data[river], 0f }),
+                Is.EqualTo(originalWater).Within(.0001f));
+            float repeatHeight = manager.GetRenderedTerrainWorldY(Tile(5, 6));
+            resolve.Invoke(manager, null);
+            Assert.That(manager.GetRenderedTerrainWorldY(Tile(5, 6)), Is.EqualTo(repeatHeight).Within(.0001f));
+        }
+        finally
+        {
+            Object.DestroyImmediate(host);
+            Object.DestroyImmediate(profile);
+        }
+    }
+
+    [TestCase(10)]
+    [TestCase(Columns - 1)]
+    public void ModerateTierTransitionsShareCornersIncludingAtWrap(int column)
+    {
+        var host = new GameObject("Sloping Campaign Ground"); host.SetActive(false);
+        var profile = ScriptableObject.CreateInstance<CampaignTerrainStyleProfile>();
+        try
+        {
+            profile.regionalLandRelief = 3.2f;
+            profile.smoothLandTransitionLimit = 3.5f;
+            var grid = BuildGrid();
+            var generator = host.AddComponent<PlanetGenerator>();
+            generator.data = BuildLand(grid);
+            int left = Tile(column, 7);
+            int right = Tile((column + 1) % Columns, 7);
+            generator.data[right].elevationTier = ElevationTier.Hill;
+            var manager = host.AddComponent<HexMapChunkManager>();
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            void Set(string name, object value) => typeof(HexMapChunkManager).GetField(name, flags).SetValue(manager, value);
+            Set("grid", grid); Set("planetGenerator", generator); Set("mapWidth", grid.HorizontalPeriod);
+            Set("campaignTerrainStyle", profile);
+            var corner = typeof(HexMapChunkManager).GetMethod("GetSharedCornerWorldY", flags);
+            float Height(int tile, int index) => (float)corner.Invoke(manager, new object[] { tile, index });
+            Assert.That(Height(left, 0), Is.EqualTo(Height(right, 4)).Within(.0001f));
+            Assert.That(Height(left, 1), Is.EqualTo(Height(right, 3)).Within(.0001f));
+
+            profile.smoothLandTransitionLimit = .01f;
+            typeof(HexMapChunkManager).GetMethod("ResolveTerrainStyle", flags).Invoke(manager, null);
+            Assert.That(Mathf.Abs(Height(left, 0) - Height(right, 4)), Is.GreaterThan(.1f));
+        }
+        finally
+        {
+            Object.DestroyImmediate(host);
+            Object.DestroyImmediate(profile);
+        }
+    }
+
+    [Test]
     public void AdjacentRangeMountainsShareARaisedCorner()
     {
         var host = new GameObject("Connected Mountain Range");
