@@ -14,6 +14,27 @@ public sealed class RiverNetworkTests
         return grid;
     }
 
+    [Test]
+    public void RuinVisualGroundingWorksUnderInactivePlanetRoot()
+    {
+        var parent = new GameObject("Inactive planet");
+        parent.SetActive(false);
+        var visual = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        visual.transform.SetParent(parent.transform, false);
+        visual.transform.localScale = new Vector3(3f, 4f, 2f);
+        visual.transform.rotation = Quaternion.Euler(0f, 0f, 20f);
+        try
+        {
+            ResourceInstance.GroundVisual(visual.transform, null, 12f, includeInactiveRoot: true);
+            parent.SetActive(true);
+            Assert.That(visual.GetComponent<MeshRenderer>().bounds.min.y, Is.EqualTo(12f).Within(.001f));
+        }
+        finally
+        {
+            Object.DestroyImmediate(parent);
+        }
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void CampaignPlainsRollAcrossTilesWithoutDoublingTheirCenterRelief(bool styled)

@@ -175,6 +175,9 @@ public class CombatUnit : BaseUnit
     /// Prevents further movement or attacks this turn.
     /// </summary>
     public bool hasActedThisTurn { get; private set; }
+    public bool HasInitiatedArmyBattleThisTurn { get; private set; }
+
+    public void MarkArmyBattleInitiated() => HasInitiatedArmyBattleThisTurn = true;
 
     /// <summary>Whether this unit performed any movement/attack/action during its previous turn.</summary>
     public bool actedLastTurn { get; private set; }
@@ -2423,13 +2426,15 @@ public class CombatUnit : BaseUnit
     /// Restore saved runtime state after Initialize has been called.
     /// Used by the save/load system to re-apply experience, health, level, etc.
     /// </summary>
-    public void RestoreState(int savedHealth, int savedExperience, int savedLevel, bool savedHasActed, TileLayer savedLayer)
+    public void RestoreState(int savedHealth, int savedExperience, int savedLevel, bool savedHasActed, TileLayer savedLayer,
+        bool savedHasInitiatedArmyBattle = false)
     {
         currentHealth = Mathf.Clamp(savedHealth, 0, MaxHealth);
         experience = savedExperience;
         level = Mathf.Max(1, savedLevel);
         NotifyCombatModifierSourcesChanged();
         hasActedThisTurn = savedHasActed;
+        HasInitiatedArmyBattleThisTurn = savedHasInitiatedArmyBattle;
         currentLayer = savedLayer;
 
         // If unit is in orbit, reposition at current orbit height (not stale saved Y)
@@ -2490,6 +2495,7 @@ public class CombatUnit : BaseUnit
         actedLastTurn = performedActionThisTurn || hasActedThisTurn;
         performedActionThisTurn = false;
         hasActedThisTurn = false;
+        HasInitiatedArmyBattleThisTurn = false;
 
         // Base resets (move points, AP, winter penalties)
         RestoreMovePointsForNewTurn();

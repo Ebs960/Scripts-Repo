@@ -20,6 +20,13 @@ public sealed class BattleResultApplier
             : preview.DefenderParty?.Owner ?? preview.Defender?.owner;
         var harvest = new List<(CombatUnitData prey, int food)>();
         float hunterBonus = GetHunterFoodBonus(result, byId, victor);
+        var initiatingArmy = new HashSet<CombatUnit>();
+        if (preview.AttackerParty == null || preview.AttackerParty.Kind == CampaignBattlePartyKind.Army)
+        {
+            var attacker = preview.AttackerParty?.ArmyRepresentative ?? preview.Attacker;
+            if (CampaignArmyService.IsLandArmy(attacker))
+                initiatingArmy.UnionWith(CampaignArmyService.GetMembers(attacker));
+        }
 
         for (int i = 0; i < result.UnitOutcomes.Count; i++)
         {
@@ -40,7 +47,8 @@ public sealed class BattleResultApplier
                 var fleet = unit.isPackedInSpaceFleet ? SpaceFleetManager.Instance?.GetFleet(unit.spaceFleetId) : null;
                 if (fleet != null) { fleet.queuedPath?.Clear(); fleet.queuedPathCursor = 0; }
             }
-            unit.MarkCampaignActionConsumedByBattle();
+            if (!CampaignArmyService.IsLandArmy(unit) || initiatingArmy.Contains(unit))
+                unit.MarkCampaignActionConsumedByBattle();
             unit.ApplyBattleExperience(outcome.ExperienceGained);
 
             if (outcome.Died)

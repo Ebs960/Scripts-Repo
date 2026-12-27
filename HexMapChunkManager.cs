@@ -1781,6 +1781,8 @@ public class HexMapChunkManager : MonoBehaviour
         foreach (var improvement in FindObjectsByType<ImprovementInstance>(FindObjectsInactive.Include))
             if (improvement.PlanetIndex == planetIndex && improvement.tileIndex >= 0 && improvement.spaceTileIndex < 0)
                 improvement.transform.position = tiles.GetTileSurfacePosition(improvement.tileIndex);
+
+        AncientRuinsManager.Instance?.ReconcileTerrainPositions(planetGenerator, tiles);
     }
 
     private void BakeTexture(int[] preBuiltLUT = null)

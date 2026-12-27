@@ -355,6 +355,48 @@ public sealed class AncientUnitBattleTests
         }
     }
 
+    [Test]
+    public void InitiatedBattleFollowsFormationAndResetsEachTurn()
+    {
+        var host = new GameObject("Army battle owner");
+        objects.Add(host);
+        host.SetActive(false);
+        var owner = host.AddComponent<Civilization>();
+        var first = CreateUnit("Paleolithic Units/Clubman", BattleSide.Attacker, 1).Snapshot.SourceUnit;
+        var second = CreateUnit("Paleolithic Units/Clubman", BattleSide.Attacker, 2).Snapshot.SourceUnit;
+        foreach (var unit in new[] { first, second })
+        {
+            typeof(BaseUnit).GetProperty(nameof(BaseUnit.owner)).SetValue(unit, owner);
+            unit.AssignMilitaryFormation("test-army", MilitaryFormationType.Army);
+            owner.combatUnits.Add(unit);
+        }
+
+        CampaignArmyService.MarkBattleInitiated(first);
+        Assert.That(CampaignArmyService.HasInitiatedBattleThisTurn(second), Is.True);
+        var battleHost = new GameObject("Army battle manager");
+        objects.Add(battleHost);
+        battleHost.SetActive(false);
+        var manager = battleHost.AddComponent<BattleManager>();
+        var enemy = CreateUnit("Animals/Sheep", BattleSide.Defender, 3).Snapshot.SourceUnit;
+        var direct = manager.RequestEngagement(second, enemy);
+        var parties = manager.RequestEngagement(CampaignBattleParty.FromArmy(second), CampaignBattleParty.FromArmy(enemy));
+        Assert.That(direct.IsValid, Is.False);
+        Assert.That(parties.IsValid, Is.False);
+        Assert.That(direct.RejectionReason, Does.Contain("already initiated"));
+        Assert.That(parties.RejectionReason, Does.Contain("already initiated"));
+        second.AssignMilitaryFormation("detached-army", MilitaryFormationType.Army);
+        Assert.That(CampaignArmyService.HasInitiatedBattleThisTurn(second), Is.True);
+
+        second.RestoreState(second.currentHealth, 0, 1, true, TileLayer.Surface, true);
+        Assert.That(CampaignArmyService.HasInitiatedBattleThisTurn(second), Is.True);
+        var canReinforce = typeof(BattleParticipantCollector).GetMethod("CanReinforce", BindingFlags.Static | BindingFlags.NonPublic);
+        var arguments = new object[] { second, null };
+        Assert.That((bool)canReinforce.Invoke(null, arguments), Is.True, (string)arguments[1]);
+        second.ResetForNewTurn();
+        Assert.That(CampaignArmyService.HasInitiatedBattleThisTurn(second), Is.False);
+        Assert.That(CampaignArmyService.HasInitiatedBattleThisTurn(first), Is.True);
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void AiAdvanceUsesAffordableTerrainCostsAndCliffDetours(bool cliff)

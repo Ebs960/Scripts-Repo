@@ -13,28 +13,50 @@ public class ResourceInstance : MonoBehaviour
     [HideInInspector] public int planetIndex;
 
     public float GroundToSurface(float surfaceY, float visualOffset = 0f)
+        => GroundVisual(transform, groundAnchor, surfaceY, visualOffset);
+
+    public static float GroundVisual(Transform root, Transform anchor, float surfaceY, float visualOffset = 0f,
+        bool includeInactiveRoot = false)
     {
         float groundY;
-        if (groundAnchor != null)
+        if (anchor != null)
         {
-            groundY = groundAnchor.position.y;
+            groundY = anchor.position.y;
         }
         else
         {
             groundY = float.PositiveInfinity;
-            foreach (var renderer in GetComponentsInChildren<MeshRenderer>(false))
-                if (renderer != null && renderer.enabled && renderer.gameObject.activeInHierarchy)
+            foreach (var renderer in root.GetComponentsInChildren<Renderer>(includeInactiveRoot))
+            {
+                if (renderer == null || !renderer.enabled ||
+                    !(renderer is MeshRenderer || renderer is SkinnedMeshRenderer)) continue;
+                if (renderer.gameObject.activeInHierarchy)
+                {
                     groundY = Mathf.Min(groundY, renderer.bounds.min.y);
-            foreach (var renderer in GetComponentsInChildren<SkinnedMeshRenderer>(false))
-                if (renderer != null && renderer.enabled && renderer.gameObject.activeInHierarchy)
-                    groundY = Mathf.Min(groundY, renderer.bounds.min.y);
+                    continue;
+                }
+                if (!includeInactiveRoot) continue;
+                var owner = renderer.transform;
+                bool active = true;
+                for (var current = owner; current != null && current != root; current = current.parent)
+                    if (!current.gameObject.activeSelf) { active = false; break; }
+                if (!active) continue;
+                var localBounds = renderer.localBounds;
+                if (renderer is SkinnedMeshRenderer skinned && skinned.rootBone != null && skinned.rootBone.IsChildOf(root))
+                    owner = skinned.rootBone;
+                var matrix = owner.localToWorldMatrix;
+                var extents = localBounds.extents;
+                float verticalExtent = Mathf.Abs(matrix.m10) * extents.x + Mathf.Abs(matrix.m11) * extents.y +
+                    Mathf.Abs(matrix.m12) * extents.z;
+                groundY = Mathf.Min(groundY, matrix.MultiplyPoint3x4(localBounds.center).y - verticalExtent);
+            }
 
             // Legacy prefabs without an enabled visible mesh retain root-based placement.
-            if (float.IsInfinity(groundY)) groundY = transform.position.y;
+            if (float.IsInfinity(groundY)) groundY = root.position.y;
         }
 
         float correction = surfaceY + visualOffset - groundY;
-        transform.position += Vector3.up * correction;
+        root.position += Vector3.up * correction;
         return correction;
     }
 

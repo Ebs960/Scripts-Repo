@@ -158,6 +158,7 @@ public class AncientRuinsManager : MonoBehaviour
             else
             {
                 GameObject ruinGO = Instantiate(data.ruinPrefab, position, Quaternion.identity, ruinParent);
+                ResourceInstance.GroundVisual(ruinGO.transform, null, position.y, includeInactiveRoot: true);
                 site.visualObject = ruinGO;
                 visualSpawned++;
 
@@ -194,6 +195,24 @@ public class AncientRuinsManager : MonoBehaviour
         }
 
         Debug.Log($"[AncientRuinsManager] Spawned {spawnedCount} ruins on planet {pIdx} (visuals: {visualSpawned}).");
+    }
+
+    public void ReconcileTerrainPositions(PlanetGenerator generator, TileSystem tiles)
+    {
+        if (generator == null || generator.Grid == null || tiles == null) return;
+        foreach (var site in generatedRuins)
+        {
+            if (site == null || site.planetIndex != generator.planetIndex) continue;
+            int tile = generator.Grid.GetTileAtPosition(site.position);
+            if (tile < 0) continue;
+            float offset = site.ruinData != null && site.ruinData.canSpawnInWater ? 0f : 0.03f;
+            site.position = tiles.GetTileSurfacePosition(tile, site.position, offset);
+            if (site.visualObject == null) continue;
+            var position = site.visualObject.transform.position;
+            position.y = site.position.y;
+            site.visualObject.transform.position = position;
+            ResourceInstance.GroundVisual(site.visualObject.transform, null, site.position.y, includeInactiveRoot: true);
+        }
     }
 
     private List<RuinData> GetEligibleRuinDataForPlanet(PlanetType planetType)

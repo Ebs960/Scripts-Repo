@@ -26,6 +26,7 @@ public sealed class FactionSelectionPresentation : MonoBehaviour
     [SerializeField] private Image chosenCivilizationIcon;
     [SerializeField] private TextMeshProUGUI chosenCivilizationName;
     private const float RowHeight = 60f;
+    private const float CivilizationRowHeight = 88f;
     private static readonly Color RowLabelColor = new(.93f, .94f, .96f, 1f);
     private static readonly Color SelectedRowLabelColor = new(1f, .84f, .50f, 1f);
     private readonly List<GameObject> uniqueRows = new();
@@ -53,7 +54,7 @@ public sealed class FactionSelectionPresentation : MonoBehaviour
     }
 
     /// <summary>One roster row. Civilizations and leaders share it so both screens read the same.</summary>
-    private void ConfigureRow(Button button, string name, float labelInset)
+    private void ConfigureRow(Button button, string name, float labelInset, float rowHeight = RowHeight, float labelSize = 26f)
     {
         var image = button.GetComponent<Image>() ?? button.gameObject.AddComponent<Image>();
         image.sprite = null;
@@ -66,7 +67,7 @@ public sealed class FactionSelectionPresentation : MonoBehaviour
 
         var layout = button.GetComponent<LayoutElement>() ?? button.gameObject.AddComponent<LayoutElement>();
         layout.ignoreLayout = false;
-        layout.minHeight = layout.preferredHeight = RowHeight;
+        layout.minHeight = layout.preferredHeight = rowHeight;
 
         if (button.transform.Find("Selection Accent") == null)
         {
@@ -79,7 +80,7 @@ public sealed class FactionSelectionPresentation : MonoBehaviour
         Move(label.rectTransform, button.transform);
         label.gameObject.SetActive(true);
         label.text = name;
-        ConfigureText(label, 26f);
+        ConfigureText(label, labelSize);
         if (menu.selectedCivName != null)
         {
             label.font = menu.selectedCivName.font;
@@ -87,7 +88,7 @@ public sealed class FactionSelectionPresentation : MonoBehaviour
         }
         label.enableAutoSizing = true;
         label.fontSizeMin = 16f;
-        label.fontSizeMax = 26f;
+        label.fontSizeMax = labelSize;
         label.alignment = TextAlignmentOptions.MidlineLeft;
         SetRect(label.rectTransform, Vector2.zero, Vector2.one, new Vector2(labelInset, 4f), new Vector2(-12f, -4f));
         SetRowSelected(button, false);
@@ -229,7 +230,7 @@ public sealed class FactionSelectionPresentation : MonoBehaviour
     {
         Move((RectTransform)button.transform, roster);
         button.transform.SetAsLastSibling();
-        ConfigureRow(button, civ.civName, 74f);
+        ConfigureRow(button, civ.civName, 100f, CivilizationRowHeight, 30f);
         var existing = button.transform.Find("FactionEmblem");
         var emblem = existing != null ? existing.GetComponent<Image>() : CreateImage("FactionEmblem", button.transform, Color.white);
         Move(emblem.rectTransform, button.transform);
@@ -238,7 +239,7 @@ public sealed class FactionSelectionPresentation : MonoBehaviour
         emblem.preserveAspect = true;
         emblem.raycastTarget = false;
         emblem.gameObject.SetActive(emblem.sprite != null);
-        SetRect(emblem.rectTransform, new Vector2(0f, .5f), new Vector2(0f, .5f), new Vector2(16f, -22f), new Vector2(60f, 22f));
+        SetRect(emblem.rectTransform, new Vector2(0f, .5f), new Vector2(0f, .5f), new Vector2(16f, -34f), new Vector2(84f, 34f));
     }
 
     public void ShowArtwork(Sprite artwork, bool hasSelection)

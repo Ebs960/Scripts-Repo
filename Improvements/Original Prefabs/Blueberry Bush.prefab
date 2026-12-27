@@ -10,15 +10,15 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: b9475b1c88205224b87a9d6868e39cd1, type: 3}
       propertyPath: m_LocalScale.x
-      value: 10
+      value: 4.5
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: b9475b1c88205224b87a9d6868e39cd1, type: 3}
       propertyPath: m_LocalScale.y
-      value: 10
+      value: 4.5
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: b9475b1c88205224b87a9d6868e39cd1, type: 3}
       propertyPath: m_LocalScale.z
-      value: 10
+      value: 4.5
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: b9475b1c88205224b87a9d6868e39cd1, type: 3}
       propertyPath: m_LocalPosition.x
@@ -96,8 +96,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8df184a03c5cac44bbcb593e47bfac8f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  groundAnchor: {fileID: 0}
   data: {fileID: 0}
   tileIndex: 0
+  planetIndex: 0
 --- !u!65 &4930602755944932347
 BoxCollider:
   m_ObjectHideFlags: 0

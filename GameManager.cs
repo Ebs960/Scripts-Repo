@@ -3080,6 +3080,7 @@ public class GameManager : MonoBehaviour
                             level = unit.level,
                             trappedTurnsRemaining = unit.TrappedTurnsRemaining,
                             hasActedThisTurn = unit.hasActedThisTurn,
+                            hasInitiatedArmyBattleThisTurn = unit.HasInitiatedArmyBattleThisTurn,
                             spaceLocation = unit.spaceLocation,
                             currentSpaceMovementPoints = unit.currentSpaceMovementPoints,
                             hasSpaceMovementState = true,
@@ -4138,7 +4139,7 @@ public class GameManager : MonoBehaviour
                 unit.crisisActorTags = (CrisisActorTag)usd.crisisActorTags;
                 unit.crisisOriginalOwnerCivIndex = usd.crisisOriginalOwnerCivIndex;
                 unit.RestoreState(usd.currentHealth, usd.experience, usd.level,
-                                  usd.hasActedThisTurn, (TileLayer)usd.currentLayer);
+                                  usd.hasActedThisTurn, (TileLayer)usd.currentLayer, usd.hasInitiatedArmyBattleThisTurn);
                 unit.RestoreTrapState(usd.trappedTurnsRemaining);
 
                 // Restore unit missile inventory

@@ -207,6 +207,9 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
             };
         }
 
+        if (CampaignArmyService.HasInitiatedBattleThisTurn(attacker))
+            return new EngagementPreview { IsValid = false, RejectionReason = "army has already initiated a battle this turn", Attacker = attacker, Defender = defender };
+
         if (!participantCollector.TryBuildPreview(attacker, defender, out var preview))
             return preview;
 
@@ -255,6 +258,8 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
     {
         if (IsBattleActive || pendingPreview != null || pendingResult != null)
             return new EngagementPreview { IsValid = false, RejectionReason = "battle already active", AttackerParty = attacker, DefenderParty = defender };
+        if (attacker?.Kind == CampaignBattlePartyKind.Army && CampaignArmyService.HasInitiatedBattleThisTurn(attacker.ArmyRepresentative))
+            return new EngagementPreview { IsValid = false, RejectionReason = "army has already initiated a battle this turn", AttackerParty = attacker, DefenderParty = defender };
         if (!participantCollector.TryBuildPreview(attacker, defender, out var preview)) return preview;
         preview.ApproachDirectionXZ = ResolveApproachDirection(preview);
         preview.Map = mapBuilder.Build(preview);
@@ -371,6 +376,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         }
         ActiveBattleState = state;
         pendingPreview = preview;
+        MarkInitiatingArmy(preview);
 
         if (!IsHumanControlledSide(BattleSide.Attacker))
             state.Session.SetDeploymentConfirmed(BattleSide.Attacker, true);
@@ -436,6 +442,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         var state = BuildBattleState(preview);
         if (state == null) return false;
 
+        MarkInitiatingArmy(preview);
         IsResolutionInProgress = true;
         BudgetedAutoResolves++;
         StartCoroutine(AutoResolveRoutine(state, resolvingAiOnlyBattle, completed));
@@ -575,11 +582,18 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
 
         var state = BuildBattleState(preview);
         if (state == null) return new BattleResult { ResolutionType = BattleResolutionType.Invalid, WasAutoResolved = true };
+        MarkInitiatingArmy(preview);
         ActiveBattleState = state;
 
         var result = SimulateBattle(state, wasAutoResolved: true);
         FinishActiveBattle(result);
         return result;
+    }
+
+    private static void MarkInitiatingArmy(EngagementPreview preview)
+    {
+        if (preview?.AttackerParty != null && preview.AttackerParty.Kind != CampaignBattlePartyKind.Army) return;
+        CampaignArmyService.MarkBattleInitiated(preview?.AttackerParty?.ArmyRepresentative ?? preview?.Attacker);
     }
 
     public void FinishActiveBattle(BattleResult result)

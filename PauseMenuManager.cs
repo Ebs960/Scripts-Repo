@@ -370,6 +370,7 @@ public class PauseMenuManager : MonoBehaviour
         public int level;
         public int trappedTurnsRemaining;
         public bool hasActedThisTurn;
+        public bool hasInitiatedArmyBattleThisTurn;
         public SpaceLocation spaceLocation;
         public int currentSpaceMovementPoints;
         public bool hasSpaceMovementState;

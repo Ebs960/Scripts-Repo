@@ -130,6 +130,10 @@ public static class FactionSelectionValidation
                 Check(image.rectTransform.rect.width + .1f >= viewport.rect.width && image.rectTransform.rect.height + .1f >= viewport.rect.height, "Cover cropping at " + size);
                 Check(viewport.GetComponent<RectMask2D>() != null, "Artwork is masked");
                 Check(((RectTransform)manager.civButtonContainer.parent).rect.height > 100f, "Usable scrollable roster at " + size);
+                var row = manager.civButtonContainer.GetComponentInChildren<Button>();
+                var emblem = (RectTransform)row.transform.Find("FactionEmblem");
+                Check(((RectTransform)row.transform).rect.height >= 88f && emblem.rect.width >= 68f
+                    && emblem.rect.height >= 68f, "Readable faction row and emblem at " + size);
                 var details = manager.selectedCivDescription.GetComponentInParent<ScrollRect>();
                 Check(details.viewport.rect.height > 100f, "Usable details at " + size);
                 Check(manager.selectCivButton.gameObject.activeInHierarchy && manager.backFromCivButton.gameObject.activeInHierarchy, "Navigation remains visible at " + size);

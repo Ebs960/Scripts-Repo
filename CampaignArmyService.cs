@@ -32,6 +32,24 @@ public static class CampaignArmyService
         return armyId;
     }
 
+    public static bool IsLandArmy(CombatUnit unit) =>
+        unit != null && unit.owner != null && !unit.isPackedInSpaceFleet && !unit.isStored
+        && !unit.IsBandGarrisoned && unit.storedInHerd == null
+        && ResolveFormationType(unit) == MilitaryFormationType.Army;
+
+    public static bool HasInitiatedBattleThisTurn(CombatUnit unit)
+    {
+        if (!IsLandArmy(unit)) return false;
+        return GetMembers(unit).Any(member => member != null && member.HasInitiatedArmyBattleThisTurn);
+    }
+
+    public static void MarkBattleInitiated(CombatUnit unit)
+    {
+        if (!IsLandArmy(unit)) return;
+        foreach (var member in GetMembers(unit))
+            if (member != null) member.MarkArmyBattleInitiated();
+    }
+
     // ── Formation index ──
     // Membership is derived state: a formation is every roster unit sharing a formation ID.
     // Scanning the roster for each query made army lookups O(roster); the index groups each
@@ -399,6 +417,15 @@ public static class CampaignArmyService
         {
             reason = $"army capacity exceeded ({receivingMembers.Count + joiningMembers.Count}/{capacity})";
             return false;
+        }
+
+        bool battleInitiated = IsLandArmy(receivingArmy) &&
+            (receivingMembers.Any(member => member.HasInitiatedArmyBattleThisTurn)
+             || joiningMembers.Any(member => member.HasInitiatedArmyBattleThisTurn));
+        if (battleInitiated)
+        {
+            foreach (var member in receivingMembers) member.MarkArmyBattleInitiated();
+            foreach (var member in joiningMembers) member.MarkArmyBattleInitiated();
         }
 
         string armyId = receivingMembers[0].EnsureMilitaryFormationIdentity();

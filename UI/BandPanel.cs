@@ -404,7 +404,7 @@ public sealed class BandPanel : MonoBehaviour
 
     private void EnsureEquipmentProductionUI()
     {
-        if (equipmentProductionUiBuilt || foragingTentButton?.button == null || structuresText == null) return;
+        if (equipmentProductionUiBuilt || foragingTentButton?.button == null || hunterButton?.button == null || structuresText == null) return;
         // The cache loads the whole catalogue; FindObjectsOfTypeAll only sees equipment something already referenced.
         var equipment = ResourceCache.GetAllEquipment()
             .Where(x => x != null && x.equipmentAge == TechAge.PaleolithicAge && x.productionCost > 0)
@@ -438,13 +438,23 @@ public sealed class BandPanel : MonoBehaviour
         var gridObject = new GameObject("Equipment Grid", typeof(RectTransform), typeof(GridLayoutGroup), typeof(LayoutElement));
         gridObject.transform.SetParent(sectionObject.transform, false);
         var grid = gridObject.GetComponent<GridLayoutGroup>();
-        grid.cellSize = ((RectTransform)foragingTentButton.button.transform).rect.size;
-        grid.spacing = new Vector2(8f, 8f);
-        grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-        grid.constraintCount = 3;
-        grid.childAlignment = TextAnchor.UpperLeft;
+        var recruitmentGrid = hunterButton.button.transform.parent.GetComponent<GridLayoutGroup>();
+        if (recruitmentGrid == null || recruitmentGrid.constraint != GridLayoutGroup.Constraint.FixedColumnCount)
+        {
+            Debug.LogError("[BandPanel] Recruitment buttons require a fixed-column grid to size equipment buttons.", this);
+            Destroy(sectionObject);
+            return;
+        }
+        grid.cellSize = recruitmentGrid.cellSize;
+        grid.spacing = recruitmentGrid.spacing;
+        grid.padding = new RectOffset(recruitmentGrid.padding.left, recruitmentGrid.padding.right,
+            recruitmentGrid.padding.top, recruitmentGrid.padding.bottom);
+        grid.constraint = recruitmentGrid.constraint;
+        grid.constraintCount = recruitmentGrid.constraintCount;
+        grid.childAlignment = recruitmentGrid.childAlignment;
+        int rows = Mathf.CeilToInt(equipment.Count / (float)grid.constraintCount);
         gridObject.GetComponent<LayoutElement>().preferredHeight =
-            Mathf.Ceil(equipment.Count / 3f) * (grid.cellSize.y + grid.spacing.y);
+            grid.padding.vertical + rows * grid.cellSize.y + Mathf.Max(0, rows - 1) * grid.spacing.y;
 
         foreach (var item in equipment)
         {

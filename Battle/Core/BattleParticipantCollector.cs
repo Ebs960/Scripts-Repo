@@ -387,7 +387,8 @@ public sealed class BattleParticipantCollector
     private static bool CanReinforce(CombatUnit unit, out string reason)
     {
         if (unit == null || unit.currentHealth <= 0) { reason = "destroyed or unavailable"; return false; }
-        if (unit.hasActedThisTurn || unit.currentMovePoints <= 0 && unit.CurrentAttackPoints <= 0)
+        if (!unit.HasInitiatedArmyBattleThisTurn &&
+            (unit.hasActedThisTurn || unit.currentMovePoints <= 0 && unit.CurrentAttackPoints <= 0))
         { reason = "no strategic action or movement remaining"; return false; }
         if (unit.IsTransported && (unit.TransportingUnit == null || unit.TransportingUnit.currentHealth <= 0))
         { reason = "transport relationship is invalid"; return false; }
