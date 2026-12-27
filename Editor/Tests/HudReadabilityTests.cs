@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
@@ -12,6 +13,101 @@ using UnityEngine.EventSystems;
 public sealed class HudReadabilityTests
 {
     private const string Root = "Assets/Scripts Repo/";
+
+    [TestCase(0f, false)]
+    [TestCase(50f, true)]
+    public void AiTurnHandlersYieldOnlyWhenTheirFrameBudgetIsSpent(float budgetMs, bool expectYield)
+    {
+        var host = new GameObject("Turn Handler Budget Test");
+        host.SetActive(false);
+        try
+        {
+            var manager = host.AddComponent<TurnManager>();
+            var calls = new List<int>();
+            manager.OnTurnChanged += (civ, turn) => { calls.Add(1); System.Threading.Thread.Sleep(100); };
+            manager.OnTurnChanged += (civ, turn) => calls.Add(2);
+            var method = typeof(TurnManager).GetMethod("InvokeTurnChangedHandlers", BindingFlags.NonPublic | BindingFlags.Instance);
+            var routine = (IEnumerator)method.Invoke(manager, new object[] { null, 1, false, "AI", "test", budgetMs });
+
+            Assert.That(routine.MoveNext(), Is.EqualTo(expectYield));
+            if (expectYield)
+            {
+                Assert.That(calls, Is.EqualTo(new[] { 1 }));
+                Assert.That(routine.MoveNext(), Is.False);
+            }
+            Assert.That(calls, Is.EqualTo(new[] { 1, 2 }));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(host);
+        }
+    }
+
+    [Test]
+    public void ExpensiveFinalAiTurnHandlerYieldsBeforePlanning()
+    {
+        var host = new GameObject("Last Turn Handler Budget Test");
+        host.SetActive(false);
+        try
+        {
+            var manager = host.AddComponent<TurnManager>();
+            var calls = new List<int>();
+            manager.OnTurnChanged += (civ, turn) => calls.Add(1);
+            manager.OnTurnChanged += (civ, turn) => { calls.Add(2); System.Threading.Thread.Sleep(100); };
+            var method = typeof(TurnManager).GetMethod("InvokeTurnChangedHandlers", BindingFlags.NonPublic | BindingFlags.Instance);
+            var routine = (IEnumerator)method.Invoke(manager, new object[] { null, 1, false, "AI", "test", 50f });
+
+            Assert.That(routine.MoveNext(), Is.True);
+            Assert.That(calls, Is.EqualTo(new[] { 1, 2 }));
+            Assert.That(routine.MoveNext(), Is.False);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(host);
+        }
+    }
+
+    [Test]
+    public void AiTurnHudRefreshIsDeferredAndPlayerTurnRefreshesImmediately()
+    {
+        var host = new GameObject("HUD Turn Refresh Test");
+        var playerObject = new GameObject("Player");
+        var aiObject = new GameObject("AI");
+        host.SetActive(false);
+        try
+        {
+            var hud = host.AddComponent<HudController>();
+            var breakdown = host.AddComponent<HudBreakdownService>();
+            var player = playerObject.AddComponent<Civilization>();
+            var ai = aiObject.AddComponent<Civilization>();
+            player.isPlayerControlled = true;
+            typeof(HudController).GetField("currentCiv", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(hud, player);
+            typeof(HudController).GetField("breakdownService", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(hud, breakdown);
+            var handle = typeof(HudController).GetMethod("HandleTurnChanged", BindingFlags.NonPublic | BindingFlags.Instance);
+            var boundCiv = typeof(HudBreakdownService).GetField("currentCiv", BindingFlags.NonPublic | BindingFlags.Instance);
+
+            handle.Invoke(hud, new object[] { ai, 1 });
+            handle.Invoke(hud, new object[] { ai, 1 });
+            Assert.That(boundCiv.GetValue(breakdown), Is.Null);
+            typeof(HudController).GetMethod("LateUpdate", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(hud, null);
+            Assert.That(boundCiv.GetValue(breakdown), Is.SameAs(player));
+
+            boundCiv.SetValue(breakdown, null);
+            typeof(HudController).GetField("nextAiTurnRefresh", BindingFlags.NonPublic | BindingFlags.Instance)
+                .SetValue(hud, float.PositiveInfinity);
+            handle.Invoke(hud, new object[] { ai, 1 });
+            typeof(HudController).GetMethod("LateUpdate", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(hud, null);
+            Assert.That(boundCiv.GetValue(breakdown), Is.Null);
+            handle.Invoke(hud, new object[] { player, 1 });
+            Assert.That(boundCiv.GetValue(breakdown), Is.SameAs(player));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(host);
+            UnityEngine.Object.DestroyImmediate(playerObject);
+            UnityEngine.Object.DestroyImmediate(aiObject);
+        }
+    }
 
     [TestCase(false, false)]
     [TestCase(false, true)]

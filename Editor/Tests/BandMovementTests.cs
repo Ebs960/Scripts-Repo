@@ -340,6 +340,30 @@ public sealed class BandMovementTests
     }
 
     [Test]
+    public void GarrisonCanReequipItsDefaultWeaponWithoutItsResearch()
+    {
+        var owner = CreateOwner();
+        var unit = CreateCombatUnit(owner);
+        Assert.That(band.TryAddToGarrison(unit), Is.True);
+        var weapon = ScriptableObject.CreateInstance<EquipmentData>();
+        var other = ScriptableObject.CreateInstance<EquipmentData>();
+        var tech = ScriptableObject.CreateInstance<TechData>();
+        objects.Add(weapon); objects.Add(other); objects.Add(tech);
+        weapon.equipmentType = other.equipmentType = EquipmentType.Weapon;
+        weapon.requiredTechs = other.requiredTechs = new[] { tech };
+        unit.data.allowedEquipment.weapons = new[] { weapon, other };
+        unit.data.defaultWeapon = weapon;
+        unit.EquipItem(weapon);
+        owner.AddEquipment(other);
+
+        Assert.That(owner.TryUnequipWeapon(unit, false, out _), Is.True);
+        Assert.That(owner.TryEquipUnit(unit, other, out _), Is.False);
+        Assert.That(owner.TryEquipUnit(unit, weapon, out _), Is.True);
+        Assert.That(unit.equippedWeapon, Is.SameAs(weapon));
+        Assert.That(owner.GetEquipmentCount(weapon), Is.Zero);
+    }
+
+    [Test]
     public void TwoHandedRangedWeaponsReturnAndBlockShields()
     {
         var owner = CreateOwner();
@@ -492,6 +516,46 @@ public sealed class BandMovementTests
     }
 
     [Test]
+    public void AiSkipsGatheringSearchWhenAllMaterialReservesAreFull()
+    {
+        var owner = CreateOwner();
+        var wood = ScriptableObject.CreateInstance<ResourceData>();
+        objects.Add(wood);
+        band.Data.gatherableResources.Add(new BandGatherableResource
+        {
+            resource = wood, biomes = new[] { Biome.Plains }, amount = 2
+        });
+        owner.resourceStockpile[wood] = 3;
+
+        var previousGameManager = GameManager.Instance;
+        var managerObject = new GameObject("AI gathering reserve test manager");
+        managerObject.SetActive(false);
+        objects.Add(managerObject);
+        var manager = managerObject.AddComponent<GameManager>();
+        var instanceField = typeof(GameManager).GetField("<Instance>k__BackingField", BindingFlags.Static | BindingFlags.NonPublic);
+        instanceField.SetValue(null, manager);
+        try
+        {
+            var method = typeof(AIPlanner).GetMethod("ChooseBandGatheringDestination", BindingFlags.Static | BindingFlags.NonPublic);
+            var choose = (System.Func<Band, TileSystem, TileOccupancyManager, DangerMap, int>)
+                System.Delegate.CreateDelegate(typeof(System.Func<Band, TileSystem, TileOccupancyManager, DangerMap, int>), method);
+            Assert.That(choose(band, tiles, null, null), Is.EqualTo(-1));
+            long before = System.GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 50; i++)
+                choose(band, tiles, null, null);
+            long allocated = System.GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.That(allocated, Is.LessThan(4096));
+
+            owner.resourceStockpile[wood] = 2;
+            Assert.That(choose(band, tiles, null, null), Is.EqualTo(band.CurrentTileIndex));
+        }
+        finally
+        {
+            instanceField.SetValue(null, previousGameManager);
+        }
+    }
+
+    [Test]
     public void AiTravelUsesMultipleStepsAndLeavesTimeToEncampWhenPossible()
     {
         CreateOwner();
@@ -612,6 +676,29 @@ public sealed class BandMovementTests
             typeof(DangerMap).GetMethod("OnUnitMoved", BindingFlags.Instance | BindingFlags.NonPublic)
                 .Invoke(danger, new object[] { args });
             Assert.That(danger.GetDanger(2) > 0f, Is.EqualTo(dangerous));
+        }
+        finally { danger.Unsubscribe(); }
+    }
+
+    [Test]
+    public void MovingThreatReusesItsContributionsWithoutLeavingStaleDanger()
+    {
+        var danger = new DangerMap();
+        danger.Generate(CreateOwner(), Planet);
+        try
+        {
+            danger.UpdateThreat(1234, 0, 10f, 1, 1f);
+            danger.UpdateThreat(1234, 4, 10f, 1, 1f);
+            Assert.That(danger.GetDanger(0), Is.Zero);
+            Assert.That(danger.GetDanger(4), Is.EqualTo(10f));
+
+            long before = System.GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 100; i++)
+                danger.UpdateThreat(1234, (i & 1) == 0 ? 0 : 4, 10f, 1, 1f);
+            long allocated = System.GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.That(allocated, Is.LessThan(2048), "Moving an existing threat should not allocate a new contribution list each time.");
+            Assert.That(danger.GetDanger(0), Is.Zero);
+            Assert.That(danger.GetDanger(4), Is.EqualTo(10f));
         }
         finally { danger.Unsubscribe(); }
     }

@@ -2698,6 +2698,36 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
         ApplyAdvancedGeologyClimateAdjustments(sampledTemp, sampledMoist, sampledElev, isLandTile, isLakeTile, tileCount);
         ApplyIceWorldThermals(tileCoords, isLandTile, isLakeTile, sampledTemp, sampledMoist, thermalBiomeOverride);
 
+        // Geology and rain shadows are applied after the initial smoothing. Soften their
+        // sharpest land-to-land climate transitions before assigning standard Earth biomes.
+        if (planetType == PlanetType.Earth && mapType == MapType.Standard &&
+            climateSmoothingPasses > 0 && climateSmoothingStrength > 0f)
+        {
+            var adjustedTemp = new float[tileCount];
+            var adjustedMoist = new float[tileCount];
+            Array.Copy(sampledTemp, adjustedTemp, tileCount);
+            Array.Copy(sampledMoist, adjustedMoist, tileCount);
+            float blend = Mathf.Clamp01(climateSmoothingStrength) * 0.5f;
+            for (int i = 0; i < tileCount; i++)
+            {
+                if (!isLandTile[i] || isLakeTile[i]) continue;
+                float tempSum = 0f, moistSum = 0f;
+                int count = 0;
+                foreach (int neighbor in grid.neighbors[i])
+                {
+                    if (neighbor < 0 || neighbor >= tileCount || !isLandTile[neighbor] || isLakeTile[neighbor]) continue;
+                    tempSum += sampledTemp[neighbor];
+                    moistSum += sampledMoist[neighbor];
+                    count++;
+                }
+                if (count == 0) continue;
+                adjustedTemp[i] = Mathf.Lerp(sampledTemp[i], tempSum / count, blend);
+                adjustedMoist[i] = Mathf.Lerp(sampledMoist[i], moistSum / count, blend);
+            }
+            Array.Copy(adjustedTemp, sampledTemp, tileCount);
+            Array.Copy(adjustedMoist, sampledMoist, tileCount);
+        }
+
         int isolatedMountainCount = 0;
         var isolatedPeakRandom = new System.Random(unchecked((int)(seed ^ 0x49534F50))); // "ISOP"
 
@@ -2767,7 +2797,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                     isolatedMountainCount++;
                     finalElevation = Mathf.Max(finalElevation, mountainElevationMin);
                 }
-                else if (mountainRangeStrength[i] > 0f || finalElevation >= hillElevationMin || separateHillSignal)
+                else if (mountainRangeStrength[i] >= 0.45f || finalElevation >= hillElevationMin || separateHillSignal)
                 {
                     bool biomeIsWater = (biome == Biome.Coast || biome == Biome.Seas || biome == Biome.Ocean || biome == Biome.Lake || biome == Biome.Lava || biome == Biome.River);
                     if (!biomeIsWater)

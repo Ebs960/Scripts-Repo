@@ -124,41 +124,44 @@ MonoBehaviour:
   detailFadeEndHexes: 60
   farDetailMultiplier: 0.35
   flatHeightAboveSea: 0.45
-  hillHeightAboveSea: 2
-  mountainHeightAboveSea: 4.5
-  hillHeightVariation: 1.5
+  hillHeightAboveSea: 1.35
+  mountainHeightAboveSea: 3
+  hillHeightVariation: 0.65
   mountainHeightVariation: 2.4
   minimumFlatToHillStep: 0.6
   minimumHillToMountainStep: 1
   regionalLandRelief: 3.2
   regionalLandReliefScaleHexes: 4
-  smoothLandTransitionLimit: 6
+  smoothLandTransitionLimit: 2.5
   riverMinimumDepthBelowBank: 0.18
   riverMaximumDepthBelowBank: 0.3
   enableGeographicalElevation: 1
   continentalScaleHexes: 36
-  continentalElevationStrength: 3.2
+  continentalElevationStrength: 2
   regionalScaleHexes: 12
-  regionalElevationStrength: 2.2
+  regionalElevationStrength: 1.2
   localScaleHexes: 3
-  localElevationStrength: 1.2
+  localElevationStrength: 0.45
   surfaceScaleHexes: 0.8
-  surfaceElevationStrength: 0.18
-  generatedElevationInfluence: 2.2
-  inlandWaterElevationRange: 5
+  surfaceElevationStrength: 0.1
+  generatedElevationInfluence: 1.2
+  inlandWaterElevationRange: 2.5
   coastalReliefFalloff: {x: 0.15, y: 0.4, z: 0.7, w: 0.9}
   riverReliefFalloff: {x: 0.2, y: 0.55, z: 0.85, w: 1}
   lakeReliefFalloff: {x: 0.2, y: 0.55, z: 0.85, w: 1}
   riverBankHeight: 0.35
   lakeBankHeight: 0.3
   rockyCoastStrength: 0.15
+  shorelineGroundWidth: 0.3
+  shorelineGroundStrength: 0.75
+  shorelineGroundColor: {r: 0.69, g: 0.62, b: 0.46, a: 1}
   enableHillCrown: 1
-  hillCrownHeight: 0.4
+  hillCrownHeight: 0.2
   hillCrownSharpness: 1.25
   hillHeightVariationWorldScale: 24
-  hillHeightVariationSecondaryStrength: 0.45
+  hillHeightVariationSecondaryStrength: 0.2
   hillHeightVariationSecondaryScale: 8
-  hillLocalReliefInfluence: 0.65
+  hillLocalReliefInfluence: 0.4
   surfaceUndulationStrength: 0.65
   surfaceUndulationSecondaryStrength: 0.14
   groundVariantMode: 2

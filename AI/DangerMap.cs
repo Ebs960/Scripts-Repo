@@ -133,7 +133,12 @@ public class DangerMap
     /// </summary>
     public void RemoveThreat(int threatKey)
     {
-        if (!threatContributions.TryGetValue(threatKey, out var contributions)) return;
+        RemoveThreatContributions(threatKey);
+    }
+
+    private List<(int tile, float amount)> RemoveThreatContributions(int threatKey)
+    {
+        if (!threatContributions.TryGetValue(threatKey, out var contributions)) return null;
         foreach (var (tile, amount) in contributions)
         {
             if (dangerValues.TryGetValue(tile, out float current))
@@ -144,6 +149,8 @@ public class DangerMap
             }
         }
         threatContributions.Remove(threatKey);
+        contributions.Clear();
+        return contributions;
     }
 
     /// <summary>
@@ -151,10 +158,10 @@ public class DangerMap
     /// </summary>
     public void UpdateThreat(int threatKey, int centerTile, float attackPower, int range, float weight)
     {
-        RemoveThreat(threatKey);
+        var contributions = RemoveThreatContributions(threatKey);
         var ts = TileSystem.GetForPlanet(PlanetIndex) ?? TileSystem.Instance;
         if (ts == null) return;
-        MarkThreatRadiusTracked(ts, threatKey, centerTile, attackPower, range, weight);
+        MarkThreatRadiusTracked(ts, threatKey, centerTile, attackPower, range, weight, contributions);
     }
 
     // ──────────────── Event handlers ────────────────
@@ -216,9 +223,11 @@ public class DangerMap
 
     // ──────────────── Tracked BFS ────────────────
 
-    private void MarkThreatRadiusTracked(TileSystem ts, int threatKey, int centerTile, float attackPower, int range, float weight)
+    private void MarkThreatRadiusTracked(TileSystem ts, int threatKey, int centerTile, float attackPower, int range, float weight,
+        List<(int tile, float amount)> contributions = null)
     {
-        var contributions = new List<(int, float)>(range <= 0 ? 1 : 7 * range);
+        if (contributions == null)
+            contributions = new List<(int, float)>(range <= 0 ? 1 : 7 * range);
 
         if (range <= 0)
         {

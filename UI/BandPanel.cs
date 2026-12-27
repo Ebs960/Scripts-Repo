@@ -655,11 +655,15 @@ public sealed class BandPanel : MonoBehaviour
                 (current != null ? "  [Unequip]" : string.Empty), current != null,
                 current != null ? string.Join("\n", current.GetStatLines()) : "No item equipped.",
                 () => ChangeGarrisonEquipment(unit, slot.type, slot.projectile, null));
-            foreach (var item in owner.equipmentInventory.Where(x => x.Key != null && x.Value > 0 &&
+            var choices = owner.equipmentInventory.Where(x => x.Key != null && x.Value > 0 &&
                          x.Key.equipmentType == slot.type &&
                          (!slot.projectile.HasValue || BaseUnit.IsProjectileWeapon(x.Key) == slot.projectile.Value) &&
-                         x.Key.IsValidForUnit(unit, owner))
-                     .OrderBy(x => x.Key.equipmentName).ToArray())
+                         x.Key.IsAllowedForArchetype(unit.UnitDataAsset))
+                     .OrderBy(x => x.Key.equipmentName).ToArray();
+            if (choices.Length == 0)
+                AddGarrisonEquipmentRow("  No compatible equipment in stock", false,
+                    "Manufacture or acquire compatible equipment to equip this unit.", () => { });
+            foreach (var item in choices)
             {
                 var choice = item.Key;
                 var displacedShield = choice.equipmentType == EquipmentType.Weapon && choice.isTwoHanded
@@ -671,7 +675,10 @@ public sealed class BandPanel : MonoBehaviour
                 bool compatibleHands = slot.type != EquipmentType.Shield ||
                     (unit.equippedWeapon?.isTwoHanded != true && unit.equippedProjectileWeapon?.isTwoHanded != true);
                 if (!compatibleHands) details += "\nRequires a one-handed weapon.";
-                AddGarrisonEquipmentRow($"  {choice.equipmentName} x{item.Value}  {delta}", compatibleHands,
+                bool meetsRequirements = choice.IsValidForUnit(unit, owner);
+                if (!meetsRequirements) details += "\nRequires additional level, technology, or culture.";
+                string action = meetsRequirements && compatibleHands ? "Equip" : "Locked";
+                AddGarrisonEquipmentRow($"  [{action}] {choice.equipmentName} x{item.Value}  {delta}", compatibleHands && meetsRequirements,
                     details, () => ChangeGarrisonEquipment(unit, slot.type, slot.projectile, choice));
             }
         }

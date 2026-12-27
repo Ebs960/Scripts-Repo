@@ -30,6 +30,12 @@ Run them through Unity's EditMode Test Runner. They cover viewport clipping,
 panorama aspect/continuity, stable tree bounds, rejected transitions and
 repeated wrapped picking for all presets and the legacy save dimensions.
 
+Campaign terrain keeps broad regional elevation but uses gentler local relief.
+Mountain ridges do not pull neighboring lowland corners upward; foothills taper
+into plains, and standard Earth biomes use lightly smoothed post-geology climate.
+The active terrain profile controls a sandy/silty land-side shoreline
+blend for coasts, lakes and rivers without changing the shared water palette.
+
 ## Contextual unit HUD
 
 The UI Manager prefab instantiates `UI/Research_Culture Completion UI.prefab`.
@@ -56,6 +62,9 @@ Governor management separates a readable roster/candidate column, governor
 details and political actions, and city/herd holdings; candidate rows populate
 the scroll content rather than its viewport. Band production cards show compact
 hover details with costs, structure yields/packed effects, or base unit stats.
+Garrison gear lists compatible stockpile items explicitly. Units may re-equip
+their authored default equipment even before its research is unlocked, matching
+the equipment they receive on spawn; stockpile and compatibility rules still apply.
 
 Packed Bands gather from shared per-tile resource supplies; depleted supplies
 recover over time and persist in saves. Gathering is limited to once per turn.
@@ -140,6 +149,15 @@ animated War Horse prefab. Crew placement is estimated from mesh geometry and
 needs a Unity fit check; the chassis does not have animated wheels or reins.
 
 ## Performance diagnostics
+
+AI turn handlers, planning, and decision phases yield when their configured
+`CivilizationManager.aiFrameBudgetMs` target is reached rather than waiting
+after every handler and phase. A single handler, command, or decision phase can
+still exceed the target; setting it to zero disables budget-based yields. The
+player HUD coalesces AI-turn refreshes but refreshes immediately on the player
+turn. Wildlife processing also yields by elapsed work rather than a fixed count.
+Editor/development turn logs report Band and herd decisions separately when
+that combined phase takes over 10 ms; those timings exclude frame waits.
 
 The existing `PerformanceBenchmarkRunner` report includes cumulative counts
 of terrain LUT uploads, partial and full overlay dispatches, vision rebuilds,

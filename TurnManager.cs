@@ -143,17 +143,20 @@ public class TurnManager : MonoBehaviour
         StartCoroutine(AdvanceTurnCoroutine());
     }
 
-    private IEnumerator InvokeTurnChangedHandlers(Civilization civ, int round, bool isPlayer, string civType, string civLabel)
+    private IEnumerator InvokeTurnChangedHandlers(Civilization civ, int round, bool isPlayer, string civType, string civLabel, float budgetMs)
     {
         var handlers = OnTurnChanged;
         if (handlers == null)
             yield break;
 
-        foreach (Action<Civilization, int> handler in handlers.GetInvocationList())
+        var invocationList = handlers.GetInvocationList();
+        var slice = Stopwatch.StartNew();
+        for (int i = 0; i < invocationList.Length; i++)
         {
             if (GameManager.Instance != null && GameManager.Instance.IsMatchConcluded)
                 yield break;
 
+            var handler = (Action<Civilization, int>)invocationList[i];
             var handlerSw = Stopwatch.StartNew();
             try
             {
@@ -174,8 +177,11 @@ public class TurnManager : MonoBehaviour
             }
 #endif
 
-            if (!isPlayer)
+            if (!isPlayer && budgetMs > 0f && slice.Elapsed.TotalMilliseconds >= budgetMs)
+            {
                 yield return null;
+                slice.Restart();
+            }
         }
     }
 
@@ -346,7 +352,10 @@ public class TurnManager : MonoBehaviour
         long msWorkerContrib = sw.ElapsedMilliseconds;
 
         long msBeforeTurnChanged = sw.ElapsedMilliseconds;
-        yield return StartCoroutine(InvokeTurnChangedHandlers(civ, round, isPlayer, civType, civLabel));
+        float handlerBudgetMs = CivilizationManager.Instance != null ? CivilizationManager.Instance.aiFrameBudgetMs : 6f;
+        var handlers = InvokeTurnChangedHandlers(civ, round, isPlayer, civType, civLabel, handlerBudgetMs);
+        while (handlers.MoveNext())
+            yield return handlers.Current;
         if (gameManager != null && gameManager.IsMatchConcluded)
             yield break;
         long msOnTurnChanged = sw.ElapsedMilliseconds;
@@ -359,7 +368,18 @@ public class TurnManager : MonoBehaviour
         {
             long msBeforeAI = sw.ElapsedMilliseconds;
             if (CivilizationManager.Instance != null)
-                yield return CivilizationManager.Instance.PerformAITurnCoroutine(civ);
+            {
+                var aiTurn = CivilizationManager.Instance.PerformAITurnCoroutine(civ);
+                try
+                {
+                    while (aiTurn.MoveNext())
+                        yield return aiTurn.Current;
+                }
+                finally
+                {
+                    (aiTurn as IDisposable)?.Dispose();
+                }
+            }
             long msAfterAI = sw.ElapsedMilliseconds;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             Debug.Log($"[TurnProfile] {civType} '{civLabel}' AI={msAfterAI - msBeforeAI}ms");

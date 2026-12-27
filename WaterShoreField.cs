@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -97,6 +98,46 @@ public static class WaterShoreField
                 weight += near;
                 sum += near * (tile.biome == Biome.Ocean ? 1f : tile.biome == Biome.Seas ? 0.45f : 0f);
             }
+        }
+        return result;
+    }
+
+    /// <summary>Distance on land to still water or a river waterline, in hex radii.</summary>
+    public static float[] BuildLandBank(HexGrid grid, IReadOnlyDictionary<int, HexTileData> tiles,
+        RiverCourseMap courses, Func<float, float> riverWaterlineRadius, int width, int height)
+    {
+        HexGridLookupData lookup = grid.GetLookupData();
+        float radius = lookup.s;
+        float left = lookup.offsetX - radius * ApothemRatio;
+        float stepX = grid.HorizontalPeriod / width;
+        float stepZ = (lookup.maxZCorner - lookup.minZCorner) / height;
+        var result = new float[width * height];
+
+        for (int y = 0; y < height; y++)
+        for (int x = 0; x < width; x++)
+        {
+            var world = new Vector3(left + (x + 0.5f) * stepX, 0f, lookup.minZCorner + (y + 0.5f) * stepZ);
+            int index = grid.GetTileAtPosition(world);
+            float distance = MaximumDistance;
+            if (index >= 0 && tiles.TryGetValue(index, out HexTileData tile) &&
+                tile.waterType != TileWaterType.Ocean && tile.waterType != TileWaterType.Lake)
+            {
+                Vector3 center = grid.tileCenters[index];
+                var local = new Vector2(world.x - center.x, world.z - center.z);
+                local.x -= grid.HorizontalPeriod * Mathf.Round(local.x / grid.HorizontalPeriod);
+                if (courses != null && courses.TrySample(index, local, out RiverCourseMap.Sample river))
+                    distance = Mathf.Min(distance, Mathf.Max(0f, river.distance - riverWaterlineRadius(river.waterY)) / radius);
+
+                foreach (int neighbor in grid.neighbors[index])
+                {
+                    if (neighbor < 0 || !tiles.TryGetValue(neighbor, out HexTileData other) ||
+                        (other.waterType != TileWaterType.Ocean && other.waterType != TileWaterType.Lake)) continue;
+                    Vector3 delta = grid.tileCenters[neighbor] - center;
+                    delta.x -= grid.HorizontalPeriod * Mathf.Round(delta.x / grid.HorizontalPeriod);
+                    distance = Mathf.Min(distance, DistanceToHex(local - new Vector2(delta.x, delta.z), radius) / radius);
+                }
+            }
+            result[y * width + x] = distance;
         }
         return result;
     }

@@ -2772,10 +2772,7 @@ public class HexMapChunkManager : MonoBehaviour
 
         float connection = 0f;
         if (count > 1 && TryGetTile(tileIndex, out HexTileData cornerTile) &&
-            (cornerTile.elevationTier == ElevationTier.Mountain ||
-             (firstNeighbor >= 0 && secondNeighbor >= 0 &&
-              TryGetTile(firstNeighbor, out HexTileData firstTile) && firstTile.elevationTier == ElevationTier.Mountain &&
-              TryGetTile(secondNeighbor, out HexTileData secondTile) && secondTile.elevationTier == ElevationTier.Mountain)))
+            cornerTile.elevationTier == ElevationTier.Mountain)
         {
             // Every tile touching a corner considers the same pairs, keeping ridges watertight.
             connection = Mathf.Max(MountainCornerConnection(tileIndex, firstNeighbor),
@@ -2820,6 +2817,8 @@ public class HexMapChunkManager : MonoBehaviour
             if (neighbor < 0) continue;
             if (!TryGetTile(neighbor, out HexTileData other) || !other.isLand || (!UsesGeographicalElevation && other.IsWaterTile) ||
                 (mountainVisualRenderer != null && mountainVisualRenderer.HasPlacement(neighbor)))
+                return false;
+            if ((tile.elevationTier == ElevationTier.Mountain) != (other.elevationTier == ElevationTier.Mountain))
                 return false;
             float height = i == 0 ? firstY : secondY;
             minimum = Mathf.Min(minimum, height);
@@ -3420,6 +3419,7 @@ public class HexMapChunkManager : MonoBehaviour
         sharedMaterial.SetFloat("_SeasonalColorStrength", Style.seasonalColorStrength);
         sharedMaterial.SetFloat("_ForceRawTerrainAlbedo", forceRawTerrainAlbedo ? 1f : 0f);
         ApplyCampaignStyleToMaterial(sharedMaterial);
+        ApplyLandBankProperties();
         BindCampaignLighting(sharedMaterial);
         if (!enableTerrainFogVisuals) sharedMaterial.SetFloat("_EnableFog", 0f);
         if (!enableMapModeOverlay) sharedMaterial.SetFloat("_EnableMapMode", 0f);
@@ -5335,6 +5335,7 @@ public class HexMapChunkManager : MonoBehaviour
     private GameObject _riverSurfaceGhostR;
 
     private Texture2D _shoreDistanceTex;
+    private Texture2D _landBankDistanceTex;
     private Texture2D _openOceanTex;
     private MaterialPropertyBlock _waterProperties;
     private static readonly int ShoreDistanceTexId = Shader.PropertyToID("_ShoreDistanceTex");
@@ -5356,10 +5357,13 @@ public class HexMapChunkManager : MonoBehaviour
         float seaRiverHalfWidth = GetRiverWaterlineRadius(GetOceanWaterSurfaceY());
         float[] distances = WaterShoreField.Build(grid, planetGenerator.data, RiverCourses, seaRiverHalfWidth, width, height);
         _shoreDistanceTex = CreateField("WaterShoreDistance", distances, width, height);
+        _landBankDistanceTex = CreateField("LandBankDistance",
+            WaterShoreField.BuildLandBank(grid, planetGenerator.data, RiverCourses, GetRiverWaterlineRadius, width, height), width, height);
         int oceanWidth = Mathf.Max(64, width / 4), oceanHeight = Mathf.Max(32, height / 4);
         _openOceanTex = CreateField("WaterOpenOcean",
             WaterShoreField.BuildOpenOcean(grid, planetGenerator.data, oceanWidth, oceanHeight), oceanWidth, oceanHeight);
         ApplyWaterProperties();
+        ApplyLandBankProperties();
 
         Texture2D CreateField(string fieldName, float[] values, int fieldWidth, int fieldHeight)
         {
@@ -5379,9 +5383,26 @@ public class HexMapChunkManager : MonoBehaviour
     private void DestroyShoreDistanceField()
     {
         if (_shoreDistanceTex != null) DestroyImmediate(_shoreDistanceTex);
+        if (_landBankDistanceTex != null) DestroyImmediate(_landBankDistanceTex);
         if (_openOceanTex != null) DestroyImmediate(_openOceanTex);
         _shoreDistanceTex = null;
+        _landBankDistanceTex = null;
         _openOceanTex = null;
+    }
+
+    private void ApplyLandBankProperties()
+    {
+        if (sharedMaterial == null) return;
+        bool enabled = _landBankDistanceTex != null && Style.profileActive && _activeStyle != null;
+        sharedMaterial.SetFloat("_LandBankWidth", enabled ? _activeStyle.shorelineGroundWidth : 0f);
+        if (!enabled) return;
+        HexGridLookupData lookup = grid.GetLookupData();
+        sharedMaterial.SetTexture("_LandBankDistanceTex", _landBankDistanceTex);
+        sharedMaterial.SetVector("_LandBankArea", new Vector4(
+            lookup.offsetX - lookup.s * 0.8660254f, lookup.minZCorner,
+            1f / grid.HorizontalPeriod, 1f / (lookup.maxZCorner - lookup.minZCorner)));
+        sharedMaterial.SetColor("_LandBankColor", _activeStyle.shorelineGroundColor);
+        sharedMaterial.SetFloat("_LandBankStrength", _activeStyle.shorelineGroundStrength);
     }
 
     /// <summary>

@@ -486,6 +486,40 @@ public sealed class RiverNetworkTests
     }
 
     [Test]
+    public void LandBankFieldFollowsCoastsAndRiversWithoutCoveringInland()
+    {
+        HexGrid grid = BuildGrid();
+        var tiles = BuildLand(grid);
+        for (int i = Columns * 5; i < tiles.Count; i++)
+        {
+            tiles[i].isLand = false;
+            tiles[i].biome = Biome.Ocean;
+            tiles[i].waterType = TileWaterType.Ocean;
+        }
+        int mouth = Tile(10, 4), sea = -1;
+        foreach (int neighbor in grid.neighbors[mouth])
+            if (tiles[neighbor].waterType == TileWaterType.Ocean) sea = neighbor;
+        Stamp(tiles, new List<int> { Tile(10, 3), mouth }, sea);
+        var courses = new RiverCourseMap(grid, tiles, (_, tile) => 0f, true);
+        float radius = grid.GetLookupData().s;
+        const int width = 480, height = 320;
+        float[] field = WaterShoreField.BuildLandBank(grid, tiles, courses, _ => radius * 0.4f, width, height);
+        float left = grid.GetLookupData().offsetX - radius * 0.8660254f;
+        float bottom = grid.GetLookupData().minZCorner, top = grid.GetLookupData().maxZCorner;
+        float At(Vector3 world)
+        {
+            int x = Mathf.Clamp(Mathf.FloorToInt(Mathf.Repeat((world.x - left) / grid.HorizontalPeriod, 1f) * width), 0, width - 1);
+            int y = Mathf.Clamp(Mathf.FloorToInt((world.z - bottom) / (top - bottom) * height), 0, height - 1);
+            return field[y * width + x];
+        }
+
+        Vector3 land = grid.tileCenters[Tile(3, 4)], water = grid.tileCenters[Tile(3, 5)];
+        Assert.That(At(Vector3.Lerp(land, water, 0.42f)), Is.LessThan(0.25f), "shore");
+        Assert.That(At(grid.tileCenters[Tile(10, 3)]), Is.LessThan(0.1f), "river");
+        Assert.That(At(grid.tileCenters[Tile(3, 2)]), Is.EqualTo(WaterShoreField.MaximumDistance), "inland");
+    }
+
+    [Test]
     public void OpenOceanDeepensFromCoastToOceanAndIgnoresLand()
     {
         HexGrid grid = BuildGrid();

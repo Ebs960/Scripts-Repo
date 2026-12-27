@@ -29,12 +29,11 @@ public class CivilizationManager : MonoBehaviour
     // The new command-based AI planner (plan-then-execute architecture)
     private readonly AIPlanner aiPlanner = new AIPlanner();
 
-    [Tooltip("Global AI difficulty. Scales the planning budget for major civilizations; " +
-             "city-states and tribes are always scaled down further regardless of this setting.")]
+    [Tooltip("Global AI difficulty. Sets the planning budget for all AI actor tiers.")]
     public AIDifficulty aiDifficulty = AIDifficulty.Hard;
 
-    [Tooltip("Milliseconds of AI planning and command execution allowed per frame before the " +
-             "work continues on the next frame. 0 runs each phase in a single frame.")]
+    [Tooltip("Target milliseconds of AI turn work between frame yields. Individual handlers, phases " +
+             "and commands run to completion and can exceed this target. 0 disables budget-based yielding.")]
     [Min(0f)] public float aiFrameBudgetMs = 6f;
 
     [Header("Prefabs & Data")]
@@ -306,34 +305,78 @@ public class CivilizationManager : MonoBehaviour
 
     private IEnumerator CompleteAITurn(Civilization civ)
     {
-        yield return null;
         if (GameManager.Instance?.IsMatchConcluded == true) yield break;
 
+        var slice = System.Diagnostics.Stopwatch.StartNew();
         AIActorTier tier = ResolveActorTier(civ);
 
         // ───── Phase 1: Command-based tactical AI (plan-then-execute) ─────
         // The AIPlanner handles: danger maps, unstoring, army groups,
         // and per-unit decisions (attack, move, forage, hunt, build, settle, retreat, fortify).
-        // Budget is scaled per actor tier: major civs get the full difficulty budget,
-        // city-states/tribes get a much cheaper regional/local budget (smaller search
-        // ranges, fewer candidates, no army groups, no HTN strategic layer).
-        // Split planning and execution across frames to avoid single-frame freeze.
         aiPlanner.SetBudget(AiBudget.For(aiDifficulty, tier));
         aiPlanner.FrameBudgetMs = aiFrameBudgetMs;
         AIPlanner.DeployCampArmies(civ);
-        // Planning and execution each spread over as many frames as the budget requires.
-        // No tactical command executes until the full plan exists, so command order is unchanged.
-        yield return aiPlanner.PlanTurnBudgeted(civ);
-        yield return null;
+        if (AiSliceExpired(slice))
+        {
+            yield return null;
+            slice.Restart();
+        }
         if (GameManager.Instance?.IsMatchConcluded == true) yield break;
-        yield return aiPlanner.ExecuteCommandsBudgeted();
-        yield return null;
+
+        var planning = aiPlanner.PlanTurnBudgeted(civ);
+        try
+        {
+            while (planning.MoveNext())
+            {
+                yield return planning.Current;
+                slice.Restart();
+            }
+        }
+        finally
+        {
+            (planning as IDisposable)?.Dispose();
+        }
+        if (AiSliceExpired(slice))
+        {
+            yield return null;
+            slice.Restart();
+        }
+        if (GameManager.Instance?.IsMatchConcluded == true) yield break;
+        var execution = aiPlanner.ExecuteCommandsBudgeted();
+        try
+        {
+            while (execution.MoveNext())
+            {
+                yield return execution.Current;
+                slice.Restart();
+            }
+        }
+        finally
+        {
+            (execution as IDisposable)?.Dispose();
+        }
+        if (AiSliceExpired(slice))
+        {
+            yield return null;
+            slice.Restart();
+        }
         if (GameManager.Instance?.IsMatchConcluded == true) yield break;
 
         // Bands and herds are non-unit actors and deliberately run after tactical movement.
         // Keep this as one phase so every actor tier receives it exactly once per turn.
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        var postCommandClock = System.Diagnostics.Stopwatch.StartNew();
+#endif
         aiPlanner.ExecutePostCommandDecisions(civ);
-        yield return null;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        if (postCommandClock.ElapsedMilliseconds > 10)
+            Debug.Log($"[TurnProfile] '{(civ != null ? civ.civData?.civName : null) ?? "?"}' BandHerd={postCommandClock.ElapsedMilliseconds}ms");
+#endif
+        if (AiSliceExpired(slice))
+        {
+            yield return null;
+            slice.Restart();
+        }
         if (GameManager.Instance?.IsMatchConcluded == true) yield break;
 
         // ───── Phase 2: High-level strategic decisions (retained) ─────
@@ -343,16 +386,44 @@ public class CivilizationManager : MonoBehaviour
         //   CityState: + regional diplomacy/military/economy.
         //   Major:     + full empire strategy, capital relocation (only if capital lost), religion.
         PerformSeasonalDecisions(civ);
+        if (AiSliceExpired(slice))
+        {
+            yield return null;
+            slice.Restart();
+        }
+        if (GameManager.Instance?.IsMatchConcluded == true) yield break;
         PerformTechnologicalDecisions(civ);
+        if (GameManager.Instance?.IsMatchConcluded == true) yield break;
+        if (AiSliceExpired(slice))
+        {
+            yield return null;
+            slice.Restart();
+        }
         if (GameManager.Instance?.IsMatchConcluded == true) yield break;
         PerformCulturalDecisions(civ);
         if (tier == AIActorTier.Tribe)
             yield break;
 
-        yield return null;
+        if (AiSliceExpired(slice))
+        {
+            yield return null;
+            slice.Restart();
+        }
         if (GameManager.Instance?.IsMatchConcluded == true) yield break;
         PerformImprovementUpgradeDecisions(civ);
+        if (AiSliceExpired(slice))
+        {
+            yield return null;
+            slice.Restart();
+        }
+        if (GameManager.Instance?.IsMatchConcluded == true) yield break;
         PerformStrategicDecisions(civ);
+        if (GameManager.Instance?.IsMatchConcluded == true) yield break;
+        if (AiSliceExpired(slice))
+        {
+            yield return null;
+            slice.Restart();
+        }
         if (GameManager.Instance?.IsMatchConcluded == true) yield break;
         PerformDiplomaticDecisions(civ);
         if (tier == AIActorTier.CityState)
@@ -361,10 +432,14 @@ public class CivilizationManager : MonoBehaviour
         // Re-evaluating every turn is wasted work; only pick a new capital once the old one is gone.
         if (civ.CapitalCity == null)
             EvaluateCapitalRelocation(civ);
-        yield return null;
+        if (AiSliceExpired(slice))
+            yield return null;
         if (GameManager.Instance?.IsMatchConcluded == true) yield break;
         PerformReligiousDecisions(civ);
     }
+
+    private bool AiSliceExpired(System.Diagnostics.Stopwatch slice) =>
+        aiFrameBudgetMs > 0f && slice.Elapsed.TotalMilliseconds >= aiFrameBudgetMs;
     
     /// <summary>
     /// Release units from shelters when it's not winter so they can act (forage, hunt, move).
@@ -2995,7 +3070,7 @@ break; // Only propose one alliance per turn
 
     public IEnumerator PerformAITurnCoroutine(Civilization civ)
     {
-        yield return StartCoroutine(CompleteAITurn(civ));
+        return CompleteAITurn(civ);
     }
 }
 

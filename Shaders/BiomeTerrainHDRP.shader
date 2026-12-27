@@ -19,6 +19,11 @@ Shader "Custom/BiomeTerrainHDRP"
         _TileSeasonMask ("Tile Season Mask (R=snow,G=wet,B=dry)", 2D) = "white" {}
         _TileSeasonMask_TexSize ("Tile Season Mask TexSize", Vector) = (0,0,0,0)
         _TileSeasonMask_ST ("Tile Season Mask ST", Vector) = (1,1,0,0)
+        [HideInInspector] _LandBankDistanceTex ("Land Bank Distance", 2D) = "white" {}
+        [HideInInspector] _LandBankArea ("Land Bank Area", Vector) = (0,0,0,0)
+        [HideInInspector] _LandBankWidth ("Land Bank Width", Float) = 0
+        [HideInInspector] _LandBankStrength ("Land Bank Strength", Float) = 0
+        [HideInInspector] _LandBankColor ("Land Bank Color", Color) = (0.69,0.62,0.46,1)
 
         [Header(Frozen Water)]
         _FreezeMaskTex ("Freeze Mask (R=freeze,G=lake,B=river)", 2D) = "black" {}
@@ -210,6 +215,7 @@ Shader "Custom/BiomeTerrainHDRP"
     TEXTURE2D(_MapModeOverlay);
     TEXTURE2D(_SliceToBiomeMap);
     TEXTURE2D(_CampaignSliceAverageTex);
+    TEXTURE2D(_LandBankDistanceTex); SAMPLER(sampler_LandBankDistanceTex);
 
     // ===================== Uniforms =====================
     float _BiomeNormalStrength;
@@ -245,6 +251,10 @@ Shader "Custom/BiomeTerrainHDRP"
     // New uniforms
     float4 _TileSeasonMask_TexSize;
     float4 _TileSeasonMask_ST;
+    float4 _LandBankArea;
+    float4 _LandBankColor;
+    float _LandBankWidth;
+    float _LandBankStrength;
     float4 _FreezeMask_ST;
     float _FreezeProgress;
     float4 _LakeIceTint;
@@ -1122,6 +1132,15 @@ Shader "Custom/BiomeTerrainHDRP"
                     materialAlbedo = lerp(materialAlbedo, cliffAlbedo, cliffAmount);
                     normalWS = normalize(lerp(normalWS, cliffNormal, cliffAmount));
                     mask.a = lerp(mask.a, max(0.05, mask.a * 0.3), cliffAmount);
+                }
+
+                if (_LandBankWidth > 0.001 && _LandBankArea.z > 0.0)
+                {
+                    float2 bankUV = (worldPos.xz - _LandBankArea.xy) * _LandBankArea.zw;
+                    float bankDistance = SAMPLE_TEXTURE2D(_LandBankDistanceTex, sampler_LandBankDistanceTex, bankUV).r;
+                    float bank = (1.0 - smoothstep(0.0, _LandBankWidth, bankDistance)) *
+                        saturate(_LandBankStrength) * smoothstep(0.35, 0.75, meshNormal.y) * (1.0 - mountainMask);
+                    materialAlbedo = lerp(materialAlbedo, _LandBankColor.rgb, bank);
                 }
 
                 // Mask convention: R=metallic, G=AO, B=height, A=smoothness.

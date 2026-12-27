@@ -20,6 +20,9 @@ public class HudController : MonoBehaviour
     private bool subscribedToTurnManager;
     private Civilization observedCiv;
     private Coroutine waitForLoadingRoutine;
+    private bool aiTurnRefreshPending;
+    private float nextAiTurnRefresh;
+    private const float AiTurnRefreshInterval = 0.2f;
 
     private void Awake()
     {
@@ -47,6 +50,7 @@ public class HudController : MonoBehaviour
         UnsubscribeFromCivEvents();
 
         waitForLoadingRoutine = null;
+        aiTurnRefreshPending = false;
         subscribedToTurnManager = false;
     }
 
@@ -74,8 +78,6 @@ public class HudController : MonoBehaviour
 
     private void HandleTurnChanged(Civilization civ, int turn)
     {
-        // Keep HUD bound to the human/player civilization.
-        // If the turn event is for another civ, refresh the existing player HUD instead of switching the UI to AI data.
         if (civ != null && civ.isPlayerControlled)
             currentCiv = civ;
 
@@ -83,8 +85,20 @@ public class HudController : MonoBehaviour
             currentCiv = ResolvePlayerCivilization();
         SubscribeToCivEvents(currentCiv);
 
-        Debug.Log($"[HudController] HandleTurnChanged turn={turn} eventCiv={(civ != null ? civ.civData?.civName : "null")} boundCiv={(currentCiv != null ? currentCiv.civData?.civName : "null")} techProgress={(currentCiv != null ? currentCiv.currentTechProgress : 0f)} cultureProgress={(currentCiv != null ? currentCiv.currentCultureProgress : 0f)}");
+        if (civ != null && !civ.isPlayerControlled)
+        {
+            aiTurnRefreshPending = true;
+            return;
+        }
+        aiTurnRefreshPending = false;
+        RefreshAll();
+    }
 
+    private void LateUpdate()
+    {
+        if (!aiTurnRefreshPending || Time.unscaledTime < nextAiTurnRefresh) return;
+        aiTurnRefreshPending = false;
+        nextAiTurnRefresh = Time.unscaledTime + AiTurnRefreshInterval;
         RefreshAll();
     }
 

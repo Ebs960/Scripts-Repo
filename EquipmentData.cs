@@ -303,7 +303,17 @@ public class EquipmentData : ScriptableObject
             WorkerUnit worker => worker.level,
             _ => 0
         };
-        return MeetsEquipRequirements(level, civ) &&
+        // Spawned units already receive their authored defaults without research checks.
+        // They must be able to put the same stockpiled equipment back on.
+        bool isDefault = unit.UnitDataAsset switch
+        {
+            CombatUnitData combat => combat.defaultWeapon == this || combat.defaultProjectileWeapon == this ||
+                combat.defaultShield == this || combat.defaultArmor == this || combat.defaultMiscellaneous == this,
+            WorkerUnitData worker => worker.defaultWeapon == this || worker.defaultProjectileWeapon == this ||
+                worker.defaultShield == this || worker.defaultArmor == this || worker.defaultMiscellaneous == this,
+            _ => false
+        };
+        return (isDefault || MeetsEquipRequirements(level, civ)) &&
             (civ == null || unit is WorkerUnit || civ.HasEquipment(this));
     }
 

@@ -809,10 +809,8 @@ public class AnimalManager : MonoBehaviour
     private IEnumerator MoveAllAnimalsCoroutine()
     {
         CleanupOldAttackRecords();
-        const int BATCH_SIZE = 8; // Process this many animals per frame
         const double SLICE_SECONDS = 0.006;
         double sliceStart = Time.realtimeSinceStartupAsDouble;
-        int processed = 0;
         int currentTurnNumber = GameManager.Instance != null ? GameManager.Instance.currentTurn : 0;
         var tierByPlanet = tierByPlanetBuffer;
         tierByPlanet.Clear();
@@ -824,10 +822,8 @@ public class AnimalManager : MonoBehaviour
             if (unit == null) { activeAnimals.Remove(unit); activeAnimalSet.Remove(unit); continue; }
             if (!ShouldSimulateAnimalThisTurn(unit, currentTurnNumber, tierByPlanet)) continue;
             ProcessSingleAnimalTurn(unit);
-            processed++;
-            if (processed >= BATCH_SIZE || Time.realtimeSinceStartupAsDouble - sliceStart >= SLICE_SECONDS)
+            if (i + 1 < snapshot.Count && Time.realtimeSinceStartupAsDouble - sliceStart >= SLICE_SECONDS)
             {
-                processed = 0;
                 yield return null;
                 sliceStart = Time.realtimeSinceStartupAsDouble;
             }

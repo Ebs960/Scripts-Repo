@@ -359,14 +359,25 @@ public class AIPlanner
         }
     }
 
+    private const int BandMaterialReserve = 3;
+
     private static bool NeedsBandMaterials(Band band, int tile) =>
-        band.GetGatheringOptions(tile).Any(x => x.amount > 0 && band.Owner.GetResourceCount(x.resource) < 3);
+        band.GetGatheringOptions(tile).Any(x => x.amount > 0 && band.Owner.GetResourceCount(x.resource) < BandMaterialReserve);
 
     private static int ChooseBandGatheringDestination(Band band, TileSystem ts,
         TileOccupancyManager occupancy, DangerMap dangerMap)
     {
-        if (GameManager.Instance == null || band.Data?.gatherableResources == null ||
+        if (GameManager.Instance == null || band.Owner == null || band.Data?.gatherableResources == null ||
             band.Data.gatherableResources.Count == 0) return -1;
+        bool needsMaterial = false;
+        foreach (var entry in band.Data.gatherableResources)
+        {
+            if (entry?.resource == null || band.Owner.GetResourceCount(entry.resource) >= BandMaterialReserve ||
+                (entry.requiredTech != null && !band.Owner.researchedTechs.Contains(entry.requiredTech))) continue;
+            needsMaterial = true;
+            break;
+        }
+        if (!needsMaterial) return -1;
         if (NeedsBandMaterials(band, band.CurrentTileIndex)) return band.CurrentTileIndex;
         if (UnitMovementController.Instance == null) return -1;
         const int searchRadius = 6;
