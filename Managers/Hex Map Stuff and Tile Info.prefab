@@ -87,12 +87,12 @@ MonoBehaviour:
   topSubdivision: 2
   mountainTopSubdivision: 3
   enableMountainShape: 1
-  mountainPeakHeightShoulder: 1.6
-  mountainPeakHeightSummit: 4
+  mountainPeakHeightShoulder: 1.05
+  mountainPeakHeightSummit: 2.4
   mountainRidgeLengthShoulder: 0.95
   mountainRidgeLengthSummit: 0.9
-  mountainRidgeWidthShoulder: 0.8
-  mountainRidgeWidthSummit: 0.65
+  mountainRidgeWidthShoulder: 0.62
+  mountainRidgeWidthSummit: 0.48
   mountainPeakSharpnessShoulder: 0.9
   mountainPeakSharpnessSummit: 1.2
   mountainShapeAsymmetry: 0.08

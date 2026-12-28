@@ -354,13 +354,17 @@ public sealed class HudReadabilityTests
         try
         {
             var manager = host.AddComponent<HexMapChunkManager>();
-            var tile = new HexTileData { elevationTier = ElevationTier.Mountain, mountainRangeId = 0,
+            var grid = new HexGrid();
+            grid.GenerateFlatGrid(8, 8, 80f, 80f);
+            typeof(HexMapChunkManager).GetField("grid", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(manager, grid);
+            var tile = new HexTileData { isLand = true, elevationTier = ElevationTier.Mountain, mountainRangeId = 0,
                 mountainRangeProfile01 = prominence, mountainRidgeDirectionXZ = Vector2.right };
             var sample = typeof(HexMapChunkManager).GetMethod("SampleMountainPeak", BindingFlags.Instance | BindingFlags.NonPublic);
             float Height(float distance) => (float)sample.Invoke(manager,
                 new object[] { tile, 0, new Vector2(0, distance), 1f, distance });
             float peak = Height(0);
-            Assert.That(peak, Is.GreaterThanOrEqualTo(1.5f));
+            Assert.That(peak, Is.InRange(1f, 2.4f));
             Assert.That(Height(.6f), Is.GreaterThan(peak * .2f));
             float previous = Height(.1f);
             Assert.That(previous, Is.LessThan(peak * 1.1f));
@@ -376,7 +380,7 @@ public sealed class HudReadabilityTests
     }
 
     [Test]
-    public void MountainConnectionsJoinOnlyTilesFromTheSameRange()
+    public void MountainConnectionsJoinDifferentRangesButNotWater()
     {
         var host = new GameObject("Mountain Connections");
         host.SetActive(false);
@@ -386,13 +390,15 @@ public sealed class HudReadabilityTests
             var manager = host.AddComponent<HexMapChunkManager>();
             typeof(HexMapChunkManager).GetField("planetGenerator", BindingFlags.Instance | BindingFlags.NonPublic)
                 .SetValue(manager, generator);
-            generator.data[0] = new HexTileData { elevationTier = ElevationTier.Mountain, mountainRangeId = 2, mountainRangeProfile01 = .3f };
-            generator.data[1] = new HexTileData { elevationTier = ElevationTier.Mountain, mountainRangeId = 2, mountainRangeProfile01 = .7f };
-            generator.data[2] = new HexTileData { elevationTier = ElevationTier.Mountain, mountainRangeId = 3 };
+            generator.data[0] = new HexTileData { isLand = true, elevationTier = ElevationTier.Mountain, mountainRangeId = 2, mountainRangeProfile01 = .3f };
+            generator.data[1] = new HexTileData { isLand = true, elevationTier = ElevationTier.Mountain, mountainRangeId = 2, mountainRangeProfile01 = .7f };
+            generator.data[2] = new HexTileData { isLand = true, elevationTier = ElevationTier.Mountain, mountainRangeId = 3 };
             var connect = typeof(HexMapChunkManager).GetMethod("MountainCornerConnection", BindingFlags.Instance | BindingFlags.NonPublic);
             float Height(int a, int b) => (float)connect.Invoke(manager, new object[] { a, b });
             Assert.That(Height(0, 1), Is.GreaterThan(0f));
             Assert.That(Height(0, 1), Is.EqualTo(Height(1, 0)).Within(.0001f));
+            Assert.That(Height(0, 2), Is.GreaterThan(0f));
+            generator.data[2].isRiver = true;
             Assert.That(Height(0, 2), Is.Zero);
             Assert.That(Height(0, -1), Is.Zero);
         }

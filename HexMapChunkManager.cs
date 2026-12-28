@@ -219,12 +219,12 @@ public class HexMapChunkManager : MonoBehaviour
 
     [Header("Mountain Shape")]
     [SerializeField] private bool enableMountainShape = true;
-    [SerializeField, Range(0f, 6f)] private float mountainPeakHeightShoulder = 1.6f;
-    [SerializeField, Range(0f, 8f)] private float mountainPeakHeightSummit = 4f;
+    [SerializeField, Range(0f, 6f)] private float mountainPeakHeightShoulder = 1.05f;
+    [SerializeField, Range(0f, 8f)] private float mountainPeakHeightSummit = 2.4f;
     [SerializeField, Range(0.2f, 1f)] private float mountainRidgeLengthShoulder = 0.95f;
     [SerializeField, Range(0.2f, 1f)] private float mountainRidgeLengthSummit = 0.90f;
-    [SerializeField, Range(0.1f, 1f)] private float mountainRidgeWidthShoulder = 0.80f;
-    [SerializeField, Range(0.1f, 1f)] private float mountainRidgeWidthSummit = 0.65f;
+    [SerializeField, Range(0.1f, 1f)] private float mountainRidgeWidthShoulder = 0.62f;
+    [SerializeField, Range(0.1f, 1f)] private float mountainRidgeWidthSummit = 0.48f;
     [SerializeField, Range(0.3f, 3f)] private float mountainPeakSharpnessShoulder = 0.9f;
     [SerializeField, Range(0.3f, 3f)] private float mountainPeakSharpnessSummit = 1.2f;
     [SerializeField, Range(0f, 0.25f)] private float mountainShapeAsymmetry = 0.08f;
@@ -2756,14 +2756,21 @@ public class HexMapChunkManager : MonoBehaviour
 
         float firstY = firstNeighbor >= 0 ? GetRenderedTerrainWorldY(firstNeighbor) : sum;
         float secondY = secondNeighbor >= 0 ? GetRenderedTerrainWorldY(secondNeighbor) : sum;
-        bool smoothLand = CanSmoothLandCorner(tileIndex, firstNeighbor, secondNeighbor, sum, firstY, secondY);
-        if (firstNeighbor >= 0 && (smoothLand || IsSameTerrainTier(tileIndex, firstNeighbor)))
+        bool mountainBoundary = TryGetMountainBoundaryHeight(tileIndex, firstNeighbor, secondNeighbor,
+            sum, firstY, secondY, out float mountainBoundaryY);
+        bool smoothLand = !mountainBoundary && CanSmoothLandCorner(tileIndex, firstNeighbor, secondNeighbor, sum, firstY, secondY);
+        if (mountainBoundary)
+        {
+            sum = mountainBoundaryY;
+            firstNeighbor = secondNeighbor = -1;
+        }
+        else if (firstNeighbor >= 0 && (smoothLand || IsSameTerrainTier(tileIndex, firstNeighbor)))
         {
             sum += firstY;
             count++;
         }
         else firstNeighbor = -1;
-        if (secondNeighbor >= 0 && (smoothLand || IsSameTerrainTier(tileIndex, secondNeighbor)))
+        if (!mountainBoundary && secondNeighbor >= 0 && (smoothLand || IsSameTerrainTier(tileIndex, secondNeighbor)))
         {
             sum += secondY;
             count++;
@@ -2798,6 +2805,34 @@ public class HexMapChunkManager : MonoBehaviour
         if (UsesGeographicalElevation && _geographicalCorners != null && cacheIndex >= 0 && cacheIndex < _geographicalCorners.Length)
             _geographicalCorners[cacheIndex] = result;
         return result;
+    }
+
+    private bool TryGetMountainBoundaryHeight(int tileIndex, int firstNeighbor, int secondNeighbor,
+        float ownY, float firstY, float secondY, out float height)
+    {
+        height = 0f;
+        if (!UsesGeographicalElevation || firstNeighbor < 0 || secondNeighbor < 0)
+            return false;
+
+        int mountainCount = 0, lowlandCount = 0;
+        float lowlandSum = 0f;
+        for (int i = 0; i < 3; i++)
+        {
+            int index = i == 0 ? tileIndex : i == 1 ? firstNeighbor : secondNeighbor;
+            if (!TryGetTile(index, out var tile) || !tile.isLand || tile.IsWaterTile ||
+                (mountainVisualRenderer != null && mountainVisualRenderer.HasPlacement(index)))
+                return false;
+            if (tile.elevationTier == ElevationTier.Mountain)
+                mountainCount++;
+            else
+            {
+                lowlandSum += i == 0 ? ownY : i == 1 ? firstY : secondY;
+                lowlandCount++;
+            }
+        }
+        if (mountainCount == 0 || lowlandCount == 0) return false;
+        height = lowlandSum / lowlandCount;
+        return true;
     }
 
     private bool CanSmoothLandCorner(int tileIndex, int firstNeighbor, int secondNeighbor,

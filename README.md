@@ -91,10 +91,11 @@ Herd labels accept clicks only over their name/icon, and floating herd statistic
 are decorative, non-raycasting world UI. Path markers sample the rendered terrain
 through `TileSystem.GetTileSurfacePosition`, not resource/unit colliders, and sit
 0.03 units above the ground. Procedural mountains blend broad foothills with an
-elongated ridge. Adjacent mountain tiles share raised corners and connecting
-saddles, even when their generated range IDs differ, without bridging water or
-changing gameplay elevation tiers. New maps
-also use less tile-to-tile randomness along each range's height profile.
+elongated ridge. Adjacent mountain tiles share connecting saddles, even when
+their generated range IDs differ, without bridging water or changing gameplay
+elevation tiers. Mountain boundaries slope down to shared lowland corners.
+New maps generate mostly one-tile-wide ranges with occasional shoulders, and
+avoid piling separate ranges on top of each other.
 Ground has broad rolling rises and dips on campaign and planetary
 tactical maps. The active campaign style combines generated elevation with
 seeded, wrap-periodic continental, regional, local and surface relief.
@@ -104,8 +105,8 @@ where height differences are moderate; larger tier changes retain cliffs.
 Gameplay elevation tiers, movement costs, and air/naval/space heights are unchanged.
 Tactical ground, colliders, overlays, props, and land-unit movement share the
 rendered triangle heights.
-Mountain foundations and summit relief are approximately 20% lower, retaining
-the broad slopes. Selecting a spirit shows its cost and effects in the religion
+Mountain foundations and summit relief are lower, retaining connected ridges.
+Selecting a spirit shows its cost and effects in the religion
 details panel before founding. Hovering the collapsed selector or individual
 pantheon/upgrade choices uses the same effect summary, including unlocked content.
 

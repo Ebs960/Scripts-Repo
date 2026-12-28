@@ -1797,7 +1797,11 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
 
                 for (int rangeIndex = 0; rangeIndex < rangeCount; rangeIndex++)
                 {
-                    var inland = component.FindAll(tile => coastDistance[tile] >= Mathf.Max(2, Mathf.Min(4, deepest / 3)) && !mountainRangeCore[tile]);
+                    var rangeMembership = (bool[])membership.Clone();
+                    foreach (int tile in component)
+                        rangeMembership[tile] = mountainRangeStrength[tile] <= 0f &&
+                            HasMountainRangeClearance(tile, mountainRangeCore);
+                    var inland = component.FindAll(tile => coastDistance[tile] >= Mathf.Max(2, Mathf.Min(4, deepest / 3)) && rangeMembership[tile]);
                     if (inland.Count < 6) break;
 
                     // Several deterministic candidates let geology and inland depth influence placement
@@ -1814,20 +1818,20 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
 
                     int preferredLength = Mathf.RoundToInt(Mathf.Sqrt(component.Count) * 0.85f * roughness + deepest * 0.45f);
                     preferredLength = Mathf.Clamp(preferredLength, mountainRangeMinimumLength, mountainRangeMaximumLength);
-                    int[] fromStart = DistancesWithinLandmass(start, membership);
+                    int[] fromStart = DistancesWithinLandmass(start, rangeMembership);
                     int anchor = -1;
                     float anchorScore = float.NegativeInfinity;
                     foreach (int candidate in component)
                     {
                         int distance = fromStart[candidate];
-                        if (distance < Mathf.Max(6, preferredLength / 2) || coastDistance[candidate] < 2) continue;
+                        if (!rangeMembership[candidate] || distance < Mathf.Max(6, preferredLength / 2) || coastDistance[candidate] < 2) continue;
                         float lengthFit = -Mathf.Abs(distance - preferredLength) * 0.13f;
                         float score = lengthFit + coastDistance[candidate] * 0.18f + GeologyRangeWeight(candidate) + (float)rangeRandom.NextDouble() * 0.35f;
                         if (score > anchorScore) { anchorScore = score; anchor = candidate; }
                     }
                     if (anchor < 0) continue;
 
-                    int[] toAnchor = DistancesWithinLandmass(anchor, membership);
+                    int[] toAnchor = DistancesWithinLandmass(anchor, rangeMembership);
                     var spine = new List<int> { start };
                     var visited = new HashSet<int> { start };
                     int current = start;
@@ -1839,7 +1843,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                         float bestScore = float.NegativeInfinity;
                         foreach (int neighbor in grid.neighbors[current])
                         {
-                            if (neighbor < 0 || neighbor >= tileCount || !membership[neighbor] || visited.Contains(neighbor) || toAnchor[neighbor] < 0) continue;
+                            if (neighbor < 0 || neighbor >= tileCount || !rangeMembership[neighbor] || visited.Contains(neighbor) || toAnchor[neighbor] < 0) continue;
                             Vector3 delta3 = grid.tileCenters[neighbor] - grid.tileCenters[current];
                             // Correct the horizontal seam before measuring direction.
                             if (delta3.x > mapWidth * 0.5f) delta3.x -= mapWidth;
@@ -1863,8 +1867,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                     }
                     if (spine.Count < 7) continue;
 
-                    // Mark the identifiable centerline, then widen selected sections. Neighbor choices
-                    // are seeded and local, producing irregular 1/2/occasionally 3-hex widths.
+                    // Keep most of the range one tile wide, with occasional irregular shoulders.
                     foreach (int tile in spine)
                     {
                         mountainRangeCore[tile] = true;
@@ -1873,20 +1876,15 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                     var widenedOwners = new List<KeyValuePair<int, int>>();
                     for (int step = 1; step < spine.Count - 1; step++)
                     {
-                        float widthRoll = (float)rangeRandom.NextDouble();
-                        int extraCore = widthRoll < 0.09f * roughness ? 2 : (widthRoll < 0.36f * roughness ? 1 : 0);
+                        if (rangeRandom.NextDouble() >= Mathf.Clamp01(0.12f * roughness)) continue;
                         var options = new List<int>();
                         foreach (int neighbor in grid.neighbors[spine[step]])
-                            if (neighbor >= 0 && neighbor < tileCount && membership[neighbor] && coastDistance[neighbor] >= 1 && !mountainRangeCore[neighbor]) options.Add(neighbor);
-                        for (int extra = 0; extra < extraCore && options.Count > 0; extra++)
-                        {
-                            int pick = rangeRandom.Next(options.Count);
-                            int widened = options[pick];
-                            options.RemoveAt(pick);
-                            mountainRangeCore[widened] = true;
-                            mountainRangeStrength[widened] = Mathf.Max(mountainRangeStrength[widened], 0.82f);
-                            widenedOwners.Add(new KeyValuePair<int, int>(widened, step));
-                        }
+                            if (neighbor >= 0 && neighbor < tileCount && rangeMembership[neighbor] && coastDistance[neighbor] >= 1 && !mountainRangeCore[neighbor]) options.Add(neighbor);
+                        if (options.Count == 0) continue;
+                        int widened = options[rangeRandom.Next(options.Count)];
+                        mountainRangeCore[widened] = true;
+                        mountainRangeStrength[widened] = Mathf.Max(mountainRangeStrength[widened], 0.82f);
+                        widenedOwners.Add(new KeyValuePair<int, int>(widened, step));
                     }
 
                     // Protected Hill passes occur only away from endpoints and remain authoritative.
@@ -1989,7 +1987,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                         {
                             var options = new List<int>();
                             foreach (int neighbor in grid.neighbors[spurCurrent])
-                                if (neighbor >= 0 && neighbor < tileCount && membership[neighbor] && neighbor != previous && !visited.Contains(neighbor) && coastDistance[neighbor] >= 1) options.Add(neighbor);
+                                if (neighbor >= 0 && neighbor < tileCount && rangeMembership[neighbor] && neighbor != previous && !visited.Contains(neighbor) && coastDistance[neighbor] >= 1) options.Add(neighbor);
                             if (options.Count == 0) break;
                             int next = options[rangeRandom.Next(options.Count)];
                             previous = spurCurrent;
@@ -3898,6 +3896,18 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
             currentTd.isHill = baseTd.isHill;
             data[tileIndex] = currentTd;
         }
+    }
+
+    private bool HasMountainRangeClearance(int tile, bool[] existingCore)
+    {
+        if (existingCore[tile]) return false;
+        int adjacentCore = 0;
+        foreach (int neighbor in grid.neighbors[tile])
+        {
+            if (neighbor >= 0 && neighbor < existingCore.Length && existingCore[neighbor] && ++adjacentCore >= 2)
+                return false;
+        }
+        return true;
     }
 
     // Method to set the current map type from a name string

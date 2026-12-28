@@ -105,11 +105,11 @@ public class CampaignTerrainStyleProfile : ScriptableObject
     [Header("Elevation Heights")]
     public float flatHeightAboveSea = 0.45f;
     public float hillHeightAboveSea = 1.75f;
-    public float mountainHeightAboveSea = 4.00f;
+    public float mountainHeightAboveSea = 2.50f;
     [Range(0f, 2f)] public float hillHeightVariation = 0.45f;
-    [Range(0f, 3f)] public float mountainHeightVariation = 1.25f;
+    [Range(0f, 3f)] public float mountainHeightVariation = 0.90f;
     [Min(0.1f)] public float minimumFlatToHillStep = 0.60f;
-    [Min(0.1f)] public float minimumHillToMountainStep = 1.00f;
+    [Min(0.1f)] public float minimumHillToMountainStep = 0.60f;
     [Min(0f)]
     [Tooltip("Additional broad land elevation, in world units. Zero retains the original tier-based terrain.")]
     public float regionalLandRelief;

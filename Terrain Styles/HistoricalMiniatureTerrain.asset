@@ -125,11 +125,11 @@ MonoBehaviour:
   farDetailMultiplier: 0.35
   flatHeightAboveSea: 0.45
   hillHeightAboveSea: 1.35
-  mountainHeightAboveSea: 3
+  mountainHeightAboveSea: 2
   hillHeightVariation: 0.65
-  mountainHeightVariation: 2.4
+  mountainHeightVariation: 0.9
   minimumFlatToHillStep: 0.6
-  minimumHillToMountainStep: 1
+  minimumHillToMountainStep: 0.6
   regionalLandRelief: 3.2
   regionalLandReliefScaleHexes: 4
   smoothLandTransitionLimit: 2.5

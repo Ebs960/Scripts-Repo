@@ -229,6 +229,87 @@ public sealed class RiverNetworkTests
         }
     }
 
+    [TestCase(10, false)]
+    [TestCase(10, true)]
+    [TestCase(Columns - 1, false)]
+    [TestCase(Columns - 1, true)]
+    public void GeographicMountainEdgesSlopeToSharedLowlandCorners(int column, bool secondMountain)
+    {
+        var host = new GameObject("Mountain boundary"); host.SetActive(false);
+        var profile = ScriptableObject.CreateInstance<CampaignTerrainStyleProfile>();
+        try
+        {
+            profile.enableGeographicalElevation = true;
+            var grid = BuildGrid();
+            var generator = host.AddComponent<PlanetGenerator>();
+            generator.data = BuildLand(grid);
+            int mountain = Tile(column, 7);
+            int neighbor = Tile((column + 1) % Columns, 7);
+            Vector3 center = grid.tileCenters[mountain];
+            float radius = grid.GetLookupData().s;
+            int lowland = grid.GetTileAtPosition(center + new Vector3(.5f, 0f, -.8660254f) * radius * 1.05f);
+            Assert.That(lowland, Is.GreaterThanOrEqualTo(0).And.Not.EqualTo(neighbor));
+            generator.data[mountain].elevationTier = ElevationTier.Mountain;
+            if (secondMountain) generator.data[neighbor].elevationTier = ElevationTier.Mountain;
+            var manager = host.AddComponent<HexMapChunkManager>();
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            void Set(string name, object value) => typeof(HexMapChunkManager).GetField(name, flags).SetValue(manager, value);
+            Set("grid", grid); Set("planetGenerator", generator); Set("mapWidth", grid.HorizontalPeriod);
+            Set("campaignTerrainStyle", profile);
+            var corner = typeof(HexMapChunkManager).GetMethod("GetSharedCornerWorldY", flags);
+            float Height(int tile, int index) => (float)corner.Invoke(manager, new object[] { tile, index });
+            float expected = manager.GetRenderedTerrainWorldY(lowland);
+            if (!secondMountain) expected = (expected + manager.GetRenderedTerrainWorldY(neighbor)) * .5f;
+            Assert.That(Height(mountain, 0), Is.EqualTo(expected).Within(.0001f));
+            Assert.That(Height(neighbor, 4), Is.EqualTo(expected).Within(.0001f));
+            Assert.That(manager.GetRenderedTerrainWorldY(mountain), Is.GreaterThan(expected));
+            for (int i = 1; i < 4; i++)
+            {
+                float x = center.x + radius * .8660254f;
+                float z = center.z + radius * (i / 4f - .5f);
+                Assert.That(manager.SampleRenderedTerrainSurfaceY(mountain, x, z),
+                    Is.EqualTo(manager.SampleRenderedTerrainSurfaceY(neighbor, x, z)).Within(.001f));
+            }
+        }
+        finally
+        {
+            Object.DestroyImmediate(host);
+            Object.DestroyImmediate(profile);
+        }
+    }
+
+    [Test]
+    public void NewMountainRangesAvoidExistingCoresAndCrowdedNeighborsAcrossWrap()
+    {
+        var host = new GameObject("Mountain range clearance"); host.SetActive(false);
+        try
+        {
+            var grid = BuildGrid();
+            var generator = host.AddComponent<PlanetGenerator>();
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            typeof(PlanetGenerator).GetField("grid", flags).SetValue(generator, grid);
+            var clearance = typeof(PlanetGenerator).GetMethod("HasMountainRangeClearance", flags);
+            var existing = new bool[grid.TileCount];
+            int core = Tile(0, 7);
+            int acrossWrap = -1;
+            foreach (int neighbor in grid.neighbors[core])
+                if (neighbor >= 0 && neighbor % Columns == Columns - 1) { acrossWrap = neighbor; break; }
+            Assert.That(acrossWrap, Is.GreaterThanOrEqualTo(0));
+            existing[core] = true;
+            bool Allowed(int tile) => (bool)clearance.Invoke(generator, new object[] { tile, existing });
+            Assert.That(Allowed(core), Is.False);
+            Assert.That(Allowed(acrossWrap), Is.True);
+            int common = -1;
+            foreach (int neighbor in grid.neighbors[acrossWrap])
+                if (neighbor >= 0 && grid.neighbors[core].Contains(neighbor)) { common = neighbor; break; }
+            Assert.That(common, Is.GreaterThanOrEqualTo(0));
+            existing[common] = true;
+            Assert.That(Allowed(acrossWrap), Is.False);
+            Assert.That(Allowed(Tile(10, 7)), Is.True);
+        }
+        finally { Object.DestroyImmediate(host); }
+    }
+
     [TestCase(10, 3)]
     [TestCase(Columns - 1, -1)]
     public void AdjacentMountainsShareRidgesAcrossRangeIdsAndWrap(int column, int neighborRange)
