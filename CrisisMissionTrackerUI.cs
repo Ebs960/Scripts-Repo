@@ -118,6 +118,7 @@ public class CrisisMissionTrackerUI : MonoBehaviour
             subscribedCrisisManager.OnCrisisPhaseChanged += HandleCrisisPhaseChanged;
             subscribedCrisisManager.OnCrisisEnded += HandleTrackerDirty;
             subscribedCrisisManager.OnMissionStarted += HandleMissionChanged;
+            subscribedCrisisManager.OnMissionProgressChanged += HandleMissionProgressChanged;
             subscribedCrisisManager.OnObjectiveCompleted += HandleObjectiveCompleted;
             subscribedCrisisManager.OnMissionCompleted += HandleMissionCompleted;
             subscribedCrisisManager.OnMissionFailed += HandleMissionFailed;
@@ -143,6 +144,7 @@ public class CrisisMissionTrackerUI : MonoBehaviour
             subscribedCrisisManager.OnCrisisPhaseChanged -= HandleCrisisPhaseChanged;
             subscribedCrisisManager.OnCrisisEnded -= HandleTrackerDirty;
             subscribedCrisisManager.OnMissionStarted -= HandleMissionChanged;
+            subscribedCrisisManager.OnMissionProgressChanged -= HandleMissionProgressChanged;
             subscribedCrisisManager.OnObjectiveCompleted -= HandleObjectiveCompleted;
             subscribedCrisisManager.OnMissionCompleted -= HandleMissionCompleted;
             subscribedCrisisManager.OnMissionFailed -= HandleMissionFailed;
@@ -165,6 +167,12 @@ public class CrisisMissionTrackerUI : MonoBehaviour
     }
 
     private void HandleMissionChanged(Civilization civ, MissionData mission)
+    {
+        if (!IsPlayerCivilization(civ)) return;
+        RefreshAll();
+    }
+
+    private void HandleMissionProgressChanged(Civilization civ, MissionData mission)
     {
         if (!IsPlayerCivilization(civ)) return;
         RefreshAll();

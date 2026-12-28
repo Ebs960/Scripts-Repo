@@ -3156,6 +3156,8 @@ public class GameManager : MonoBehaviour
                             hasForagedThisTurn = band.HasForagedThisTurn,
                             hasFishedThisTurn = band.HasFishedThisTurn,
                             hasGatheredThisTurn = band.HasGatheredThisTurn,
+                            hasPackedThisTurn = band.HasPackedThisTurn,
+                            hasEncampedThisTurn = band.HasEncampedThisTurn,
                             populationGrowthRemainder = band.PopulationGrowthRemainder,
                             moveOrderDestination = band.MoveOrderDestination,
                             moveOrderPath = new List<int>(band.MoveOrderPath),
@@ -4259,7 +4261,8 @@ public class GameManager : MonoBehaviour
             if (saved.state == BandState.Packed && saved.moveOrderPath != null &&
                 saved.moveOrderNextStep >= 0 && saved.moveOrderNextStep < saved.moveOrderPath.Count)
                 band.SetMoveOrder(saved.moveOrderDestination, saved.moveOrderPath, saved.moveOrderNextStep);
-            band.RestoreActionState(saved.hasFishedThisTurn, saved.hasGatheredThisTurn, saved.populationGrowthRemainder);
+            band.RestoreActionState(saved.hasFishedThisTurn, saved.hasGatheredThisTurn, saved.populationGrowthRemainder,
+                saved.hasPackedThisTurn, saved.hasEncampedThisTurn);
             foreach (string unitId in saved.garrisonCombatUnitPersistentIds ?? new List<string>())
             {
                 var unit = UnitRegistry.GetByPersistentId(unitId)?.GetComponent<CombatUnit>();

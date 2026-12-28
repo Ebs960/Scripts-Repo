@@ -51,6 +51,55 @@ public sealed class BandPopulationTests
     }
 
     [Test]
+    public void SocialTechnologiesUnlockTwoThenThreeBandsAndNeverMore()
+    {
+        data.canSplinterNewBand = true;
+        SetField(band, "population", data.splinterMinimumPopulation);
+        SetField(band, "currentMovePoints", data.splinterMovementCost);
+        int population = band.Population;
+        int movement = band.CurrentMovePoints;
+
+        Assert.That(band.CanSplinterNewBand(out string reason), Is.False);
+        Assert.That(reason, Does.Contain("Band cap reached (1/1)"));
+        Assert.That(band.SplinterNewBand(-1, out _), Is.Null);
+        Assert.That(band.Population, Is.EqualTo(population));
+        Assert.That(band.CurrentMovePoints, Is.EqualTo(movement));
+
+        var language = UnityEditor.AssetDatabase.LoadAssetAtPath<CultureData>(
+            "Assets/Scripts Repo/Culture/Paleolithic Age/Language.asset");
+        var storytelling = UnityEditor.AssetDatabase.LoadAssetAtPath<CultureData>(
+            "Assets/Scripts Repo/Culture/Paleolithic Age/Storytelling.asset");
+        Assert.That(language, Is.Not.Null);
+        Assert.That(storytelling, Is.Not.Null);
+        owner.researchedCultures.Add(language);
+        Assert.That(band.CanSplinterNewBand(out _), Is.True);
+
+        var secondObject = new GameObject("Second capped Band");
+        objects.Add(secondObject);
+        var second = secondObject.AddComponent<Band>();
+        owner.RegisterBand(second);
+        Assert.That(band.CanSplinterNewBand(out reason), Is.False);
+        Assert.That(reason, Does.Contain("Band cap reached (2/2)"));
+
+        owner.researchedCultures.Add(storytelling);
+        Assert.That(band.CanSplinterNewBand(out _), Is.True);
+        var thirdObject = new GameObject("Third capped Band");
+        objects.Add(thirdObject);
+        var third = thirdObject.AddComponent<Band>();
+        owner.RegisterBand(third);
+        Assert.That(band.CanSplinterNewBand(out reason), Is.False);
+        Assert.That(reason, Does.Contain("Band cap reached (3/3)"));
+        var extraBonus = ScriptableObject.CreateInstance<CultureData>();
+        objects.Add(extraBonus);
+        extraBonus.grantedBandCap = 10;
+        owner.researchedCultures.Add(extraBonus);
+        Assert.That(band.CanSplinterNewBand(out _), Is.False);
+
+        owner.UnregisterBand(second);
+        Assert.That(band.CanSplinterNewBand(out _), Is.True);
+    }
+
+    [Test]
     public void StructureGrowthAppliesOnceAndHonorsPackedActivity()
     {
         var packedStructure = ScriptableObject.CreateInstance<BandStructureData>();

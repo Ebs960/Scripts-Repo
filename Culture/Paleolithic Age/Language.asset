@@ -68,6 +68,7 @@ MonoBehaviour:
   herdStarvationPercentReduction: 0
   herdYieldBonuses: []
   cityCapIncrease: 0
+  grantedBandCap: 2
   pantheonCapIncrease: 0
   unlocksPantheons: []
   unlocksBeliefs: []

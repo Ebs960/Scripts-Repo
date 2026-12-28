@@ -12,6 +12,7 @@ public sealed class BandMovementTests
     private TileSystem tiles;
     private UnitMovementController movement;
     private UnitMovementController previousMovement;
+    private GameManager previousGameManager;
     private Band band;
     private HexTileData[] tileData;
 
@@ -23,6 +24,14 @@ public sealed class BandMovementTests
     [SetUp]
     public void SetUp()
     {
+        previousGameManager = GameManager.Instance;
+        var gameManagerObject = new GameObject("BandMovementTestGameManager");
+        gameManagerObject.SetActive(false);
+        var gameManager = gameManagerObject.AddComponent<GameManager>();
+        objects.Add(gameManagerObject);
+        typeof(GameManager).GetField("<Instance>k__BackingField", BindingFlags.Static | BindingFlags.NonPublic)
+            .SetValue(null, gameManager);
+
         var registry = (Dictionary<int, TileSystem>)typeof(TileSystem)
             .GetField("_byPlanetIndex", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
         Assert.That(registry.ContainsKey(Planet), Is.False);
@@ -77,6 +86,8 @@ public sealed class BandMovementTests
             registry.Remove(Planet);
         typeof(UnitMovementController).GetField("<Instance>k__BackingField", BindingFlags.Static | BindingFlags.NonPublic)
             .SetValue(null, previousMovement);
+        typeof(GameManager).GetField("<Instance>k__BackingField", BindingFlags.Static | BindingFlags.NonPublic)
+            .SetValue(null, previousGameManager);
     }
 
     private static HexTileData Land(Biome biome)
@@ -95,7 +106,7 @@ public sealed class BandMovementTests
     public void MountainsCannotBeEnteredOrCrossed()
     {
         tileData[2].isMountain = true;
-        CreateOwner();
+        GrantLanguage(CreateOwner());
         SetField(band, "population", 40);
         Assert.That(Band.GetMovementCost(tileData[2]), Is.GreaterThanOrEqualTo(99));
         Assert.That(band.TryMove(2), Is.False);
@@ -167,9 +178,9 @@ public sealed class BandMovementTests
         Assert.That(band.CurrentMovePoints, Is.EqualTo(2));
     }
 
-    [TestCase(0, 8)]
-    [TestCase(2, 12)]
-    public void ForageDoublesTheWholeYieldAndCanOnlyBeUsedOnceUntilNextTurn(int bonus, int expected)
+    [TestCase(0, 5)]
+    [TestCase(2, 7)]
+    public void ForageUsesTheWholeYieldAndCanOnlyBeUsedOnceUntilNextTurn(int bonus, int expected)
     {
         var owner = CreateOwner();
         owner.food = 0;
@@ -250,6 +261,52 @@ public sealed class BandMovementTests
     }
 
     [Test]
+    public void ForageSupplyIsSharedByTileAndRecoversAfterSave()
+    {
+        var supply = new BandGatheringSupply();
+        const string forageKey = "$BandForage";
+        Assert.That(supply.Take(Planet, 0, forageKey, 10, 2, 3, 1, 2), Is.EqualTo(2));
+        Assert.That(supply.Available(Planet, 0, forageKey, 10, 3, 1, 2), Is.EqualTo(1));
+        Assert.That(supply.Available(Planet, 1, forageKey, 10, 3, 1, 2), Is.EqualTo(3));
+
+        var snapshot = new PauseMenuManager.WorldSnapshotData { bandGatheringSupplies = supply.Export() };
+        var saved = JsonUtility.FromJson<PauseMenuManager.WorldSnapshotData>(JsonUtility.ToJson(snapshot));
+        var restored = new BandGatheringSupply();
+        restored.Import(saved.bandGatheringSupplies);
+        Assert.That(restored.Available(Planet, 0, forageKey, 12, 3, 1, 2), Is.EqualTo(2));
+    }
+
+    [Test]
+    public void ForageStopsWhenTheLocalBiomeSupplyIsDepleted()
+    {
+        CreateOwner();
+        band.Data.biomeSupplyRules.Add(new BandBiomeSupplyRule
+        {
+            biome = Biome.Plains,
+            forageCapacity = 1,
+            forageRecoveryTurns = 4
+        });
+
+        Assert.That(band.Forage(), Is.EqualTo(5));
+        band.ResetForNewTurn();
+        Assert.That(band.CanForage(out string reason), Is.False);
+        Assert.That(reason, Is.EqualTo("This tile has been foraged out and needs time to recover."));
+    }
+
+    [Test]
+    public void BandCannotRepeatEncampTransitionBeforeNextTurn()
+    {
+        Assert.That(band.Encamp(), Is.True);
+        Assert.That(band.HasEncampedThisTurn, Is.True);
+        Assert.That(band.Pack(), Is.True);
+        Assert.That(band.CanEncamp(out string reason), Is.False);
+        Assert.That(reason, Is.EqualTo("This Band has already encamped this turn."));
+
+        band.ResetForNewTurn();
+        Assert.That(band.CanEncamp(out _), Is.True);
+    }
+
+    [Test]
     public void GatherRequiresPackingAndDebitsTheActualSourceTile()
     {
         var owner = CreateOwner();
@@ -275,15 +332,14 @@ public sealed class BandMovementTests
             Assert.That(reason, Is.EqualTo("Pack your Band to gather resources"));
             SetField(band, "state", BandState.Packed);
             Assert.That(band.GatherResources(), Is.True);
-            Assert.That(owner.GetResourceCount(resource), Is.EqualTo(4));
+            Assert.That(owner.GetResourceCount(resource), Is.EqualTo(3));
             Assert.That(band.CurrentMovePoints, Is.EqualTo(2));
             Assert.That(band.CanGatherResources(out _), Is.False);
             Assert.That(manager.BandGatheringSupplies.Available(Planet, 1, resource, manager.currentTurn), Is.EqualTo(10));
             Assert.That(manager.BandGatheringSupplies.Available(Planet, 0, resource, manager.currentTurn), Is.EqualTo(7));
-            manager.BandGatheringSupplies.Take(Planet, 0, resource, manager.currentTurn, 7);
             band.ResetForNewTurn();
             Assert.That(band.GatherResources(), Is.True);
-            Assert.That(owner.GetResourceCount(resource), Is.EqualTo(5));
+            Assert.That(owner.GetResourceCount(resource), Is.EqualTo(6));
         }
         finally
         {
@@ -711,6 +767,7 @@ public sealed class BandMovementTests
     public void AiCanSplinterBeforeHavingAnyCities()
     {
         var owner = CreateOwner();
+        GrantLanguage(owner);
         band.Data.baseFishingFood = 0;
         SetField(band, "population", 40);
 
@@ -723,6 +780,14 @@ public sealed class BandMovementTests
         Assert.That(owner.bands[1].Population, Is.EqualTo(20));
         Assert.That(band.HasForagedThisTurn, Is.True);
         Assert.That(owner.food, Is.EqualTo(108));
+    }
+
+    private void GrantLanguage(Civilization owner)
+    {
+        var language = ScriptableObject.CreateInstance<CultureData>();
+        objects.Add(language);
+        language.grantedBandCap = 2;
+        owner.researchedCultures.Add(language);
     }
 
     private Civilization CreateOwner()

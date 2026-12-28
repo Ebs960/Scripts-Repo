@@ -80,6 +80,7 @@ public class AnimalManager : MonoBehaviour
 
     /// <summary>Live list of active animals. Do not modify; copy before mutating during iteration.</summary>
     public IReadOnlyList<CombatUnit> ActiveAnimals => activeAnimals;
+    public IReadOnlyList<AnimalSpawnRule> SpawnRules => spawnRules;
     public int ActiveAnimalCount => activeAnimals.Count;
     public bool IsActiveAnimal(CombatUnit unit) => unit != null && activeAnimalSet.Contains(unit);
 
@@ -548,6 +549,63 @@ public class AnimalManager : MonoBehaviour
     /// <summary>Spawns one animal at an exact tile, outside the ordinary spawn rules. The caller checks the tile is free.</summary>
     public CombatUnit SpawnAnimal(CombatUnitData data, int planetIndex, int tileIndex) =>
         data == null ? null : SpawnAnimalAtTile(FindRule(data.name) ?? new AnimalSpawnRule { unitData = data }, planetIndex, tileIndex);
+
+    /// <summary>Whether an existing spawn rule permits crisis support at this tile and turn.</summary>
+    public bool CanSpawnCrisisAnimalAt(CombatUnitData data, int planetIndex, int tileIndex, int turn)
+    {
+        var rule = FindRule(data != null ? data.name : null);
+        if (rule == null || rule.unitData != data || !rule.IsAvailableOnTurn(turn) ||
+            !HasCrisisSpawnCapacity(rule))
+            return false;
+
+        var tiles = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
+        var tile = tiles != null ? tiles.GetTileData(tileIndex) : null;
+        if (tile == null || !tile.isLand || !tile.isPassable) return false;
+        if (rule.allowedBiomes != null && rule.allowedBiomes.Length > 0 &&
+            !System.Array.Exists(rule.allowedBiomes, biome => biome == tile.biome))
+            return false;
+
+        var planet = GameManager.Instance != null ? GameManager.Instance.GetPlanetGenerator(planetIndex) : null;
+        var continentManager = planet != null ? planet.GetComponent<global::ContinentManager>() : null;
+        if (continentManager != null && !continentManager.CanAnimalSpawnOnTile(data, tileIndex)) return false;
+        return !IsTileOccupiedByUnitOrCity(planetIndex, tileIndex);
+    }
+
+    /// <summary>Spawns mission-support wildlife only when its configured rule permits it.</summary>
+    public CombatUnit SpawnCrisisAnimal(CombatUnitData data, int planetIndex, int tileIndex, int turn)
+    {
+        if (!CanSpawnCrisisAnimalAt(data, planetIndex, tileIndex, turn)) return null;
+        return SpawnAnimalAtTile(FindRule(data.name), planetIndex, tileIndex);
+    }
+
+    private bool HasCrisisSpawnCapacity(AnimalSpawnRule rule)
+    {
+        return GetCrisisSpawnCapacityRemaining(rule) > 0;
+    }
+
+    public int GetCrisisSpawnCapacityRemaining(CombatUnitData data, int turn)
+    {
+        var rule = FindRule(data != null ? data.name : null);
+        if (rule == null || rule.unitData != data || !rule.IsAvailableOnTurn(turn)) return 0;
+        return GetCrisisSpawnCapacityRemaining(rule);
+    }
+
+    private int GetCrisisSpawnCapacityRemaining(AnimalSpawnRule rule)
+    {
+        int prevalence = GameManager.Instance != null ? GameManager.Instance.animalPrevalence : 3;
+        float[] multipliers = { 0f, 0.25f, 0.5f, 1f, 2f, 3f };
+        float effective = multipliers[Mathf.Clamp(prevalence, 0, multipliers.Length - 1)] *
+            GetCrisisMultiplierForBehavior(rule.unitData);
+        if (effective <= 0f) return 0;
+
+        int maximum = Mathf.CeilToInt(rule.maxCount * effective);
+        if (maximum < 1) maximum = 1;
+        int current = 0;
+        for (int i = 0; i < activeAnimals.Count; i++)
+            if (activeAnimals[i] != null && activeAnimals[i].data == rule.unitData)
+                current++;
+        return Mathf.Max(0, maximum - current);
+    }
 
     /// <summary>Wildlife is not part of a save, so a loaded world is restocked instead of starting empty.</summary>
     public void RepopulateAfterLoad(int planetIndex)

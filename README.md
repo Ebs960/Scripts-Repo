@@ -71,10 +71,15 @@ Garrison gear lists compatible stockpile items explicitly. Units may re-equip
 their authored default equipment even before its research is unlocked, matching
 the equipment they receive on spawn; stockpile and compatibility rules still apply.
 
-Packed Bands gather from an eligible deposit on their current tile and always
-receive one extra Wood, even if the deposit is absent or depleted. Shared
-deposit stock recovers over time and persists in saves. Gathering is limited to
-once per turn. Packed members play the forage animation for Gather and Forage.
+Packed Bands gather only from finite deposits or configured local Wood
+scavenging supplies; forage and gathering stocks are shared by tile, recover
+over time, and persist in saves. Forage is limited to once per turn, with yield
+and recovery adjusted by biome, season, and local climate. Packing and encamping
+are each limited to once per turn. Packed members play the forage animation for
+Gather and Forage.
+Civilizations start with a cap of one Band. Language raises it to two, and
+Storytelling raises it to three, the maximum. The cap blocks new splinters for
+players and AI; captured and restored Bands are retained and count toward it.
 Food acquired during a famine contributes to the next upkeep without resetting
 starvation early. Band growth considers operating food changes separately from
 stored reserves, and completed recruitment remains queued if no garrison slot

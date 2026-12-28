@@ -6,6 +6,10 @@ public sealed class BattleBiomeVisualDatabase : ScriptableObject
 {
     public List<BattleBiomeVisualProfile> profiles=new();
     public Material waterMaterial;
+    [Header("Vegetation")]
+    [Tooltip("Shared vegetation models, grass and wind used by GPU-instanced tactical trees, grass, bushes, reeds, rocks and undergrowth.")]
+    public VegetationDatabase vegetationDatabase;
+    public VegetationQualityProfile vegetationQuality;
     private Dictionary<Biome,BattleBiomeVisualProfile> lookup;
     private bool lookupDirty=true;
     public BattleBiomeVisualProfile Get(Biome biome){EnsureLookup();return lookup.TryGetValue(biome,out var profile)?profile:null;}

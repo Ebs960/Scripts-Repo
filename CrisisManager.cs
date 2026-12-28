@@ -38,6 +38,7 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
     public event Action<CrisisData, CrisisData.CrisisPhase> OnCrisisPhaseChanged;
     public event Action<CrisisData> OnCrisisEnded;
     public event Action<Civilization, MissionData> OnMissionStarted;
+    public event Action<Civilization, MissionData> OnMissionProgressChanged;
     public event Action<Civilization, MissionData, int> OnObjectiveCompleted;
     public event Action<Civilization, MissionData, MissionState> OnMissionCompleted;
     public event Action<Civilization, MissionData, string> OnMissionFailed;
@@ -408,7 +409,8 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
         foreach (var mission in sourceCrisis.crisisMissions)
         {
             if (mission != null && MeetsParticipantRole(civ, mission.participantRole) && MeetsPrerequisites(civ, mission)
-                && HasObjectiveBasis(mission,civ) && HasNarrativeBasis(mission,civ))
+                && HasObjectiveBasis(mission,civ) && HasNarrativeBasis(mission,civ)
+                && HasMissionFeasibility(civ, mission, sourceCrisis))
                 result.Add(mission);
         }
 
@@ -593,7 +595,7 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
 
         if (!IsMissionSelectionOpen()
             || !activeCrisis.crisisMissions.Contains(mission) || !MeetsPrerequisites(civ, mission)
-            || !HasObjectiveBasis(mission,civ))
+            || !HasObjectiveBasis(mission,civ) || !HasMissionFeasibility(civ, mission, activeCrisis))
         {
             LogCrisisDebug("StartMission", $"Rejected: mission not part of active crisis or prerequisites failed for civ={DescribeCiv(civ)} mission={DescribeMission(mission)}.");
             return false;
@@ -767,6 +769,12 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
         }
 
         SubscribeToAllCivs();
+        foreach (var pair in activeMissions)
+        {
+            var civ = GetCivByIndex(pair.Key);
+            if (civ != null && pair.Value?.mission != null)
+                OnMissionProgressChanged?.Invoke(civ, pair.Value.mission);
+        }
     }
 
     /// <summary>Keeps old saves usable after a mission gains or loses objectives.</summary>
@@ -1309,12 +1317,12 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
         crisisHistory.Add(crisis.crisisName);
         if (occurrenceHistory.TryGetValue(crisis.crisisName, out var occurrence)) occurrence.lastResolutionTurn = CurrentTurn;
         LogCrisisDebug("EndCrisis", $"Added '{crisis.crisisName}' to crisis history. HistoryCount={crisisHistory.Count}");
-        OnCrisisEnded?.Invoke(crisis);
         activeCrisis = null;
         ActiveContext = null;
         currentPhase = CrisisData.CrisisPhase.Dormant;
         crisisParticipants.Clear();
         LogCrisisDebug("EndCrisis", "Crisis state cleared; manager returned to Dormant.");
+        OnCrisisEnded?.Invoke(crisis);
     }
 
     private void HandleUnitKilled(GameEventManager.CombatEventArgs args)
@@ -1859,6 +1867,7 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
         }
 
         Debug.Log($"[CrisisManager] Restored crisis '{crisis.crisisName}' in phase {currentPhase}");
+        OnCrisisPhaseChanged?.Invoke(activeCrisis, currentPhase);
     }
 
     private void RestoreCrisisInfrastructureState()
@@ -2379,6 +2388,8 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
             int before = state.objectiveProgress[idx];
             state.objectiveProgress[idx] += amount;
             LogCrisisDebug("TryAdvance", $"Progress updated for civ={DescribeCiv(civ)} objective={DescribeObjective(objective)} before={before} after={state.objectiveProgress[idx]} target={GetObjectiveTarget(state, idx)}");
+            if (before != state.objectiveProgress[idx])
+                OnMissionProgressChanged?.Invoke(civ, state.mission);
             CheckObjectiveCompletion(civ, civIdx, state, idx);
             if (!IsStillActive(civIdx, state)) return;
         }
@@ -2417,6 +2428,7 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
     {
         var objective = state.mission.objectives[idx];
         int before = state.objectiveProgress[idx];
+        int beforeConsecutive = state.consecutiveTurnProgress[idx];
         if (state.lastObjectivePollRounds == null || state.lastObjectivePollRounds.Length != state.mission.objectives.Count)
             state.lastObjectivePollRounds = Enumerable.Repeat(int.MinValue, state.mission.objectives.Count).ToArray();
         bool advance = allowTurnProgress && state.lastObjectivePollRounds[idx] != round;
@@ -2516,6 +2528,8 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
             bool qualifies=MeetsComparison(state.objectiveProgress[idx],state.resolvedTargets[idx],objective.comparison);
             state.consecutiveTurnProgress[idx]=qualifies ? state.consecutiveTurnProgress[idx] + (advance ? 1 : 0) : 0;
         }
+        if (before != after || beforeConsecutive != state.consecutiveTurnProgress[idx])
+            OnMissionProgressChanged?.Invoke(civ, state.mission);
         if (advance) state.lastObjectivePollRounds[idx] = round;
         CheckObjectiveCompletion(civ, civIdx, state, idx);
     }
@@ -2596,9 +2610,10 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
         }
 
         ElectionManager.AddTemporaryOpinionModifier(civ, $"Crisis victory: {state.mission.missionName}", 5f, 10);
-        OnMissionCompleted?.Invoke(civ, state.mission, state);
         activeMissions.Remove(civIdx);
         LogCrisisDebug("CompleteMission", $"Mission removed from active mission map for civIdx={civIdx}");
+        OnMissionCompleted?.Invoke(civ, state.mission, state);
+        OnMissionProgressChanged?.Invoke(civ, state.mission);
         if (activeCrisis?.crisisName=="War of Independence" && ActiveContext?.overlordIndex==civIdx)
         {
             LastWarOfIndependenceOverlordSuccess=true;

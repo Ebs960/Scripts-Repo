@@ -15,6 +15,7 @@ public sealed class BandCrisisMissionTests
     private TileSystem tiles;
     private ClimateManager climate, previousClimate;
     private CrisisManager crisis, previousCrisis;
+    private AnimalManager previousAnimalManager;
     private Civilization owner;
     private Band band;
     private BandData data;
@@ -60,6 +61,8 @@ public sealed class BandCrisisMissionTests
     {
         previousClimate = ClimateManager.Instance;
         previousCrisis = CrisisManager.Instance;
+        previousAnimalManager = AnimalManager.Instance;
+        SetInstance<AnimalManager>(null);
 
         tiles = Host<TileSystem>("Mission test tiles", false);
         tiles.planetIndex = Planet;
@@ -68,9 +71,11 @@ public sealed class BandCrisisMissionTests
         {
             new HexTileData { biome = Biome.Plains, isLand = true, isPassable = true },
             new HexTileData { biome = Biome.Plains, isLand = true, isPassable = true },
+            new HexTileData { biome = Biome.Plains, isLand = true, isPassable = true },
+            new HexTileData { biome = Biome.Plains, isLand = true, isPassable = true },
         };
         Set(tiles, "tiles", land);
-        Set(tiles, "neighbors", new[] { new[] { 1 }, new[] { 0 } });
+        Set(tiles, "neighbors", new[] { new[] { 1 }, new[] { 0, 2 }, new[] { 1, 3 }, new[] { 2 } });
         TileRegistry.Add(Planet, tiles);
 
         climate = Host<ClimateManager>("Mission test climate", false);
@@ -87,6 +92,7 @@ public sealed class BandCrisisMissionTests
         data = Asset<BandData>();
         data.startingPopulation = 25;
         data.baseFoodConsumptionPerTurn = 2;
+        data.encampedYields.production = 1;
         data.positiveFoodSurplusGrowthBonus = 0;
         data.starvationGraceTurns = 0;
         data.collapseAfterStarvationTurns = 9;
@@ -113,6 +119,7 @@ public sealed class BandCrisisMissionTests
         TileRegistry.Remove(Planet);
         SetInstance(previousClimate);
         SetInstance(previousCrisis);
+        SetInstance(previousAnimalManager);
     }
 
     private void SetSeason(Season season) => Get<Dictionary<int, Season>>(climate, "planetSeasons")[Planet] = season;
@@ -140,6 +147,82 @@ public sealed class BandCrisisMissionTests
         Assert.That(manager.GetAllCivs().Count, Is.EqualTo(2));
         Assert.That(capacities, Is.EqualTo(new[] { 1, 2 }));
         Assert.That(crisis.GetAvailableMissions(first, selectionCrisis), Does.Contain(mission));
+    }
+
+    [Test]
+    public void LongColdMissionChoicesRequireReachableWildlifeAndFeasibleBuildsAndTurns()
+    {
+        var spear = Load<MissionData>("Missions/Ice Age/Missions/Oath of the Spear.asset");
+        var hearth = Load<MissionData>("Missions/Ice Age/Missions/Oath of the Hearth.asset");
+        var steadfastness = Load<MissionData>("Missions/Ice Age/Missions/Oath of Steadfastness.asset");
+        var cold = Asset<CrisisData>();
+        cold.crisisName = "The Long Cold";
+        cold.durationTurns = 13;
+        cold.crisisMissions = new List<MissionData> { spear, hearth, steadfastness };
+        Set(crisis, "activeCrisis", cold);
+        Set(crisis, "currentPhase", CrisisData.CrisisPhase.Active);
+        Set(crisis, "crisisActiveTurn", GameManager.Instance != null ? GameManager.Instance.currentTurn : 0);
+
+        Assert.That(crisis.GetAvailableMissions(owner), Does.Not.Contain(spear));
+        Assert.That(crisis.GetAvailableMissions(owner), Does.Contain(hearth));
+        Assert.That(crisis.GetAvailableMissions(owner), Does.Not.Contain(steadfastness));
+
+        var mammoth = Load<CombatUnitData>("Units/Animals/Mammoth.asset");
+        var animals = Host<AnimalManager>("Long Cold mission animals", false);
+        SetInstance(animals);
+        animals.spawnRules = new[]
+        {
+            new AnimalManager.AnimalSpawnRule
+            {
+                unitData = mammoth,
+                maxCount = 2,
+                allowedBiomes = new[] { Biome.Plains },
+            }
+        };
+        Assert.That(crisis.GetAvailableMissions(owner), Does.Contain(spear));
+        animals.spawnRules[0].maxCount = 1;
+        Assert.That(crisis.GetAvailableMissions(owner), Does.Not.Contain(spear));
+        animals.spawnRules[0].maxCount = 2;
+        animals.spawnRules[0].earliestSpawnTurn = (GameManager.Instance != null ? GameManager.Instance.currentTurn : 0) + 1;
+        Assert.That(crisis.GetAvailableMissions(owner), Does.Not.Contain(spear));
+        animals.spawnRules[0].earliestSpawnTurn = 0;
+
+        data.fireTechnology = Asset<TechData>();
+        owner.researchedTechs.Add(data.fireTechnology);
+        var shelter = Asset<BandStructureData>();
+        shelter.isShelterStructure = true;
+        shelter.productionCost = 1;
+        data.allowedStructures.Add(shelter);
+        Assert.That(crisis.GetAvailableMissions(owner), Does.Contain(steadfastness));
+
+        cold.durationTurns = 6;
+        Assert.That(crisis.GetAvailableMissions(owner), Does.Not.Contain(hearth));
+        Assert.That(crisis.GetAvailableMissions(owner), Does.Not.Contain(steadfastness));
+    }
+
+    [Test]
+    public void MissionProgressChangedFiresForObjectiveEventsAndTurnPolling()
+    {
+        var mission = Asset<MissionData>();
+        mission.simultaneousObjectives = true;
+        mission.objectives.Add(new MissionData.Objective
+        {
+            type = MissionData.ObjectiveType.DefeatAnimals,
+            targetValue = 2,
+        });
+        mission.objectives.Add(new MissionData.Objective
+        {
+            type = MissionData.ObjectiveType.SurviveTurns,
+            targetValue = 5,
+        });
+        var state = Begin(mission);
+        int changes = 0;
+        crisis.OnMissionProgressChanged += (civ, changedMission) => changes++;
+
+        crisis.AddProgress(owner, MissionData.ObjectiveType.DefeatAnimals);
+        Poll(state, 1);
+
+        Assert.That(changes, Is.EqualTo(2));
     }
 
     private BandStructureData Build(System.Action<BandStructureData> configure)

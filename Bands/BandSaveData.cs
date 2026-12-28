@@ -18,6 +18,8 @@ public sealed class BandSaveData
     public bool hasForagedThisTurn;
     public bool hasFishedThisTurn;
     public bool hasGatheredThisTurn;
+    public bool hasPackedThisTurn;
+    public bool hasEncampedThisTurn;
     public float populationGrowthRemainder;
     public int moveOrderDestination = -1;
     public List<int> moveOrderPath = new List<int>();
@@ -49,6 +51,9 @@ public sealed class BandGatheringSupplySaveData
     public string resourceAssetName;
     public int remaining;
     public int lastRecoveryTurn;
+    public int capacity;
+    public int regenerationAmount;
+    public int regenerationTurns;
 }
 
 /// <summary>Shared, planet-scoped supplies; only locations that have been gathered are stored.</summary>
@@ -59,47 +64,76 @@ public sealed class BandGatheringSupply
 
     public int Available(int planet, int tile, ResourceData resource, int turn)
     {
-        int capacity = Math.Max(0, resource.bandGatheringSupply);
-        if (!supplies.TryGetValue((planet, tile, resource.name), out var stock)) return capacity;
-        Update(stock, resource, turn);
-        return stock.remaining;
+        return Available(planet, tile, resource.name, turn, resource.bandGatheringSupply,
+            resource.bandGatheringRegenerationAmount, resource.bandGatheringRegenerationTurns);
     }
 
     public int Take(int planet, int tile, ResourceData resource, int turn, int requested)
     {
+        return Take(planet, tile, resource.name, turn, requested, resource.bandGatheringSupply,
+            resource.bandGatheringRegenerationAmount, resource.bandGatheringRegenerationTurns);
+    }
+
+    public int Available(int planet, int tile, string key, int turn, int capacity,
+        int regenerationAmount, int regenerationTurns)
+    {
+        if (!supplies.TryGetValue((planet, tile, key), out var stock))
+            return Math.Max(0, capacity);
+        Update(stock, turn, capacity, regenerationAmount, regenerationTurns);
+        return stock.remaining;
+    }
+
+    public int Take(int planet, int tile, string key, int turn, int requested, int capacity,
+        int regenerationAmount, int regenerationTurns)
+    {
         if (requested <= 0) return 0;
-        var key = (planet, tile, resource.name);
-        if (!supplies.TryGetValue(key, out var stock))
-        {
-            stock = new BandGatheringSupplySaveData
-            {
-                planetIndex = planet, tileIndex = tile, resourceAssetName = resource.name,
-                remaining = Math.Max(0, resource.bandGatheringSupply), lastRecoveryTurn = turn
-            };
-            supplies.Add(key, stock);
-        }
-        Update(stock, resource, turn);
+        var stock = GetOrCreate(planet, tile, key, turn, capacity, regenerationAmount, regenerationTurns);
+        Update(stock, turn, capacity, regenerationAmount, regenerationTurns);
         int taken = Math.Min(requested, stock.remaining);
         stock.remaining -= taken;
         return taken;
     }
 
-    private static void Update(BandGatheringSupplySaveData stock, ResourceData resource, int turn)
+    private BandGatheringSupplySaveData GetOrCreate(int planet, int tile, string key, int turn,
+        int capacity, int regenerationAmount, int regenerationTurns)
     {
-        int capacity = Math.Max(0, resource.bandGatheringSupply);
-        stock.remaining = Math.Max(0, Math.Min(capacity, stock.remaining));
-        if (stock.remaining >= capacity)
+        if (!supplies.TryGetValue((planet, tile, key), out var stock))
+        {
+            stock = new BandGatheringSupplySaveData
+            {
+                planetIndex = planet,
+                tileIndex = tile,
+                resourceAssetName = key,
+                remaining = Math.Max(0, capacity),
+                lastRecoveryTurn = turn,
+                capacity = Math.Max(0, capacity),
+                regenerationAmount = Math.Max(0, regenerationAmount),
+                regenerationTurns = Math.Max(1, regenerationTurns)
+            };
+            supplies.Add((planet, tile, key), stock);
+        }
+        return stock;
+    }
+
+    private static void Update(BandGatheringSupplySaveData stock, int turn,
+        int capacity, int regenerationAmount, int regenerationTurns)
+    {
+        stock.capacity = Math.Max(0, capacity);
+        stock.regenerationAmount = Math.Max(0, regenerationAmount);
+        stock.regenerationTurns = Math.Max(1, regenerationTurns);
+        stock.remaining = Math.Max(0, Math.Min(stock.capacity, stock.remaining));
+        if (stock.remaining >= stock.capacity)
         {
             stock.lastRecoveryTurn = turn;
             return;
         }
-        int interval = Math.Max(1, resource.bandGatheringRegenerationTurns);
+        int interval = stock.regenerationTurns;
         int elapsed = Math.Max(0, turn - stock.lastRecoveryTurn);
         int ticks = elapsed / interval;
         if (ticks == 0) return;
-        long recovered = (long)ticks * Math.Max(0, resource.bandGatheringRegenerationAmount);
-        stock.remaining = (int)Math.Min(capacity, stock.remaining + recovered);
-        stock.lastRecoveryTurn = stock.remaining == capacity ? turn : stock.lastRecoveryTurn + ticks * interval;
+        long recovered = (long)ticks * stock.regenerationAmount;
+        stock.remaining = (int)Math.Min(stock.capacity, stock.remaining + recovered);
+        stock.lastRecoveryTurn = stock.remaining == stock.capacity ? turn : stock.lastRecoveryTurn + ticks * interval;
     }
 
     public List<BandGatheringSupplySaveData> Export()
@@ -109,7 +143,8 @@ public sealed class BandGatheringSupply
             result.Add(new BandGatheringSupplySaveData
             {
                 planetIndex = stock.planetIndex, tileIndex = stock.tileIndex, resourceAssetName = stock.resourceAssetName,
-                remaining = stock.remaining, lastRecoveryTurn = stock.lastRecoveryTurn
+                remaining = stock.remaining, lastRecoveryTurn = stock.lastRecoveryTurn, capacity = stock.capacity,
+                regenerationAmount = stock.regenerationAmount, regenerationTurns = stock.regenerationTurns
             });
         return result;
     }
@@ -124,7 +159,8 @@ public sealed class BandGatheringSupply
             supplies[(stock.planetIndex, stock.tileIndex, stock.resourceAssetName)] = new BandGatheringSupplySaveData
             {
                 planetIndex = stock.planetIndex, tileIndex = stock.tileIndex, resourceAssetName = stock.resourceAssetName,
-                remaining = stock.remaining, lastRecoveryTurn = stock.lastRecoveryTurn
+                remaining = stock.remaining, lastRecoveryTurn = stock.lastRecoveryTurn, capacity = stock.capacity,
+                regenerationAmount = stock.regenerationAmount, regenerationTurns = stock.regenerationTurns
             };
         }
     }

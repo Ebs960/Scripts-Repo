@@ -27,6 +27,17 @@ public sealed class BandGatherableResource
     [Min(1)] public int amount = 1;
 }
 
+[Serializable]
+public sealed class BandBiomeSupplyRule
+{
+    public Biome biome;
+    [Min(0)] public int forageCapacity = 3;
+    [Min(1)] public int forageRecoveryTurns = 3;
+    [Min(0)] public int scavengedWoodAmount;
+    [Min(0)] public int scavengedWoodCapacity = 3;
+    [Min(1)] public int scavengedWoodRecoveryTurns = 5;
+}
+
 /// <summary>Authoring data for a mobile, non-combat proto-settlement.</summary>
 [CreateAssetMenu(fileName = "NewBandData", menuName = "Data/Band Data")]
 public sealed class BandData : ScriptableObject
@@ -56,7 +67,10 @@ public sealed class BandData : ScriptableObject
     [Min(0)] public int packMovementCost = 1;
     [Min(0)] public int encampMovementCost = 1;
     [Min(1)] public int forageMovementCost = 1;
-    [Min(0)] public int baseForageFood = 4;
+    [Min(0)] public int baseForageFood = 5;
+    [Min(0)] public int defaultForageSupplyCapacity = 3;
+    [Min(1)] public int defaultForageRecoveryTurns = 3;
+    public List<BandBiomeSupplyRule> biomeSupplyRules = new List<BandBiomeSupplyRule>();
     [Range(0f, 1f), Tooltip("Foraging and fishing penalty in an ordinary winter. A harsher crisis penalty replaces it.")]
     public float winterForagePenalty = .1f;
     [Tooltip("Technology that enables the Fish action next to open water.")]
@@ -64,7 +78,7 @@ public sealed class BandData : ScriptableObject
     [Min(1)] public int fishingMovementCost = 1;
     [Min(0)] public int baseFishingFood = 4;
     [Min(1)] public int gatherMovementCost = 1;
-    [Tooltip("Wood awarded once per Gather action, independent of deposit stock.")]
+    [Tooltip("Wood resource gathered from local deposits or configured biome scavenging.")]
     public ResourceData gatheringWood;
     public List<BandGatherableResource> gatherableResources = new List<BandGatherableResource>();
     [Min(0)] public int visionRange = 2;

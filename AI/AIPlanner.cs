@@ -323,7 +323,7 @@ public class AIPlanner
             {
                 // Account for the once-per-turn forage income before adding recurring unit upkeep.
                 int sustainableFood = civ.GetNetFoodPerTurn() +
-                    civ.bands.Where(x => x != null && x.StartingMovePoints >= x.ForageMovementCost).Sum(x => x.ForageFood) -
+                    civ.bands.Where(x => x != null && x.CanForage(out _)).Sum(x => x.ForageFood) -
                     civ.bands.Where(x => x != null && x.QueuedUnit != null).Sum(x => x.QueuedUnit.foodConsumptionPerTurn);
                 var recruit = band.Data.allowedMilitaryRecruitment
                     .Where(x => x != null && x.foodConsumptionPerTurn <= sustainableFood && band.CanQueueMilitaryUnit(x, out _))

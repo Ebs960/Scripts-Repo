@@ -1,0 +1,664 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using UnityEngine;
+using Debug = UnityEngine.Debug;
+
+/// <summary>
+/// Campaign-map vegetation: deterministic, biome-driven placement of individual trees, grass, bushes,
+/// reeds, rocks, ferns and undergrowth per terrain chunk, drawn through <see cref="VegetationGpuRenderer"/>.
+/// Placement is regenerated from world data (seed, tiles, resources, improvements), never saved, and is
+/// rebuilt incrementally and only for chunks whose tiles changed.
+/// </summary>
+[DisallowMultipleComponent]
+public sealed class CampaignVegetationRenderer : MonoBehaviour
+{
+    private const int PlacementSalt = 0x5EED7E61;
+    private const float BuildBudgetMilliseconds = 4f;
+
+    /// <summary>Raised for tile changes without a dedicated manager event (city founding).</summary>
+    private static event Action<int, int> TilesChanged;
+
+    public static void NotifyTilesChanged(int planetIndex, int tileIndex) => TilesChanged?.Invoke(planetIndex, tileIndex);
+
+    private struct TileContext
+    {
+        public int index;
+        public HexTileData tile;
+        public Vector3 center;
+        public float hexRadius;
+        public int seed;
+        public VegetationBiomeRule rule;
+        public bool wood;
+        public bool nearRiver;
+        public float improvementClear;
+        public float resourceClear;
+        public bool road;
+        public int roadNeighborCount;
+        public Vector2[] roadDirections;
+        public int waterEdgeCount;
+        public Vector2[] waterDirections;
+        public int placed;
+        public int cap;
+    }
+
+    private readonly List<HexMapChunk> _chunks = new List<HexMapChunk>();
+    private readonly Dictionary<HexMapChunk, int> _chunkIndex = new Dictionary<HexMapChunk, int>();
+    private readonly Queue<int> _buildQueue = new Queue<int>();
+    private readonly HashSet<int> _queued = new HashSet<int>();
+    private readonly Dictionary<int, ResourceInstance> _hiddenFallbacks = new Dictionary<int, ResourceInstance>();
+    private readonly List<Transform> _renderTransforms = new List<Transform>(4);
+    private readonly Vector2[] _roadDirections = new Vector2[6];
+    private readonly Vector2[] _waterDirections = new Vector2[6];
+    private readonly Stopwatch _stopwatch = new Stopwatch();
+
+    private HexMapChunkManager _manager;
+    private VegetationDatabase _database;
+    private VegetationQualityProfile _quality;
+    private PlanetGenerator _planet;
+    private TileSystem _tileSystem;
+    private TileSystem _fogSource;
+    private VegetationModelLibrary _library;
+    private VegetationGpuRenderer _renderer;
+    private Action<int, List<Matrix4x4>> _getRoots;
+    private uint[] _tileStates = Array.Empty<uint>();
+    private bool[] _snow = Array.Empty<bool>();
+    private bool _tileStatesDirty;
+    private bool _snowDirty;
+    private bool _rebuildPending;
+    private bool _improvementsSubscribed;
+    private ImprovementManager _improvementSource;
+    private VegetationQualityLevel _builtLevel;
+    private VegetationLighting _lighting = VegetationLighting.Default;
+    private Color _seasonTint = Color.white;
+    private bool _seasonResolved;
+
+    public int InstanceCount => _renderer?.InstanceCount ?? 0;
+    public bool IsBuilding => _buildQueue.Count > 0 || _rebuildPending;
+    internal VegetationGpuRenderer GpuRenderer => _renderer;
+
+    private void OnEnable()
+    {
+        ResourceManager.OnManagedTileResourceChanged += HandleResourceChanged;
+        VegetationQualitySettings.Changed += HandleQualityChanged;
+        ClimateManager.OnPlanetSeasonChanged += HandleSeasonChanged;
+        ClimateManager.OnPlanetFreezeProgressChanged += HandleFreezeProgress;
+        TilesChanged += HandleTilesChanged;
+    }
+
+    private void OnDisable()
+    {
+        ResourceManager.OnManagedTileResourceChanged -= HandleResourceChanged;
+        VegetationQualitySettings.Changed -= HandleQualityChanged;
+        ClimateManager.OnPlanetSeasonChanged -= HandleSeasonChanged;
+        ClimateManager.OnPlanetFreezeProgressChanged -= HandleFreezeProgress;
+        TilesChanged -= HandleTilesChanged;
+        UnsubscribeImprovements();
+        BindFog(null);
+        ClearVegetation();
+        _rebuildPending = true;
+    }
+
+    private void OnDestroy()
+    {
+        _renderer?.Dispose();
+        _library?.Dispose();
+        _renderer = null;
+        _library = null;
+    }
+
+    public void Configure(HexMapChunkManager manager, VegetationDatabase database, VegetationQualityProfile quality, PlanetGenerator planet)
+    {
+        if (database != _database)
+        {
+            ClearVegetation();
+            _renderer?.Dispose();
+            _library?.Dispose();
+            _renderer = null;
+            _library = null;
+        }
+        _manager = manager;
+        _database = database;
+        _quality = quality;
+        _planet = planet;
+        _tileSystem = planet != null ? TileSystem.GetForPlanet(planet.planetIndex) : null;
+        _seasonResolved = false;
+        _getRoots ??= GetRoots;
+    }
+
+    /// <summary>Copies the campaign terrain lighting so vegetation shading matches the ground.</summary>
+    public void SetLighting(in VegetationLighting lighting) => _lighting = lighting;
+
+    /// <summary>Clears and regenerates every chunk incrementally over the next frames.</summary>
+    public void Rebuild()
+    {
+        ClearVegetation();
+        _rebuildPending = true;
+        TryBeginRebuild();
+    }
+
+    /// <summary>Restores hidden resource visuals and drops every instance.</summary>
+    public void ClearVegetation()
+    {
+        foreach (ResourceInstance instance in _hiddenFallbacks.Values)
+            if (instance != null)
+                instance.SetFallbackVisualVisible(true);
+        _hiddenFallbacks.Clear();
+        _buildQueue.Clear();
+        _queued.Clear();
+        _chunks.Clear();
+        _chunkIndex.Clear();
+        _renderer?.Reset(1);
+    }
+
+    private bool TryBeginRebuild()
+    {
+        if (!isActiveAndEnabled || _manager == null || _planet == null || _planet.Grid == null || _database == null || _quality == null)
+            return false;
+        _tileSystem = TileSystem.GetForPlanet(_planet.planetIndex);
+        if (_tileSystem == null || !_tileSystem.IsReady())
+            return false;
+
+        VegetationQualityPreset preset = _quality.ActivePreset;
+        _builtLevel = _quality.ActiveLevel;
+        _rebuildPending = false;
+        if (preset == null || !preset.enabled)
+            return true;
+
+        if (_library == null)
+        {
+            _library = new VegetationModelLibrary(_database);
+            _renderer = new VegetationGpuRenderer(_library);
+        }
+        if (!_renderer.IsValid)
+            return true;
+
+        _chunks.Clear();
+        _chunkIndex.Clear();
+        for (int x = 0; x < _manager.ForestChunkCountX; x++)
+            for (int z = 0; z < _manager.ForestChunkCountZ; z++)
+            {
+                HexMapChunk chunk = _manager.GetForestChunk(x, z);
+                if (chunk == null) continue;
+                _chunkIndex[chunk] = _chunks.Count;
+                _chunks.Add(chunk);
+            }
+
+        _renderer.Reset(_chunks.Count);
+        int tileCount = _tileSystem.TileCount;
+        if (_tileStates.Length != tileCount)
+        {
+            _tileStates = new uint[tileCount];
+            _snow = new bool[tileCount];
+        }
+        _snowDirty = true;
+        _tileStatesDirty = true;
+        BindFog(_tileSystem);
+        SubscribeImprovements();
+
+        for (int i = 0; i < _chunks.Count; i++)
+            Enqueue(i);
+        return true;
+    }
+
+    private void LateUpdate()
+    {
+        if (_manager == null || _planet == null)
+            return;
+
+        if (_rebuildPending && !TryBeginRebuild())
+            return;
+        if (_quality != null && _quality.ActiveLevel != _builtLevel)
+        {
+            Rebuild();
+            return;
+        }
+        if (!_improvementsSubscribed || _improvementSource != ImprovementManager.Instance)
+            SubscribeImprovements();
+
+        ProcessBuildQueue();
+
+        if (_renderer == null || !_renderer.IsValid)
+            return;
+
+        if (_snowDirty) RefreshSnow();
+        if (_tileStatesDirty) RefreshTileStates();
+        if (!_seasonResolved) ResolveSeason();
+
+        if (!_manager.IsForestLayerVisible || !IsCurrentPlanet())
+            return;
+
+        Camera camera = Camera.main;
+        if (camera == null) return;
+        _renderer.Render(new VegetationRenderContext
+        {
+            camera = camera,
+            preset = _quality.ActivePreset,
+            distanceUnit = Mathf.Max(0.0001f, _manager.VegetationHexRadius * Mathf.Abs(_manager.transform.lossyScale.x)),
+            distanceScale = 1f,
+            getRoots = _getRoots,
+            seasonTint = _seasonTint,
+            lighting = _lighting,
+            database = _database,
+            layer = _manager.gameObject.layer,
+        });
+    }
+
+    private bool IsCurrentPlanet()
+    {
+        GameManager gameManager = GameManager.Instance;
+        return gameManager == null || gameManager.currentPlanetIndex == _planet.planetIndex;
+    }
+
+    private void GetRoots(int chunk, List<Matrix4x4> roots)
+    {
+        if ((uint)chunk >= (uint)_chunks.Count || _chunks[chunk] == null) return;
+        HexMapChunk source = _chunks[chunk];
+        _manager.GetForestRenderTransforms(source.ChunkX, source.ChunkZ, _renderTransforms);
+        for (int i = 0; i < _renderTransforms.Count; i++)
+            if (_renderTransforms[i] != null)
+                roots.Add(_renderTransforms[i].localToWorldMatrix);
+    }
+
+    private void Enqueue(int chunk)
+    {
+        if (_queued.Add(chunk)) _buildQueue.Enqueue(chunk);
+    }
+
+    private void MarkTileDirty(int tileIndex, bool includeNeighbors)
+    {
+        if (_manager == null || _chunks.Count == 0) return;
+        MarkChunkForTile(tileIndex);
+        if (!includeNeighbors || _tileSystem == null) return;
+        foreach (int neighbor in _tileSystem.GetNeighbors(tileIndex))
+            MarkChunkForTile(neighbor);
+    }
+
+    private void MarkChunkForTile(int tileIndex)
+    {
+        HexMapChunk chunk = _manager.GetForestChunkForTile(tileIndex);
+        if (chunk != null && _chunkIndex.TryGetValue(chunk, out int index))
+            Enqueue(index);
+    }
+
+    private void ProcessBuildQueue()
+    {
+        if (_buildQueue.Count == 0 || _renderer == null) return;
+        _stopwatch.Restart();
+        // Chunks rebuild incrementally so map generation and live edits never stall a frame.
+        while (_buildQueue.Count > 0 && _stopwatch.Elapsed.TotalMilliseconds < BuildBudgetMilliseconds)
+        {
+            int chunk = _buildQueue.Dequeue();
+            _queued.Remove(chunk);
+            BuildChunk(chunk);
+        }
+    }
+
+    private void BuildChunk(int chunkIndex)
+    {
+        HexMapChunk chunk = _chunks[chunkIndex];
+        _renderer.ClearChunk(chunkIndex);
+        if (chunk == null) return;
+        foreach (int tileIndex in chunk.TileIndices)
+        {
+            if (_hiddenFallbacks.TryGetValue(tileIndex, out ResourceInstance hidden))
+            {
+                if (hidden != null) hidden.SetFallbackVisualVisible(true);
+                _hiddenFallbacks.Remove(tileIndex);
+            }
+            PlaceTile(chunkIndex, chunk, tileIndex);
+        }
+    }
+
+    private void PlaceTile(int chunkIndex, HexMapChunk chunk, int tileIndex)
+    {
+        HexTileData tile = _tileSystem.GetTileDataFromPlanet(tileIndex, _planet.planetIndex);
+        if (tile == null) return;
+        if ((uint)tileIndex < (uint)_snow.Length) _snow[tileIndex] = tile.hasSnow;
+        if (!tile.isLand || tile.isLake) return;
+        if (!tile.isPassable && !tile.isMountain && !tile.isRiver) return;
+        if (tile.controllingCity != null && tile.controllingCity.centerTileIndex == tileIndex) return;
+
+        VegetationQualityPreset preset = _quality.ActivePreset;
+        bool wood = _database.IsWoodResource(tile.resource);
+        VegetationBiomeRule rule = _database.GetRule(tile.biome);
+        if (rule == null && !wood) return;
+
+        var context = new TileContext
+        {
+            index = tileIndex,
+            tile = tile,
+            center = _tileSystem.GetTileSurfacePosition(tileIndex),
+            hexRadius = _manager.VegetationHexRadius,
+            seed = unchecked(_planet.Seed * 486187739 ^ PlacementSalt),
+            rule = rule,
+            wood = wood,
+            cap = preset.maximumInstancesPerTile,
+            roadDirections = _roadDirections,
+            waterDirections = _waterDirections,
+        };
+
+        bool hasImprovement = tile.improvement != null && !tile.improvement.isRoad;
+        if (hasImprovement || tile.district != null)
+            context.improvementClear = _database.improvementClearRadius * context.hexRadius;
+        if (tile.resource != null && !wood)
+            context.resourceClear = _database.resourceClearRadius * context.hexRadius;
+        context.road = tile.improvement != null && tile.improvement.isRoad;
+
+        bool forestNeighbor = false;
+        int[] neighbors = _tileSystem.GetNeighbors(tileIndex);
+        float noise = ForestDistribution.UnitValue(context.seed ^ 0x1B873593, tileIndex, 0);
+        for (int i = 0; i < neighbors.Length; i++)
+        {
+            int n = neighbors[i];
+            HexTileData other = _tileSystem.GetTileDataFromPlanet(n, _planet.planetIndex);
+            noise += ForestDistribution.UnitValue(context.seed ^ 0x1B873593, n, 0);
+            if (other == null) continue;
+            if (other.isRiver) context.nearRiver = true;
+            if (_database.IsWoodResource(other.resource)) forestNeighbor = true;
+            Vector2 offset = _manager.GetWrappedTileOffset(tileIndex, n);
+            if (offset.sqrMagnitude < 1e-8f) continue;
+            if (context.road && other.improvement != null && other.improvement.isRoad && context.roadNeighborCount < 6)
+                _roadDirections[context.roadNeighborCount++] = offset.normalized;
+            if ((!other.isLand || other.isLake) && context.waterEdgeCount < 6)
+                _waterDirections[context.waterEdgeCount++] = offset.normalized;
+        }
+        if (tile.isRiver) context.nearRiver = true;
+
+        // Averaging the tile's and its neighbors' noise makes patches span tile borders and map wraps.
+        float patchNoise = noise / (neighbors.Length + 1);
+        float patch = Mathf.Max(0.05f, 1f + (patchNoise - 0.5f) * 3.5f * _database.clusterContrast);
+        float moisture = Mathf.Max(0f, _database.moistureDensity.Evaluate(Mathf.Clamp01(tile.moisture)));
+        float elevation = tile.isMountain ? _database.mountainDensity : tile.isHill ? _database.hillDensity : 1f;
+        float plants = moisture * elevation * patch;
+
+        Biome biome = tile.biome;
+        float Rule(Func<VegetationBiomeRule, float> get) => rule != null ? get(rule) : 0f;
+
+        if (wood)
+        {
+            float trees = ForestDistribution.TreeCount(_database.treesPerWoodTile.x, _database.treesPerWoodTile.y, context.seed, tileIndex);
+            int before = context.placed;
+            // Trees are the logical Wood resource's visuals and are not subject to the decorative cap.
+            Place(ref context, chunkIndex, chunk, VegetationCategory.Tree, trees, 1, biome, uncapped: true);
+            if (context.placed > before) HideFallback(tileIndex);
+        }
+
+        Place(ref context, chunkIndex, chunk, VegetationCategory.Tree, Rule(r => r.scatteredTrees) * elevation * patch, 2, biome);
+        Place(ref context, chunkIndex, chunk, VegetationCategory.DeadTree, Rule(r => r.deadTrees) * patch, 3, biome);
+
+        float undergrowth = wood ? Rule(r => r.undergrowth) + 2f : forestNeighbor ? _database.forestEdgeUndergrowth : 0f;
+        float ferns = wood ? Rule(r => r.ferns) + 1f : forestNeighbor ? Rule(r => r.ferns) * 0.5f : 0f;
+        Place(ref context, chunkIndex, chunk, VegetationCategory.Undergrowth, undergrowth * moisture, 4, biome);
+        Place(ref context, chunkIndex, chunk, VegetationCategory.Fern, ferns * moisture, 5, biome);
+
+        float reeds = Rule(r => r.reeds) * moisture;
+        if (context.waterEdgeCount > 0 || context.nearRiver) reeds += _database.waterEdgeReeds;
+        if (tile.biome == Biome.Desert || tile.biome == Biome.Glacier || tile.biome == Biome.Arctic) reeds *= 0.25f;
+        Place(ref context, chunkIndex, chunk, VegetationCategory.Reed, reeds, 6, biome);
+
+        Place(ref context, chunkIndex, chunk, VegetationCategory.Bush, Rule(r => r.bushes) * plants * (wood ? 1.2f : 1f), 7, biome);
+        float rockTerrain = tile.isMountain ? 3f : tile.isHill ? 1.6f : 1f;
+        Place(ref context, chunkIndex, chunk, VegetationCategory.Rock, Rule(r => r.rocks) * rockTerrain, 8, biome);
+        Place(ref context, chunkIndex, chunk, VegetationCategory.Grass, Rule(r => r.grass) * plants * (wood ? 0.45f : 1f), 9, biome);
+    }
+
+    private void Place(ref TileContext context, int chunkIndex, HexMapChunk chunk, VegetationCategory category,
+        float expected, int stream, Biome biome, bool uncapped = false)
+    {
+        VegetationCategoryQuality quality = _quality.ActivePreset.Get(category);
+        if (quality == null || expected <= 0f) return;
+        expected *= _database.GetCategoryDensity(category) * quality.densityMultiplier;
+        int seed = unchecked(context.seed + stream * 0x2C1B3C6D);
+        int count = Mathf.FloorToInt(expected);
+        if (ForestDistribution.UnitValue(seed, context.index, -7) < expected - count) count++;
+        if (!uncapped) count = Mathf.Min(count, context.cap - context.placed);
+        if (count <= 0) return;
+
+        int clusters = ForestDistribution.TreeCount(_database.clustersPerTile.x, _database.clustersPerTile.y, seed, context.index);
+        float spread = _database.tileSpread * context.hexRadius;
+        Matrix4x4 worldToChunk = chunk.transform.worldToLocalMatrix;
+        float chunkScale = Mathf.Max(0.0001f, chunk.transform.lossyScale.y);
+        Transform managerTransform = _manager.transform;
+        float seaLevel = _planet.SeaLevelWorldY;
+
+        for (int i = 0; i < count; i++)
+        {
+            VegetationModel model = _library.Pick(category, biome, ForestDistribution.UnitValue(seed ^ 0x68E31DA4, context.index, i));
+            if (model == null) return;
+
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                int item = i * 8 + attempt * 2;
+                Vector2 offset = SampleOffset(ref context, category, seed, item, clusters, spread);
+                if (!IsClear(ref context, category, offset, out float riverDistance, out float channel)) continue;
+
+                Vector3 world = context.center + managerTransform.TransformVector(new Vector3(offset.x, 0f, offset.y));
+                float groundY = _manager.SampleRenderedTerrainSurfaceY(context.index, world.x, world.z);
+                if (groundY < seaLevel - 0.0005f) continue;
+                if (category == VegetationCategory.Reed && context.waterEdgeCount == 0 && context.nearRiver &&
+                    riverDistance > channel + 0.3f * context.hexRadius)
+                    continue;
+
+                float size = ForestDistribution.UnitValue(seed ^ 0x2A65C3D1, context.index, item);
+                float height = Mathf.Lerp(model.heightRange.x, model.heightRange.y, size) * context.hexRadius;
+                world.y = groundY + model.groundOffset * context.hexRadius;
+                Vector3 local = worldToChunk.MultiplyPoint3x4(world);
+                float jitter = ForestDistribution.UnitValue(seed ^ 0x7F4A7C15, context.index, item);
+                float random = category == VegetationCategory.Rock
+                    ? Mathf.Clamp01(0.92f - size * 0.75f + jitter * 0.08f) // small rocks thin out first
+                    : ForestDistribution.UnitValue(seed ^ 0x165667B1, context.index, item);
+
+                Color tint = model.tint * (context.rule != null ? context.rule.tint : Color.white) * Mathf.Lerp(0.88f, 1.1f, jitter);
+                if (category == VegetationCategory.Grass)
+                    tint *= Color.Lerp(new Color(1.12f, 1.02f, 0.78f), Color.white, Mathf.Clamp01(context.tile.moisture * 1.6f));
+
+                _renderer.Add(chunkIndex, model, new VegetationInstance
+                {
+                    position = local,
+                    scale = model.ScaleForHeight(height) / chunkScale,
+                    yaw = ForestDistribution.UnitValue(seed ^ 0x3C6EF372, context.index, item) * Mathf.PI * 2f,
+                    random = random,
+                    tile = (uint)context.index,
+                    tint = VegetationInstance.PackTint(tint),
+                });
+                context.placed++;
+                break;
+            }
+        }
+    }
+
+    private Vector2 SampleOffset(ref TileContext context, VegetationCategory category, int seed, int item, int clusters, float spread)
+    {
+        float a = ForestDistribution.UnitValue(seed, context.index, item);
+        float b = ForestDistribution.UnitValue(seed, context.index, item + 1);
+        float c = ForestDistribution.UnitValue(seed ^ 0x51ED270B, context.index, item);
+
+        if (category == VegetationCategory.Reed && context.waterEdgeCount > 0)
+        {
+            // Reeds line the edges that face open water.
+            Vector2 toward = context.waterDirections[Mathf.Min(context.waterEdgeCount - 1, (int)(a * context.waterEdgeCount))];
+            var side = new Vector2(-toward.y, toward.x);
+            return toward * Mathf.Lerp(0.55f, 0.82f, b) * context.hexRadius + side * (c - 0.5f) * 0.8f * context.hexRadius;
+        }
+
+        if (clusters > 0 && c < 0.75f)
+        {
+            int cluster = Mathf.Min(clusters - 1, (int)(c / 0.75f * clusters));
+            float clusterAngle = ForestDistribution.UnitValue(seed ^ 0x6A09E667, context.index, cluster) * Mathf.PI * 2f;
+            float clusterDistance = Mathf.Sqrt(ForestDistribution.UnitValue(seed ^ 0x3C6EF372, context.index, cluster)) * spread * 0.75f;
+            Vector2 clusterCenter = new Vector2(Mathf.Cos(clusterAngle), Mathf.Sin(clusterAngle)) * clusterDistance;
+            float radius = (1f - Mathf.Sqrt(1f - a)) * _database.clusterRadius * context.hexRadius;
+            float angle = b * Mathf.PI * 2f;
+            Vector2 point = clusterCenter + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
+            return point.sqrMagnitude > spread * spread ? point.normalized * spread : point;
+        }
+
+        float r = Mathf.Sqrt(a) * spread;
+        float theta = b * Mathf.PI * 2f;
+        return new Vector2(Mathf.Cos(theta) * r, Mathf.Sin(theta) * r);
+    }
+
+    private bool IsClear(ref TileContext context, VegetationCategory category, Vector2 offset, out float riverDistance, out float channel)
+    {
+        riverDistance = float.MaxValue;
+        channel = 0f;
+        float distance = offset.magnitude;
+        if (context.improvementClear > 0f && distance < context.improvementClear) return false;
+        if (context.resourceClear > 0f && distance < context.resourceClear) return false;
+
+        if (context.road)
+        {
+            float halfWidth = _database.roadClearHalfWidth * context.hexRadius;
+            if (distance < halfWidth * 1.5f) return false;
+            for (int i = 0; i < context.roadNeighborCount; i++)
+            {
+                Vector2 direction = context.roadDirections[i];
+                float along = Vector2.Dot(offset, direction);
+                if (along < 0f) continue;
+                if (Mathf.Abs(direction.x * offset.y - direction.y * offset.x) < halfWidth) return false;
+            }
+        }
+
+        if (context.nearRiver)
+        {
+            Vector3 world = context.center + _manager.transform.TransformVector(new Vector3(offset.x, 0f, offset.y));
+            if (_manager.TrySampleRiverDistance(context.index, world.x, world.z, out riverDistance, out channel) &&
+                riverDistance < channel + _database.riverBankClearance * context.hexRadius)
+                return false;
+        }
+        return true;
+    }
+
+    private void HideFallback(int tileIndex)
+    {
+        if (ResourceManager.Instance == null) return;
+        ResourceInstance fallback = ResourceManager.Instance.GetResourceInstanceAtTile(tileIndex, _planet.planetIndex);
+        if (fallback == null) return;
+        fallback.SetFallbackVisualVisible(false);
+        _hiddenFallbacks[tileIndex] = fallback;
+    }
+
+    private void RefreshSnow()
+    {
+        _snowDirty = false;
+        if (_tileSystem == null || _planet == null) return;
+        for (int i = 0; i < _snow.Length; i++)
+        {
+            HexTileData tile = _tileSystem.GetTileDataFromPlanet(i, _planet.planetIndex);
+            _snow[i] = tile != null && tile.hasSnow;
+        }
+        _tileStatesDirty = true;
+    }
+
+    private void RefreshTileStates()
+    {
+        _tileStatesDirty = false;
+        if (_renderer == null || _tileStates.Length == 0) return;
+        byte[] fog = _tileSystem != null && _tileSystem.enableFogOfWar ? _tileSystem.GetMergedFogArray() : null;
+        for (int i = 0; i < _tileStates.Length; i++)
+        {
+            int state = fog != null && i < fog.Length ? fog[i] : 2;
+            _tileStates[i] = VegetationTileState.Pack(state, _snow[i]);
+        }
+        _renderer.SetTileStates(_tileStates, _tileStates.Length);
+    }
+
+    private void ResolveSeason()
+    {
+        _seasonResolved = true;
+        Season season = ClimateManager.Instance != null && _planet != null
+            ? ClimateManager.Instance.GetSeasonForPlanet(_planet.planetIndex)
+            : Season.Summer;
+        _seasonTint = _database != null ? _database.GetSeasonTint(season) : Color.white;
+    }
+
+    private void BindFog(TileSystem source)
+    {
+        if (_fogSource == source) return;
+        if (_fogSource != null)
+        {
+            _fogSource.OnFogChanged -= HandleFogChanged;
+            _fogSource.OnMergedFogRebuilt -= HandleMergedFogRebuilt;
+        }
+        _fogSource = source;
+        if (_fogSource != null)
+        {
+            _fogSource.OnFogChanged += HandleFogChanged;
+            _fogSource.OnMergedFogRebuilt += HandleMergedFogRebuilt;
+        }
+    }
+
+    private void SubscribeImprovements()
+    {
+        UnsubscribeImprovements();
+        _improvementSource = ImprovementManager.Instance;
+        if (_improvementSource == null) return;
+        _improvementSource.OnImprovementBuilt += HandleImprovementBuilt;
+        _improvementSource.OnImprovementRemoved += HandleImprovementRemoved;
+        _improvementSource.OnImprovementStateChanged += HandleImprovementStateChanged;
+        _improvementsSubscribed = true;
+    }
+
+    private void UnsubscribeImprovements()
+    {
+        if (_improvementSource != null)
+        {
+            _improvementSource.OnImprovementBuilt -= HandleImprovementBuilt;
+            _improvementSource.OnImprovementRemoved -= HandleImprovementRemoved;
+            _improvementSource.OnImprovementStateChanged -= HandleImprovementStateChanged;
+        }
+        _improvementSource = null;
+        _improvementsSubscribed = false;
+    }
+
+    private bool IsOurPlanet(int planetIndex) => _planet != null && planetIndex == _planet.planetIndex;
+
+    private void HandleResourceChanged(int tileIndex, ResourceData oldResource, ResourceData newResource, int planetIndex)
+    {
+        if (!IsOurPlanet(planetIndex)) return;
+        bool forestChanged = _database != null && (_database.IsWoodResource(oldResource) || _database.IsWoodResource(newResource));
+        MarkTileDirty(tileIndex, forestChanged);
+    }
+
+    private void HandleImprovementBuilt(Civilization owner, ImprovementData data, int tileIndex, int planetIndex)
+    {
+        if (IsOurPlanet(planetIndex)) MarkTileDirty(tileIndex, data != null && data.isRoad);
+    }
+
+    private void HandleImprovementRemoved(Civilization owner, ImprovementData data, int tileIndex, int planetIndex, ImprovementRemovalReason reason)
+    {
+        if (IsOurPlanet(planetIndex)) MarkTileDirty(tileIndex, data != null && data.isRoad);
+    }
+
+    private void HandleImprovementStateChanged(int tileIndex, int planetIndex)
+    {
+        if (IsOurPlanet(planetIndex)) MarkTileDirty(tileIndex, false);
+    }
+
+    private void HandleTilesChanged(int planetIndex, int tileIndex)
+    {
+        if (IsOurPlanet(planetIndex)) MarkTileDirty(tileIndex, false);
+    }
+
+    private void HandleFogChanged(int civId, List<int> changedTiles) => _tileStatesDirty = true;
+
+    private void HandleMergedFogRebuilt() => _tileStatesDirty = true;
+
+    private void HandleSeasonChanged(int planetIndex, Season season)
+    {
+        if (!IsOurPlanet(planetIndex)) return;
+        _seasonResolved = false;
+        _snowDirty = true;
+    }
+
+    private void HandleFreezeProgress(int planetIndex, float progress, bool frozen)
+    {
+        if (IsOurPlanet(planetIndex)) _snowDirty = true;
+    }
+
+    private void HandleQualityChanged(VegetationQualityLevel level)
+    {
+        if (_quality != null && level != _builtLevel) Rebuild();
+    }
+}

@@ -164,6 +164,15 @@ MonoBehaviour:
   hillLocalReliefInfluence: 0.4
   surfaceUndulationStrength: 0.65
   surfaceUndulationSecondaryStrength: 0.14
+  enableHillRockPatches: 1
+  hillRockCoverage: 0.18
+  hillRockBlend: 0.32
+  hillRockNormal: 0.28
+  hillRockPatchScale: 12
+  hillRockNoise: 0.55
+  hillRockSlope: 0.28
+  hillRockSoftness: 0.16
+  hillRockSeed: 2718
   groundVariantMode: 2
   mountainVariantMode: 2
   singleVariantIndex: 0

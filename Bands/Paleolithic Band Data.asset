@@ -25,7 +25,7 @@ MonoBehaviour:
   encampedGrowthPointsPerTurn: 1
   positiveFoodSurplusGrowthBonus: 1
   baseFoodConsumptionPerTurn: 2
-  populationPerFoodUnit: 10
+  populationPerFoodUnit: 12
   starvationGraceTurns: 1
   populationLossPctPerStarvingTurn: 0.1
   collapseAfterStarvationTurns: 5
@@ -33,7 +33,106 @@ MonoBehaviour:
   packMovementCost: 1
   encampMovementCost: 1
   forageMovementCost: 1
-  baseForageFood: 4
+  baseForageFood: 5
+  defaultForageSupplyCapacity: 3
+  defaultForageRecoveryTurns: 3
+  biomeSupplyRules:
+  - biome: 0
+    forageCapacity: 0
+    forageRecoveryTurns: 3
+    scavengedWoodAmount: 0
+    scavengedWoodCapacity: 3
+    scavengedWoodRecoveryTurns: 5
+  - biome: 1
+    forageCapacity: 2
+    forageRecoveryTurns: 4
+    scavengedWoodAmount: 1
+    scavengedWoodCapacity: 3
+    scavengedWoodRecoveryTurns: 5
+  - biome: 2
+    forageCapacity: 1
+    forageRecoveryTurns: 5
+    scavengedWoodAmount: 0
+    scavengedWoodCapacity: 3
+    scavengedWoodRecoveryTurns: 5
+  - biome: 3
+    forageCapacity: 3
+    forageRecoveryTurns: 4
+    scavengedWoodAmount: 1
+    scavengedWoodCapacity: 3
+    scavengedWoodRecoveryTurns: 5
+  - biome: 4
+    forageCapacity: 3
+    forageRecoveryTurns: 3
+    scavengedWoodAmount: 1
+    scavengedWoodCapacity: 3
+    scavengedWoodRecoveryTurns: 5
+  - biome: 5
+    forageCapacity: 4
+    forageRecoveryTurns: 2
+    scavengedWoodAmount: 2
+    scavengedWoodCapacity: 5
+    scavengedWoodRecoveryTurns: 4
+  - biome: 6
+    forageCapacity: 4
+    forageRecoveryTurns: 2
+    scavengedWoodAmount: 2
+    scavengedWoodCapacity: 5
+    scavengedWoodRecoveryTurns: 4
+  - biome: 7
+    forageCapacity: 1
+    forageRecoveryTurns: 6
+    scavengedWoodAmount: 0
+    scavengedWoodCapacity: 2
+    scavengedWoodRecoveryTurns: 6
+  - biome: 8
+    forageCapacity: 2
+    forageRecoveryTurns: 4
+    scavengedWoodAmount: 0
+    scavengedWoodCapacity: 3
+    scavengedWoodRecoveryTurns: 5
+  - biome: 9
+    forageCapacity: 3
+    forageRecoveryTurns: 3
+    scavengedWoodAmount: 1
+    scavengedWoodCapacity: 4
+    scavengedWoodRecoveryTurns: 4
+  - biome: 15
+    forageCapacity: 1
+    forageRecoveryTurns: 6
+    scavengedWoodAmount: 0
+    scavengedWoodCapacity: 2
+    scavengedWoodRecoveryTurns: 6
+  - biome: 17
+    forageCapacity: 1
+    forageRecoveryTurns: 6
+    scavengedWoodAmount: 0
+    scavengedWoodCapacity: 2
+    scavengedWoodRecoveryTurns: 6
+  - biome: 18
+    forageCapacity: 1
+    forageRecoveryTurns: 6
+    scavengedWoodAmount: 0
+    scavengedWoodCapacity: 2
+    scavengedWoodRecoveryTurns: 6
+  - biome: 19
+    forageCapacity: 1
+    forageRecoveryTurns: 6
+    scavengedWoodAmount: 0
+    scavengedWoodCapacity: 2
+    scavengedWoodRecoveryTurns: 6
+  - biome: 20
+    forageCapacity: 1
+    forageRecoveryTurns: 6
+    scavengedWoodAmount: 0
+    scavengedWoodCapacity: 2
+    scavengedWoodRecoveryTurns: 6
+  - biome: 21
+    forageCapacity: 1
+    forageRecoveryTurns: 6
+    scavengedWoodAmount: 0
+    scavengedWoodCapacity: 2
+    scavengedWoodRecoveryTurns: 6
   visionRange: 2
   baseGarrisonCapacity: 4
   startingGarrison:

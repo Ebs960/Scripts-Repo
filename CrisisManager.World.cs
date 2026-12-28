@@ -192,9 +192,13 @@ public partial class CrisisManager
         {
             var objective = state.mission.objectives[idx];
             if (!TryMeasureBandObjective(civ, civIdx, objective, out int measured)) continue;
+            int previous = state.objectiveProgress[idx];
+            int previousConsecutive = state.consecutiveTurnProgress[idx];
             state.objectiveProgress[idx] = measured;
             if (objective.requiredConsecutiveTurns > 0 && !MeetsComparison(measured, state.resolvedTargets[idx], objective.comparison))
                 state.consecutiveTurnProgress[idx] = 0;
+            if (previous != state.objectiveProgress[idx] || previousConsecutive != state.consecutiveTurnProgress[idx])
+                OnMissionProgressChanged?.Invoke(civ, state.mission);
         }
     }
 
@@ -322,6 +326,166 @@ public partial class CrisisManager
                     break;
             }
         return score;
+    }
+
+    private bool HasMissionFeasibility(Civilization civ, MissionData mission, CrisisData crisis)
+    {
+        if (mission == null || crisis == null || crisis.crisisName != "The Long Cold") return true;
+
+        int availableTurns = crisis == activeCrisis ? TurnsRemaining : crisis.durationTurns;
+        if (availableTurns < 0) availableTurns = int.MaxValue;
+        if (mission.completionDeadlineTurns > 0)
+            availableTurns = Mathf.Min(availableTurns, mission.completionDeadlineTurns);
+
+        int requiredTurns = 0;
+        foreach (var objective in mission.objectives.Where(o => o != null))
+        {
+            int objectiveTurns = objective.requiredConsecutiveTurns;
+            if (objective.type == MissionData.ObjectiveType.SurviveTurns)
+                objectiveTurns = Mathf.Max(objectiveTurns, ResolveObjectiveTarget(objective, civ));
+            if (objective.type == MissionData.ObjectiveType.MaintainProtectedEncampment)
+            {
+                int setupTurns = GetProtectedEncampmentSetupTurns(civ);
+                if (setupTurns < 0) return false;
+                objectiveTurns = Mathf.Max(objectiveTurns, setupTurns + Mathf.Max(0, objective.requiredConsecutiveTurns));
+            }
+            if (objective.type == MissionData.ObjectiveType.DefeatAnimals &&
+                !HasReachableAnimalSupply(civ, objective, ResolveObjectiveTarget(objective, civ)))
+                return false;
+
+            if (mission.simultaneousObjectives) requiredTurns = Mathf.Max(requiredTurns, objectiveTurns);
+            else requiredTurns += objectiveTurns;
+        }
+        return requiredTurns <= availableTurns;
+    }
+
+    private int GetProtectedEncampmentSetupTurns(Civilization civ)
+    {
+        var bands = civ?.bands?.Where(b => b != null).ToList();
+        if (bands == null || bands.Count == 0) return -1;
+
+        int best = int.MaxValue;
+        foreach (var band in bands)
+        {
+            var data = band.Data;
+            bool fireAvailable = band.HasActiveCampfire ||
+                (data?.fireTechnology != null && civ.researchedTechs != null && civ.researchedTechs.Contains(data.fireTechnology));
+            if (!fireAvailable) continue;
+
+            int setupTurns = band.State == BandState.Encamped || band.CanEncamp(out _) ? 0 : 1;
+            if (band.HasShelterStructure)
+            {
+                best = Mathf.Min(best, setupTurns);
+                continue;
+            }
+
+            if (band.QueuedStructure != null)
+            {
+                if (!band.QueuedStructure.isShelterStructure) continue;
+                int production = band.GetProductionYield();
+                int remainingProduction = Mathf.Max(0, band.QueuedStructure.productionCost - band.ProductionProgress);
+                if (remainingProduction > 0 && production <= 0) continue;
+                int turns = production > 0 ? Mathf.CeilToInt(remainingProduction / (float)production) : 0;
+                best = Mathf.Min(best, setupTurns + turns);
+                continue;
+            }
+            if (band.QueuedUnit != null || band.QueuedEquipment != null || data?.allowedStructures == null) continue;
+
+            foreach (var structure in data.allowedStructures)
+            {
+                if (structure == null || !structure.isShelterStructure || band.HasBuiltStructure(structure)) continue;
+                if (structure.requiredTech != null && !civ.researchedTechs.Contains(structure.requiredTech)) continue;
+                if (structure.requiredCulture != null && !civ.researchedCultures.Contains(structure.requiredCulture)) continue;
+                if ((structure.requiredStructures ?? System.Array.Empty<BandStructureData>())
+                    .Any(required => required != null && !band.HasBuiltStructure(required))) continue;
+                if (civ.gold < structure.goldCost || !ResourceCost.CanAfford(civ, structure.resourceCosts)) continue;
+                int remainingProduction = Mathf.Max(0, structure.productionCost - band.ProductionProgress);
+                int production = band.GetProductionYield();
+                if (remainingProduction > 0 && production <= 0) continue;
+                int turns = production > 0 ? Mathf.CeilToInt(remainingProduction / (float)production) : 0;
+                best = Mathf.Min(best, setupTurns + turns);
+            }
+        }
+        return best == int.MaxValue ? -1 : best;
+    }
+
+    private bool HasReachableAnimalSupply(Civilization civ, MissionData.Objective objective, int target)
+    {
+        var settlements = GetSettlements(civ);
+        if (settlements.Count == 0) return false;
+
+        var choices = new List<CombatUnitData>();
+        if (objective.specificUnit != null) choices.Add(objective.specificUnit);
+        else if (objective.specificUnits != null && objective.specificUnits.Length > 0)
+            choices.AddRange(objective.specificUnits.Where(unit => unit != null));
+        else if (objective.specificCategories != null && objective.specificCategories.Length > 0)
+        {
+            choices.AddRange(AnimalManager.Instance?.SpawnRules?
+                .Where(rule => rule?.unitData != null && rule.unitData.unitType == CombatCategory.Animal &&
+                    objective.specificCategories.Contains(rule.unitData.unitType))
+                .Select(rule => rule.unitData) ?? Enumerable.Empty<CombatUnitData>());
+        }
+
+        int reachable = CountReachableTargets(settlements, objective, CrisisActorTag.None, choices, animalsOnly: true);
+        if (reachable >= target) return true;
+        if (objective.useCrisisActorTagFilter) return false;
+
+        var animals = AnimalManager.Instance;
+        if (animals == null) return false;
+        if (choices.Count == 0)
+            choices.AddRange(animals.SpawnRules?.Where(rule => rule?.unitData != null &&
+                rule.unitData.unitType == CombatCategory.Animal).Select(rule => rule.unitData) ??
+                Enumerable.Empty<CombatUnitData>());
+
+        int turn = CurrentTurn;
+        int possibleSpawns = 0;
+        var usedSpawnTiles = new HashSet<(int planet, int tile)>();
+        foreach (var animal in choices.Distinct())
+        {
+            if (animal == null || animal.unitType != CombatCategory.Animal || !MatchesFilter(objective, animal)) continue;
+            int capacity = animals.GetCrisisSpawnCapacityRemaining(animal, turn);
+            if (capacity <= 0) continue;
+
+            var candidates = new List<(int planet, int tile)>();
+            foreach (var home in settlements)
+            {
+                var tiles = TileSystem.GetForPlanet(home.Planet) ?? TileSystem.Instance;
+                if (tiles == null) continue;
+                var walkable = GetWalkableDistances(home, SettlementRange + 2);
+                foreach (var location in walkable)
+                {
+                    if (location.Value < 2) continue;
+                    var tile = tiles.GetTileData(location.Key);
+                    if (tile == null || (objective.biomeFilter != null && objective.biomeFilter.Length > 0 &&
+                        !objective.biomeFilter.Contains(tile.biome))) continue;
+                    var key = (home.Planet, location.Key);
+                    if (usedSpawnTiles.Contains(key) || candidates.Contains(key)) continue;
+                    if (animals.CanSpawnCrisisAnimalAt(animal, home.Planet, location.Key, turn))
+                        candidates.Add(key);
+                }
+            }
+            int additional = Mathf.Min(capacity, candidates.Count);
+            possibleSpawns += additional;
+            for (int i = 0; i < additional; i++)
+                usedSpawnTiles.Add(candidates[i]);
+            if (possibleSpawns >= target - reachable) return true;
+        }
+        return false;
+    }
+
+    private bool TrySpawnMissionAnimal(CombatUnitData animal, MissionData.Objective objective, Settlement home)
+    {
+        var manager = AnimalManager.Instance;
+        var tiles = TileSystem.GetForPlanet(home.Planet) ?? TileSystem.Instance;
+        if (manager == null || tiles == null) return false;
+        var candidates = GetWalkableDistances(home, SettlementRange + 2)
+            .Where(location => location.Value >= 2 &&
+                manager.CanSpawnCrisisAnimalAt(animal, home.Planet, location.Key, CurrentTurn) &&
+                MatchesBiomeFilter(objective, home.Planet, location.Key))
+            .Select(location => location.Key).ToList();
+        if (candidates.Count == 0) return false;
+        int tile = candidates[UnityEngine.Random.Range(0, candidates.Count)];
+        return manager.SpawnCrisisAnimal(animal, home.Planet, tile, CurrentTurn) != null;
     }
 
     // ─────────────────────────────────────────────
@@ -745,28 +909,42 @@ public partial class CrisisManager
             var choices = new List<CombatUnitData>();
             if (objective.specificUnit != null) choices.Add(objective.specificUnit);
             else if (objective.specificUnits != null) choices.AddRange(objective.specificUnits.Where(u => u != null));
+            else if (animals)
+                choices.AddRange(AnimalManager.Instance?.SpawnRules?.Where(rule => rule?.unitData != null &&
+                    rule.unitData.unitType == CombatCategory.Animal && MatchesFilter(objective, rule.unitData))
+                    .Select(rule => rule.unitData) ?? Enumerable.Empty<CombatUnitData>());
             if (animals && choices.Count == 0) continue;
 
             int remaining = Mathf.Max(0, state.resolvedTargets[idx] - state.objectiveProgress[idx]);
-            int reachable = CountReachableTargets(settlements, objective, animals ? CrisisActorTag.None : tag, choices);
+            int reachable = CountReachableTargets(settlements, objective, animals ? CrisisActorTag.None : tag, choices, animalsOnly: animals);
             int wanted = Mathf.Min(maximumSpawns, Mathf.Min(remaining, 3) - reachable);
             for (int i = 0; i < wanted; i++)
             {
                 if (!animals) { SpawnActorNear(civ, tag, choices, false); continue; }
                 var home = settlements[i % settlements.Count];
-                int tile = FindSpawnTile(home, ActorSpawnMinDistance);
-                if (tile >= 0) AnimalManager.Instance?.SpawnAnimal(choices[UnityEngine.Random.Range(0, choices.Count)], home.Planet, tile);
+                TrySpawnMissionAnimal(choices[UnityEngine.Random.Range(0, choices.Count)], objective, home);
             }
         }
     }
 
-    private int CountReachableTargets(List<Settlement> settlements, MissionData.Objective objective, CrisisActorTag tag, List<CombatUnitData> choices)
+    private int CountReachableTargets(List<Settlement> settlements, MissionData.Objective objective, CrisisActorTag tag,
+        List<CombatUnitData> choices, bool animalsOnly = false)
     {
         var walkable = settlements.Select(home => (home, tiles: GetWalkableDistances(home, SettlementRange + 2))).ToList();
         return UnitRegistry.GetCombatUnits().Count(unit => unit != null && unit.owner == null && unit.currentHealth > 0 && unit.data != null &&
+            (!animalsOnly || unit.data.unitType == CombatCategory.Animal) &&
             (tag == CrisisActorTag.None || (unit.crisisActorTags & tag) != 0) && (choices.Count == 0 || choices.Contains(unit.data)) &&
             MatchesFilter(objective, unit) &&
+            MatchesBiomeFilter(objective, unit.planetIndex, unit.currentTileIndex) &&
             walkable.Any(area => area.home.Planet == unit.planetIndex && area.tiles.ContainsKey(unit.currentTileIndex)));
+    }
+
+    private static bool MatchesBiomeFilter(MissionData.Objective objective, int planetIndex, int tileIndex)
+    {
+        if (objective?.biomeFilter == null || objective.biomeFilter.Length == 0) return true;
+        var tiles = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
+        var tile = tiles != null ? tiles.GetTileData(tileIndex) : null;
+        return tile != null && objective.biomeFilter.Contains(tile.biome);
     }
 
     // The AI has no reason of its own to send Workers at crisis damage, so an accepted repair mission does it here.

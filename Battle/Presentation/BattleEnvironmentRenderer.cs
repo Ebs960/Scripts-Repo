@@ -3,34 +3,33 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
 
-/// <summary>Build-once, presentation-only biome props and instanced grass.</summary>
+/// <summary>Build-once, presentation-only biome props; decorative vegetation is GPU-instanced.</summary>
 public sealed class BattleEnvironmentRenderer : MonoBehaviour
 {
     private const float S = BattleBoardLayout.Scale;
+    private const int ExtraVegetationSalt = 0x3A8F05C5;
     private readonly List<GameObject> spawned=new();
-    private readonly Dictionary<InstanceKey,List<Matrix4x4>> grassInstances=new();
-    private readonly List<GrassBatch> grassBatches=new();
-    private readonly Dictionary<Material,Material> instancedMaterials=new();
     private Material featureMaterial;
     private Material waterMaterial;
     private readonly List<Mesh> surfaceMeshes=new();
+    private VegetationDatabase vegetationDatabase;
+    private VegetationQualityProfile vegetationQuality;
+    private VegetationQualityProfile fallbackQuality;
+    private VegetationModelLibrary vegetationLibrary;
+    private VegetationGpuRenderer vegetation;
+    private System.Action<int,List<Matrix4x4>> vegetationRoots;
     // Renderers copy the block's values, so one scratch block serves every prop.
     private static MaterialPropertyBlock sharedBlock;
     private static MaterialPropertyBlock SharedBlock(){sharedBlock??=new MaterialPropertyBlock();sharedBlock.Clear();return sharedBlock;}
-    private readonly struct InstanceKey
-    {
-        public readonly Mesh Mesh;public readonly Material Material;public readonly int Submesh;
-        public InstanceKey(Mesh mesh,Material material,int submesh){Mesh=mesh;Material=material;Submesh=submesh;}
-        public override int GetHashCode()=>((Mesh!=null?Mesh.GetEntityId().GetHashCode():0)*397)^(Material!=null?Material.GetEntityId().GetHashCode():0)^Submesh;
-        public override bool Equals(object obj)=>obj is InstanceKey other&&other.Mesh==Mesh&&other.Material==Material&&other.Submesh==Submesh;
-    }
-    private sealed class GrassBatch{public InstanceKey Key;public Matrix4x4[] Matrices;}
 
     public int SpawnedObjectCount=>spawned.Count;
-    public int GrassInstanceCount{get{int count=0;foreach(var batch in grassBatches)count+=batch.Matrices.Length;return count;}}
+    public int VegetationInstanceCount=>vegetation?.InstanceCount??0;
+    public VegetationGpuRenderer Vegetation=>vegetation;
+    public VegetationModelLibrary VegetationLibrary=>vegetationLibrary;
     public void Build(BattleSession session,BattleBoardLayout layout,BattleBiomeVisualDatabase database)
     {
         Clear();featureMaterial=CreateFeatureMaterial();
+        PrepareVegetation(database);
         foreach(var cell in session.Map.Cells)
             if(cell.IsWater||cell.HasRiver){waterMaterial=CreateWaterMaterial(database?.waterMaterial);break;}
         if(database==null||database.profiles==null||database.profiles.Count==0)Debug.LogWarning("Battle biome environment profiles are not configured. Ground surfaces will render, but optional vegetation/props may be absent.",this);
@@ -42,12 +41,89 @@ public sealed class BattleEnvironmentRenderer : MonoBehaviour
                 {
                     Vector3 center=layout.GetCellCenter(i);
                     center.y+=layout.GetGroundRelief(i,center+placement.LocalPosition);
-                    Spawn(profile,placement,center);
+                    Spawn(profile,placement,center,cell.Biome);
                 }
+            if(!cell.IsWater)AddExtraVegetation(session,layout,cell);
             CreateFeatures(session.Map,cell,layout.GetCellCenter(i),layout,profile);
         }
         CreateFortifications(session,layout);
-        FinalizeGrassBatches();
+    }
+    private void PrepareVegetation(BattleBiomeVisualDatabase database)
+    {
+        VegetationDatabase source=database!=null?database.vegetationDatabase:null;
+        vegetationQuality=database!=null?database.vegetationQuality:null;
+        if(vegetationQuality==null)vegetationQuality=fallbackQuality??=ScriptableObject.CreateInstance<VegetationQualityProfile>();
+        if(vegetationLibrary==null||source!=vegetationDatabase)
+        {
+            vegetation?.Dispose();vegetationLibrary?.Dispose();
+            vegetationDatabase=source;
+            vegetationLibrary=new VegetationModelLibrary(vegetationDatabase);
+            vegetation=new VegetationGpuRenderer(vegetationLibrary);
+        }
+        vegetationRoots??=(chunk,roots)=>roots.Add(transform.localToWorldMatrix);
+        vegetation.Reset(1);
+    }
+    private static VegetationCategory? VegetationCategoryFor(BattleDecorationKind kind)=>kind switch
+    {
+        BattleDecorationKind.Tree=>VegetationCategory.Tree,
+        BattleDecorationKind.Grass=>VegetationCategory.Grass,
+        BattleDecorationKind.Bush=>VegetationCategory.Bush,
+        BattleDecorationKind.Rock=>VegetationCategory.Rock,
+        _=>null,
+    };
+    /// <summary>Adds a GPU vegetation instance whose base sits at a board-local ground point.</summary>
+    private bool TryAddVegetation(VegetationModel model,Vector3 basePosition,float yawDegrees,float height,float width,float random,Color tint)
+    {
+        if(model==null||vegetation==null||!vegetation.IsValid)return false;
+        float scale=model.ScaleForHeight(height);
+        if(width>0f&&model.nativeFootprint>1e-4f)scale=Mathf.Min(scale,width/model.nativeFootprint);
+        vegetation.Add(0,model,new VegetationInstance
+        {
+            position=basePosition+Vector3.up*(model.groundOffset*BattleBoardLayout.HexRadius),
+            scale=scale,yaw=yawDegrees*Mathf.Deg2Rad,random=random,tile=0,tint=VegetationInstance.PackTint(tint),
+        });
+        return true;
+    }
+    /// <summary>Reeds along rivers and shores, ferns and undergrowth in forests; deterministic per battle cell.</summary>
+    private void AddExtraVegetation(BattleSession session,BattleBoardLayout layout,BattleCell cell)
+    {
+        if(vegetationLibrary==null||vegetation==null||!vegetation.IsValid)return;
+        int index=cell.BattleIndex;int seed=unchecked(session.RandomSeed*486187739^ExtraVegetationSalt);
+        float radius=BattleBoardLayout.HexRadius;Vector3 center=layout.GetCellCenter(index);
+        VegetationBiomeRule rule=vegetationDatabase!=null?vegetationDatabase.GetRule(cell.Biome):null;
+        Color tint=rule!=null?rule.tint:Color.white;
+        Vector2 shore=FeatureDirection(session.Map,cell,layout,c=>c.IsWater);
+        Vector2 river=cell.HasRiver?RiverDirection(session.Map,cell,layout):Vector2.zero;
+        float reeds=(rule!=null?rule.reeds:0f)+(cell.HasRiver||shore!=Vector2.zero?(vegetationDatabase!=null?vegetationDatabase.waterEdgeReeds:5f):0f);
+        float undergrowth=cell.IsForest?(rule!=null?rule.undergrowth:1f)+2f:0f;
+        float ferns=cell.IsForest?(rule!=null?rule.ferns:0.5f)+1f:0f;
+        int stream=0;
+        void Scatter(VegetationCategory category,float expected,System.Func<float,float,float,Vector2> offset)
+        {
+            stream++;if(expected<=0f)return;
+            VegetationCategoryQuality quality=vegetationQuality!=null?vegetationQuality.ActivePreset?.Get(category):null;
+            expected*=(vegetationDatabase!=null?vegetationDatabase.GetCategoryDensity(category):1f)*(quality!=null?quality.densityMultiplier:1f);
+            int count=Mathf.FloorToInt(expected);if(ForestDistribution.UnitValue(seed+stream,index,-1)<expected-count)count++;
+            for(int i=0;i<count;i++)
+            {
+                float a=ForestDistribution.UnitValue(seed+stream,index,i*5),b=ForestDistribution.UnitValue(seed+stream,index,i*5+1),c=ForestDistribution.UnitValue(seed+stream,index,i*5+2);
+                VegetationModel model=vegetationLibrary.Pick(category,cell.Biome,ForestDistribution.UnitValue(seed+stream,index,i*5+3));if(model==null)return;
+                Vector2 o=offset(a,b,c);Vector3 point=center+new Vector3(o.x,BattleCellView.GroundSurfaceOffset,o.y);point.y+=layout.GetGroundRelief(index,point);
+                float size=ForestDistribution.UnitValue(seed+stream,index,i*5+4);
+                // Tactical boards are viewed close, so their vegetation uses board-unit targets like authored props.
+                float height=ExtraHeight(category)*S*Mathf.Lerp(.8f,1.2f,size);
+                TryAddVegetation(model,point,c*360f,height,0f,size,tint*Mathf.Lerp(.9f,1.08f,b));
+            }
+        }
+        Vector2 Disc(float a,float b,float spread){float r=Mathf.Sqrt(a)*spread*radius,t=b*Mathf.PI*2f;return new Vector2(Mathf.Cos(t)*r,Mathf.Sin(t)*r);}
+        Scatter(VegetationCategory.Reed,reeds,(a,b,c)=>
+        {
+            if(river!=Vector2.zero){Vector2 side=new Vector2(-river.y,river.x)*(c<.5f?-1f:1f);return river*((a-.5f)*1.2f*radius)+side*Mathf.Lerp(.32f,.55f,b)*radius;}
+            if(shore!=Vector2.zero){Vector2 side=new Vector2(-shore.y,shore.x);return shore*Mathf.Lerp(.5f,.8f,b)*radius+side*((a-.5f)*.9f*radius);}
+            return Disc(a,b,.75f);
+        });
+        Scatter(VegetationCategory.Undergrowth,undergrowth,(a,b,c)=>Disc(a,b,.8f));
+        Scatter(VegetationCategory.Fern,ferns,(a,b,c)=>Disc(a,b,.8f));
     }
     private void CreateFortifications(BattleSession session,BattleBoardLayout layout)
     {
@@ -70,17 +146,31 @@ public sealed class BattleEnvironmentRenderer : MonoBehaviour
             CreateStrip(structure.IsBreached?$"Breached {structure.Kind}":structure.Kind.ToString(),center+Vector3.up*scale.y*.5f,scale,0f,color);
         }
     }
-    private void Spawn(BattleBiomeVisualProfile profile,BattleDecorationPlacement placement,Vector3 center)
+    private static float ExtraHeight(VegetationCategory category)=>category switch
+    {
+        VegetationCategory.Reed=>.42f,
+        VegetationCategory.Fern=>.24f,
+        _=>.3f,
+    };
+    private void Spawn(BattleBiomeVisualProfile profile,BattleDecorationPlacement placement,Vector3 center,Biome biome)
     {
         GameObject prefab=GetPrefab(profile,placement);
+        if(VegetationCategoryFor(placement.Kind) is VegetationCategory category&&vegetation!=null&&vegetation.IsValid)
+        {
+            VegetationModel model=prefab!=null?vegetationLibrary.GetOrCreatePrefabModel(prefab,category):null;
+            if(model==null&&(prefab==null||profile.allowProceduralFallback))
+                model=vegetationLibrary.Pick(category,biome,Mathf.Repeat(placement.Yaw/360f*7.31f,1f));
+            var target=SizeTarget(placement.Kind);
+            Color tint=placement.Kind==BattleDecorationKind.Grass?profile.grassColor:placement.Kind==BattleDecorationKind.Rock?Color.white:Color.Lerp(Color.white,profile.foliageColor,.15f);
+            if(prefab!=null)tint=Color.white;
+            if(TryAddVegetation(model,center+placement.LocalPosition,placement.Yaw,target.height*placement.Scale,target.width*placement.Scale,Mathf.Repeat(placement.Yaw*.0137f,1f),tint))return;
+        }
         if(prefab==null){if(profile.allowProceduralFallback)SpawnFallback(profile,placement,center);return;}
         float scale=placement.Scale*NormalizedScale(prefab,placement.Kind);
         Bounds bounds=GetNativeBounds(prefab);
         Vector3 position=center+placement.LocalPosition-Vector3.up*bounds.min.y*scale;
         Quaternion rotation=Quaternion.Euler(0f,placement.Yaw,0f)*prefab.transform.localRotation;
         Vector3 localScale=prefab.transform.localScale*scale;
-        Matrix4x4 matrix=transform.localToWorldMatrix*Matrix4x4.TRS(position,rotation,localScale);
-        if(placement.Kind==BattleDecorationKind.Grass&&TryAddInstanced(prefab,matrix))return;
         var instance=Instantiate(prefab,transform);instance.name=$"Battle {placement.Kind} ({prefab.name})";
         instance.transform.localPosition=position;instance.transform.localRotation=rotation;instance.transform.localScale=localScale;
         foreach(var collider in instance.GetComponentsInChildren<Collider>(true))collider.enabled=false;spawned.Add(instance);
@@ -143,39 +233,26 @@ public sealed class BattleEnvironmentRenderer : MonoBehaviour
         var collider=go.GetComponent<Collider>();if(collider!=null)Destroy(collider);var renderer=go.GetComponent<Renderer>();renderer.sharedMaterial=featureMaterial;
         var block=SharedBlock();block.SetColor("_BaseColor",color);block.SetColor("_Color",color);renderer.SetPropertyBlock(block);spawned.Add(go);
     }
-    private bool TryAddInstanced(GameObject prefab,Matrix4x4 matrix)
-    {
-        if(!SystemInfo.supportsInstancing||prefab.GetComponentInChildren<LODGroup>()!=null||prefab.GetComponentInChildren<SkinnedMeshRenderer>()!=null)return false;
-        var renderers=prefab.GetComponentsInChildren<MeshRenderer>();
-        if(renderers.Length==0)return false;
-        foreach(var renderer in renderers)
-        {
-            var filter=renderer.GetComponent<MeshFilter>();
-            if(!renderer.enabled||filter?.sharedMesh==null)return false;
-            var materials=renderer.sharedMaterials;
-            if(materials.Length!=filter.sharedMesh.subMeshCount)return false;
-            foreach(var material in materials)if(material==null||!material.shader.isSupported)return false;
-        }
-        foreach(var renderer in renderers)
-        {
-            var filter=renderer.GetComponent<MeshFilter>();
-            Matrix4x4 childLocal=prefab.transform.worldToLocalMatrix*filter.transform.localToWorldMatrix;
-            var materials=renderer.sharedMaterials;
-            for(int sub=0;sub<materials.Length;sub++)
-            {
-                Material material=GetInstancedMaterial(materials[sub]);var key=new InstanceKey(filter.sharedMesh,material,sub);
-                if(!grassInstances.TryGetValue(key,out var matrices)){matrices=new List<Matrix4x4>();grassInstances.Add(key,matrices);}
-                matrices.Add(matrix*childLocal);
-            }
-        }
-        return true;
-    }
-    private Material GetInstancedMaterial(Material source){if(instancedMaterials.TryGetValue(source,out var material))return material;material=new Material(source){name=$"{source.name} (Tactical Instanced)",enableInstancing=true};instancedMaterials.Add(source,material);return material;}
+    private Light vegetationSun;
     private void LateUpdate()
     {
-        foreach(var batch in grassBatches)Graphics.DrawMeshInstanced(batch.Key.Mesh,batch.Key.Submesh,batch.Key.Material,batch.Matrices,batch.Matrices.Length,null,ShadowCastingMode.On,true,gameObject.layer);
+        if(vegetation==null||vegetation.InstanceCount==0)return;
+        Camera camera=Camera.main;if(camera==null)return;
+        if(vegetationSun==null||!vegetationSun.isActiveAndEnabled)vegetationSun=FindSun();
+        vegetation.Render(new VegetationRenderContext
+        {
+            camera=camera,preset=vegetationQuality.ActivePreset,distanceUnit=BattleBoardLayout.HexRadius,distanceScale=vegetationQuality.battleDistanceScale,
+            getRoots=vegetationRoots,seasonTint=Color.white,lighting=VegetationLighting.FromSun(vegetationSun),database=vegetationDatabase,layer=gameObject.layer,
+        });
     }
-    private void FinalizeGrassBatches(){grassBatches.Clear();foreach(var source in grassInstances)for(int offset=0;offset<source.Value.Count;offset+=1023){int count=Mathf.Min(1023,source.Value.Count-offset);var matrices=new Matrix4x4[count];source.Value.CopyTo(offset,matrices,0,count);grassBatches.Add(new GrassBatch{Key=source.Key,Matrices=matrices});}grassInstances.Clear();}
+    private static Light FindSun()
+    {
+        if(RenderSettings.sun!=null&&RenderSettings.sun.isActiveAndEnabled)return RenderSettings.sun;
+        Light best=null;
+        foreach(var light in Object.FindObjectsByType<Light>(FindObjectsInactive.Exclude))
+            if(light.type==LightType.Directional&&(best==null||light.intensity>best.intensity))best=light;
+        return best;
+    }
     private void CreateFeatures(BattleMap map,BattleCell cell,Vector3 center,BattleBoardLayout layout,BattleBiomeVisualProfile profile)
     {
         Vector3 Grounded(Vector3 point) { point.y+=layout.GetGroundRelief(cell.BattleIndex,point);return point; }
@@ -316,7 +393,7 @@ public sealed class BattleEnvironmentRenderer : MonoBehaviour
         material.SetFloat("_FlowSpeed",.8f);
         return material;
     }
-    public void Clear(){foreach(var go in spawned)DestroyTrackedObject(go);spawned.Clear();grassInstances.Clear();grassBatches.Clear();foreach(var material in instancedMaterials.Values)DestroyTrackedObject(material);instancedMaterials.Clear();foreach(var mesh in surfaceMeshes)DestroyTrackedObject(mesh);surfaceMeshes.Clear();DestroyTrackedObject(waterMaterial);waterMaterial=null;DestroyTrackedObject(featureMaterial);featureMaterial=null;}
+    public void Clear(){foreach(var go in spawned)DestroyTrackedObject(go);spawned.Clear();vegetation?.Reset(1);foreach(var mesh in surfaceMeshes)DestroyTrackedObject(mesh);surfaceMeshes.Clear();DestroyTrackedObject(waterMaterial);waterMaterial=null;DestroyTrackedObject(featureMaterial);featureMaterial=null;}
     private static void DestroyTrackedObject(Object value){if(value==null)return;if(Application.isPlaying)Destroy(value);else DestroyImmediate(value);}
-    private void OnDestroy()=>Clear();
+    private void OnDestroy(){Clear();vegetation?.Dispose();vegetation=null;vegetationLibrary?.Dispose();vegetationLibrary=null;DestroyTrackedObject(fallbackQuality);fallbackQuality=null;}
 }

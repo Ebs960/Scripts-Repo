@@ -130,6 +130,8 @@ public class CultureData : ScriptableObject
     public HerdYieldBonus[] herdYieldBonuses;
 
     [Header("Limits")]
+    [Range(0, 3), Tooltip("Minimum Band cap granted by this social technology. Zero grants no increase; the civilization's cap never exceeds 3.")]
+    public int grantedBandCap;
     [Tooltip("How much this culture increases the maximum number of cities a civilization may found.")]
     public int cityCapIncrease = 0;
     [Tooltip("How much this culture increases the maximum number of pantheons a civilization may found.")]

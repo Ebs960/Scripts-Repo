@@ -42,8 +42,8 @@ public struct CampaignBiomeColor
 
 /// <summary>
 /// Presentation-only description of the campaign terrain look: color-first materials,
-/// softened tier heights, hill shape, optional adjacency-based mountain visuals,
-/// hex geometry and lighting. It never changes simulation elevation, terrain
+/// softened tier heights, hill shape and exposed-rock patches, optional adjacency-based
+/// mountain visuals, hex geometry and lighting. It never changes simulation elevation, terrain
 /// classification, movement or combat data.
 ///
 /// Precedence while a profile is active on HexMapChunkManager:
@@ -167,6 +167,17 @@ public class CampaignTerrainStyleProfile : ScriptableObject
     [Range(0f, 1f)] public float surfaceUndulationStrength = 0.32f;
     [Range(0f, 1f)] public float surfaceUndulationSecondaryStrength = 0.06f;
 
+    [Header("Hill Exposed Rock")]
+    public bool enableHillRockPatches;
+    [Range(0f, 1f)] public float hillRockCoverage = 0.20f;
+    [Range(0f, 1f)] public float hillRockBlend = 0.35f;
+    [Range(0f, 1f)] public float hillRockNormal = 0.35f;
+    [Min(0.1f)] public float hillRockPatchScale = 10f;
+    [Range(0f, 1f)] public float hillRockNoise = 0.55f;
+    [Range(0f, 1f)] public float hillRockSlope = 0.30f;
+    [Range(0.01f, 1f)] public float hillRockSoftness = 0.18f;
+    public int hillRockSeed = 2718;
+
     [Header("Surface Variation")]
     public CampaignSurfaceVariantMode groundVariantMode = CampaignSurfaceVariantMode.SingleVariant;
     public CampaignSurfaceVariantMode mountainVariantMode = CampaignSurfaceVariantMode.SingleVariant;
@@ -271,6 +282,13 @@ public class CampaignTerrainStyleProfile : ScriptableObject
         modularMountainFoundationOffset = Mathf.Max(0f, modularMountainFoundationOffset);
         openEdgeBurialDepth = Mathf.Max(0f, openEdgeBurialDepth);
         interiorSummitVariationStrength = Mathf.Max(0f, interiorSummitVariationStrength);
+        hillRockCoverage = Mathf.Clamp01(hillRockCoverage);
+        hillRockBlend = Mathf.Clamp01(hillRockBlend);
+        hillRockNormal = Mathf.Clamp01(hillRockNormal);
+        hillRockPatchScale = Mathf.Max(0.1f, hillRockPatchScale);
+        hillRockNoise = Mathf.Clamp01(hillRockNoise);
+        hillRockSlope = Mathf.Clamp01(hillRockSlope);
+        hillRockSoftness = Mathf.Clamp(hillRockSoftness, 0.01f, 1f);
 #if UNITY_EDITOR
         EditedInInspector?.Invoke(this);
 #endif

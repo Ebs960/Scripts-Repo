@@ -1,0 +1,113 @@
+using System.Runtime.InteropServices;
+using UnityEngine;
+
+public enum VegetationCategory
+{
+    Tree = 0,
+    DeadTree = 1,
+    Bush = 2,
+    Grass = 3,
+    Reed = 4,
+    Rock = 5,
+    Fern = 6,
+    Undergrowth = 7,
+}
+
+public enum VegetationQualityLevel
+{
+    Low = 0,
+    Medium = 1,
+    High = 2,
+    Ultra = 3,
+}
+
+public enum ProceduralGrassType
+{
+    Short = 0,
+    Tall = 1,
+    Dry = 2,
+}
+
+public static class VegetationCategories
+{
+    public const int Count = 8;
+
+    public static bool IsFoliage(VegetationCategory category) =>
+        category != VegetationCategory.Rock && category != VegetationCategory.DeadTree;
+}
+
+/// <summary>GPU layout shared with VegetationInstancedHDRP.shader (32 bytes).</summary>
+[StructLayout(LayoutKind.Sequential)]
+public struct VegetationInstance
+{
+    public const int Stride = 32;
+
+    /// <summary>Base position in the space of the chunk root the instance is drawn with.</summary>
+    public Vector3 position;
+    /// <summary>Uniform scale applied to the normalized model.</summary>
+    public float scale;
+    /// <summary>Yaw in radians.</summary>
+    public float yaw;
+    /// <summary>0..1 value used for distance thinning (lower survives longer) and wind phase.</summary>
+    public float random;
+    /// <summary>Index into the tile-state buffer (fog of war and snow).</summary>
+    public uint tile;
+    /// <summary>RGBA8 tint multiplier stored at half range (0..2).</summary>
+    public uint tint;
+
+    public static uint PackTint(Color color)
+    {
+        static uint Channel(float v) => (uint)Mathf.Clamp(Mathf.RoundToInt(v * 127.5f), 0, 255);
+        return Channel(color.r) | (Channel(color.g) << 8) | (Channel(color.b) << 16) | (Channel(color.a) << 24);
+    }
+}
+
+/// <summary>Bit layout of the per-tile state buffer read by the vegetation shader.</summary>
+public static class VegetationTileState
+{
+    public const uint Hidden = 0u;
+    public const uint Explored = 1u;
+    public const uint Visible = 2u;
+    public const uint FogMask = 3u;
+    public const uint SnowBit = 4u;
+
+    public static uint Pack(int mergedFogState, bool snow)
+    {
+        uint fog = mergedFogState >= 2 ? Visible : mergedFogState == 1 ? Explored : Hidden;
+        return fog | (snow ? SnowBit : 0u);
+    }
+}
+
+/// <summary>Lighting values copied into shader globals by whichever map is rendering.</summary>
+public struct VegetationLighting
+{
+    public Vector3 lightDirection;
+    public Color lightColor;
+    public float directionalStrength;
+    public float ambientFloor;
+    public Color skyAmbient;
+    public Color groundAmbient;
+    public float wrap;
+    public Color fogColor;
+
+    public static VegetationLighting Default => new VegetationLighting
+    {
+        lightDirection = new Vector3(0.35f, 0.85f, 0.4f).normalized,
+        lightColor = Color.white,
+        directionalStrength = 0.75f,
+        ambientFloor = 0.55f,
+        skyAmbient = new Color(0.85f, 0.9f, 1f),
+        groundAmbient = new Color(0.55f, 0.5f, 0.42f),
+        wrap = 0.35f,
+        fogColor = new Color(0.08f, 0.09f, 0.1f, 0.55f),
+    };
+
+    public static VegetationLighting FromSun(Light sun)
+    {
+        VegetationLighting lighting = Default;
+        if (sun == null) return lighting;
+        lighting.lightDirection = -sun.transform.forward;
+        lighting.lightColor = sun.color;
+        return lighting;
+    }
+}

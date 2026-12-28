@@ -11,6 +11,37 @@ public class ResourceInstance : MonoBehaviour
     [HideInInspector] public ResourceData data;
     [HideInInspector] public int tileIndex;
     [HideInInspector] public int planetIndex;
+    private Renderer[] fallbackRenderers;
+    private bool[] fallbackRendererStates;
+    private bool fallbackVisualsHidden;
+
+    public void SetFallbackVisualVisible(bool visible)
+    {
+        if (visible != fallbackVisualsHidden) return;
+
+        if (!visible)
+        {
+            fallbackRenderers = GetComponentsInChildren<Renderer>(true);
+            fallbackRendererStates = new bool[fallbackRenderers.Length];
+            for (int i = 0; i < fallbackRenderers.Length; i++)
+            {
+                fallbackRendererStates[i] = fallbackRenderers[i] != null && fallbackRenderers[i].enabled;
+                if (fallbackRenderers[i] != null)
+                    fallbackRenderers[i].enabled = false;
+            }
+            fallbackVisualsHidden = true;
+            return;
+        }
+
+        if (fallbackRenderers != null && fallbackRendererStates != null)
+            for (int i = 0; i < fallbackRenderers.Length && i < fallbackRendererStates.Length; i++)
+                if (fallbackRenderers[i] != null)
+                    fallbackRenderers[i].enabled = fallbackRendererStates[i];
+
+        fallbackRenderers = null;
+        fallbackRendererStates = null;
+        fallbackVisualsHidden = false;
+    }
 
     public float GroundToSurface(float surfaceY, float visualOffset = 0f)
         => GroundVisual(transform, groundAnchor, surfaceY, visualOffset);

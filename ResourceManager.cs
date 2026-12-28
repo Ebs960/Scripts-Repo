@@ -7,6 +7,7 @@ using UnityEngine;
 public class ResourceManager : MonoBehaviour
 {
     public static ResourceManager Instance { get; private set; }
+    public static event System.Action<int, ResourceData, ResourceData, int> OnManagedTileResourceChanged;
 
     [Header("All resource types")]
     public ResourceData[] resourceTypes;
@@ -614,7 +615,18 @@ public class ResourceManager : MonoBehaviour
         // If a resource was added, ensure an instance exists.
         if (newResource != null)
         {
-            if (GetResourceInstanceAtTile(tileIndex, planetIndex) != null) return;
+            var existing = GetResourceInstanceAtTile(tileIndex, planetIndex);
+            if (existing != null && existing.data == newResource)
+            {
+                NotifyManagedTileResourceChanged(tileIndex, oldResource, newResource, planetIndex);
+                return;
+            }
+            if (existing != null)
+            {
+                spawnedResources.Remove(existing);
+                _tileLookup.Remove(ResKey(planetIndex, tileIndex));
+                Destroy(existing.gameObject);
+            }
             var ts = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
             Vector3 surfacePos = Vector3.zero;
             if (ts != null) surfacePos = ts.GetTileSurfacePosition(tileIndex, 0f);
@@ -676,6 +688,7 @@ public class ResourceManager : MonoBehaviour
 
             // NOTE: Resources no longer register as tile occupants. Occupancy is reserved for units and cities only.
             // This avoids blocking unit movement and selection when resources are present on a tile.
+            NotifyManagedTileResourceChanged(tileIndex, oldResource, newResource, planetIndex);
         }
         else
         {
@@ -687,6 +700,19 @@ public class ResourceManager : MonoBehaviour
                 _tileLookup.Remove(ResKey(planetIndex, tileIndex));
                 try { Destroy(inst.gameObject); } catch { }
             }
+            NotifyManagedTileResourceChanged(tileIndex, oldResource, null, planetIndex);
+        }
+    }
+
+    private static void NotifyManagedTileResourceChanged(int tileIndex, ResourceData oldResource, ResourceData newResource, int planetIndex)
+    {
+        try
+        {
+            OnManagedTileResourceChanged?.Invoke(tileIndex, oldResource, newResource, planetIndex);
+        }
+        catch (System.Exception ex)
+        {
+            Debug.LogWarning($"[ResourceManager] Resource visual listener failed: {ex.Message}");
         }
     }
 

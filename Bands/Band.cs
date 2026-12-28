@@ -41,6 +41,8 @@ public sealed class Band : MonoBehaviour
     [SerializeField] private bool hasForagedThisTurn;
     [SerializeField] private bool hasFishedThisTurn;
     [SerializeField] private bool hasGatheredThisTurn;
+    [SerializeField] private bool hasPackedThisTurn;
+    [SerializeField] private bool hasEncampedThisTurn;
     [SerializeField] private float populationGrowthRemainder;
     [SerializeField] private int moveOrderDestination = -1;
     [SerializeField] private List<int> moveOrderPath = new List<int>();
@@ -99,6 +101,8 @@ public sealed class Band : MonoBehaviour
     public bool HasForagedThisTurn => hasForagedThisTurn;
     public bool HasFishedThisTurn => hasFishedThisTurn;
     public bool HasGatheredThisTurn => hasGatheredThisTurn;
+    public bool HasPackedThisTurn => hasPackedThisTurn;
+    public bool HasEncampedThisTurn => hasEncampedThisTurn;
     public float PopulationGrowthRemainder => populationGrowthRemainder;
     public int StartingMovePoints => data == null ? 0 : Mathf.Max(0, data.movementPoints + builtStructures.Where(x => x != null).Sum(x => x.movementBonus));
     public int MoveOrderDestination => moveOrderDestination;
@@ -244,9 +248,22 @@ public sealed class Band : MonoBehaviour
         }
     }
     private float ForageMultiplier => Mathf.Max(0f, 1f + (owner != null ? owner.ActiveLegacyHuntingForagingYieldModifier : 0f)) *
-        (1f - SeasonalForagePenalty);
+        (1f - SeasonalForagePenalty) * (1f - ForageClimatePenalty);
+    public float ForageClimatePenalty
+    {
+        get
+        {
+            var tile = CurrentTile;
+            if (tile == null || (tile.temperature <= 0f && tile.moisture <= 0f)) return 0f;
+            float temperatureStress = Mathf.Max(
+                Mathf.Clamp01((.2f - tile.temperature) * .5f),
+                Mathf.Clamp01((tile.temperature - .8f) * .5f));
+            float drynessStress = Mathf.Clamp01((.2f - tile.moisture) * .5f);
+            return Mathf.Clamp01(Mathf.Max(temperatureStress, drynessStress));
+        }
+    }
     public int ForageMovementCost => data == null ? 1 : Mathf.Max(1, data.forageMovementCost);
-    public int ForageFood => data == null || data.baseForageFood <= 0 ? 0 : Mathf.Max(0, Mathf.RoundToInt(2f * ForageMultiplier *
+    public int ForageFood => data == null || data.baseForageFood <= 0 ? 0 : Mathf.Max(0, Mathf.RoundToInt(ForageMultiplier *
         Mathf.Max(1, data.baseForageFood + builtStructures.Where(x => x != null).Sum(x => x.forageBonus) +
             SumTech(x => x.bandForagingBonus) + ForageLandBonus)));
     public int FishingMovementCost => data == null ? 1 : Mathf.Max(1, data.fishingMovementCost);
@@ -311,6 +328,7 @@ public sealed class Band : MonoBehaviour
         state = BandState.Packed; population = Mathf.Max(1, startingPopulationOverride ?? data.startingPopulation);
         consecutiveStarvationTurns = 0; currentMovePoints = Mathf.Max(0, data.movementPoints);
         hasForagedThisTurn = hasFishedThisTurn = hasGatheredThisTurn = false;
+        hasPackedThisTurn = hasEncampedThisTurn = false;
         populationGrowthRemainder = 0f;
         owner?.RegisterBand(this);
         SyncAutomaticStructures();
@@ -356,10 +374,13 @@ public sealed class Band : MonoBehaviour
     }
 
     /// <summary>Restores the per-turn actions and growth fraction added after the original save format.</summary>
-    public void RestoreActionState(bool fished, bool gathered, float growthRemainder)
+    public void RestoreActionState(bool fished, bool gathered, float growthRemainder,
+        bool packed = false, bool encamped = false)
     {
         hasFishedThisTurn = fished;
         hasGatheredThisTurn = gathered;
+        hasPackedThisTurn = packed;
+        hasEncampedThisTurn = encamped;
         populationGrowthRemainder = Mathf.Clamp(growthRemainder, 0f, .9999f);
         NotifyChanged();
     }
@@ -381,6 +402,7 @@ public sealed class Band : MonoBehaviour
     {
         SyncAutomaticStructures();
         hasForagedThisTurn = hasFishedThisTurn = hasGatheredThisTurn = false;
+        hasPackedThisTurn = hasEncampedThisTurn = false;
         if (owner != null)
             foreach (var delivery in ActiveStructures.Where(x => x.resourcesPerTurn != null).SelectMany(x => x.resourcesPerTurn))
                 if (delivery?.resource != null && delivery.amount > 0) owner.AddResource(delivery.resource, delivery.amount);
@@ -503,16 +525,36 @@ public sealed class Band : MonoBehaviour
 
     public bool Pack()
     {
-        if (state == BandState.Packed || currentMovePoints < data.packMovementCost) return false;
+        if (!CanPack(out _)) return false;
         UnitMovementController.Instance?.CancelBandMove(this, true);
-        currentMovePoints -= data.packMovementCost; state = BandState.Packed; SyncAutomaticStructures(); RefreshVisual(); BandPacked?.Invoke(this); owner?.RecalculateCachedYieldRates(); NotifyChanged(); return true;
+        currentMovePoints -= data.packMovementCost; hasPackedThisTurn = true; state = BandState.Packed; SyncAutomaticStructures(); RefreshVisual(); BandPacked?.Invoke(this); owner?.RecalculateCachedYieldRates(); NotifyChanged(); return true;
     }
 
     public bool Encamp()
     {
-        if (state == BandState.Encamped || currentMovePoints < data.encampMovementCost) return false;
+        if (!CanEncamp(out _)) return false;
         UnitMovementController.Instance?.CancelBandMove(this, true);
-        currentMovePoints -= data.encampMovementCost; state = BandState.Encamped; SyncAutomaticStructures(); RefreshVisual(); BandEncamped?.Invoke(this); owner?.RecalculateCachedYieldRates(); NotifyChanged(); return true;
+        currentMovePoints -= data.encampMovementCost; hasEncampedThisTurn = true; state = BandState.Encamped; SyncAutomaticStructures(); RefreshVisual(); BandEncamped?.Invoke(this); owner?.RecalculateCachedYieldRates(); NotifyChanged(); return true;
+    }
+
+    public bool CanPack(out string reason)
+    {
+        reason = string.Empty;
+        if (data == null) { reason = "This Band has no data."; return false; }
+        if (state == BandState.Packed) { reason = "This Band is already packed."; return false; }
+        if (hasPackedThisTurn) { reason = "This Band has already packed this turn."; return false; }
+        if (currentMovePoints < data.packMovementCost) { reason = "Not enough movement to pack."; return false; }
+        return true;
+    }
+
+    public bool CanEncamp(out string reason)
+    {
+        reason = string.Empty;
+        if (data == null) { reason = "This Band has no data."; return false; }
+        if (state == BandState.Encamped) { reason = "This Band is already encamped."; return false; }
+        if (hasEncampedThisTurn) { reason = "This Band has already encamped this turn."; return false; }
+        if (currentMovePoints < data.encampMovementCost) { reason = "Not enough movement to encamp."; return false; }
+        return true;
     }
 
     public static int GetMovementCost(HexTileData tile)
@@ -583,6 +625,16 @@ public sealed class Band : MonoBehaviour
         if (hasForagedThisTurn) { reason = "This Band has already foraged this turn."; return false; }
         if (currentMovePoints < ForageMovementCost) { reason = "Not enough movement to forage."; return false; }
         if (ForageFood <= 0) { reason = "This Band cannot gather food."; return false; }
+        var tile = CurrentTile;
+        if (tile == null || !tile.isLand || !tile.isPassable) { reason = "Foraging requires passable land."; return false; }
+        var manager = GameManager.Instance;
+        if (manager == null) { reason = "Foraging is unavailable until the game is ready."; return false; }
+        var rule = GetBiomeSupplyRule(tile.biome);
+        int capacity = rule != null ? rule.forageCapacity : data.defaultForageSupplyCapacity;
+        if (capacity <= 0) { reason = "There is no forage in this biome."; return false; }
+        if (manager.BandGatheringSupplies.Available(planetIndex, currentTileIndex, ForageSupplyKey, CurrentTurn,
+            capacity, 1, GetForageRecoveryTurns(rule)) <= 0)
+        { reason = "This tile has been foraged out and needs time to recover."; return false; }
         return true;
     }
 
@@ -593,8 +645,14 @@ public sealed class Band : MonoBehaviour
             Debug.LogWarning($"[Band] Cannot forage: {reason}", this);
             return 0;
         }
-        int gathered = amount >= 0 ? amount : ForageFood;
+        int gathered = amount >= 0 ? Mathf.Min(amount, ForageFood) : ForageFood;
         if (gathered == 0) return 0;
+        var tile = CurrentTile;
+        var rule = GetBiomeSupplyRule(tile.biome);
+        int capacity = rule != null ? rule.forageCapacity : data.defaultForageSupplyCapacity;
+        if (GameManager.Instance.BandGatheringSupplies.Take(planetIndex, currentTileIndex, ForageSupplyKey,
+            CurrentTurn, 1, capacity, 1, GetForageRecoveryTurns(rule)) != 1)
+            return 0;
         currentMovePoints -= ForageMovementCost;
         hasForagedThisTurn = true;
         owner.AddFood(gathered);
@@ -635,8 +693,36 @@ public sealed class Band : MonoBehaviour
         public ResourceData resource;
         public int available;
         public int amount;
-        internal int depositAmount;
-        public int BonusWood => amount - depositAmount;
+        internal int amountToConsume;
+    }
+
+    private const string ForageSupplyKey = "$BandForage";
+    private const string ScavengedWoodSupplyKey = "$BandScavengedWood";
+    private int CurrentTurn => TurnManager.Instance != null ? TurnManager.Instance.round :
+        (GameManager.Instance != null ? GameManager.Instance.currentTurn : 0);
+
+    private BandBiomeSupplyRule GetBiomeSupplyRule(Biome biome) =>
+        data?.biomeSupplyRules?.FirstOrDefault(x => x != null && x.biome == biome);
+
+    public int ForageSupplyAvailable
+    {
+        get
+        {
+            var tile = CurrentTile;
+            var manager = GameManager.Instance;
+            if (data == null || tile == null || manager == null) return 0;
+            var rule = GetBiomeSupplyRule(tile.biome);
+            int capacity = rule != null ? rule.forageCapacity : data.defaultForageSupplyCapacity;
+            return manager.BandGatheringSupplies.Available(planetIndex, currentTileIndex,
+                ForageSupplyKey, CurrentTurn, capacity, 1, GetForageRecoveryTurns(rule));
+        }
+    }
+
+    private int GetForageRecoveryTurns(BandBiomeSupplyRule rule)
+    {
+        int turns = rule != null ? rule.forageRecoveryTurns : data.defaultForageRecoveryTurns;
+        return Mathf.Max(1, Mathf.CeilToInt(Mathf.Max(1, turns) *
+            (1f + SeasonalForagePenalty + ForageClimatePenalty)));
     }
 
     /// <summary>Current tile stock and the quantities a single Gather action would collect.</summary>
@@ -645,12 +731,11 @@ public sealed class Band : MonoBehaviour
         var result = new List<GatheringOption>();
         var manager = GameManager.Instance;
         var tiles = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
-        if (data == null || data.gatheringWood == null || owner == null || manager == null || tiles == null) return result;
+        if (data == null || owner == null || manager == null || tiles == null) return result;
         if (tileIndex < 0) tileIndex = currentTileIndex;
         var tile = tileIndex >= 0 ? tiles.GetTileData(tileIndex) : null;
-        if (tile == null) return result;
-        int turn = TurnManager.Instance != null ? TurnManager.Instance.round : manager.currentTurn;
-        var wood = new GatheringOption { resource = data.gatheringWood, amount = 1 };
+        if (tile == null || !tile.isLand || !tile.isPassable) return result;
+        int turn = CurrentTurn;
         var deposit = tile.resource;
         if (deposit != null && data.gatherableResources != null)
         {
@@ -663,16 +748,33 @@ public sealed class Band : MonoBehaviour
             }
             if (baseAmount > 0)
             {
-                var option = deposit == wood.resource ? wood : new GatheringOption { resource = deposit };
+                var option = new GatheringOption { resource = deposit };
                 int bonus = SumTech(x => x.bandGatheringBonus) +
                     builtStructures.Where(x => x != null).Sum(x => x.resourceGatheringBonus);
                 option.available = manager.BandGatheringSupplies.Available(planetIndex, tileIndex, deposit, turn);
-                option.depositAmount = Mathf.Min(option.available, Mathf.Max(0, baseAmount + bonus));
-                option.amount += option.depositAmount;
-                if (option != wood) result.Add(option);
+                option.amountToConsume = Mathf.Min(option.available, Mathf.Max(0, baseAmount + bonus));
+                option.amount = option.amountToConsume;
+                if (option.amount > 0) result.Add(option);
             }
         }
-        result.Add(wood);
+
+        var wood = data.gatheringWood;
+        var rule = GetBiomeSupplyRule(tile.biome);
+        if (wood != null && rule != null && rule.scavengedWoodAmount > 0 && deposit != wood)
+        {
+            int capacity = Mathf.Max(0, rule.scavengedWoodCapacity);
+            int available = manager.BandGatheringSupplies.Available(planetIndex, tileIndex,
+                ScavengedWoodSupplyKey + ":" + wood.name, turn, capacity, 1, rule.scavengedWoodRecoveryTurns);
+            int amount = Mathf.Min(available, rule.scavengedWoodAmount);
+            if (amount > 0)
+                result.Add(new GatheringOption
+                {
+                    resource = wood,
+                    available = available,
+                    amount = amount,
+                    amountToConsume = amount
+                });
+        }
         return result;
     }
 
@@ -688,8 +790,9 @@ public sealed class Band : MonoBehaviour
         if (hasGatheredThisTurn) { reason = "This Band has already gathered resources this turn."; return false; }
         if (currentMovePoints < GatherMovementCost) { reason = "Not enough movement to gather."; return false; }
         if (GameManager.Instance == null) { reason = "Gathering is unavailable until the game is ready."; return false; }
-        if (data.gatheringWood == null) { reason = "This Band has no Wood resource configured."; return false; }
-        if (GetGatheringOptions().Count == 0) { reason = "This Band is not on a valid gathering tile."; return false; }
+        if (data.gatheringWood == null && (data.gatherableResources == null || data.gatherableResources.Count == 0))
+        { reason = "This Band has no gatherable resources configured."; return false; }
+        if (!GetGatheringOptions().Any(x => x.amount > 0)) { reason = "This Band is not on a valid gathering tile."; return false; }
         return true;
     }
 
@@ -697,13 +800,21 @@ public sealed class Band : MonoBehaviour
     {
         if (!CanGatherResources(out _)) return false;
         var manager = GameManager.Instance;
-        int turn = TurnManager.Instance != null ? TurnManager.Instance.round : manager.currentTurn;
+        int turn = CurrentTurn;
         var gathered = new List<ResourceCost>();
         foreach (var option in GetGatheringOptions())
         {
-            int amount = option.BonusWood;
-            if (option.depositAmount > 0)
-                amount += manager.BandGatheringSupplies.Take(planetIndex, currentTileIndex, option.resource, turn, option.depositAmount);
+            int amount = option.amountToConsume;
+            if (option.resource == data.gatheringWood && option.resource != CurrentTile.resource)
+            {
+                var rule = GetBiomeSupplyRule(CurrentTile.biome);
+                amount = manager.BandGatheringSupplies.Take(planetIndex, currentTileIndex,
+                    ScavengedWoodSupplyKey + ":" + option.resource.name, turn, amount,
+                    rule.scavengedWoodCapacity, 1, rule.scavengedWoodRecoveryTurns);
+            }
+            else
+                amount = manager.BandGatheringSupplies.Take(planetIndex, currentTileIndex,
+                    option.resource, turn, amount);
             if (amount > 0) gathered.Add(new ResourceCost { resource = option.resource, amount = amount });
         }
         if (gathered.Count == 0) return false;
@@ -938,6 +1049,8 @@ public sealed class Band : MonoBehaviour
         reason = string.Empty;
         if (data == null || !data.canSplinterNewBand) { reason = "This Band cannot splinter."; return false; }
         if (owner == null) { reason = "This Band has no owner."; return false; }
+        if (owner.BandCount >= owner.BandCap)
+        { reason = $"Band cap reached ({owner.BandCount}/{owner.BandCap}). Language allows 2 Bands; Storytelling allows 3."; return false; }
         if (population < data.splinterMinimumPopulation) { reason = $"Requires {data.splinterMinimumPopulation} population (has {population})."; return false; }
         if (currentMovePoints < data.splinterMovementCost) { reason = "Not enough movement points."; return false; }
         return true;

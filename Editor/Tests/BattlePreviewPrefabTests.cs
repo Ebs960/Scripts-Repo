@@ -245,14 +245,14 @@ public sealed class BattlePreviewPrefabTests
     [Test]
     public void AuthoredPropBasesSitOnTheGroundWithRotatedScaledRoots()
     {
-        var prefab=new GameObject("Offset Tree");objects.Add(prefab);
+        var prefab=new GameObject("Offset Prop");objects.Add(prefab);
         prefab.transform.localRotation=Quaternion.Euler(0f,45f,0f);
         prefab.transform.localScale=new Vector3(2f,.8f,1f);
         var art=GameObject.CreatePrimitive(PrimitiveType.Cube);
         art.transform.SetParent(prefab.transform,false);art.transform.localPosition=Vector3.up*2f;
         var profile=ScriptableObject.CreateInstance<BattleBiomeVisualProfile>();objects.Add(profile);
-        profile.treePrefabs=new[] { prefab };profile.treeDensity=1f;profile.maximumTrees=1;
-        profile.maximumGrassClumps=profile.maximumBushes=profile.maximumRocks=profile.maximumProps=0;
+        profile.environmentalPropPrefabs=new[] { prefab };profile.propDensity=1f;profile.maximumProps=1;
+        profile.maximumGrassClumps=profile.maximumBushes=profile.maximumRocks=profile.maximumTrees=0;
         profile.vegetationByElevation=AnimationCurve.Linear(0f,1f,3f,1f);
         var database=ScriptableObject.CreateInstance<BattleBiomeVisualDatabase>();objects.Add(database);
         database.profiles.Add(profile);
@@ -309,24 +309,36 @@ public sealed class BattlePreviewPrefabTests
     }
 
     [Test]
-    public void InstancedGrassIncludesEveryMeshInItsPrefab()
+    public void TacticalVegetationIsGpuInstancedWithEveryMeshInItsPrefab()
     {
-        if(!SystemInfo.supportsInstancing)Assert.Ignore("GPU instancing is unavailable on this test device.");
-        var prefab=new GameObject("Two-Part Grass");objects.Add(prefab);
+        var prefab=new GameObject("Two-Part Tree");objects.Add(prefab);
         for(int i=0;i<2;i++)
         {
             var part=GameObject.CreatePrimitive(PrimitiveType.Cube);
-            part.transform.SetParent(prefab.transform,false);part.transform.localPosition=Vector3.right*i;
+            part.transform.SetParent(prefab.transform,false);part.transform.localPosition=new Vector3(i*.4f,.5f+i,0f);
         }
+        var profile=ScriptableObject.CreateInstance<BattleBiomeVisualProfile>();objects.Add(profile);
+        profile.treePrefabs=new[] { prefab };profile.treeDensity=1f;profile.maximumTrees=1;
+        profile.maximumGrassClumps=profile.maximumBushes=profile.maximumRocks=profile.maximumProps=0;
+        profile.vegetationByElevation=AnimationCurve.Linear(0f,1f,3f,1f);
+        var database=ScriptableObject.CreateInstance<BattleBiomeVisualDatabase>();objects.Add(database);
+        database.profiles.Add(profile);
+        var map=new BattleMap();map.AddCell(new BattleCell { Biome=profile.biome,ElevationLevel=1 });
+        var session=new BattleSession(1,0,0,12,12345,map,new List<BattleUnitState>(),default,new List<BattleReinforcementGroup>());
+        var layout=BattleBoardLayout.Build(session);
         var obj=new GameObject("Environment");objects.Add(obj);
-        var environment=obj.AddComponent<BattleEnvironmentRenderer>();
-        var flags=BindingFlags.Instance|BindingFlags.NonPublic;
-        bool added=(bool)typeof(BattleEnvironmentRenderer).GetMethod("TryAddInstanced",flags).Invoke(environment,new object[] { prefab,Matrix4x4.identity });
-        Assert.That(added,Is.True);
-        typeof(BattleEnvironmentRenderer).GetMethod("FinalizeGrassBatches",flags).Invoke(environment,null);
-        Assert.That(environment.GrassInstanceCount,Is.EqualTo(2));
+        var environment=obj.AddComponent<BattleEnvironmentRenderer>();environment.Build(session,layout,database);
+        if(environment.Vegetation==null||!environment.Vegetation.IsValid)Assert.Ignore("The vegetation shader is unsupported on this test device.");
+        Assert.That(environment.SpawnedObjectCount,Is.EqualTo(0));
+        Assert.That(environment.VegetationInstanceCount,Is.EqualTo(1));
+        foreach(var (model,_,instance) in environment.Vegetation.EnumerateInstances())
+        {
+            Assert.That(model.lods[0].parts.Count,Is.EqualTo(2));
+            float ground=layout.GetCellCenter(0).y+BattleCellView.GroundSurfaceOffset+layout.GetGroundRelief(0,instance.position);
+            Assert.That(instance.position.y,Is.EqualTo(ground).Within(.05f));
+            Assert.That(model.nativeHeight*instance.scale,Is.GreaterThan(0f));
+        }
     }
-
     private static GameObject Load(string prefabName)
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Folder + prefabName + ".prefab");

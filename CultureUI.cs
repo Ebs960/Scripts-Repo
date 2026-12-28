@@ -692,6 +692,9 @@ public class CultureUI : MonoBehaviour
         info.otherUnlocks = ResearchPopupInfo.JoinRelevant(unlockItems.Except(buildingUnlocks).Except(improvementUnlocks).ToList());
         info.yields = FormatYieldInfo(culture);
         info.bonuses = ResearchPopupInfo.FormatBonuses(culture.attackBonus, culture.defenseBonus, culture.movementBonus);
+        if (culture.grantedBandCap > 0)
+            info.bonuses = ResearchPopupInfo.JoinRelevant(new List<string>
+                { info.bonuses, $"Band cap: {Mathf.Clamp(culture.grantedBandCap, 1, 3)}" });
         info.economicEffects = BuildEconomicImpact(culture);
         return info;
     }

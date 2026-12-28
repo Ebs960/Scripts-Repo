@@ -84,6 +84,20 @@ public class Civilization : MonoBehaviour
     public List<Band> bands                 = new List<Band>();
     public City CapitalCity => capitalCity;
 
+    public int BandCap
+    {
+        get
+        {
+            int cap = 1;
+            if (researchedCultures != null)
+                foreach (var culture in researchedCultures)
+                    if (culture != null) cap = Mathf.Max(cap, culture.grantedBandCap);
+            return Mathf.Clamp(cap, 1, 3);
+        }
+    }
+
+    public int BandCount => bands.Count(band => band != null);
+
     public void RegisterBand(Band band)
     {
         if (band == null || bands.Contains(band)) return;
@@ -4503,6 +4517,7 @@ public class Civilization : MonoBehaviour
             EnsureCapitalCity();
             TradeNetworkManager.EnsureInstance().RegisterCityNode(city);
             PlanetSimulationManager.NotifyCityAdded(city.planetIndex);
+            CampaignVegetationRenderer.NotifyTilesChanged(city.planetIndex, city.centerTileIndex);
             OnCityFounded?.Invoke(this, city);
         }
         else

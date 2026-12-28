@@ -227,6 +227,7 @@ public class ResearchPopupUI : MonoBehaviour
         if (cult.enablesGovernors) sb.AppendLine("Enables Governors");
 
         if (cult.additionalGovernorSlots != 0) sb.AppendLine($"+{cult.additionalGovernorSlots} Governor Slots");
+        if (cult.grantedBandCap > 0) sb.AppendLine($"Band cap: {Mathf.Clamp(cult.grantedBandCap, 1, 3)}");
 
         var details = sb.ToString().Trim();
         if (string.IsNullOrEmpty(details)) details = "(No immediate bonuses)";

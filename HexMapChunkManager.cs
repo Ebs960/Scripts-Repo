@@ -25,16 +25,24 @@ struct FillBiomeIndexMapJob : IJobParallelFor
     [ReadOnly] public NativeArray<int> tileBiomeIndex;
     [ReadOnly] public NativeArray<float2> tileMountainData;
     public NativeArray<float4> pixels;
+    [ReadOnly] public NativeArray<float> tileHillMask;
+    public NativeArray<float> hillMaskPixels;
 
     public void Execute(int i)
     {
         int tileIndex = lut[i];
         if (tileIndex >= 0 && tileIndex < tileSliceIndex.Length)
+        {
             pixels[i] = new float4(
                 tileSliceIndex[tileIndex], tileBiomeIndex[tileIndex],
                 tileMountainData[tileIndex].x, tileMountainData[tileIndex].y);
+            hillMaskPixels[i] = tileHillMask[tileIndex];
+        }
         else
+        {
             pixels[i] = new float4(0f, 0f, 0f, 0f);
+            hillMaskPixels[i] = 0f;
+        }
     }
 }
 
@@ -95,6 +103,11 @@ public class HexMapChunkManager : MonoBehaviour
     private Shader terrainShader;
     [SerializeField] private BiomeVisualDatabase biomeVisualDatabase;
     public BiomeVisualDatabase BiomeVisuals=>biomeVisualDatabase;
+    [Header("Vegetation")]
+    [SerializeField] private VegetationDatabase vegetationDatabase;
+    [SerializeField] private VegetationQualityProfile vegetationQualityProfile;
+    private CampaignVegetationRenderer vegetationRenderer;
+    private VegetationLighting _vegetationLighting = VegetationLighting.Default;
     [SerializeField]
     [Tooltip("Clear cached SurfaceFamily texture arrays before rebuilding terrain materials.")]
     private bool clearSurfaceLibraryCacheBeforeBuild = true;
@@ -468,6 +481,7 @@ public class HexMapChunkManager : MonoBehaviour
     private PlanetTextureBaker.BakeResult bakeResult;
     private Material sharedMaterial;
     private Texture2D biomeIndexMap;
+    private Texture2D hillMaskMap;
     // Cached inspector-backed runtime values for change detection
     private bool _lastUseTriplanar = true;
     private float _lastCliffTiling = -1f;
@@ -584,6 +598,42 @@ public class HexMapChunkManager : MonoBehaviour
     public PlanetGenerator PlanetGenerator => planetGenerator;
     internal int GridChunkCountX => chunksX;
     internal int GridChunkCountZ => chunksZ;
+    internal int ForestChunkCountX => chunks != null ? chunks.GetLength(0) : 0;
+    internal int ForestChunkCountZ => chunks != null ? chunks.GetLength(1) : 0;
+    internal bool IsForestLayerVisible => currentViewLayer != GameManager.PlanetLayerType.Orbit;
+    internal HexMapChunk GetForestChunk(int x, int z)
+    {
+        if (chunks == null || x < 0 || z < 0 || x >= chunks.GetLength(0) || z >= chunks.GetLength(1))
+            return null;
+        return chunks[x, z];
+    }
+
+    internal HexMapChunk GetForestChunkForTile(int tileIndex)
+    {
+        return tileToChunk.TryGetValue(tileIndex, out HexMapChunk chunk) ? chunk : null;
+    }
+
+    internal void GetForestRenderTransforms(int chunkX, int chunkZ, List<Transform> transforms)
+    {
+        transforms.Clear();
+        HexMapChunk chunk = GetForestChunk(chunkX, chunkZ);
+        if (chunk != null) transforms.Add(chunk.transform);
+
+        if (!ghostColumnsCreated || chunkZ < 0 || chunkZ >= chunksZ)
+            return;
+
+        if (ghostColumnsLeft != null && ghostColumnsLeftSourceIndices != null)
+            for (int i = 0; i < ghostColumnsLeft.Length; i++)
+                if (ghostColumnsLeftSourceIndices[i] == chunkX && ghostColumnsLeft[i] != null &&
+                    chunkZ < ghostColumnsLeft[i].childCount)
+                    transforms.Add(ghostColumnsLeft[i].GetChild(chunkZ));
+
+        if (ghostColumnsRight != null && ghostColumnsRightSourceIndices != null)
+            for (int i = 0; i < ghostColumnsRight.Length; i++)
+                if (ghostColumnsRightSourceIndices[i] == chunkX && ghostColumnsRight[i] != null &&
+                    chunkZ < ghostColumnsRight[i].childCount)
+                    transforms.Add(ghostColumnsRight[i].GetChild(chunkZ));
+    }
     internal float HexTopScale => Style.hexTopScale;
     internal float BevelWidth => Style.bevelWidth;
     internal float BevelDrop => Style.bevelDrop;
@@ -850,6 +900,33 @@ public class HexMapChunkManager : MonoBehaviour
         return enableWrap && _gridPeriodX > 0.001f ? localX - _gridPeriodX * Mathf.Round(localX / _gridPeriodX) : localX;
     }
 
+    /// <summary>Distance from the nearest river centerline (and the channel radius) at a world XZ point.</summary>
+    internal bool TrySampleRiverDistance(int tileIndex, float worldX, float worldZ, out float distance, out float channelRadius)
+    {
+        distance = float.MaxValue;
+        channelRadius = 0f;
+        if (grid == null || tileIndex < 0 || tileIndex >= grid.TileCount || RiverCourses == null)
+            return false;
+        Vector3 center = grid.tileCenters[tileIndex];
+        var local = new Vector2(WrapLocalX(worldX - center.x), worldZ - center.z);
+        if (!RiverCourses.TrySample(tileIndex, local, out RiverCourseMap.Sample river))
+            return false;
+        distance = river.distance;
+        channelRadius = RiverChannelRadius;
+        return true;
+    }
+
+    /// <summary>Grid-space XZ offset from one tile center to the nearest wrapped copy of another.</summary>
+    internal Vector2 GetWrappedTileOffset(int fromTile, int toTile)
+    {
+        if (grid == null || fromTile < 0 || toTile < 0 || fromTile >= grid.TileCount || toTile >= grid.TileCount)
+            return Vector2.zero;
+        Vector3 delta = grid.tileCenters[toTile] - grid.tileCenters[fromTile];
+        return new Vector2(WrapLocalX(delta.x), delta.z);
+    }
+
+    internal float VegetationHexRadius => grid != null && grid.IsBuilt ? grid.GetLookupData().s : _hexRadius;
+
     private static readonly float[] EdgeNormalX = { 1f, 0.5f, -0.5f, -1f, -0.5f, 0.5f };
     private static readonly float[] EdgeNormalZ = { 0f, 0.8660254f, 0.8660254f, 0f, -0.8660254f, -0.8660254f };
 
@@ -1110,6 +1187,20 @@ public class HexMapChunkManager : MonoBehaviour
     {
         bool active = Style.profileActive && campaignBiomeBaseColors != null && campaignSliceAverageTex != null;
         material.SetFloat("_CampaignStyleEnabled", active ? 1f : 0f);
+        material.SetTexture("_HillMaskTex", hillMaskMap);
+        CampaignTerrainStyleProfile hillProfile = _activeStyle;
+        bool hillPatches = active && hillProfile != null && hillProfile.enableHillRockPatches &&
+                           hillMaskMap != null;
+        material.SetFloat("_EnableHillRockPatches", hillPatches ? 1f : 0f);
+        material.SetFloat("_HillRockCoverage", hillPatches ? hillProfile.hillRockCoverage : 0f);
+        material.SetFloat("_HillRockBlend", hillPatches ? hillProfile.hillRockBlend : 0f);
+        material.SetFloat("_HillRockNormal", hillPatches ? hillProfile.hillRockNormal : 0f);
+        material.SetFloat("_HillRockPatchScale", hillPatches ? Mathf.Max(0.1f, hillProfile.hillRockPatchScale) : 10f);
+        material.SetFloat("_HillRockNoise", hillPatches ? hillProfile.hillRockNoise : 0f);
+        material.SetFloat("_HillRockSlope", hillPatches ? hillProfile.hillRockSlope : 1f);
+        material.SetFloat("_HillRockSoftness", hillPatches ? Mathf.Max(0.01f, hillProfile.hillRockSoftness) : 0.18f);
+        material.SetFloat("_HillRockSeed", hillPatches ? hillProfile.hillRockSeed : 0);
+        material.SetFloat("_HillRockWrapPeriod", hillPatches && enableWrap ? Mathf.Max(0f, _gridPeriodX) : 0f);
         if (!active) return;
 
         CampaignTerrainStyleProfile p = _activeStyle;
@@ -1248,6 +1339,15 @@ public class HexMapChunkManager : MonoBehaviour
 
     private void OnEnable()
     {
+        if (vegetationRenderer != null)
+        {
+            vegetationRenderer.enabled = true;
+            if (chunks != null && planetGenerator != null)
+            {
+                vegetationRenderer.Configure(this, vegetationDatabase, vegetationQualityProfile, planetGenerator);
+                vegetationRenderer.Rebuild();
+            }
+        }
         _subscribedToPlanetReady = false;
         if (preBuildOnPlanetReady && GameManager.Instance != null)
         {
@@ -1265,6 +1365,8 @@ public class HexMapChunkManager : MonoBehaviour
 
     private void OnDisable()
     {
+        if (vegetationRenderer != null)
+            vegetationRenderer.enabled = false;
         if (!gameObject.activeInHierarchy)
         {
             CancelPendingLutBuild();
@@ -1290,6 +1392,8 @@ public class HexMapChunkManager : MonoBehaviour
 
     private void Start()
     {
+        if (vegetationRenderer != null)
+            vegetationRenderer.enabled = true;
         if (cameraTransform == null)
         {
             var cam = Camera.main;
@@ -1771,6 +1875,12 @@ public class HexMapChunkManager : MonoBehaviour
             yield return StartCoroutine(mountainVisualRenderer.BuildVisualsCoroutine(Mathf.Max(1, chunksPerBatch * 16)));
             RefreshGhostMountainCopies();
         }
+
+        if (vegetationRenderer == null)
+            vegetationRenderer = GetComponent<CampaignVegetationRenderer>() ?? gameObject.AddComponent<CampaignVegetationRenderer>();
+        vegetationRenderer.Configure(this, vegetationDatabase, vegetationQualityProfile, planetGen);
+        vegetationRenderer.SetLighting(_vegetationLighting);
+        vegetationRenderer.Rebuild();
 
         // Build chunk-based water and foam meshes (batched)
         yield return StartCoroutine(BuildAllWaterMeshesCoroutine());
@@ -3134,6 +3244,27 @@ public class HexMapChunkManager : MonoBehaviour
         return visual != null && biomeIndexLookup.TryGetValue(visual.biome, out var idx) ? idx : 0;
     }
 
+    private static bool IsHillRockEligible(HexTileData tile)
+    {
+        return tile != null && tile.isLand && !tile.isRiver && !tile.isLake &&
+               tile.elevationTier == ElevationTier.Hill;
+    }
+
+    private void EnsureHillMaskMap(int width, int height)
+    {
+        if (hillMaskMap != null && hillMaskMap.width == width && hillMaskMap.height == height &&
+            hillMaskMap.format == TextureFormat.RFloat)
+            return;
+
+        if (hillMaskMap != null) DestroyImmediate(hillMaskMap);
+        hillMaskMap = new Texture2D(width, height, TextureFormat.RFloat, false, true)
+        {
+            filterMode = FilterMode.Point,
+            wrapMode = TextureWrapMode.Repeat,
+            name = "HillMask"
+        };
+    }
+
     private void BuildBiomeIndexMap(int width, int height)
     {
         if (bakeResult.lut == null || bakeResult.lut.Length == 0) return;
@@ -3150,12 +3281,14 @@ public class HexMapChunkManager : MonoBehaviour
                 name = "BiomeIndexMap"
             };
         }
+        EnsureHillMaskMap(width, height);
 
         int minVal = int.MaxValue;
         int maxVal = 0;
 
         int rowsPerStrip = 64;
         var stripPixels = new Color[width * rowsPerStrip];
+        var hillPixels = new float[width * height];
 
         for (int startRow = 0; startRow < height; startRow += rowsPerStrip)
         {
@@ -3169,12 +3302,14 @@ public class HexMapChunkManager : MonoBehaviour
                 if (tileIndex < 0)
                 {
                     stripPixels[localIdx] = new Color(0f, 0f, 0f, 1f);
+                    hillPixels[globalIdx] = 0f;
                     continue;
                 }
 
                 if (!planetGenerator.data.TryGetValue(tileIndex, out var tile))
                 {
                     stripPixels[localIdx] = new Color(0f, 0f, 0f, 1f);
+                    hillPixels[globalIdx] = 0f;
                     continue;
                 }
 
@@ -3185,12 +3320,15 @@ public class HexMapChunkManager : MonoBehaviour
                 if (sliceIndex > maxVal) maxVal = sliceIndex;
 
                 stripPixels[localIdx] = new Color(sliceIndex, biomeIndex, tile.isMountain ? 1f : 0f, GetMountainProminence(tile));
+                hillPixels[globalIdx] = IsHillRockEligible(tile) ? 1f : 0f;
             }
 
             biomeIndexMap.SetPixels(0, startRow, width, rowsThisStrip, stripPixels);
         }
 
         biomeIndexMap.Apply(false, false);
+        hillMaskMap.SetPixelData(hillPixels, 0);
+        hillMaskMap.Apply(false, false);
 
         if (ShouldRunDiagnostics())
         {
@@ -3217,12 +3355,14 @@ public class HexMapChunkManager : MonoBehaviour
                 name = "BiomeIndexMap"
             };
         }
+        EnsureHillMaskMap(width, height);
 
         int minVal = int.MaxValue;
         int maxVal = 0;
 
         int rowsPerStrip = 64;
         var stripPixels = new Color[width * rowsPerStrip];
+        var hillPixels = new float[width * height];
 
         for (int startRow = 0; startRow < height; startRow += rowsPerStrip)
         {
@@ -3236,12 +3376,14 @@ public class HexMapChunkManager : MonoBehaviour
                 if (tileIndex < 0)
                 {
                     stripPixels[localIdx] = new Color(0f, 0f, 0f, 1f);
+                    hillPixels[globalIdx] = 0f;
                     continue;
                 }
 
                 if (!planetGenerator.data.TryGetValue(tileIndex, out var tile))
                 {
                     stripPixels[localIdx] = new Color(0f, 0f, 0f, 1f);
+                    hillPixels[globalIdx] = 0f;
                     continue;
                 }
 
@@ -3252,6 +3394,7 @@ public class HexMapChunkManager : MonoBehaviour
                 if (sliceIndex > maxVal) maxVal = sliceIndex;
 
                 stripPixels[localIdx] = new Color(sliceIndex, biomeIndex, tile.isMountain ? 1f : 0f, GetMountainProminence(tile));
+                hillPixels[globalIdx] = IsHillRockEligible(tile) ? 1f : 0f;
             }
 
             biomeIndexMap.SetPixels(0, startRow, width, rowsThisStrip, stripPixels);
@@ -3260,6 +3403,8 @@ public class HexMapChunkManager : MonoBehaviour
         }
 
         biomeIndexMap.Apply(false, false);
+        hillMaskMap.SetPixelData(hillPixels, 0);
+        hillMaskMap.Apply(false, false);
 
         if (ShouldRunDiagnostics())
         {
@@ -3273,12 +3418,14 @@ public class HexMapChunkManager : MonoBehaviour
     /// Doing this once over ~tens of thousands of tiles eliminates millions of
     /// Dictionary.TryGetValue + biome resolution calls in the per-pixel loop.
     /// </summary>
-    private void PrecomputeTileSliceAndBiomeIndices(out int[] sliceIndices, out int[] biomeIndices, out float2[] mountainData)
+    private void PrecomputeTileSliceAndBiomeIndices(out int[] sliceIndices, out int[] biomeIndices,
+        out float2[] mountainData, out float[] hillMaskData)
     {
         int tileCount = grid.TileCount;
         sliceIndices = ArrayPoolUtils.RentInt(tileCount);
         biomeIndices = ArrayPoolUtils.RentInt(tileCount);
         mountainData = new float2[tileCount];
+        hillMaskData = new float[tileCount];
 
         for (int ti = 0; ti < tileCount; ti++)
         {
@@ -3287,6 +3434,7 @@ public class HexMapChunkManager : MonoBehaviour
                 sliceIndices[ti] = 0;
                 biomeIndices[ti] = 0;
                 mountainData[ti] = float2.zero;
+                hillMaskData[ti] = 0f;
                 continue;
             }
 
@@ -3294,6 +3442,7 @@ public class HexMapChunkManager : MonoBehaviour
             biomeIndices[ti] = biomeIndex;
             sliceIndices[ti] = ResolveSurfaceSliceIndex(tile, ti, biomeIndex);
             mountainData[ti] = new float2(tile.isMountain ? 1f : 0f, GetMountainProminence(tile));
+            hillMaskData[ti] = IsHillRockEligible(tile) ? 1f : 0f;
         }
     }
 
@@ -3324,10 +3473,17 @@ public class HexMapChunkManager : MonoBehaviour
             int sliceIndex = ResolveSurfaceSliceIndex(tile, tileIndex, biomeIndex);
             biomeIndexMap.SetPixel(pixelIndex % width, pixelIndex / width,
                 new Color(sliceIndex, biomeIndex, tile.isMountain ? 1f : 0f, GetMountainProminence(tile)));
+            if (hillMaskMap != null)
+                hillMaskMap.SetPixel(pixelIndex % width, pixelIndex / width,
+                    new Color(IsHillRockEligible(tile) ? 1f : 0f, 0f, 0f, 1f));
             updated = true;
         }
 
-        if (updated) biomeIndexMap.Apply(false, false);
+        if (updated)
+        {
+            biomeIndexMap.Apply(false, false);
+            if (hillMaskMap != null) hillMaskMap.Apply(false, false);
+        }
     }
 
     public void UpdateTerrainDataTexturesForTile(int tileIndex)
@@ -3354,15 +3510,19 @@ public class HexMapChunkManager : MonoBehaviour
         }
 
         int pixelCount = width * height;
-        PrecomputeTileSliceAndBiomeIndices(out var tileSlice, out var tileBiome, out var tileMountain);
+        EnsureHillMaskMap(width, height);
+        PrecomputeTileSliceAndBiomeIndices(out var tileSlice, out var tileBiome,
+            out var tileMountain, out var tileHillMask);
 
         var lutNative = new NativeArray<int>(bakeResult.lut, Allocator.TempJob);
         var sliceNative = new NativeArray<int>(tileSlice, Allocator.TempJob);
         var biomeNative = new NativeArray<int>(tileBiome, Allocator.TempJob);
         var mountainNative = new NativeArray<float2>(tileMountain, Allocator.TempJob);
+        var hillNative = new NativeArray<float>(tileHillMask, Allocator.TempJob);
         ArrayPoolUtils.ReturnInt(tileSlice);
         ArrayPoolUtils.ReturnInt(tileBiome);
         var pixelsNative = new NativeArray<float4>(pixelCount, Allocator.TempJob);
+        var hillPixelsNative = new NativeArray<float>(pixelCount, Allocator.TempJob);
 
         new FillBiomeIndexMapJob
         {
@@ -3371,12 +3531,18 @@ public class HexMapChunkManager : MonoBehaviour
             tileBiomeIndex = biomeNative,
             tileMountainData = mountainNative,
             pixels = pixelsNative,
+            tileHillMask = hillNative,
+            hillMaskPixels = hillPixelsNative,
         }.Schedule(pixelCount, 4096).Complete();
 
         biomeIndexMap.SetPixelData(pixelsNative, 0);
         biomeIndexMap.Apply(false, false);
+        hillMaskMap.SetPixelData(hillPixelsNative, 0);
+        hillMaskMap.Apply(false, false);
 
+        hillPixelsNative.Dispose();
         pixelsNative.Dispose();
+        hillNative.Dispose();
         mountainNative.Dispose();
         biomeNative.Dispose();
         sliceNative.Dispose();
@@ -3411,6 +3577,10 @@ public class HexMapChunkManager : MonoBehaviour
         if (biomeIndexMap != null)
         {
             sharedMaterial.SetTexture("_BiomeIndexMap", biomeIndexMap);
+        }
+        if (hillMaskMap != null)
+        {
+            sharedMaterial.SetTexture("_HillMaskTex", hillMaskMap);
         }
 
         if (biomeAlbedoArray != null)
@@ -3585,6 +3755,17 @@ public class HexMapChunkManager : MonoBehaviour
         material.SetFloat("_CampaignWrapLighting", s.wrapLighting);
         material.SetFloat("_CampaignSpecularStrength", s.specularStrength);
 
+        VegetationLighting vegetationLighting = VegetationLighting.Default;
+        vegetationLighting.lightDirection = direction;
+        vegetationLighting.lightColor = color;
+        vegetationLighting.directionalStrength = s.directionalStrength;
+        vegetationLighting.ambientFloor = s.ambientFloor;
+        vegetationLighting.skyAmbient = s.skyAmbientColor;
+        vegetationLighting.groundAmbient = s.groundAmbientColor;
+        vegetationLighting.wrap = s.wrapLighting;
+        _vegetationLighting = vegetationLighting;
+        if (vegetationRenderer != null)
+            vegetationRenderer.SetLighting(_vegetationLighting);
         float seaY = planetGenerator != null ? planetGenerator.SeaLevelWorldY : 0f;
         float mountainSpan = Mathf.Max(0.001f, s.mountainHeightAboveSea);
         material.SetVector("_CampaignHeightRange", new Vector4(
@@ -7158,6 +7339,8 @@ public class HexMapChunkManager : MonoBehaviour
     /// </summary>
     public void DestroyAllChunks()
     {
+        if (vegetationRenderer != null)
+            vegetationRenderer.ClearVegetation();
         mountainVisualRenderer?.ClearVisuals();
 
         // Release GPU resources allocated by this manager (textures, arrays, RTs, buffers)
@@ -7238,6 +7421,8 @@ public class HexMapChunkManager : MonoBehaviour
             sharedMaterial.SetTexture("_SurfaceEmissiveArray", null);
             sharedMaterial.SetTexture("_BiomeHeightArray", null);
             sharedMaterial.SetTexture("_BiomeIndexMap", null);
+            sharedMaterial.SetTexture("_HillMaskTex", null);
+            sharedMaterial.SetFloat("_EnableHillRockPatches", 0f);
             sharedMaterial.SetTexture("_BiomeSurfaceMapTex", null);
             sharedMaterial.SetTexture("_BiomeEmissiveMapTex", null);
             sharedMaterial.SetTexture("_LUT", null);
@@ -7257,6 +7442,7 @@ public class HexMapChunkManager : MonoBehaviour
         // We only clear the material bindings above; we do NOT destroy or null the serialized refs.
 
         if (biomeIndexMap != null) { UnityEngine.Object.DestroyImmediate(biomeIndexMap); biomeIndexMap = null; }
+        if (hillMaskMap != null) { UnityEngine.Object.DestroyImmediate(hillMaskMap); hillMaskMap = null; }
         if (biomeSurfaceMapTexture != null) { UnityEngine.Object.DestroyImmediate(biomeSurfaceMapTexture); biomeSurfaceMapTexture = null; }
         if (biomeEmissiveMapTexture != null) { UnityEngine.Object.DestroyImmediate(biomeEmissiveMapTexture); biomeEmissiveMapTexture = null; }
         if (lutTexture != null) { UnityEngine.Object.DestroyImmediate(lutTexture); lutTexture = null; }

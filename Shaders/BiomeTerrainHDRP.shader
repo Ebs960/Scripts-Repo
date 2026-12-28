@@ -11,6 +11,7 @@ Shader "Custom/BiomeTerrainHDRP"
 
         [Header(Index and Height Maps)]
         _BiomeIndexMap ("Biome Index Map (RFloat slice index)", 2D) = "black" {}
+        [HideInInspector] _HillMaskTex ("Hill Mask", 2D) = "black" {}
         _LUT ("Tile Index LUT", 2D) = "black" {}
 
         [Header(Biome Data Textures)]
@@ -136,6 +137,18 @@ Shader "Custom/BiomeTerrainHDRP"
         _CliffSlopeBlend ("Cliff Slope Blend", Range(0,10)) = 0.2
         _CliffSliceCount ("Cliff Slice Count", Float) = 1
 
+        [Header(Hill Exposed Rock)]
+        _EnableHillRockPatches ("Enable Hill Rock Patches", Float) = 0
+        _HillRockCoverage ("Hill Rock Coverage", Range(0,1)) = 0.2
+        _HillRockBlend ("Hill Rock Blend", Range(0,1)) = 0.35
+        _HillRockNormal ("Hill Rock Normal", Range(0,1)) = 0.35
+        _HillRockPatchScale ("Hill Rock Patch Scale", Float) = 10
+        _HillRockNoise ("Hill Rock Noise", Range(0,1)) = 0.55
+        _HillRockSlope ("Hill Rock Slope", Range(0,1)) = 0.3
+        _HillRockSoftness ("Hill Rock Softness", Range(0.01,1)) = 0.18
+        _HillRockSeed ("Hill Rock Seed", Float) = 2718
+        _HillRockWrapPeriod ("Hill Rock Wrap Period", Float) = 0
+
         [Header(Mountain Surface)]
         _EnableMountainRockBlend ("Enable Mountain Rock Blend", Float) = 1
         _MountainRockSlopeThreshold ("Mountain Rock Slope Threshold", Range(0,1)) = 0.62
@@ -206,6 +219,7 @@ Shader "Custom/BiomeTerrainHDRP"
     TEXTURE2D(_CliffNormalPreview);
 
     TEXTURE2D(_BiomeIndexMap);       SAMPLER(sampler_BiomeIndexMap);
+    TEXTURE2D(_HillMaskTex);
     TEXTURE2D(_LUT);
     TEXTURE2D(_BiomeSurfaceMapTex);
     TEXTURE2D(_BiomeEmissiveMapTex);
@@ -282,6 +296,16 @@ Shader "Custom/BiomeTerrainHDRP"
     float _CliffSlopeThreshold;
     float _CliffSlopeBlend;
     float _CliffSliceCount;
+    float _EnableHillRockPatches;
+    float _HillRockCoverage;
+    float _HillRockBlend;
+    float _HillRockNormal;
+    float _HillRockPatchScale;
+    float _HillRockNoise;
+    float _HillRockSlope;
+    float _HillRockSoftness;
+    float _HillRockSeed;
+    float _HillRockWrapPeriod;
     float _EnableMountainRockBlend;
     float _MountainRockSlopeThreshold;
     float _MountainRockSlopeBlend;
@@ -1132,6 +1156,64 @@ Shader "Custom/BiomeTerrainHDRP"
                     materialAlbedo = lerp(materialAlbedo, cliffAlbedo, cliffAmount);
                     normalWS = normalize(lerp(normalWS, cliffNormal, cliffAmount));
                     mask.a = lerp(mask.a, max(0.05, mask.a * 0.3), cliffAmount);
+                }
+
+                if (_EnableHillRockPatches > 0.5 && _CliffSliceCount > 0.5)
+                {
+                    float hillMask = SAMPLE_TEXTURE2D_LOD(_HillMaskTex, sampler_BiomeIndexMap, uv, 0).r;
+                    if (hillMask > 0.5 && _HillRockCoverage > 0.001 && _HillRockBlend > 0.001)
+                    {
+                        float patchScale = max(_HillRockPatchScale, 0.1);
+                        float wrapPeriod = _HillRockWrapPeriod;
+                        float wrapCycles = wrapPeriod > 0.001
+                            ? max(1.0, floor(wrapPeriod / patchScale + 0.5))
+                            : 0.0;
+                        float3 patchWorldPos = worldPos;
+                        if (wrapCycles > 0.0)
+                            patchWorldPos.x *= wrapCycles * patchScale / wrapPeriod;
+
+                        float seed = _HillRockSeed;
+                        float patchPhaseX = patchWorldPos.x * (6.2831853 / patchScale);
+                        float patchPhaseZ = patchWorldPos.z * (6.2831853 / patchScale);
+                        float broadNoise = sin(patchPhaseX + seed * 0.017) *
+                                           sin(patchPhaseZ + seed * 0.031);
+                        float fineNoise = sin(patchPhaseX * 1.83 + seed * 0.047) *
+                                          cos(patchPhaseZ * 1.61 - seed * 0.023);
+                        float noiseSignal = saturate(0.5 + (broadNoise * 0.32 + fineNoise * 0.18) *
+                            (0.35 + 0.65 * saturate(_HillRockNoise)));
+                        float softness = max(_HillRockSoftness, 0.01);
+                        float coverage = smoothstep(
+                            1.0 - saturate(_HillRockCoverage) - softness,
+                            1.0 - saturate(_HillRockCoverage) + softness,
+                            noiseSignal);
+                        float hillSlope = 1.0 - saturate(meshNormal.y);
+                        float slopeMask = smoothstep(
+                            _HillRockSlope,
+                            _HillRockSlope + softness,
+                            hillSlope);
+                        slopeMask *= smoothstep(0.35, 0.55, meshNormal.y);
+                        float patchAmount = saturate(hillMask * coverage * slopeMask * _HillRockBlend);
+
+                        if (patchAmount > 0.001)
+                        {
+                            float patchSlice = clamp(_CampaignRockSlice, 0.0, _CliffSliceCount - 1.0);
+                            float patchTiling = 1.0 / patchScale;
+                            float3 patchAlbedo = SampleBiomeTexture(
+                                TEXTURE2D_ARRAY_ARGS(_CliffAlbedoArray, sampler_CliffAlbedoArray),
+                                patchWorldPos, triWeights, patchSlice, patchTiling, camDist, uv).rgb;
+                            float3 patchNormal = SampleBiomeNormal(
+                                TEXTURE2D_ARRAY_ARGS(_CliffNormalArray, sampler_CliffNormalArray),
+                                patchWorldPos, meshNormal, triWeights, patchSlice, patchTiling, camDist, uv);
+                            float2 patchDetail = saturate(_CampaignMountainDetail.xy) * styleFade;
+                            patchAlbedo = CampaignStylizeAlbedo(
+                                patchAlbedo, _CampaignCliffColor.rgb, _CampaignRockAverageColor, patchDetail.x);
+                            patchNormal = normalize(lerp(meshNormal, patchNormal, patchDetail.y));
+                            materialAlbedo = lerp(materialAlbedo, patchAlbedo, patchAmount);
+                            normalWS = normalize(lerp(normalWS, patchNormal,
+                                saturate(patchAmount * _HillRockNormal)));
+                            mask.a = lerp(mask.a, max(0.05, mask.a * 0.45), patchAmount);
+                        }
+                    }
                 }
 
                 if (_LandBankWidth > 0.001 && _LandBankArea.z > 0.0)
