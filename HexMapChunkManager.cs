@@ -607,8 +607,13 @@ public class HexMapChunkManager : MonoBehaviour
     {
         int subdivision = TopSubdivision;
         if (planetGenerator != null && planetGenerator.data != null &&
-            planetGenerator.data.TryGetValue(tileIndex, out HexTileData tile) && tile.elevationTier == ElevationTier.Mountain)
-            subdivision = Mathf.Clamp(Style.mountainTopSubdivision, 2, 4);
+            planetGenerator.data.TryGetValue(tileIndex, out HexTileData tile))
+        {
+            if (tile.elevationTier == ElevationTier.Mountain)
+                subdivision = Mathf.Clamp(Style.mountainTopSubdivision, 2, 4);
+            else if (UsesSoftTerraceForTile(tileIndex, tile))
+                subdivision = Mathf.Max(subdivision, 4);
+        }
         return RiverCourses != null && RiverCourses.IsNearRiver(tileIndex)
             ? Mathf.Max(subdivision, RiverTopSubdivision)
             : subdivision;
@@ -663,7 +668,7 @@ public class HexMapChunkManager : MonoBehaviour
         public float riverMinimumDepth, riverMaximumDepth;
         public float hillVariationWorldScale, hillVariationSecondaryStrength, hillVariationSecondaryScale;
         public float surfaceUndulationStrength, surfaceUndulationSecondaryStrength;
-        public float hexTopScale, bevelWidth, bevelDrop;
+        public float hexTopScale, bevelWidth, bevelDrop, softTerraceTransitionStart;
         public int topSubdivision, mountainTopSubdivision;
         public float ambientFloor, directionalStrength, aoStrength;
         public Color skyAmbientColor, groundAmbientColor;
@@ -781,6 +786,7 @@ public class HexMapChunkManager : MonoBehaviour
             hexTopScale = geometry ? p.hexTopScale : hexTopScale,
             bevelWidth = geometry ? p.bevelWidth : bevelWidth,
             bevelDrop = geometry ? p.bevelDrop : bevelDrop,
+            softTerraceTransitionStart = geometry ? Mathf.Clamp(p.softTerraceTransitionStart, 0f, 0.95f) : 0f,
             topSubdivision = geometry ? p.topSubdivision : topSubdivision,
             mountainTopSubdivision = geometry ? p.mountainTopSubdivision : mountainTopSubdivision,
             ambientFloor = lighting ? p.campaignAmbientFloor : campaignAmbientFloor,
@@ -853,6 +859,25 @@ public class HexMapChunkManager : MonoBehaviour
         return planetGenerator != null && planetGenerator.data != null && planetGenerator.data.TryGetValue(tileIndex, out tile);
     }
 
+    private bool UsesSoftTerraceForTile(int tileIndex, HexTileData tile)
+    {
+        if (Style.softTerraceTransitionStart <= 0f || tile == null || !tile.isLand ||
+            tile.elevationTier == ElevationTier.Mountain || tile.isRiver || tile.isLake)
+            return false;
+
+        if (UsesGeographicalElevation)
+        {
+            if (!EnsureGeographicalElevation() || _geographicalCoastDistance == null ||
+                _geographicalRiverDistance == null || _geographicalLakeDistance == null ||
+                tileIndex < 0 || tileIndex >= _geographicalCoastDistance.Length ||
+                tileIndex >= _geographicalRiverDistance.Length || tileIndex >= _geographicalLakeDistance.Length)
+                return false;
+            return Mathf.Min(_geographicalCoastDistance[tileIndex],
+                Mathf.Min(_geographicalRiverDistance[tileIndex], _geographicalLakeDistance[tileIndex])) > 1;
+        }
+        return true;
+    }
+
     /// <summary>
     /// Profile surface contract. One function describes tops, bevels and rims, so the mesh,
     /// picking and every placed object read the same height. Edge heights interpolate along
@@ -880,9 +905,12 @@ public class HexMapChunkManager : MonoBehaviour
         float along = -localX * EdgeNormalZ[edge] + localZ * EdgeNormalX[edge];
         float edgeT = edgeDistance > 0.0001f ? Mathf.Clamp01(0.5f + 0.5f * along / (edgeDistance * 0.5773503f)) : 0.5f;
         float edgeY = Mathf.Lerp(GetSharedCornerWorldY(tileIndex, edge), GetSharedCornerWorldY(tileIndex, (edge + 1) % 6), edgeT);
-        float landY = Mathf.Lerp(baseY, edgeY, radial01);
-
         bool hasTile = TryGetTile(tileIndex, out HexTileData tile);
+        float edgeBlend = hasTile && UsesSoftTerraceForTile(tileIndex, tile)
+            ? SmoothStep(s.softTerraceTransitionStart, 1f, radial01)
+            : radial01;
+        float landY = Mathf.Lerp(baseY, edgeY, edgeBlend);
+
         if (hasTile && tile.isLand && UsesGeographicalElevation && RiverCourses != null &&
             RiverCourses.TrySample(tileIndex, new Vector2(localX, localZ), out var nearbyRiver))
         {
@@ -944,9 +972,13 @@ public class HexMapChunkManager : MonoBehaviour
         var outward = new Vector3(EdgeNormalX[edge], 0f, EdgeNormalZ[edge]);
         var tangent = new Vector3(-EdgeNormalZ[edge], 0f, EdgeNormalX[edge]);
         int neighbor = grid.GetTileAtPosition(center + outward * (_hexRadius * 1.05f));
-        float acrossSlope = neighbor >= 0 && neighbor != tileIndex && IsSameTerrainTier(tileIndex, neighbor)
-            ? (GetRenderedTerrainWorldY(neighbor) - baseY) / (_hexRadius * 1.7320508f)
-            : (Mathf.Lerp(cornerA, cornerB, edgeT) - baseY) / (_hexRadius * 0.8660254f);
+        float acrossSlope;
+        if (TryGetTile(tileIndex, out HexTileData tile) && UsesSoftTerraceForTile(tileIndex, tile))
+            acrossSlope = 0f;
+        else if (neighbor >= 0 && neighbor != tileIndex && IsSameTerrainTier(tileIndex, neighbor))
+            acrossSlope = (GetRenderedTerrainWorldY(neighbor) - baseY) / (_hexRadius * 1.7320508f);
+        else
+            acrossSlope = (Mathf.Lerp(cornerA, cornerB, edgeT) - baseY) / (_hexRadius * 0.8660254f);
         float alongSlope = (cornerB - cornerA) / Mathf.Max(0.0001f, _hexRadius);
         alongSlope += MountainCornerConnection(tileIndex, neighbor) * 0.4f * Mathf.PI *
             Mathf.Sin(2f * Mathf.PI * edgeT) / Mathf.Max(0.0001f, _hexRadius * Style.hexTopScale);

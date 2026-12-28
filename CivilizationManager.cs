@@ -124,14 +124,20 @@ public class CivilizationManager : MonoBehaviour
     /// </summary>
     public void RegisterCiv(Civilization civ)
     {
-        if (!civs.Contains(civ))
+        if (civ == null)
         {
-            civs.Add(civ);
-            if (civ != null && civ.MapActorSlot < 0)
-                civ.MapActorSlot = nextMapActorSlot++;
-            NotifyCivilizationRegistryChanged();
-            VictoryManager.Instance?.NotifyCivilizationRegistered(civ);
+            Debug.LogError("Cannot register a null civilization.", this);
+            return;
         }
+
+        bool added = !civs.Contains(civ);
+        if (added) civs.Add(civ);
+        bool assignedSlot = civ.MapActorSlot < 0;
+        if (assignedSlot) civ.MapActorSlot = nextMapActorSlot++;
+        if (added || assignedSlot)
+            NotifyCivilizationRegistryChanged();
+        if (added)
+            VictoryManager.Instance?.NotifyCivilizationRegistered(civ);
     }
 
     /// <summary>Returns civ's stable map actor slot (fog/ownership array index), or -1 if unset.</summary>
@@ -2718,7 +2724,6 @@ break; // Only propose one alliance per turn
         // --- End Leader Selection ---
 
         civ.Initialize(data, chosenLeader, isPlayer, grid, planet);
-        civs.Add(civ);
 
         if (isPlayer)
         {
@@ -2736,11 +2741,11 @@ break; // Only propose one alliance per turn
         if (resolvedStartingBandData == null)
         {
             Debug.LogError($"SpawnOneCivilization: {data.civName} has no starting BandData. New civilizations no longer fall back to obsolete Worker pioneers.");
-            civs.Remove(civ);
             if (playerCiv == civ) playerCiv = null;
             Destroy(civGO);
             return;
         }
+        RegisterCiv(civ);
         var bandTs = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
         Vector3 bandPosition = bandTs != null ? bandTs.GetTileSurfacePosition(tile) : Vector3.zero;
         var bandObject = startingBandPrefab != null

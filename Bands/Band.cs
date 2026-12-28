@@ -54,6 +54,8 @@ public sealed class Band : MonoBehaviour
     private readonly List<GameObject> structureVisuals = new List<GameObject>();
     private GameObject stateVisual;
     private Animator[] packedAnimators = Array.Empty<Animator>();
+    private Coroutine packedForageRoutine;
+    private static readonly int PackedForageTrigger = Animator.StringToHash("Forage");
     private Coroutine visualMoveRoutine;
     private Transform visualMovementRoot;
     private Vector3 visualMovementRestingLocalPosition;
@@ -596,6 +598,7 @@ public sealed class Band : MonoBehaviour
         currentMovePoints -= ForageMovementCost;
         hasForagedThisTurn = true;
         owner.AddFood(gathered);
+        PlayPackedForageAnimation();
         BandForaged?.Invoke(this, gathered);
         NotifyChanged();
         return gathered;
@@ -632,46 +635,44 @@ public sealed class Band : MonoBehaviour
         public ResourceData resource;
         public int available;
         public int amount;
-        internal readonly List<(int tile, int amount)> sources = new List<(int, int)>();
+        internal int depositAmount;
+        public int BonusWood => amount - depositAmount;
     }
 
-    /// <summary>Remaining nearby stocks and the quantities a single Gather action would collect.</summary>
+    /// <summary>Current tile stock and the quantities a single Gather action would collect.</summary>
     public List<GatheringOption> GetGatheringOptions(int tileIndex = -1)
     {
         var result = new List<GatheringOption>();
         var manager = GameManager.Instance;
         var tiles = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
-        if (data?.gatherableResources == null || owner == null || manager == null || tiles == null) return result;
+        if (data == null || data.gatheringWood == null || owner == null || manager == null || tiles == null) return result;
         if (tileIndex < 0) tileIndex = currentTileIndex;
-        if (tileIndex < 0) return result;
+        var tile = tileIndex >= 0 ? tiles.GetTileData(tileIndex) : null;
+        if (tile == null) return result;
         int turn = TurnManager.Instance != null ? TurnManager.Instance.round : manager.currentTurn;
-        var sourceTiles = new List<int> { tileIndex };
-        sourceTiles.AddRange(tiles.GetNeighbors(tileIndex));
-        int bonus = SumTech(x => x.bandGatheringBonus) +
-            builtStructures.Where(x => x != null).Sum(x => x.resourceGatheringBonus);
-        var entries = data.gatherableResources.Where(x => x?.resource != null &&
-            (x.requiredTech == null || owner.researchedTechs.Contains(x.requiredTech)));
-        foreach (var group in entries.GroupBy(x => x.resource))
+        var wood = new GatheringOption { resource = data.gatheringWood, amount = 1 };
+        var deposit = tile.resource;
+        if (deposit != null && data.gatherableResources != null)
         {
-            var option = new GatheringOption { resource = group.Key };
-            int wanted = Mathf.Max(0, group.Max(x => x.amount) + bonus);
-            bool hasSource = false;
-            foreach (int source in sourceTiles.Distinct())
+            int baseAmount = 0;
+            foreach (var entry in data.gatherableResources)
             {
-                var tile = tiles.GetTileData(source);
-                if (tile == null || !group.Any(entry => tile.resource == entry.resource || (tile.isLand &&
-                    ((entry.foundInHighGround && (tile.isHill || tile.isMountain)) ||
-                     (entry.biomes != null && Array.IndexOf(entry.biomes, tile.biome) >= 0))))) continue;
-                hasSource = true;
-                int available = manager.BandGatheringSupplies.Available(planetIndex, source, group.Key, turn);
-                option.available += available;
-                int take = Mathf.Min(available, wanted - option.amount);
-                if (take <= 0) continue;
-                option.sources.Add((source, take));
-                option.amount += take;
+                if (entry?.resource != deposit ||
+                    (entry.requiredTech != null && !owner.researchedTechs.Contains(entry.requiredTech))) continue;
+                baseAmount = Mathf.Max(baseAmount, entry.amount);
             }
-            if (hasSource) result.Add(option);
+            if (baseAmount > 0)
+            {
+                var option = deposit == wood.resource ? wood : new GatheringOption { resource = deposit };
+                int bonus = SumTech(x => x.bandGatheringBonus) +
+                    builtStructures.Where(x => x != null).Sum(x => x.resourceGatheringBonus);
+                option.available = manager.BandGatheringSupplies.Available(planetIndex, tileIndex, deposit, turn);
+                option.depositAmount = Mathf.Min(option.available, Mathf.Max(0, baseAmount + bonus));
+                option.amount += option.depositAmount;
+                if (option != wood) result.Add(option);
+            }
         }
+        result.Add(wood);
         return result;
     }
 
@@ -687,7 +688,8 @@ public sealed class Band : MonoBehaviour
         if (hasGatheredThisTurn) { reason = "This Band has already gathered resources this turn."; return false; }
         if (currentMovePoints < GatherMovementCost) { reason = "Not enough movement to gather."; return false; }
         if (GameManager.Instance == null) { reason = "Gathering is unavailable until the game is ready."; return false; }
-        if (GetGatherableResources().Count == 0) { reason = "Nearby resources are unavailable or depleted; move to another area."; return false; }
+        if (data.gatheringWood == null) { reason = "This Band has no Wood resource configured."; return false; }
+        if (GetGatheringOptions().Count == 0) { reason = "This Band is not on a valid gathering tile."; return false; }
         return true;
     }
 
@@ -699,9 +701,9 @@ public sealed class Band : MonoBehaviour
         var gathered = new List<ResourceCost>();
         foreach (var option in GetGatheringOptions())
         {
-            int amount = 0;
-            foreach (var source in option.sources)
-                amount += manager.BandGatheringSupplies.Take(planetIndex, source.tile, option.resource, turn, source.amount);
+            int amount = option.BonusWood;
+            if (option.depositAmount > 0)
+                amount += manager.BandGatheringSupplies.Take(planetIndex, currentTileIndex, option.resource, turn, option.depositAmount);
             if (amount > 0) gathered.Add(new ResourceCost { resource = option.resource, amount = amount });
         }
         if (gathered.Count == 0) return false;
@@ -712,6 +714,7 @@ public sealed class Band : MonoBehaviour
             owner.AddResource(item.resource, item.amount);
             BandResourceGathered?.Invoke(this, item.resource, item.amount);
         }
+        PlayPackedForageAnimation();
         NotifyChanged();
         return true;
     }
@@ -1211,6 +1214,7 @@ public sealed class Band : MonoBehaviour
 
     private void SetPackedAnimatorsMoving(bool moving)
     {
+        if (moving) StopPackedForageAnimation();
         foreach (var animator in packedAnimators)
         {
             if (!SetPackedAnimatorState(animator, moving))
@@ -1221,8 +1225,47 @@ public sealed class Band : MonoBehaviour
     private bool SetPackedAnimatorState(Animator animator, bool moving)
     {
         bool hasWalkingParameter = SetAnimatorBoolIfPresent(animator, packedMovingParameter, moving);
-        SetAnimatorBoolIfPresent(animator, packedIdleParameter, !moving);
+        SetAnimatorBoolIfPresent(animator, packedIdleParameter, !moving && packedForageRoutine == null);
         return hasWalkingParameter;
+    }
+
+    private void PlayPackedForageAnimation()
+    {
+        if (state != BandState.Packed || !isActiveAndEnabled || packedAnimators.Length == 0) return;
+        StopPackedForageAnimation();
+        bool triggered = false;
+        foreach (var animator in packedAnimators)
+        {
+            if (animator == null || !animator.isActiveAndEnabled || animator.runtimeAnimatorController == null) continue;
+            foreach (var parameter in animator.parameters)
+            {
+                if (parameter.nameHash != PackedForageTrigger || parameter.type != AnimatorControllerParameterType.Trigger) continue;
+                SetAnimatorBoolIfPresent(animator, packedIdleParameter, false);
+                animator.SetTrigger(PackedForageTrigger);
+                triggered = true;
+                break;
+            }
+        }
+        if (triggered) packedForageRoutine = StartCoroutine(RestorePackedIdleAfterForaging());
+    }
+
+    private IEnumerator RestorePackedIdleAfterForaging()
+    {
+        yield return new WaitForSeconds(0.85f);
+        packedForageRoutine = null;
+        if (visualMoveRoutine == null && !queuedTravelVisualActive) SetPackedAnimatorsMoving(false);
+    }
+
+    private void StopPackedForageAnimation()
+    {
+        if (packedForageRoutine == null) return;
+        StopCoroutine(packedForageRoutine);
+        packedForageRoutine = null;
+        foreach (var animator in packedAnimators)
+            if (animator != null && animator.isActiveAndEnabled && animator.runtimeAnimatorController != null &&
+                Array.Exists(animator.parameters, parameter => parameter.nameHash == PackedForageTrigger &&
+                    parameter.type == AnimatorControllerParameterType.Trigger))
+                animator.ResetTrigger(PackedForageTrigger);
     }
 
     private static bool SetAnimatorBoolIfPresent(Animator animator, string parameterName, bool value)
@@ -1376,6 +1419,7 @@ public sealed class Band : MonoBehaviour
 
     public void ClearVisuals()
     {
+        StopPackedForageAnimation();
         if (visualMoveRoutine != null)
         {
             StopCoroutine(visualMoveRoutine);
@@ -1396,6 +1440,7 @@ public sealed class Band : MonoBehaviour
     private void OnDisable()
     {
         queuedTravelVisualActive = false;
+        StopPackedForageAnimation();
         SetPackedAnimatorsMoving(false);
     }
 

@@ -155,14 +155,11 @@ MonoBehaviour:
   fishingMovementCost: 1
   baseFishingFood: 4
   gatherMovementCost: 1
+  gatheringWood: {fileID: 11400000, guid: 12667ab8105402e4daffbddf9589d544, type: 2}
   gatherableResources:
   - resource: {fileID: 11400000, guid: 12667ab8105402e4daffbddf9589d544, type: 2}
     requiredTech: {fileID: 0}
-    biomes: 050000000600000009000000
-    foundInHighGround: 0
     amount: 1
   - resource: {fileID: 11400000, guid: e427caeeba215d640a24944aa420566b, type: 2}
     requiredTech: {fileID: 0}
-    biomes: 0200000008000000
-    foundInHighGround: 1
     amount: 1

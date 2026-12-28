@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Naga
   m_EditorClassIdentifier: 
   civName: Naga
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 69c13229e7473f64fa85f013688db8f0, type: 3}
   cityNames:
   - Kohima
   - Mokokchung

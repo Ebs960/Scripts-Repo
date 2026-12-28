@@ -256,10 +256,10 @@ public sealed class BandMovementTests
         var resource = ScriptableObject.CreateInstance<ResourceData>();
         objects.Add(resource);
         resource.name = "Gather test";
-        band.Data.gatherableResources.Add(new BandGatherableResource
-        {
-            resource = resource, biomes = new[] { Biome.Swamp }, amount = 3
-        });
+        band.Data.gatheringWood = resource;
+        band.Data.gatherableResources.Add(new BandGatherableResource { resource = resource, amount = 3 });
+        tileData[0].resource = resource;
+        tileData[1].resource = resource;
 
         var previousGameManager = GameManager.Instance;
         var managerObject = new GameObject("Gather test manager");
@@ -275,11 +275,15 @@ public sealed class BandMovementTests
             Assert.That(reason, Is.EqualTo("Pack your Band to gather resources"));
             SetField(band, "state", BandState.Packed);
             Assert.That(band.GatherResources(), Is.True);
-            Assert.That(owner.GetResourceCount(resource), Is.EqualTo(3));
+            Assert.That(owner.GetResourceCount(resource), Is.EqualTo(4));
             Assert.That(band.CurrentMovePoints, Is.EqualTo(2));
             Assert.That(band.CanGatherResources(out _), Is.False);
-            Assert.That(manager.BandGatheringSupplies.Available(Planet, 1, resource, manager.currentTurn), Is.EqualTo(7));
-            Assert.That(manager.BandGatheringSupplies.Available(Planet, 0, resource, manager.currentTurn), Is.EqualTo(10));
+            Assert.That(manager.BandGatheringSupplies.Available(Planet, 1, resource, manager.currentTurn), Is.EqualTo(10));
+            Assert.That(manager.BandGatheringSupplies.Available(Planet, 0, resource, manager.currentTurn), Is.EqualTo(7));
+            manager.BandGatheringSupplies.Take(Planet, 0, resource, manager.currentTurn, 7);
+            band.ResetForNewTurn();
+            Assert.That(band.GatherResources(), Is.True);
+            Assert.That(owner.GetResourceCount(resource), Is.EqualTo(5));
         }
         finally
         {
@@ -477,10 +481,12 @@ public sealed class BandMovementTests
         var wood = ScriptableObject.CreateInstance<ResourceData>();
         objects.Add(wood);
         wood.name = "Distant gathering test";
-        band.Data.gatherableResources.Add(new BandGatherableResource
-        {
-            resource = wood, biomes = new[] { Biome.Temperate }, amount = 2
-        });
+        var bonusWood = ScriptableObject.CreateInstance<ResourceData>();
+        objects.Add(bonusWood);
+        band.Data.gatheringWood = bonusWood;
+        owner.resourceStockpile[bonusWood] = 3;
+        tileData[6].resource = wood;
+        band.Data.gatherableResources.Add(new BandGatherableResource { resource = wood, amount = 2 });
         SetField(band, "state", BandState.Encamped);
 
         var previousGameManager = GameManager.Instance;
@@ -521,10 +527,8 @@ public sealed class BandMovementTests
         var owner = CreateOwner();
         var wood = ScriptableObject.CreateInstance<ResourceData>();
         objects.Add(wood);
-        band.Data.gatherableResources.Add(new BandGatherableResource
-        {
-            resource = wood, biomes = new[] { Biome.Plains }, amount = 2
-        });
+        band.Data.gatheringWood = wood;
+        band.Data.gatherableResources.Add(new BandGatherableResource { resource = wood, amount = 2 });
         owner.resourceStockpile[wood] = 3;
 
         var previousGameManager = GameManager.Instance;

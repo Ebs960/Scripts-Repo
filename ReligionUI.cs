@@ -216,7 +216,7 @@ public class ReligionUI : MonoBehaviour
             progress = owned ? cost : Mathf.Clamp(playerCiv.faith, 0, cost),
             currency = "Faith",
             progressLabelOverride = owned ? "Already founded" : $"Cost: {cost} Faith | Faith available: {playerCiv.faith}",
-            economicEffects = pantheon.canUpgradeToGod && pantheon.upgradedPantheon != null
+            upgrades = pantheon.canUpgradeToGod && pantheon.upgradedPantheon != null
                 ? $"Can upgrade to {pantheon.upgradedPantheon.pantheonName} ({pantheon.upgradedPantheon.faithCost} Faith)." : null
         };
     }

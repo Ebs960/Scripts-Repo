@@ -23,6 +23,8 @@ MonoBehaviour:
     unlockedCombatUnits: []
     unlockedWorkerUnits: []
     unlockedBuildings: []
+    foodModifier: 0.1
+    herdStarvationPercentReduction: 0.05
     unitYieldBonuses: []
     workerYieldBonuses: []
     buildingYieldBonuses: []

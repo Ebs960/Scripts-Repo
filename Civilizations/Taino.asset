@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Taino
   m_EditorClassIdentifier: 
   civName: Taino
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 865cf602f8ddf9d47b1777b399424a7f, type: 3}
   cityNames:
   - Higuey
   - Magua

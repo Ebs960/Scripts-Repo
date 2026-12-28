@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Dine
   m_EditorClassIdentifier: 
   civName: Dine
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 60061022dc9ecc245ad000a6045cabf6, type: 3}
   cityNames:
   - Window Rock
   - Chinle

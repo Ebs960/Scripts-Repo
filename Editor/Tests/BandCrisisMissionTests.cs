@@ -117,6 +117,31 @@ public sealed class BandCrisisMissionTests
 
     private void SetSeason(Season season) => Get<Dictionary<int, Season>>(climate, "planetSeasons")[Planet] = season;
 
+    [Test]
+    public void RegistrationAssignsSlotsToExistingCivilizationsAndEnablesMissionChoices()
+    {
+        var manager = Host<CivilizationManager>("Civilization registry", false);
+        var first = Host<Civilization>("Previously listed civilization", false);
+        var second = Host<Civilization>("New civilization", false);
+        Get<List<Civilization>>(manager, "civs").Add(first);
+        var capacities = new List<int>();
+        manager.OnCivilizationRegistryChanged += capacities.Add;
+        var mission = Asset<MissionData>();
+        var selectionCrisis = Asset<CrisisData>();
+        selectionCrisis.crisisMissions = new List<MissionData> { mission };
+
+        Assert.That(crisis.GetAvailableMissions(first, selectionCrisis), Is.Empty);
+        manager.RegisterCiv(first);
+        manager.RegisterCiv(first);
+        manager.RegisterCiv(second);
+
+        Assert.That(first.MapActorSlot, Is.EqualTo(0));
+        Assert.That(second.MapActorSlot, Is.EqualTo(1));
+        Assert.That(manager.GetAllCivs().Count, Is.EqualTo(2));
+        Assert.That(capacities, Is.EqualTo(new[] { 1, 2 }));
+        Assert.That(crisis.GetAvailableMissions(first, selectionCrisis), Does.Contain(mission));
+    }
+
     private BandStructureData Build(System.Action<BandStructureData> configure)
     {
         var structure = Asset<BandStructureData>();
@@ -464,22 +489,22 @@ public sealed class BandCrisisMissionTests
     }
 
     [Test]
-    public void GatheringDeliversOnlyWhatTheSurroundingLandOffers()
+    public void GatheringAwardsWoodEvenWhenOnlyTheNeighborHasADeposit()
     {
         var wood = Asset<ResourceData>();
         var stone = Asset<ResourceData>();
         wood.name = "Mission test wood";
         stone.name = "Mission test stone";
-        data.gatherableResources.Add(new BandGatherableResource { resource = wood, biomes = new[] { Biome.Temperate } });
-        data.gatherableResources.Add(new BandGatherableResource { resource = stone, foundInHighGround = true });
+        data.gatheringWood = wood;
+        data.gatherableResources.Add(new BandGatherableResource { resource = stone });
+        land[1].resource = stone;
         var previousGame = GameManager.Instance;
         var game = Host<GameManager>("Mission gathering test game", false);
         typeof(GameManager).GetProperty(nameof(GameManager.Instance)).SetValue(null, game);
         try
         {
             Set(band, "state", BandState.Packed);
-            Assert.That(band.CanGatherResources(out _), Is.False);
-            land[1].biome = Biome.Temperate;
+            Assert.That(band.CanGatherResources(out _), Is.True);
             Assert.That(band.GatherResources(), Is.True);
             Assert.That(owner.GetResourceCount(wood), Is.EqualTo(1));
             Assert.That(owner.GetResourceCount(stone), Is.Zero);

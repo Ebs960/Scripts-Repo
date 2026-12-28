@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Venice
   m_EditorClassIdentifier: 
   civName: Venice
-  icon: {fileID: 21300000, guid: b81faaa9b7d873745a5c35a8457f16c4, type: 3}
+  icon: {fileID: 21300000, guid: 002d04b38534a374cb2ee1ab5b2f6a16, type: 3}
   cityNames:
   - Venice
   herdNames:

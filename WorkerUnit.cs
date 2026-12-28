@@ -553,6 +553,15 @@ public class WorkerUnit : BaseUnit
         if (currentWorkPoints <= 0) return false;
         if (!IsAdjacentOrSame(tileIndex)) return false;
         if (owner != null && !improvement.AreRequirementsMet(owner)) return false;
+        if (IsArmyAttachedCivilian)
+        {
+            if (IsTrapped || isStored || IsBandGarrisoned ||
+                !CivilianAttachmentService.TryGetAttachedArmyRepresentative(this, out var army))
+                return false;
+            var manager = ImprovementManager.Instance;
+            return !army.isMoving && !army.IsTransported &&
+                manager != null && manager.CanStartOrContinueBuild(improvement, tileIndex, owner, army.planetIndex);
+        }
         return true;
     }
 
@@ -1190,6 +1199,8 @@ public class WorkerUnit : BaseUnit
     public void StartBuilding(ImprovementData improvement, int tileIndex)
     {
         if (improvement == null) { Debug.Log("[WorkerUnit] StartBuilding failed: improvement==null"); return; }
+        if (IsArmyAttachedCivilian && !CanBuildImprovementAt(improvement, tileIndex))
+        { Debug.Log($"[WorkerUnit] StartBuilding failed: attached worker cannot build on tile={tileIndex}"); return; }
         if (currentWorkPoints <= 0) { Debug.Log($"[WorkerUnit] StartBuilding failed: no work points (0) tile={tileIndex}"); return; }
         if (!IsAdjacentOrSame(tileIndex)) { Debug.Log($"[WorkerUnit] StartBuilding failed: tile {tileIndex} not adjacent to or same as current={currentTileIndex}"); return; }
         if (ImprovementManager.Instance == null) { Debug.Log("[WorkerUnit] StartBuilding failed: ImprovementManager missing"); return; }

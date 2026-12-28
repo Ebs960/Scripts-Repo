@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Gibraltar
   m_EditorClassIdentifier: 
   civName: Gibraltar
-  icon: {fileID: 21300000, guid: 2b3885657e6e83a40bd0cb32e80aa4f7, type: 3}
+  icon: {fileID: 21300000, guid: dd79ee63b7c003e4f86ed47d673d3bf9, type: 3}
   cityNames:
   - Gibraltar
   herdNames:

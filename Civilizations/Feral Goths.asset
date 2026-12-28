@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Feral Goths
   m_EditorClassIdentifier: 
   civName: Feral Goths
-  icon: {fileID: 21300000, guid: 5fcca02c4f2e4aa418f45d1540037f66, type: 3}
+  icon: {fileID: 21300000, guid: 90fb241918784554dae2dc20acf41b05, type: 3}
   cityNames:
   - The Death
   - Blood Lands

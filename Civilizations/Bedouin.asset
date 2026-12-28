@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Bedouin
   m_EditorClassIdentifier: 
   civName: Bedouin
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 84132677a953bca4ba5c414e7ace0c5f, type: 3}
   cityNames:
   - Tabuk
   - Al Jawf

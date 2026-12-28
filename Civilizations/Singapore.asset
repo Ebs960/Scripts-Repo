@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Singapore
   m_EditorClassIdentifier: 
   civName: Singapore
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 735057205b7ba9744bd522279cbaf24e, type: 3}
   cityNames:
   - Singapore
   herdNames:

@@ -122,6 +122,7 @@ public static class ReligionEffectDescriptions
         var parts = new List<string>();
         var bonuses = pantheon.bonuses;
         if (!compact && !string.IsNullOrWhiteSpace(pantheon.description)) parts.Add(pantheon.description.Trim());
+        int descriptionCount = parts.Count;
         if (bonuses != null)
         {
             AppendPantheonModifiers(parts, bonuses);
@@ -133,8 +134,7 @@ public static class ReligionEffectDescriptions
             AppendAttritionBonuses(parts, bonuses.attritionBonuses);
             if (bonuses.herdStarvationPercentReduction > 0f) parts.Add($"-{bonuses.herdStarvationPercentReduction:P0} herd starvation");
         }
-        if (parts.Count == 0)
-            return string.IsNullOrWhiteSpace(pantheon.description) ? "No pantheon bonuses listed." : pantheon.description.Trim();
+        if (parts.Count == descriptionCount) parts.Add("No gameplay bonuses listed.");
         string summary = string.Join(compact ? " \u2022 " : "\n", parts);
         if (compact && summary.Length > 180) summary = summary.Substring(0, 177) + "...";
         return summary;

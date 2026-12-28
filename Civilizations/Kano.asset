@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Kano
   m_EditorClassIdentifier: 
   civName: Kano
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: afeef725d4c75df47bc459bed40d9e15, type: 3}
   cityNames:
   - Kano
   herdNames:

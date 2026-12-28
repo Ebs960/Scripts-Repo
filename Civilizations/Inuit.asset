@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Inuit
   m_EditorClassIdentifier: 
   civName: Inuit
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 18b89ccfa43d17847a9f14d112e667f5, type: 3}
   cityNames:
   - Iqaluit
   - Pangnirtung

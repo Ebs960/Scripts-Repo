@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Byblos
   m_EditorClassIdentifier: 
   civName: Byblos
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 127e61b8dacb37944ac35cbfac886f6c, type: 3}
   cityNames:
   - Byblos
   herdNames:

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Lakota
   m_EditorClassIdentifier: 
   civName: Lakota
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 669b774c47dafc7498b27e2a32e4fc09, type: 3}
   cityNames:
   - Pine Ridge
   - Rosebud

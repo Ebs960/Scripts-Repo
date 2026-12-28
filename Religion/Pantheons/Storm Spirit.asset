@@ -23,6 +23,7 @@ MonoBehaviour:
     unlockedCombatUnits: []
     unlockedWorkerUnits: []
     unlockedBuildings: []
+    movementBonus: 1
     unitYieldBonuses: []
     workerYieldBonuses: []
     buildingYieldBonuses: []

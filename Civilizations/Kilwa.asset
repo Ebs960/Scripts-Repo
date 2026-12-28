@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Kilwa
   m_EditorClassIdentifier: 
   civName: Kilwa
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: e7dd92b05fc734746886f93d6d16aa70, type: 3}
   cityNames:
   - Kilwa
   herdNames:

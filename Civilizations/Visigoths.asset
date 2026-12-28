@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Visigoths
   m_EditorClassIdentifier: 
   civName: Visigoths
-  icon: {fileID: 21300000, guid: 1ff81199cb69ef24aac28f7b9f9f7c54, type: 3}
+  icon: {fileID: 21300000, guid: 24ce0820a5d646e41953bdfff8ed9a31, type: 3}
   cityNames:
   - Rob
   - Steal

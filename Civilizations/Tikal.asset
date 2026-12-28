@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Tikal
   m_EditorClassIdentifier: 
   civName: Tikal
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 30927453493a2ee49a71d52e94bfe129, type: 3}
   cityNames:
   - Tikal
   herdNames:

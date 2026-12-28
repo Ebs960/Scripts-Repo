@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Cherokee
   m_EditorClassIdentifier: 
   civName: Cherokee
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 90126203b699b3743b78069a8a8d655d, type: 3}
   cityNames:
   - Chota
   - Kituwah

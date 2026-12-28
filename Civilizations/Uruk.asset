@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Uruk
   m_EditorClassIdentifier: 
   civName: Uruk
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 1be8853dd22ab6746ac5ea3a5fd0d150, type: 3}
   cityNames:
   - Uruk
   herdNames:

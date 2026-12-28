@@ -17,17 +17,13 @@ public sealed class BandVisualOverride
     public GameObject encampedVisual;
 }
 
-/// <summary>A resource a packed Band can collect from the land around it.</summary>
+/// <summary>A deposit a packed Band can collect from its current tile.</summary>
 [Serializable]
 public sealed class BandGatherableResource
 {
     public ResourceData resource;
     [Tooltip("Optional technology required before this resource can be gathered.")]
     public TechData requiredTech;
-    [Tooltip("The resource is available when the Band's tile or a neighbour has one of these biomes.")]
-    public Biome[] biomes;
-    [Tooltip("The resource is also available next to hills or mountains.")]
-    public bool foundInHighGround;
     [Min(1)] public int amount = 1;
 }
 
@@ -68,6 +64,8 @@ public sealed class BandData : ScriptableObject
     [Min(1)] public int fishingMovementCost = 1;
     [Min(0)] public int baseFishingFood = 4;
     [Min(1)] public int gatherMovementCost = 1;
+    [Tooltip("Wood awarded once per Gather action, independent of deposit stock.")]
+    public ResourceData gatheringWood;
     public List<BandGatherableResource> gatherableResources = new List<BandGatherableResource>();
     [Min(0)] public int visionRange = 2;
 

@@ -23,6 +23,7 @@ MonoBehaviour:
     unlockedCombatUnits: []
     unlockedWorkerUnits: []
     unlockedBuildings: []
+    foodModifier: 0.05
     unitYieldBonuses: []
     workerYieldBonuses: []
     buildingYieldBonuses: []
@@ -32,6 +33,7 @@ MonoBehaviour:
     workerBonuses: []
     diseaseBonuses: []
     attritionBonuses: []
-    herdYieldBonuses: []
+    herdYieldBonuses:
+    - foodAdd: 1
     cityYieldBonuses: []
     nonStateReligionUnhappinessModifiers: []

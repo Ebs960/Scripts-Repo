@@ -406,12 +406,28 @@ public class ImprovementManager : MonoBehaviour
     public bool CreateBuildJob(ImprovementData data, int tileIndex, Civilization owner, int planetIndex = -1)
     {
         planetIndex = ResolvePlanetIndex(planetIndex);
-        // No duplicate jobs on same tile
-        if (FindBuildJob(tileIndex, planetIndex) != null) { Debug.Log($"[ImprovementManager] CreateBuildJob rejected: duplicate job tile={tileIndex} planet={planetIndex}"); return false; }
+        string rejection = FindBuildJob(tileIndex, planetIndex) != null ? "a construction job already exists"
+            : GetBuildJobRejection(data, tileIndex, owner, planetIndex);
+        if (rejection != null) { Debug.Log($"[ImprovementManager] CreateBuildJob rejected: {rejection} tile={tileIndex} planet={planetIndex}"); return false; }
+        if (!data.ConsumeBuildCosts(owner)) { Debug.Log($"[ImprovementManager] CreateBuildJob rejected: failed to consume build costs for {data.improvementName}"); return false; }
 
-        // Check tile requirements across all planets
+        var job = new BuildJob(tileIndex, planetIndex, owner, data);
+        jobs.Add(job);
+        SpawnConstructionVisual(data, tileIndex, planetIndex, owner);
+        return true;
+    }
+
+    internal bool CanStartOrContinueBuild(ImprovementData data, int tileIndex, Civilization owner, int planetIndex)
+    {
+        var job = FindBuildJob(tileIndex, planetIndex);
+        return job != null ? job.data == data && job.owner == owner
+            : GetBuildJobRejection(data, tileIndex, owner, planetIndex) == null;
+    }
+
+    private string GetBuildJobRejection(ImprovementData data, int tileIndex, Civilization owner, int planetIndex)
+    {
         var td = GetTileDataAcrossAllPlanets(tileIndex, planetIndex);
-        if (td == null) { Debug.Log($"[ImprovementManager] CreateBuildJob rejected: tile data null tile={tileIndex} planet={planetIndex}"); return false; }
+        if (td == null) return "tile data unavailable";
         
         // Basic terrain checks
         if (data.isOrbitalImprovement)
@@ -420,30 +436,30 @@ public class ImprovementManager : MonoBehaviour
             if (data.allowedBiomes != null && data.allowedBiomes.Length > 0 &&
                 System.Array.IndexOf(data.allowedBiomes, td.biome) < 0 &&
                 System.Array.IndexOf(data.allowedBiomes, Biome.Any) < 0)
-                { Debug.Log($"[ImprovementManager] CreateBuildJob rejected: orbital allowedBiomes mismatch tile={tileIndex}"); return false; }
+                return "orbital biome mismatch";
         }
         else if (data.isUnderwaterImprovement)
         {
             // Underwater improvements: tile must be a water tile with a valid underwaterBiome
-            if (td.isLand) return false;
+            if (td.isLand) return "underwater improvement requires water";
             if (td.underwaterBiome == Biome.Ocean && (data.allowedUnderwaterBiomes == null || data.allowedUnderwaterBiomes.Length == 0))
-                { Debug.Log($"[ImprovementManager] CreateBuildJob rejected: underwater ocean floor not allowed tile={tileIndex}"); return false; } // plain ocean floor, and no explicit allowance
+                return "underwater ocean floor not allowed";
             if (data.allowedUnderwaterBiomes != null && data.allowedUnderwaterBiomes.Length > 0 &&
                 System.Array.IndexOf(data.allowedUnderwaterBiomes, td.underwaterBiome) < 0)
-                { Debug.Log($"[ImprovementManager] CreateBuildJob rejected: underwater allowedBiomes mismatch tile={tileIndex}"); return false; }
+                return "underwater biome mismatch";
         }
         else
         {
             // Standard land improvements
-            if (!td.isLand) { Debug.Log($"[ImprovementManager] CreateBuildJob rejected: not land tile={tileIndex}"); return false; }
+            if (!td.isLand) return "improvement requires land";
             if (data.allowedBiomes != null && data.allowedBiomes.Length > 0 && 
-                System.Array.IndexOf(data.allowedBiomes, td.biome) < 0) { Debug.Log($"[ImprovementManager] CreateBuildJob rejected: allowedBiomes mismatch tile={tileIndex} biome={td.biome}"); return false; }
+                System.Array.IndexOf(data.allowedBiomes, td.biome) < 0)                 return $"biome mismatch ({td.biome})";
         }
         
-        if (!data.AreRequirementsMet(owner)) { Debug.Log($"[ImprovementManager] CreateBuildJob rejected: requirements unmet for {data.improvementName}"); return false; }
+        if (!data.AreRequirementsMet(owner)) return $"requirements unmet for {data.improvementName}";
         if (data.requiredTileResourceDeposits != null && data.requiredTileResourceDeposits.Length > 0 &&
             (td.resource == null || System.Array.IndexOf(data.requiredTileResourceDeposits, td.resource) < 0))
-            { Debug.Log($"[ImprovementManager] CreateBuildJob rejected: required tile resource deposit missing for {data.improvementName} tile={tileIndex}"); return false; }
+            return $"required tile resource deposit missing for {data.improvementName}";
 
         // Territory control checks
         bool isOwnedByBuilder = td.owner == owner;
@@ -451,20 +467,14 @@ public class ImprovementManager : MonoBehaviour
         bool isEnemyTerritory = td.owner != null && td.owner != owner;
         
         // Check city requirement
-        if (data.needsCity && !td.HasCity) { Debug.Log($"[ImprovementManager] CreateBuildJob rejected: needsCity but no city tile={tileIndex}"); return false; }
+        if (data.needsCity && !td.HasCity) return "improvement requires a city";
         
         // Check territory control requirements
-        if (data.requiresControlledTerritory && !isOwnedByBuilder) { Debug.Log($"[ImprovementManager] CreateBuildJob rejected: requiresControlledTerritory not owned tile={tileIndex}"); return false; }
-        if (isNeutral && !data.canBuildInNeutralTerritory) { Debug.Log($"[ImprovementManager] CreateBuildJob rejected: neutral territory not allowed tile={tileIndex}"); return false; }
-        if (isEnemyTerritory && !data.canBuildInEnemyTerritory) { Debug.Log($"[ImprovementManager] CreateBuildJob rejected: enemy territory not allowed tile={tileIndex}"); return false; }
+        if (data.requiresControlledTerritory && !isOwnedByBuilder) return "improvement requires owned territory";
+        if (isNeutral && !data.canBuildInNeutralTerritory) return "neutral territory not allowed";
+        if (isEnemyTerritory && !data.canBuildInEnemyTerritory) return "enemy territory not allowed";
 
-        if (!data.CanPayBuildCosts(owner)) { Debug.Log($"[ImprovementManager] CreateBuildJob rejected: insufficient build costs for {data.improvementName}"); return false; }
-        if (!data.ConsumeBuildCosts(owner)) { Debug.Log($"[ImprovementManager] CreateBuildJob rejected: failed to consume build costs for {data.improvementName}"); return false; }
-
-        var job = new BuildJob(tileIndex, planetIndex, owner, data);
-        jobs.Add(job);
-        SpawnConstructionVisual(data, tileIndex, planetIndex, owner);
-        return true;
+        return data.CanPayBuildCosts(owner) ? null : $"insufficient build costs for {data.improvementName}";
     }
 
     /// <summary>

@@ -35,6 +35,8 @@ Mountain ridges do not pull neighboring lowland corners upward; foothills taper
 into plains, and standard Earth biomes use lightly smoothed post-geology climate.
 The active terrain profile controls a sandy/silty land-side shoreline
 blend for coasts, lakes and rivers without changing the shared water palette.
+Inland terrain tiles keep a broad level top and ease into shared edge heights near
+the rim, forming soft terraces without changing mountain shapes or water transitions.
 
 ## Contextual unit HUD
 
@@ -50,6 +52,9 @@ two worker dropdowns, and up to two rows of actions. Long descriptions remain in
 the name tooltip. The unit panel and its dynamic action buttons reuse the trimmed,
 nine-sliced blue/gold node frame. `CampaignArmyPanel` displays the formation's
 remaining/minimum movement budget on the right, including support workers.
+Its Build button lists eligible construction from the whole formation: hunters
+set traps on the army's tile, and attached workers use the normal placement
+preview to build on the current or a neighboring tile without detaching.
 `Editor/Tests/HudReadabilityTests.cs` checks panel geometry, every research title,
 and tactical cancellation through the Input System.
 
@@ -66,8 +71,10 @@ Garrison gear lists compatible stockpile items explicitly. Units may re-equip
 their authored default equipment even before its research is unlocked, matching
 the equipment they receive on spawn; stockpile and compatibility rules still apply.
 
-Packed Bands gather from shared per-tile resource supplies; depleted supplies
-recover over time and persist in saves. Gathering is limited to once per turn.
+Packed Bands gather from an eligible deposit on their current tile and always
+receive one extra Wood, even if the deposit is absent or depleted. Shared
+deposit stock recovers over time and persists in saves. Gathering is limited to
+once per turn. Packed members play the forage animation for Gather and Forage.
 Food acquired during a famine contributes to the next upkeep without resetting
 starvation early. Band growth considers operating food changes separately from
 stored reserves, and completed recruitment remains queued if no garrison slot

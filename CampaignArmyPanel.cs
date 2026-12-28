@@ -37,6 +37,10 @@ public sealed class CampaignArmyPanel : MonoBehaviour
     private Action<BaseUnit> onInspectedUnitChanged;
     private string nameBeforeEdit;
     private bool isEditingName;
+    private TMP_Dropdown buildDropdownTemplate;
+    private TMP_Dropdown buildDropdown;
+
+    internal void SetBuildDropdownTemplate(TMP_Dropdown template) => buildDropdownTemplate = template;
 
     public static CampaignArmyPanel GetOrCreate(Component host)
     {
@@ -69,6 +73,8 @@ public sealed class CampaignArmyPanel : MonoBehaviour
 
     private void Update()
     {
+        if (buildDropdown != null && buildDropdown.gameObject.activeSelf && !buildDropdown.IsExpanded)
+            buildDropdown.gameObject.SetActive(false);
         // Commanders are assigned from the Military panel while this HUD stays open.
         if (commanderText != null && selectedArmy != null && rootPanel != null && rootPanel.activeSelf && Time.frameCount % 30 == 0)
             commanderText.text = GetCommanderLabel(selectedArmy);
@@ -85,7 +91,9 @@ public sealed class CampaignArmyPanel : MonoBehaviour
 
     public void Show(CombatUnit unit)
     {
-        selectedArmy = CampaignArmyService.GetRepresentative(unit);
+        var representative = CampaignArmyService.GetRepresentative(unit);
+        if (selectedArmy != representative) CloseBuildMenu();
+        selectedArmy = representative;
         if (selectedArmy == null) { Hide(); return; }
         rosterSelection?.SetFormation(selectedArmy);
         if (rootPanel == null)
@@ -100,6 +108,7 @@ public sealed class CampaignArmyPanel : MonoBehaviour
 
     public void Hide()
     {
+        CloseBuildMenu();
         selectedArmy = null;
         onInspectedUnitChanged = null;
         rosterSelection?.SetFormation(null);
@@ -170,7 +179,13 @@ public sealed class CampaignArmyPanel : MonoBehaviour
             workerCountText.text = workers.Count > 0 ? $"Support: {workers.Count}" : string.Empty;
             workerCountText.gameObject.SetActive(workers.Count > 0);
         }
-        if (buildButton != null) buildButton.gameObject.SetActive(false);
+        if (buildButton != null)
+        {
+            bool showBuild = playerOwned && selectedArmy.currentLayer == TileLayer.Surface &&
+                (workers.Count > 0 || HasTrapBuilder(combat));
+            buildButton.gameObject.SetActive(showBuild);
+            if (!showBuild) CloseBuildMenu();
+        }
         bool defended = CampaignArmyService.IsInDefenseMode(selectedArmy);
         if (defenseModeButton != null) defenseModeButton.interactable = playerOwned && combat.Count > 0;
         if (defenseModeActiveIndicator != null) defenseModeActiveIndicator.SetActive(defended);
@@ -361,7 +376,144 @@ public sealed class CampaignArmyPanel : MonoBehaviour
 
     public void OpenArmyBuildMenu()
     {
-        if (!CampaignArmyService.HasAttachedWorker(selectedArmy)) return;
-        UIManager.Instance?.ShowNotification("Army construction menu is not implemented yet.");
+        if (buildDropdown != null && buildDropdown.IsExpanded) return;
+        var army = CampaignArmyService.GetRepresentative(selectedArmy);
+        if (!CanArmyBuild(army))
+        {
+            NotifyBuild("The army must be stationary on the surface to build.");
+            return;
+        }
+        var manager = ImprovementManager.Instance;
+        if (manager == null)
+        {
+            NotifyBuild("The construction system is unavailable.");
+            return;
+        }
+
+        var options = GetBuildOptions(army, manager);
+        if (options.Count == 0)
+        {
+            NotifyBuild("No construction options are available here. Check research, resources, and unit movement or work points.");
+            return;
+        }
+
+        if (buildDropdown == null)
+        {
+            if (buildDropdownTemplate == null || buildButton == null)
+            {
+                Debug.LogWarning("[CampaignArmyPanel] The build button or build dropdown template is missing.", this);
+                NotifyBuild("The army build menu is unavailable.");
+                return;
+            }
+            buildDropdown = Instantiate(buildDropdownTemplate, buildButton.transform, false);
+            buildDropdown.name = "Army Build Options";
+            var rect = (RectTransform)buildDropdown.transform;
+            rect.anchorMin = rect.anchorMax = Vector2.up;
+            rect.pivot = new Vector2(1f, 0f);
+            rect.anchoredPosition = new Vector2(((RectTransform)buildButton.transform).rect.width, 2f);
+        }
+        var labels = new List<string> { "Choose construction" };
+        foreach (var option in options)
+            labels.Add(option.Key.improvementName);
+        buildDropdown.onValueChanged.RemoveAllListeners();
+        buildDropdown.ClearOptions();
+        buildDropdown.AddOptions(labels);
+        buildDropdown.SetValueWithoutNotify(0);
+        buildDropdown.onValueChanged.AddListener(index =>
+        {
+            if (index > 0 && index <= options.Count)
+                SelectBuild(army, options[index - 1].Key);
+        });
+        buildDropdown.gameObject.SetActive(true);
+        buildDropdown.Show();
+    }
+
+    internal bool CloseBuildMenu()
+    {
+        if (buildDropdown == null || !buildDropdown.gameObject.activeSelf) return false;
+        buildDropdown.onValueChanged.RemoveAllListeners();
+        buildDropdown.gameObject.SetActive(false);
+        return true;
+    }
+
+    private static bool CanArmyBuild(CombatUnit army) =>
+        army != null && army.owner != null && army.owner.isPlayerControlled && army.currentLayer == TileLayer.Surface &&
+        army.currentTileIndex >= 0 && !army.isMoving && !army.isStored && !army.IsTransported && !army.IsBandGarrisoned;
+
+    private static bool HasTrapBuilder(IReadOnlyList<CombatUnit> members)
+    {
+        foreach (var member in members)
+            if (member != null && member.data?.buildableTraps?.Length > 0) return true;
+        return false;
+    }
+
+    private static List<KeyValuePair<ImprovementData, BaseUnit>> GetBuildOptions(CombatUnit army, ImprovementManager improvements)
+    {
+        var builders = new Dictionary<ImprovementData, BaseUnit>();
+        foreach (var member in CampaignArmyService.GetMembers(army))
+        {
+            if (member == null || member.data?.buildableTraps == null || member.currentLayer != TileLayer.Surface ||
+                member.planetIndex != army.planetIndex || member.currentTileIndex != army.currentTileIndex) continue;
+            foreach (var trap in member.data.buildableTraps)
+                if (trap != null && !builders.ContainsKey(trap) && improvements.CanPlaceTrap(member, trap, out _))
+                    builders.Add(trap, member);
+        }
+
+        var workers = CampaignArmyService.GetArmyWorkers(army);
+        WorkerUnit builder = null;
+        foreach (var worker in workers)
+        {
+            if (worker == null || worker.IsTrapped || worker.currentWorkPoints <= 0 ||
+                worker.isStored || worker.IsBandGarrisoned) continue;
+            builder = worker;
+            break;
+        }
+        if (builder != null)
+        {
+            var tiles = TileSystem.GetForPlanet(army.planetIndex) ?? TileSystem.Instance;
+            var neighbors = tiles?.GetNeighbors(army.currentTileIndex) ?? Array.Empty<int>();
+            foreach (var improvement in army.owner.GetAvailableImprovementsForWorker(builder.data))
+            {
+                if (improvement.isTrap || improvement.isOrbitalImprovement || builders.ContainsKey(improvement)) continue;
+                bool canBuild = improvements.CanStartOrContinueBuild(improvement, army.currentTileIndex, army.owner, army.planetIndex);
+                for (int i = 0; !canBuild && i < neighbors.Length; i++)
+                    canBuild = improvements.CanStartOrContinueBuild(improvement, neighbors[i], army.owner, army.planetIndex);
+                if (canBuild) builders.Add(improvement, builder);
+            }
+        }
+        var result = new List<KeyValuePair<ImprovementData, BaseUnit>>(builders);
+        result.Sort((a, b) => StringComparer.CurrentCulture.Compare(a.Key.improvementName, b.Key.improvementName));
+        return result;
+    }
+
+    private void SelectBuild(CombatUnit army, ImprovementData improvement)
+    {
+        var current = CampaignArmyService.GetRepresentative(selectedArmy);
+        var manager = ImprovementManager.Instance;
+        if (current != army || !CanArmyBuild(current) || manager == null)
+        {
+            NotifyBuild("The selected army can no longer build.");
+            return;
+        }
+
+        var choice = GetBuildOptions(current, manager).Find(option => option.Key == improvement);
+        if (choice.Value is CombatUnit hunter)
+        {
+            if (!manager.TryPlaceTrap(hunter, improvement, out string reason))
+                NotifyBuild(reason);
+            else
+                Refresh();
+        }
+        else if (choice.Value is WorkerUnit worker)
+        {
+            PlacementPreview.EnsureInstance().EnterImprovementMode(worker, improvement, onConfirm: Refresh);
+        }
+        else NotifyBuild("That construction option is no longer available.");
+    }
+
+    private void NotifyBuild(string message)
+    {
+        if (UIManager.Instance != null) UIManager.Instance.ShowNotification(message);
+        else Debug.LogWarning($"[CampaignArmyPanel] {message}", this);
     }
 }

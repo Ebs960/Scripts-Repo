@@ -382,23 +382,38 @@ public sealed class BandPanel : MonoBehaviour
             binding.equipment != null ? $"Manufacture one {binding.equipment.equipmentName} for the civilization inventory." : binding.unit?.description;
         info.bonuses = binding.structure != null ? BuildStructureDetails(binding.structure) :
             binding.equipment != null ? BuildEquipmentDetails(binding.equipment) : BuildUnitDetails(binding.unit);
-        info.economicEffects = FormatCost(binding);
+        info.costs = FormatCost(binding);
         if (!available && !completed && !inProgress) info.prerequisites = reason;
+        if (binding.equipment != null)
+        {
+            var requirements = (binding.equipment.requiredTechs ?? System.Array.Empty<TechData>())
+                .Where(x => x != null).Select(x => x.techName).ToList();
+            requirements.AddRange((binding.equipment.requiredCultures ?? System.Array.Empty<CultureData>())
+                .Where(x => x != null).Select(x => x.cultureName));
+            requirements.AddRange((binding.equipment.requiredBandStructures ?? System.Array.Empty<BandStructureData>())
+                .Where(x => x != null).Select(x => x.structureName));
+            if (requirements.Count > 0)
+                info.prerequisites = string.Join("\n", new[] { info.prerequisites, "Requires " + string.Join(", ", requirements) }
+                    .Where(x => !string.IsNullOrEmpty(x)));
+        }
+        if (info.status == ResearchPopupStatus.Locked)
+            info.progressLabelOverride = $"{info.progress:0} / {info.cost:0} {info.currency} | Unavailable";
         tooltip.Bind(productionPopup, () => info);
     }
 
     private string BuildEquipmentDetails(EquipmentData equipment)
     {
         if (equipment == null) return string.Empty;
-        var lines = new List<string> { equipment.equipmentType.ToString() };
-        if (equipment.attackBonus != 0f) lines.Add($"Attack +{equipment.attackBonus:0.#}");
-        if (equipment.defenseBonus != 0f) lines.Add($"Defense +{equipment.defenseBonus:0.#}");
-        if (equipment.movementBonus != 0f) lines.Add($"Movement +{equipment.movementBonus:0.#}");
-        var requirements = (equipment.requiredTechs ?? System.Array.Empty<TechData>())
-            .Where(x => x != null).Select(x => x.techName).ToList();
-        requirements.AddRange((equipment.requiredBandStructures ?? System.Array.Empty<BandStructureData>())
-            .Where(x => x != null).Select(x => x.structureName));
-        if (requirements.Count > 0) lines.Add("Requires " + string.Join(", ", requirements));
+        var lines = equipment.GetStatLines();
+        if (equipment.foodPerTurn != 0) lines.Add($"{equipment.foodPerTurn:+0;-0} Food per turn");
+        if (equipment.goldPerTurn != 0) lines.Add($"{equipment.goldPerTurn:+0;-0} Gold per turn");
+        if (equipment.sciencePerTurn != 0) lines.Add($"{equipment.sciencePerTurn:+0;-0} Science per turn");
+        if (equipment.culturePerTurn != 0) lines.Add($"{equipment.culturePerTurn:+0;-0} Culture per turn");
+        if (equipment.faithPerTurn != 0) lines.Add($"{equipment.faithPerTurn:+0;-0} Faith per turn");
+        if (equipment.policyPointsPerTurn != 0) lines.Add($"{equipment.policyPointsPerTurn:+0;-0} Policy points per turn");
+        if (equipment.reducesWeatherDamage && equipment.weatherDamageReduction > 0f)
+            lines.Add($"{equipment.weatherDamageReduction:P0} less weather damage");
+        if (lines.Count == 0) lines.Add("No stat bonuses listed.");
         return string.Join("\n", lines);
     }
 
@@ -553,7 +568,15 @@ public sealed class BandPanel : MonoBehaviour
         ResourceCost[] resources = binding.structure != null ? binding.structure.resourceCosts :
             binding.equipment != null ? binding.equipment.requiredResourceCosts : binding.unit?.requiredResourceCosts;
         var parts = new List<string> { $"{production} Production" }; if (gold > 0) parts.Add($"{gold} Gold");
-        if (resources != null) parts.AddRange(resources.Where(x => x?.resource != null && x.amount > 0).Select(x => $"{x.amount} {x.resource.resourceName}"));
+        string resourceCost = ResourceCost.FormatCosts(resources, binding.unit != null && binding.unit.hasSubstituteResourceCosts);
+        if (!string.IsNullOrEmpty(resourceCost)) parts.Add(resourceCost);
+        if (binding.equipment?.substituteResourceGroups != null)
+            foreach (var group in binding.equipment.substituteResourceGroups)
+            {
+                if (group?.alternatives == null) continue;
+                string alternatives = ResourceCost.FormatCosts(group.alternatives, true);
+                if (!string.IsNullOrEmpty(alternatives)) parts.Add(alternatives);
+            }
         return string.Join(" • ", parts);
     }
 
@@ -576,10 +599,14 @@ public sealed class BandPanel : MonoBehaviour
         bool canGather = band.CanGatherResources(out string gatherReason); SetAction(gatherButton, canGather);
         var gatheringOptions = band.GetGatheringOptions();
         string stocks = string.Join("\n", gatheringOptions.Select(x =>
-            $"{x.resource.resourceName}: +{x.amount}, {x.available} nearby; recovers {x.resource.bandGatheringRegenerationAmount} every {Mathf.Max(1, x.resource.bandGatheringRegenerationTurns)} turns per source."));
+            $"{x.resource.resourceName}: +{x.amount}" +
+            (x.BonusWood > 0 ? $" (includes +{x.BonusWood} guaranteed)" : "") +
+            (x.available > 0 || x.BonusWood == 0
+                ? $", {x.available} left on this tile; recovers {x.resource.bandGatheringRegenerationAmount} every {Mathf.Max(1, x.resource.bandGatheringRegenerationTurns)} turns."
+                : ".")));
         BindActionTooltip(gatherButton, "Gather Resources",
             (canGather ? $"Once per turn; costs {band.GatherMovementCost} movement." : gatherReason) +
-            (string.IsNullOrEmpty(stocks) ? "\nNo nearby supplies; migrate to find more." : "\n" + stocks));
+            (string.IsNullOrEmpty(stocks) ? "" : "\n" + stocks));
         bool canFound = band.CanFoundSettlement(out string foundReason); SetAction(foundSettlementButton, canFound);
         BindActionTooltip(foundSettlementButton, "Found Settlement", canFound
             ? "Turn this Band into a permanent settlement." : foundReason);

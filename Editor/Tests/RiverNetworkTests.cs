@@ -229,6 +229,67 @@ public sealed class RiverNetworkTests
         }
     }
 
+    [TestCase(10)]
+    [TestCase(Columns - 1)]
+    public void InlandTilesUseBroadLevelTopsAndSoftSharedEdgeTransitions(int column)
+    {
+        var host = new GameObject("Soft terrace hill"); host.SetActive(false);
+        var profile = ScriptableObject.CreateInstance<CampaignTerrainStyleProfile>();
+        try
+        {
+            profile.softTerraceTransitionStart = 0.68f;
+            profile.enableHillCrown = false;
+            profile.regionalLandRelief = 3.2f;
+            profile.smoothLandTransitionLimit = 3.5f;
+            var grid = BuildGrid();
+            var generator = host.AddComponent<PlanetGenerator>();
+            generator.data = BuildLand(grid);
+            int hill = Tile(column, 7);
+            generator.data[hill].elevationTier = ElevationTier.Hill;
+            Vector3 center = grid.tileCenters[hill];
+            float radius = grid.GetLookupData().s;
+            int neighbor = grid.GetTileAtPosition(center + Vector3.right * radius * 1.05f);
+            Assert.That(neighbor, Is.GreaterThanOrEqualTo(0).And.Not.EqualTo(hill));
+
+            var manager = host.AddComponent<HexMapChunkManager>();
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            void Set(string name, object value) => typeof(HexMapChunkManager).GetField(name, flags).SetValue(manager, value);
+            Set("grid", grid); Set("planetGenerator", generator); Set("mapWidth", grid.HorizontalPeriod);
+            Set("campaignTerrainStyle", profile); Set("enableSurfaceUndulation", false);
+
+            float innerRadius = radius * (profile.hexTopScale - profile.bevelWidth);
+            float apothem = innerRadius * 0.8660254f;
+            float baseY = manager.GetRenderedTerrainWorldY(hill);
+            float Sample(float fraction) => manager.SampleRenderedTerrainSurfaceY(
+                hill, center.x + apothem * fraction, center.z);
+            float plateau = Sample(0.5f);
+            float transitionStart = Sample(profile.softTerraceTransitionStart);
+            float slope = Sample(0.84f);
+            float edge = Sample(1f);
+            Vector3 neighborCenter = grid.tileCenters[neighbor];
+            float neighborBase = manager.GetRenderedTerrainWorldY(neighbor);
+
+            var subdivision = typeof(HexMapChunkManager).GetMethod("GetTopSubdivision", flags);
+            Assert.That((int)subdivision.Invoke(manager, new object[] { hill }), Is.GreaterThanOrEqualTo(4));
+            Assert.That(plateau, Is.EqualTo(baseY).Within(0.001f));
+            Assert.That(transitionStart, Is.EqualTo(baseY).Within(0.001f));
+            Assert.That(slope, Is.LessThan(baseY).And.GreaterThan(edge));
+            Assert.That(manager.SampleRenderedTerrainSurfaceY(neighbor, neighborCenter.x, neighborCenter.z),
+                Is.EqualTo(neighborBase).Within(0.001f));
+            float sharedEdgeX = center.x + radius * profile.hexTopScale * 0.8660254f;
+            Assert.That(Mathf.Abs(manager.SampleRenderedTerrainSurfaceY(
+                neighbor, sharedEdgeX, center.z) -
+                manager.SampleRenderedTerrainSurfaceY(hill, sharedEdgeX, center.z)), Is.LessThan(0.001f));
+            Assert.That(manager.SampleRenderedTerrainSurfaceY(hill, center.x + grid.HorizontalPeriod, center.z),
+                Is.EqualTo(baseY).Within(0.001f));
+        }
+        finally
+        {
+            Object.DestroyImmediate(host);
+            Object.DestroyImmediate(profile);
+        }
+    }
+
     [TestCase(10, false)]
     [TestCase(10, true)]
     [TestCase(Columns - 1, false)]

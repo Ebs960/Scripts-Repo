@@ -11,6 +11,7 @@ public class ResearchPopupInfo
     public string age;
     public ResearchPopupStatus status;
     public string description;
+    public string costs;
     public float cost;
     public float progress;
     public string currency;
@@ -26,6 +27,7 @@ public class ResearchPopupInfo
     public string yields;
     public string bonuses;
     public string economicEffects;
+    public string upgrades;
 
     public static ResearchPopupInfo Create(string name, Sprite icon, TechAge age, ResearchPopupStatus status,
         float cost, float progress, int perTurn, string currency)
@@ -56,6 +58,7 @@ public class ResearchPopupInfo
     {
         var body = new StringBuilder();
         Append(body, null, description);
+        Append(body, "Cost", costs);
         Append(body, "Prerequisites", prerequisites);
         Append(body, "Buildings", buildings);
         Append(body, "Improvements", improvements);
@@ -64,6 +67,7 @@ public class ResearchPopupInfo
         Append(body, null, yields);
         Append(body, "Bonuses", bonuses);
         Append(body, "Economic Effects", economicEffects);
+        Append(body, "Upgrade", upgrades);
         return body.ToString();
     }
 

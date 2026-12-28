@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Ife
   m_EditorClassIdentifier: 
   civName: Ife
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 52916847c40d2db47bbacb1ac1c798bd, type: 3}
   cityNames:
   - Ife
   herdNames:

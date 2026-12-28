@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Genoa
   m_EditorClassIdentifier: 
   civName: Genoa
-  icon: {fileID: 21300000, guid: 0c42c483e2bff0342aec8a183d729bde, type: 3}
+  icon: {fileID: 21300000, guid: 43dafaed5be42ae4bb2de2f98c809159, type: 3}
   cityNames:
   - Genoa
   herdNames:

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Malacca
   m_EditorClassIdentifier: 
   civName: Malacca
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: c70e77abe98e587499407e767d8f027c, type: 3}
   cityNames:
   - Malacca
   herdNames:

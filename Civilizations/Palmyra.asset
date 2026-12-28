@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Palmyra
   m_EditorClassIdentifier: 
   civName: Palmyra
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 796ef99f8c98c9246ae3311876d9758f, type: 3}
   cityNames:
   - Palmyra
   herdNames:

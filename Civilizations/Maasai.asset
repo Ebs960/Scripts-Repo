@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Maasai
   m_EditorClassIdentifier: 
   civName: Maasai
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 03241e9e16ed14c4cb26f4091bfe8bd5, type: 3}
   cityNames:
   - Narok
   - Kajiado

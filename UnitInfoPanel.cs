@@ -90,6 +90,7 @@ public class UnitInfoPanel : MonoBehaviour
     private void Awake()
     {
         campaignArmyPanel = CampaignArmyPanel.GetOrCreate(this);
+        campaignArmyPanel?.SetBuildDropdownTemplate(buildOptionsDropdown);
         transportUI = GetComponentInChildren<TransportUIManager>(true);
         if (equipmentButton == null)
             equipmentButton = GetComponentsInChildren<Button>(true).FirstOrDefault(button => button.name == "Equipment");

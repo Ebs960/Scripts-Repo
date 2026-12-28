@@ -209,6 +209,7 @@ public sealed class HudReadabilityTests
         host.transform.SetParent(canvas.transform);
         var civObject = new GameObject("Civilization");
         var spirit = ScriptableObject.CreateInstance<PantheonData>();
+        var god = ScriptableObject.CreateInstance<PantheonData>();
         try
         {
             var ui = host.AddComponent<ReligionUI>();
@@ -231,12 +232,146 @@ public sealed class HudReadabilityTests
                 .Invoke(ui, new object[] { 0, false });
             Assert.That(info.BuildBody(), Does.Contain("Science").And.Contain("5%"));
             Assert.That(info.BuildProgressLabel(), Does.Contain("12 Faith").And.Not.Contain("No income"));
+
+            spirit.description = "A spirit without configured bonuses.";
+            spirit.bonuses = new PantheonBonuses();
+            spirit.canUpgradeToGod = true;
+            god.pantheonName = "Sky God";
+            god.faithCost = 25;
+            spirit.upgradedPantheon = god;
+            info = (ResearchPopupInfo)typeof(ReligionUI)
+                .GetMethod("BuildPantheonPopupInfo", BindingFlags.NonPublic | BindingFlags.Instance)
+                .Invoke(ui, new object[] { 0, false });
+            Assert.That(info.BuildBody(), Does.Contain("No gameplay bonuses listed.")
+                .And.Contain("<b>Upgrade:</b>").And.Contain("Sky God").And.Not.Contain("Economic Effects"));
         }
         finally
         {
             Object.DestroyImmediate(canvas);
             Object.DestroyImmediate(civObject);
             Object.DestroyImmediate(spirit);
+            Object.DestroyImmediate(god);
+        }
+    }
+
+    [TestCase("Ancestor", "cultureModifier", .1f, .15f)]
+    [TestCase("Fertility", "foodModifier", .1f, .15f)]
+    [TestCase("Hearth", "productionModifier", .05f, .1f)]
+    [TestCase("Hunt", "foodModifier", .05f, .1f)]
+    [TestCase("Storm", "movementBonus", 1f, 1f)]
+    public void PreviouslyEmptyPantheonsGrantTheirListedBonuses(string name, string field, float spiritValue, float godValue)
+    {
+        var spirit = AssetDatabase.LoadAssetAtPath<PantheonData>(Root + $"Religion/Pantheons/{name} Spirit.asset");
+        var god = AssetDatabase.LoadAssetAtPath<PantheonData>(Root + $"Religion/Pantheons/{name} God.asset");
+        Assert.That(spirit, Is.Not.Null);
+        Assert.That(god, Is.Not.Null);
+        Assert.That(spirit.upgradedPantheon, Is.EqualTo(god));
+        var host = new GameObject("Pantheon bonus test"); host.SetActive(false);
+        var herdHost = new GameObject("Herd bonus test"); herdHost.SetActive(false);
+        try
+        {
+            var civ = host.AddComponent<Civilization>();
+            var herd = herdHost.AddComponent<Herd>();
+            var recalculate = typeof(Civilization).GetMethod("RecalculateCivilizationModifiers", BindingFlags.Instance | BindingFlags.NonPublic);
+            var value = typeof(Civilization).GetField(field);
+            foreach (var entry in new[] { (pantheon: spirit, expected: spiritValue), (pantheon: god, expected: godValue) })
+            {
+                civ.foundedPantheons.Clear();
+                civ.foundedPantheons.Add(entry.pantheon);
+                recalculate.Invoke(civ, null);
+                Assert.That((float)value.GetValue(civ), Is.EqualTo(entry.expected).Within(.0001f));
+                Assert.That(ReligionUI.BuildPantheonEffectSummary(entry.pantheon), Does.Not.Contain("No gameplay bonuses"));
+                if (name == "Hunt")
+                    Assert.That(civ.AggregateHerdYieldBonuses(herd).foodAdd, Is.EqualTo(entry.pantheon == spirit ? 1 : 2));
+                if (name == "Fertility")
+                    Assert.That(civ.GetHerdStarvationPercentReduction(), Is.EqualTo(entry.pantheon == spirit ? .05f : .1f).Within(.0001f));
+            }
+            if (name == "Storm") Assert.That(civ.foodModifier, Is.GreaterThan(0f));
+        }
+        finally
+        {
+            Object.DestroyImmediate(herdHost);
+            Object.DestroyImmediate(host);
+        }
+    }
+
+    [Test]
+    public void MissionSelectionPrefabIsVisibleAndModalWatchdogDoesNotDismissVisibleChoices()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "UI/Mission Selection Panel.prefab");
+        Assert.That(prefab, Is.Not.Null);
+        Assert.That(prefab.transform.localScale, Is.EqualTo(Vector3.one));
+        Assert.That(prefab.GetComponent<MissionSelectionPopupUI>(), Is.Not.Null);
+
+        var host = new GameObject("Modal watchdog test");
+        host.SetActive(false);
+        var selection = new GameObject("Visible selection");
+        try
+        {
+            var ui = host.AddComponent<UIManager>();
+            typeof(UIManager).GetField("modalVisible", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(ui, true);
+            typeof(UIManager).GetField("selectionPanel", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(ui, selection);
+            var routine = (IEnumerator)typeof(UIManager)
+                .GetMethod("ModalWatchdogCoroutine", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(ui, new object[] { 30f });
+            Assert.That(routine.MoveNext(), Is.True);
+            Assert.That(routine.MoveNext(), Is.True);
+            Assert.That(selection.activeSelf, Is.True);
+        }
+        finally
+        {
+            Object.DestroyImmediate(selection);
+            Object.DestroyImmediate(host);
+        }
+    }
+
+    [Test]
+    public void BandEquipmentTooltipShowsPreciseSignedStatsAndCostsAreNotEconomicEffects()
+    {
+        var host = new GameObject("Band tooltip test");
+        host.SetActive(false);
+        var equipment = ScriptableObject.CreateInstance<EquipmentData>();
+        var wood = ScriptableObject.CreateInstance<ResourceData>();
+        var stone = ScriptableObject.CreateInstance<ResourceData>();
+        try
+        {
+            var panel = host.AddComponent<BandPanel>();
+            equipment.attackBonus = .25f;
+            equipment.movementBonus = -1;
+            equipment.workPointsBonus = 2;
+            var details = (string)typeof(BandPanel)
+                .GetMethod("BuildEquipmentDetails", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(panel, new object[] { equipment });
+            var info = new ResearchPopupInfo { bonuses = details, costs = "1 Production" };
+            Assert.That(info.BuildBody(), Does.Contain("Attack +0.25").And.Contain("Move -1")
+                .And.Contain("Work +2").And.Contain("<b>Cost:</b> 1 Production")
+                .And.Not.Contain("Economic Effects"));
+
+            wood.resourceName = "Wood";
+            stone.resourceName = "Stone";
+            equipment.productionCost = 4;
+            equipment.goldCost = 20;
+            equipment.substituteResourceGroups = new[] { new SubstituteResourceGroup
+            {
+                alternatives = new[]
+                {
+                    new ResourceCost { resource = wood, amount = 2 },
+                    new ResourceCost { resource = stone, amount = 3 }
+                }
+            } };
+            var bindingType = typeof(BandPanel).GetNestedType("ProductionButtonBinding", BindingFlags.NonPublic);
+            var binding = System.Activator.CreateInstance(bindingType, true);
+            bindingType.GetField("equipment").SetValue(binding, equipment);
+            var cost = (string)typeof(BandPanel).GetMethod("FormatCost", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(panel, new[] { binding });
+            Assert.That(cost, Does.Contain("4 Production").And.Contain("Wood: 2 OR Stone: 3").And.Not.Contain("Gold"));
+        }
+        finally
+        {
+            Object.DestroyImmediate(equipment);
+            Object.DestroyImmediate(wood);
+            Object.DestroyImmediate(stone);
+            Object.DestroyImmediate(host);
         }
     }
 

@@ -367,8 +367,10 @@ public class AIPlanner
     private static int ChooseBandGatheringDestination(Band band, TileSystem ts,
         TileOccupancyManager occupancy, DangerMap dangerMap)
     {
-        if (GameManager.Instance == null || band.Owner == null || band.Data?.gatherableResources == null ||
-            band.Data.gatherableResources.Count == 0) return -1;
+        if (GameManager.Instance == null || band.Owner == null || band.Data?.gatheringWood == null) return -1;
+        if (band.Owner.GetResourceCount(band.Data.gatheringWood) < BandMaterialReserve &&
+            NeedsBandMaterials(band, band.CurrentTileIndex)) return band.CurrentTileIndex;
+        if (band.Data.gatherableResources == null) return -1;
         bool needsMaterial = false;
         foreach (var entry in band.Data.gatherableResources)
         {

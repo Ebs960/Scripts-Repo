@@ -643,6 +643,11 @@ public class UIManager : MonoBehaviour
             ConfirmationDialogService.CancelActive();
             return true;
         }
+        if (CampaignArmyPanel.Active != null && CampaignArmyPanel.Active.CloseBuildMenu())
+        {
+            InputManager.MarkEscapeHandled();
+            return true;
+        }
         if (MissileLaunchMode.Instance != null && MissileLaunchMode.Instance.BlocksMapInput)
         {
             InputManager.MarkEscapeHandled();
@@ -2154,11 +2159,22 @@ public class UIManager : MonoBehaviour
 
     private IEnumerator ModalWatchdogCoroutine(float timeout)
     {
-        yield return new WaitForSeconds(timeout);
-        if (modalVisible)
+        while (modalVisible)
         {
-            Debug.LogWarning($"[UIManager] Modal watchdog fired after {timeout}s — force-closing stuck modal.");
+            yield return new WaitForSeconds(timeout);
+            if (!modalVisible) break;
+            bool prefabVisible = (selectionPopupInstance != null && selectionPopupInstance.IsVisible
+                    && selectionPopupInstance.gameObject.activeInHierarchy)
+                || (narrativePopupInstance != null && narrativePopupInstance.IsVisible
+                    && narrativePopupInstance.gameObject.activeInHierarchy);
+            bool fallbackVisible = (selectionPanel != null && selectionPanel.activeInHierarchy)
+                || (narrativePanel != null && narrativePanel.activeInHierarchy);
+            if (prefabVisible || fallbackVisible) continue;
+
+            modalWatchdog = null;
+            Debug.LogWarning($"[UIManager] Modal watchdog found no visible modal after {timeout}s; closing the stuck modal.");
             CloseCurrentMissionCrisisModal();
+            yield break;
         }
         modalWatchdog = null;
     }

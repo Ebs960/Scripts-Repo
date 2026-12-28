@@ -181,6 +181,9 @@ public class CampaignTerrainStyleProfile : ScriptableObject
     [Range(0.90f, 1f)] public float hexTopScale = 1.00f;
     [Range(0f, 0.15f)] public float bevelWidth = 0.06f;
     [Min(0f)] public float bevelDrop = 0.05f;
+    [Range(0f, 0.95f)]
+    [Tooltip("For inland land tiles, the fraction of the top radius that stays level before a smooth edge transition begins.")]
+    public float softTerraceTransitionStart = 0.68f;
     [Range(1, 4)] public int topSubdivision = 2;
     [Range(2, 4)] public int mountainTopSubdivision = 3;
     [Tooltip("Shade tile tops continuously across same-tier neighbors. Bevels and elevation walls keep their own hard normals.")]

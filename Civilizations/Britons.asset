@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Britons
   m_EditorClassIdentifier: 
   civName: Britons
-  icon: {fileID: 21300000, guid: f61f18083110a224181d7de933940ea1, type: 3}
+  icon: {fileID: 21300000, guid: 63f4c56533cc6884786b9bfdd4cb0d15, type: 3}
   cityNames:
   - Londinium
   - Calgary

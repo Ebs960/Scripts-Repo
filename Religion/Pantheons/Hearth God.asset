@@ -23,6 +23,8 @@ MonoBehaviour:
     unlockedCombatUnits: []
     unlockedWorkerUnits: []
     unlockedBuildings: []
+    foodModifier: 0.1
+    productionModifier: 0.1
     unitYieldBonuses: []
     workerYieldBonuses: []
     buildingYieldBonuses: []

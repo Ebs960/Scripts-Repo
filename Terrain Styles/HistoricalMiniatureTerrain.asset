@@ -155,7 +155,7 @@ MonoBehaviour:
   shorelineGroundWidth: 0.3
   shorelineGroundStrength: 0.75
   shorelineGroundColor: {r: 0.69, g: 0.62, b: 0.46, a: 1}
-  enableHillCrown: 1
+  enableHillCrown: 0
   hillCrownHeight: 0.2
   hillCrownSharpness: 1.25
   hillHeightVariationWorldScale: 24
@@ -171,6 +171,7 @@ MonoBehaviour:
   hexTopScale: 1
   bevelWidth: 0.06
   bevelDrop: 0.05
+  softTerraceTransitionStart: 0.68
   topSubdivision: 2
   mountainTopSubdivision: 4
   smoothTopNormals: 1

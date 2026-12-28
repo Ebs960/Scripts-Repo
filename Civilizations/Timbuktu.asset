@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Timbuktu
   m_EditorClassIdentifier: 
   civName: Timbuktu
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: eff107e0f21962441a2c7703e1d97050, type: 3}
   cityNames:
   - Timbuktu
   herdNames:

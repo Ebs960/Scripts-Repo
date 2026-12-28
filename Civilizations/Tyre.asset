@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Tyre
   m_EditorClassIdentifier: 
   civName: Tyre
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 0651e2d6207b28c4f9693c1ea0db97bf, type: 3}
   cityNames:
   - Tyre
   herdNames:

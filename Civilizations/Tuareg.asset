@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Tuareg
   m_EditorClassIdentifier: 
   civName: Tuareg
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 0fc68c8a7902ccc45b37f362315671fc, type: 3}
   cityNames:
   - Agadez
   - Tessalit
