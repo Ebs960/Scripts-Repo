@@ -146,7 +146,7 @@ public sealed class BandCrisisMissionTests
         Assert.That(second.MapActorSlot, Is.EqualTo(1));
         Assert.That(manager.GetAllCivs().Count, Is.EqualTo(2));
         Assert.That(capacities, Is.EqualTo(new[] { 1, 2 }));
-        Assert.That(crisis.GetAvailableMissions(first, selectionCrisis), Does.Contain(mission));
+        Assert.That(crisis.GetAvailableMissions(first, selectionCrisis).Contains(mission), Is.True);
     }
 
     [Test]
@@ -163,9 +163,9 @@ public sealed class BandCrisisMissionTests
         Set(crisis, "currentPhase", CrisisData.CrisisPhase.Active);
         Set(crisis, "crisisActiveTurn", GameManager.Instance != null ? GameManager.Instance.currentTurn : 0);
 
-        Assert.That(crisis.GetAvailableMissions(owner), Does.Not.Contain(spear));
-        Assert.That(crisis.GetAvailableMissions(owner), Does.Contain(hearth));
-        Assert.That(crisis.GetAvailableMissions(owner), Does.Not.Contain(steadfastness));
+        Assert.That(crisis.GetAvailableMissions(owner).Contains(spear), Is.False);
+        Assert.That(crisis.GetAvailableMissions(owner).Contains(hearth), Is.True);
+        Assert.That(crisis.GetAvailableMissions(owner).Contains(steadfastness), Is.False);
 
         var mammoth = Load<CombatUnitData>("Units/Animals/Mammoth.asset");
         var animals = Host<AnimalManager>("Long Cold mission animals", false);
@@ -179,12 +179,12 @@ public sealed class BandCrisisMissionTests
                 allowedBiomes = new[] { Biome.Plains },
             }
         };
-        Assert.That(crisis.GetAvailableMissions(owner), Does.Contain(spear));
+        Assert.That(crisis.GetAvailableMissions(owner).Contains(spear), Is.True);
         animals.spawnRules[0].maxCount = 1;
-        Assert.That(crisis.GetAvailableMissions(owner), Does.Not.Contain(spear));
+        Assert.That(crisis.GetAvailableMissions(owner).Contains(spear), Is.False);
         animals.spawnRules[0].maxCount = 2;
         animals.spawnRules[0].earliestSpawnTurn = (GameManager.Instance != null ? GameManager.Instance.currentTurn : 0) + 1;
-        Assert.That(crisis.GetAvailableMissions(owner), Does.Not.Contain(spear));
+        Assert.That(crisis.GetAvailableMissions(owner).Contains(spear), Is.False);
         animals.spawnRules[0].earliestSpawnTurn = 0;
 
         data.fireTechnology = Asset<TechData>();
@@ -193,11 +193,11 @@ public sealed class BandCrisisMissionTests
         shelter.isShelterStructure = true;
         shelter.productionCost = 1;
         data.allowedStructures.Add(shelter);
-        Assert.That(crisis.GetAvailableMissions(owner), Does.Contain(steadfastness));
+        Assert.That(crisis.GetAvailableMissions(owner).Contains(steadfastness), Is.True);
 
         cold.durationTurns = 6;
-        Assert.That(crisis.GetAvailableMissions(owner), Does.Not.Contain(hearth));
-        Assert.That(crisis.GetAvailableMissions(owner), Does.Not.Contain(steadfastness));
+        Assert.That(crisis.GetAvailableMissions(owner).Contains(hearth), Is.False);
+        Assert.That(crisis.GetAvailableMissions(owner).Contains(steadfastness), Is.False);
     }
 
     [Test]

@@ -13,6 +13,8 @@ MonoBehaviour:
   m_Name: Battle Biome Visual Database
   m_EditorClassIdentifier:
   waterMaterial: {fileID: 2100000, guid: 0084ab047cea17047a2ee33ac80d5ab8, type: 2}
+  vegetationDatabase: {fileID: 11400000, guid: 9e196c5e339e4a57b7c10ed5eb8657f2, type: 2}
+  vegetationQuality: {fileID: 11400000, guid: b9b59d870627404590bd928a96bad1e1, type: 2}
   profiles:
   - {fileID: 11400000, guid: 69c66d3bdec9b237146237e5733f741a, type: 2}
   - {fileID: 11400000, guid: c6413923eddda2445c950b5708e0297e, type: 2}

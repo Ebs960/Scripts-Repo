@@ -626,7 +626,7 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
         if (IsOurPlanet(planetIndex)) MarkTileDirty(tileIndex, data != null && data.isRoad);
     }
 
-    private void HandleImprovementRemoved(Civilization owner, ImprovementData data, int tileIndex, int planetIndex, ImprovementRemovalReason reason)
+    private void HandleImprovementRemoved(Civilization owner, ImprovementData data, int tileIndex, int planetIndex, ImprovementManager.ImprovementRemovalReason reason)
     {
         if (IsOurPlanet(planetIndex)) MarkTileDirty(tileIndex, data != null && data.isRoad);
     }

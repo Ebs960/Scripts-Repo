@@ -1,0 +1,393 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d4ebef3e13bc4f04abaafd4e36b3554d, type: 3}
+  m_Name: Vegetation Quality Profile
+  m_EditorClassIdentifier: Assembly-CSharp::VegetationQualityProfile
+  defaultLevel: 1
+  battleDistanceScale: 1.5
+  presets:
+  - level: 0
+    enabled: 1
+    wind: 0
+    crossfadeBand: 3
+    maximumInstancesPerTile: 20
+    categories:
+    - category: 0
+      densityMultiplier: 0.75
+      maxDistance: 52
+      fadeLength: 7.8
+      thinningStart: 29.249998
+      minimumDensity: 0.75
+      lod1Distance: 14.299999
+      lod2Distance: 27.3
+      billboardDistance: 39
+      castShadows: 1
+      maxShadowLod: 0
+    - category: 1
+      densityMultiplier: 0.75
+      maxDistance: 45.5
+      fadeLength: 6.825
+      thinningStart: 26
+      minimumDensity: 0.7
+      lod1Distance: 14.299999
+      lod2Distance: 27.3
+      billboardDistance: 35.75
+      castShadows: 1
+      maxShadowLod: 0
+    - category: 2
+      densityMultiplier: 0.5
+      maxDistance: 22.099998
+      fadeLength: 3.315
+      thinningStart: 9.099999
+      minimumDensity: 0.35
+      lod1Distance: 10.4
+      lod2Distance: 0
+      billboardDistance: 0
+      castShadows: 0
+      maxShadowLod: 0
+    - category: 3
+      densityMultiplier: 0.5
+      maxDistance: 13
+      fadeLength: 2
+      thinningStart: 4.5499997
+      minimumDensity: 0.2
+      lod1Distance: 6.5
+      lod2Distance: 0
+      billboardDistance: 0
+      castShadows: 0
+      maxShadowLod: 0
+    - category: 4
+      densityMultiplier: 0.5
+      maxDistance: 16.9
+      fadeLength: 2.535
+      thinningStart: 6.5
+      minimumDensity: 0.3
+      lod1Distance: 8.45
+      lod2Distance: 0
+      billboardDistance: 0
+      castShadows: 0
+      maxShadowLod: 0
+    - category: 5
+      densityMultiplier: 0.6
+      maxDistance: 26
+      fadeLength: 3.9
+      thinningStart: 7.7999997
+      minimumDensity: 0.25
+      lod1Distance: 11.7
+      lod2Distance: 0
+      billboardDistance: 0
+      castShadows: 0
+      maxShadowLod: 0
+    - category: 6
+      densityMultiplier: 0.5
+      maxDistance: 14.299999
+      fadeLength: 2.145
+      thinningStart: 5.2
+      minimumDensity: 0.25
+      lod1Distance: 7.7999997
+      lod2Distance: 0
+      billboardDistance: 0
+      castShadows: 0
+      maxShadowLod: 0
+    - category: 7
+      densityMultiplier: 0.5
+      maxDistance: 18.199999
+      fadeLength: 2.73
+      thinningStart: 6.5
+      minimumDensity: 0.3
+      lod1Distance: 9.099999
+      lod2Distance: 0
+      billboardDistance: 0
+      castShadows: 0
+      maxShadowLod: 0
+  - level: 1
+    enabled: 1
+    wind: 1
+    crossfadeBand: 3
+    maximumInstancesPerTile: 44
+    categories:
+    - category: 0
+      densityMultiplier: 1
+      maxDistance: 80
+      fadeLength: 12
+      thinningStart: 45
+      minimumDensity: 0.75
+      lod1Distance: 22
+      lod2Distance: 42
+      billboardDistance: 60
+      castShadows: 1
+      maxShadowLod: 1
+    - category: 1
+      densityMultiplier: 1
+      maxDistance: 70
+      fadeLength: 10.5
+      thinningStart: 40
+      minimumDensity: 0.7
+      lod1Distance: 22
+      lod2Distance: 42
+      billboardDistance: 55
+      castShadows: 1
+      maxShadowLod: 0
+    - category: 2
+      densityMultiplier: 1
+      maxDistance: 34
+      fadeLength: 5.1000004
+      thinningStart: 14
+      minimumDensity: 0.35
+      lod1Distance: 16
+      lod2Distance: 0
+      billboardDistance: 0
+      castShadows: 1
+      maxShadowLod: 0
+    - category: 3
+      densityMultiplier: 1
+      maxDistance: 20
+      fadeLength: 3
+      thinningStart: 7
+      minimumDensity: 0.2
+      lod1Distance: 10
+      lod2Distance: 0
+      billboardDistance: 0
+      castShadows: 0
+      maxShadowLod: 0
+    - category: 4
+      densityMultiplier: 1
+      maxDistance: 26
+      fadeLength: 3.9
+      thinningStart: 10
+      minimumDensity: 0.3
+      lod1Distance: 13
+      lod2Distance: 0
+      billboardDistance: 0
+      castShadows: 0
+      maxShadowLod: 0
+    - category: 5
+      densityMultiplier: 1
+      maxDistance: 40
+      fadeLength: 6
+      thinningStart: 12
+      minimumDensity: 0.25
+      lod1Distance: 18
+      lod2Distance: 0
+      billboardDistance: 0
+      castShadows: 1
+      maxShadowLod: 0
+    - category: 6
+      densityMultiplier: 1
+      maxDistance: 22
+      fadeLength: 3.3000002
+      thinningStart: 8
+      minimumDensity: 0.25
+      lod1Distance: 12
+      lod2Distance: 0
+      billboardDistance: 0
+      castShadows: 0
+      maxShadowLod: 0
+    - category: 7
+      densityMultiplier: 1
+      maxDistance: 28
+      fadeLength: 4.2000003
+      thinningStart: 10
+      minimumDensity: 0.3
+      lod1Distance: 14
+      lod2Distance: 0
+      billboardDistance: 0
+      castShadows: 0
+      maxShadowLod: 0
+  - level: 2
+    enabled: 1
+    wind: 1
+    crossfadeBand: 3
+    maximumInstancesPerTile: 72
+    categories:
+    - category: 0
+      densityMultiplier: 1.1
+      maxDistance: 104
+      fadeLength: 15.6
+      thinningStart: 58.499996
+      minimumDensity: 0.75
+      lod1Distance: 28.599998
+      lod2Distance: 54.6
+      billboardDistance: 78
+      castShadows: 1
+      maxShadowLod: 1
+    - category: 1
+      densityMultiplier: 1.1
+      maxDistance: 91
+      fadeLength: 13.65
+      thinningStart: 52
+      minimumDensity: 0.7
+      lod1Distance: 28.599998
+      lod2Distance: 54.6
+      billboardDistance: 71.5
+      castShadows: 1
+      maxShadowLod: 0
+    - category: 2
+      densityMultiplier: 1.3
+      maxDistance: 44.199997
+      fadeLength: 6.63
+      thinningStart: 18.199999
+      minimumDensity: 0.35
+      lod1Distance: 20.8
+      lod2Distance: 0
+      billboardDistance: 0
+      castShadows: 1
+      maxShadowLod: 0
+    - category: 3
+      densityMultiplier: 1.3
+      maxDistance: 26
+      fadeLength: 3.9
+      thinningStart: 9.099999
+      minimumDensity: 0.2
+      lod1Distance: 13
+      lod2Distance: 0
+      billboardDistance: 0
+      castShadows: 0
+      maxShadowLod: 0
+    - category: 4
+      densityMultiplier: 1.3
+      maxDistance: 33.8
+      fadeLength: 5.07
+      thinningStart: 13
+      minimumDensity: 0.3
+      lod1Distance: 16.9
+      lod2Distance: 0
+      billboardDistance: 0
+      castShadows: 0
+      maxShadowLod: 0
+    - category: 5
+      densityMultiplier: 1
+      maxDistance: 52
+      fadeLength: 7.8
+      thinningStart: 15.599999
+      minimumDensity: 0.25
+      lod1Distance: 23.4
+      lod2Distance: 0
+      billboardDistance: 0
+      castShadows: 1
+      maxShadowLod: 0
+    - category: 6
+      densityMultiplier: 1.3
+      maxDistance: 28.599998
+      fadeLength: 4.29
+      thinningStart: 10.4
+      minimumDensity: 0.25
+      lod1Distance: 15.599999
+      lod2Distance: 0
+      billboardDistance: 0
+      castShadows: 0
+      maxShadowLod: 0
+    - category: 7
+      densityMultiplier: 1.3
+      maxDistance: 36.399998
+      fadeLength: 5.46
+      thinningStart: 13
+      minimumDensity: 0.3
+      lod1Distance: 18.199999
+      lod2Distance: 0
+      billboardDistance: 0
+      castShadows: 1
+      maxShadowLod: 0
+  - level: 3
+    enabled: 1
+    wind: 1
+    crossfadeBand: 3
+    maximumInstancesPerTile: 110
+    categories:
+    - category: 0
+      densityMultiplier: 1.1
+      maxDistance: 136
+      fadeLength: 20.400002
+      thinningStart: 76.5
+      minimumDensity: 0.75
+      lod1Distance: 37.4
+      lod2Distance: 71.4
+      billboardDistance: 102
+      castShadows: 1
+      maxShadowLod: 1
+    - category: 1
+      densityMultiplier: 1.1
+      maxDistance: 119
+      fadeLength: 17.85
+      thinningStart: 68
+      minimumDensity: 0.7
+      lod1Distance: 37.4
+      lod2Distance: 71.4
+      billboardDistance: 93.5
+      castShadows: 1
+      maxShadowLod: 0
+    - category: 2
+      densityMultiplier: 1.7
+      maxDistance: 57.800003
+      fadeLength: 8.670001
+      thinningStart: 23.800001
+      minimumDensity: 0.35
+      lod1Distance: 27.2
+      lod2Distance: 0
+      billboardDistance: 0
+      castShadows: 1
+      maxShadowLod: 0
+    - category: 3
+      densityMultiplier: 1.7
+      maxDistance: 34
+      fadeLength: 5.1000004
+      thinningStart: 11.900001
+      minimumDensity: 0.2
+      lod1Distance: 17
+      lod2Distance: 0
+      billboardDistance: 0
+      castShadows: 0
+      maxShadowLod: 0
+    - category: 4
+      densityMultiplier: 1.7
+      maxDistance: 44.2
+      fadeLength: 6.6300006
+      thinningStart: 17
+      minimumDensity: 0.3
+      lod1Distance: 22.1
+      lod2Distance: 0
+      billboardDistance: 0
+      castShadows: 0
+      maxShadowLod: 0
+    - category: 5
+      densityMultiplier: 1
+      maxDistance: 68
+      fadeLength: 10.200001
+      thinningStart: 20.400002
+      minimumDensity: 0.25
+      lod1Distance: 30.6
+      lod2Distance: 0
+      billboardDistance: 0
+      castShadows: 1
+      maxShadowLod: 0
+    - category: 6
+      densityMultiplier: 1.7
+      maxDistance: 37.4
+      fadeLength: 5.6100006
+      thinningStart: 13.6
+      minimumDensity: 0.25
+      lod1Distance: 20.400002
+      lod2Distance: 0
+      billboardDistance: 0
+      castShadows: 0
+      maxShadowLod: 0
+    - category: 7
+      densityMultiplier: 1.7
+      maxDistance: 47.600002
+      fadeLength: 7.1400003
+      thinningStart: 17
+      minimumDensity: 0.3
+      lod1Distance: 23.800001
+      lod2Distance: 0
+      billboardDistance: 0
+      castShadows: 1
+      maxShadowLod: 0

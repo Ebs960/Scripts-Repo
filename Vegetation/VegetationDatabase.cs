@@ -250,8 +250,9 @@ public sealed class VegetationDatabase : ScriptableObject
     private static readonly Biome[] Wetland = { Biome.Swamp };
     private static readonly Biome[] Barren =
         { Biome.Desert, Biome.Tundra, Biome.Savannah, Biome.Swamp, Biome.Scorched, Biome.Ashlands, Biome.Volcanic, Biome.Steamlands, Biome.Hellscape };
-    private static readonly Biome[] Leafy =
-        { Biome.Temperate, Biome.Plains, Biome.Tropical, Biome.Savannah, Biome.Swamp, Biome.Tundra };
+    private static readonly Biome[] TemperateBush = { Biome.Temperate, Biome.Plains, Biome.Tundra };
+    private static readonly Biome[] SavannaBush = { Biome.Savannah, Biome.Desert, Biome.Plains };
+    private static readonly Biome[] TropicalBush = { Biome.Tropical, Biome.Swamp };
     private static readonly Biome[] Shore =
         { Biome.Temperate, Biome.Plains, Biome.Tropical, Biome.Savannah, Biome.Swamp, Biome.Tundra, Biome.Desert };
     private static readonly Biome[] Forest = { Biome.Temperate, Biome.Tropical, Biome.Swamp, Biome.Tundra, Biome.Plains };
@@ -288,10 +289,10 @@ public sealed class VegetationDatabase : ScriptableObject
         Add("Swamp Tree 1", VegetationCategory.Tree, Wetland, new Vector2(0.3f, 0.44f), 0.15f);
         Add("Swamp Tree 2", VegetationCategory.Tree, Wetland, new Vector2(0.3f, 0.44f), 0.15f);
         Add("Swamp Tree 3", VegetationCategory.Tree, Wetland, new Vector2(0.3f, 0.44f), 0.15f);
-        Add("Bush 1", VegetationCategory.Bush, Leafy, new Vector2(0.07f, 0.11f), 0.3f);
-        Add("Bush 2", VegetationCategory.Bush, Leafy, new Vector2(0.07f, 0.11f), 0.3f);
-        Add("Bush 3", VegetationCategory.Bush, Leafy, new Vector2(0.07f, 0.11f), 0.3f);
-        Add("Reed 1", VegetationCategory.Reed, Shore, new Vector2(0.08f, 0.13f), 0.8f);
+        Add("Temperate Bush 1", VegetationCategory.Bush, TemperateBush, new Vector2(0.07f, 0.11f), 0.3f);
+        Add("Savanna Bush 1", VegetationCategory.Bush, SavannaBush, new Vector2(0.07f, 0.11f), 0.3f);
+        Add("Tropical Bush 1", VegetationCategory.Bush, TropicalBush, new Vector2(0.07f, 0.11f), 0.3f);
+        Add("Reeds", VegetationCategory.Reed, Shore, new Vector2(0.08f, 0.13f), 0.8f);
         Add("Reed 2", VegetationCategory.Reed, Shore, new Vector2(0.08f, 0.13f), 0.8f);
         Add("Rock 1", VegetationCategory.Rock, new[] { Biome.Any }, new Vector2(0.03f, 0.09f), 0f);
         Add("Rock 2", VegetationCategory.Rock, new[] { Biome.Any }, new Vector2(0.03f, 0.09f), 0f);

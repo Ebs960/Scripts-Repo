@@ -25,6 +25,136 @@ public static class VegetationAssetGenerator
         if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling || EditorApplication.isUpdating)
             return;
         Generate(false);
+        SetUpPlantModels(false);
+    }
+
+    public const string PlantsFolder = "Assets/Scripts Repo/Terrain and Planet Generators/Plants";
+
+    [MenuItem("Tools/Vegetation/Set Up Plant Models")]
+    public static void SetUpPlantModelsMenu() => SetUpPlantModels(true);
+
+    /// <summary>
+    /// Assigns <c>Plants/&lt;slot id&gt;/&lt;slot id&gt;.fbx</c> to each matching database model slot, configures
+    /// the model importer for decorative use and remaps its materials to an HDRP material built from
+    /// <c>Textures/&lt;id&gt; Base Color</c> and the optional <c>Textures/&lt;id&gt; Normal</c>.
+    /// When <paramref name="force"/> is false only empty slots are filled.
+    /// </summary>
+    public static void SetUpPlantModels(bool force)
+    {
+        string[] guids = AssetDatabase.FindAssets("t:VegetationDatabase");
+        Shader lit = Shader.Find("HDRP/Lit");
+        if (guids.Length == 0 || lit == null)
+        {
+            if (force) Debug.LogWarning("[Vegetation] Needs a Vegetation Database asset and the HDRP/Lit shader.");
+            return;
+        }
+
+        var pending = new System.Collections.Generic.List<(VegetationDatabase database, VegetationModelEntry entry, string path)>();
+        foreach (string guid in guids)
+        {
+            var database = AssetDatabase.LoadAssetAtPath<VegetationDatabase>(AssetDatabase.GUIDToAssetPath(guid));
+            if (database == null) continue;
+            database.EnsureDefaults();
+            foreach (VegetationModelEntry entry in database.models)
+            {
+                if (entry == null || string.IsNullOrEmpty(entry.id) || (!force && entry.prefab != null)) continue;
+                string path = $"{PlantsFolder}/{entry.id}/{entry.id}.fbx";
+                if (AssetImporter.GetAtPath(path) is ModelImporter)
+                    pending.Add((database, entry, path));
+            }
+        }
+        if (pending.Count == 0) return;
+
+        AssetDatabase.StartAssetEditing();
+        try
+        {
+            foreach (var item in pending)
+                ConfigurePlantModel((ModelImporter)AssetImporter.GetAtPath(item.path), item.entry, lit);
+        }
+        finally
+        {
+            AssetDatabase.StopAssetEditing();
+        }
+
+        int assigned = 0;
+        foreach (var item in pending)
+        {
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(item.path);
+            if (model == null) continue;
+            item.entry.prefab = model;
+            EditorUtility.SetDirty(item.database);
+            assigned++;
+        }
+        AssetDatabase.SaveAssets();
+        Debug.Log($"[Vegetation] Assigned {assigned} plant model(s) from {PlantsFolder}.");
+    }
+
+    private static void ConfigurePlantModel(ModelImporter importer, VegetationModelEntry entry, Shader lit)
+    {
+        string folder = Path.GetDirectoryName(importer.assetPath)?.Replace('\\', '/');
+        Texture2D baseColor = LoadTexture($"{folder}/Textures/{entry.id} Base Color", false);
+        Texture2D normal = LoadTexture($"{folder}/Textures/{entry.id} Normal", true);
+
+        string materialPath = $"{folder}/{entry.id}.mat";
+        var material = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
+        if (material == null)
+        {
+            material = new Material(lit) { name = entry.id };
+            AssetDatabase.CreateAsset(material, materialPath);
+        }
+        material.shader = lit;
+        material.enableInstancing = true;
+        material.SetColor("_BaseColor", Color.white);
+        if (baseColor != null) material.SetTexture("_BaseColorMap", baseColor);
+        if (normal != null) material.SetTexture("_NormalMap", normal);
+        bool doubleSided = entry.category != VegetationCategory.Rock && entry.category != VegetationCategory.Tree &&
+                           entry.category != VegetationCategory.DeadTree;
+        material.SetFloat("_DoubleSidedEnable", doubleSided ? 1f : 0f);
+        material.SetFloat("_Smoothness", 0.15f);
+        EditorUtility.SetDirty(material);
+
+        // Decorative instances are drawn from the shared meshes; no animation, colliders or readable copies.
+        importer.importAnimation = false;
+        importer.animationType = ModelImporterAnimationType.None;
+        importer.importCameras = false;
+        importer.importLights = false;
+        importer.importBlendShapes = false;
+        importer.addCollider = false;
+        importer.isReadable = false;
+        importer.meshCompression = ModelImporterMeshCompression.Medium;
+        importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
+        importer.materialLocation = ModelImporterMaterialLocation.InPrefab;
+        foreach (Object asset in AssetDatabase.LoadAllAssetsAtPath(importer.assetPath))
+            if (asset is Material embedded)
+                importer.AddRemap(new AssetImporter.SourceAssetIdentifier(embedded), material);
+        importer.SaveAndReimport();
+    }
+
+    private static Texture2D LoadTexture(string pathWithoutExtension, bool normalMap)
+    {
+        foreach (string extension in new[] { ".jpg", ".png", ".tga" })
+        {
+            string path = pathWithoutExtension + extension;
+            var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (texture == null) continue;
+            if (AssetImporter.GetAtPath(path) is TextureImporter textureImporter)
+            {
+                bool changed = false;
+                if (normalMap && textureImporter.textureType != TextureImporterType.NormalMap)
+                {
+                    textureImporter.textureType = TextureImporterType.NormalMap;
+                    changed = true;
+                }
+                if (textureImporter.maxTextureSize > 1024)
+                {
+                    textureImporter.maxTextureSize = 1024;
+                    changed = true;
+                }
+                if (changed) textureImporter.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+        return null;
     }
 
     /// <summary>Generates grass assets. When <paramref name="force"/> is false only missing references are filled.</summary>

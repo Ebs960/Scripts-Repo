@@ -48,8 +48,8 @@ MonoBehaviour:
   textureBakerComputeShader: {fileID: 7200000, guid: b6915252207a56742aa43fad923b7a64, type: 3}
   terrainShader: {fileID: 4800000, guid: 043f744da00c93742a01b34d66211f51, type: 3}
   biomeVisualDatabase: {fileID: 11400000, guid: 73704b805f4b48549b6aefb4d0f8a79c, type: 2}
-  forestVisualDatabase: {fileID: 11400000, guid: 51ca6258710f47e2a318ea10ac4f2d13, type: 2}
-  forestQualityProfile: {fileID: 11400000, guid: 6a9c5e0eeb7041a09a9967b4e914092f, type: 2}
+  vegetationDatabase: {fileID: 11400000, guid: 9e196c5e339e4a57b7c10ed5eb8657f2, type: 2}
+  vegetationQualityProfile: {fileID: 11400000, guid: b9b59d870627404590bd928a96bad1e1, type: 2}
   clearSurfaceLibraryCacheBeforeBuild: 0
   iceSurfaceDatabase: {fileID: 11400000, guid: a179395d8e066d7408edab9fd9f0e3de, type: 2}
   campaignTerrainStyle: {fileID: 11400000, guid: e952d5a4fbf144828aff75a59769feeb, type: 2}
