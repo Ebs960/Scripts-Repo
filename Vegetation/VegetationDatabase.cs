@@ -96,9 +96,9 @@ public sealed class VegetationDatabase : ScriptableObject
     [Header("Forests")]
     [Tooltip("Tiles with these resources render a forest of individual trees and hide the resource's fallback prefab.")]
     public ResourceData[] woodResources = Array.Empty<ResourceData>();
-    public Vector2Int treesPerWoodTile = new Vector2Int(14, 18);
-    public Vector2Int savannaTreesPerWoodTile = new Vector2Int(1, 3);
-    public Vector2Int swampTreesPerWoodTile = new Vector2Int(2, 4);
+    public Vector2Int treesPerWoodTile = new Vector2Int(7, 9);
+    public Vector2Int savannaTreesPerWoodTile =     new Vector2Int(1, 2);
+        public Vector2Int swampTreesPerWoodTile = new Vector2Int(1, 2);
     [Tooltip("Placement radius inside the tile, as a fraction of the hex radius.")]
     [Range(0.2f, 0.85f)] public float tileSpread = 0.78f;
     [Tooltip("Number of clumps trees and plants gather into on one tile.")]

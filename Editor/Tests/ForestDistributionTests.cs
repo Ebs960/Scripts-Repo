@@ -48,9 +48,9 @@ public class ForestDistributionTests
         Assert.That(Find("Tropical Bush 1").AllowsBiome(Biome.Temperate), Is.False);
     }
 
-    [TestCase("Jungle", Biome.Tropical, 14, 18)]
-    [TestCase("Wood", Biome.Savannah, 1, 3)]
-    [TestCase("Wood", Biome.Swamp, 2, 4)]
+    [TestCase("Jungle", Biome.Tropical, 7, 9)]
+    [TestCase("Wood", Biome.Savannah, 1, 2)]
+    [TestCase("Wood", Biome.Swamp, 1, 2)]
     public void CampaignForestResourcesHaveMatchingTreesAndNoLegacyPrefab(
         string resourceName, Biome biome, int minTrees, int maxTrees)
     {

@@ -371,9 +371,8 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
         {
             Vector2Int range = _database.GetForestTreeRange(biome);
             float trees = ForestDistribution.TreeCount(range.x, range.y, context.seed, tileIndex);
-            // Resource trees do not use the decorative cap; sparse stands spread out rather than clustering.
-            bool sparse = biome == Biome.Savannah || biome == Biome.Swamp;
-            Place(ref context, chunkIndex, chunk, VegetationCategory.Tree, trees, 1, biome, uncapped: true, clustered: !sparse);
+            // Resource trees do not use the decorative cap and spread evenly across the tile instead of clumping.
+            Place(ref context, chunkIndex, chunk, VegetationCategory.Tree, trees, 1, biome, uncapped: true, clustered: false);
         }
 
         float reeds = Rule(r => r.reeds) * moisture;
@@ -416,7 +415,7 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
             for (int attempt = 0; attempt < 3; attempt++)
             {
                 int item = i * 8 + attempt * 2;
-                Vector2 offset = SampleOffset(ref context, category, seed, item, clusters, spread);
+                Vector2 offset = SampleOffset(ref context, category, seed, item, clusters, spread, i, count, attempt);
                 if (!IsClear(ref context, category, offset, out float riverDistance, out float channel)) continue;
 
                 Vector3 world = context.center + managerTransform.TransformVector(new Vector3(offset.x, 0f, offset.y));
@@ -454,11 +453,24 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
         }
     }
 
-    private Vector2 SampleOffset(ref TileContext context, VegetationCategory category, int seed, int item, int clusters, float spread)
+    private Vector2 SampleOffset(ref TileContext context, VegetationCategory category, int seed, int item, int clusters, float spread,
+        int slot, int count, int attempt)
     {
         float a = ForestDistribution.UnitValue(seed, context.index, item);
         float b = ForestDistribution.UnitValue(seed, context.index, item + 1);
         float c = ForestDistribution.UnitValue(seed ^ 0x51ED270B, context.index, item);
+
+        if (category == VegetationCategory.Tree && clusters == 0 && count > 1)
+        {
+            // Golden-angle spiral gives each tree its own share of the tile; jitter (growing on retries) hides the pattern.
+            float rotation = ForestDistribution.UnitValue(seed ^ 0x1B873593, context.index, -3) * Mathf.PI * 2f;
+            float spacing = spread * 1.6f / Mathf.Sqrt(count);
+            float jitter = spacing * (0.3f + 0.2f * attempt);
+            float radius = Mathf.Sqrt((slot + 0.5f) / count) * spread;
+            float angle = rotation + slot * 2.39996323f;
+            Vector2 point = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius + new Vector2(a - 0.5f, b - 0.5f) * jitter;
+            return point.sqrMagnitude > spread * spread ? point.normalized * spread : point;
+        }
 
         if (category == VegetationCategory.Reed && context.waterEdgeCount > 0)
         {
