@@ -1276,13 +1276,16 @@ Shader "Custom/BiomeTerrainHDRP"
                     float2 bankUV = (worldPos.xz - _LandBankArea.xy) * _LandBankArea.zw;
                     float bankDistance = SAMPLE_TEXTURE2D(_LandBankDistanceTex, sampler_LandBankDistanceTex, bankUV).r;
                     [branch]
-                    if (bankDistance < _LandBankWidth * 1.325 && mountainMask < 0.5 && meshNormal.y > 0.35)
+                    if (bankDistance < _LandBankWidth * 1.45 && mountainMask < 0.5 && meshNormal.y > 0.35)
                     {
+                        // The Coast biome's own sand creeps inland: a coarse noise varies how far each
+                        // stretch of beach reaches, and fine noise plus the sand's own grain break up
+                        // its inland edge so it reads as drifted sand rather than a painted stripe.
                         float2 bankNoiseCells = max(1.0, float2(_MapWidth, _MapHeight) * 1.5);
-                        float bankWidth = _LandBankWidth * (1.0 + 0.65 * CampaignMacroNoise(bankUV, bankNoiseCells, 19.0));
-                        float bank = (1.0 - smoothstep(bankWidth * 0.18, bankWidth, bankDistance)) *
-                            saturate(_LandBankStrength) * smoothstep(0.35, 0.75, meshNormal.y);
+                        float bankWidth = _LandBankWidth * (1.0 + 0.8 * CampaignMacroNoise(bankUV, bankNoiseCells, 19.0));
+                        float fineNoise = CampaignMacroNoise(bankUV, bankNoiseCells * 7.0, 37.0);
                         float3 sand = _LandBankColor.rgb;
+                        float sandGrain = 0.0;
                         if (_LandBankSand.x >= 0.0 && _LandBankSand.x < _TotalSlices)
                         {
                             float2 sandUV = worldPos.xz * _LandBankSand.y;
@@ -1291,9 +1294,17 @@ Shader "Custom/BiomeTerrainHDRP"
                             float2 sandTiling = float2(repeats * _LandBankArea.z, _LandBankSand.y);
                             float3 sampled = SAMPLE_TEXTURE2D_ARRAY_GRAD(_BiomeAlbedoArray, sampler_BiomeAlbedoArray,
                                 sandUV, _LandBankSand.x, groundDx * sandTiling, groundDy * sandTiling).rgb;
-                            sand = lerp(sampled, CampaignStylizeAlbedo(sampled, sand,
-                                CampaignSliceAverage(_LandBankSand.x), 1.0), 0.4);
+                            float4 sandAverage = CampaignSliceAverage(_LandBankSand.x);
+                            if (sandAverage.a > 0.5)
+                                sandGrain = dot(sampled - sandAverage.rgb, float3(0.3, 0.59, 0.11));
+                            // Keep the real texture; only a light pull keeps it in the map's palette.
+                            sand = lerp(sampled, CampaignStylizeAlbedo(sampled, sand, sandAverage, 1.0), 0.15);
                         }
+                        float reach = 1.0 - bankDistance / max(bankWidth, 0.001) + fineNoise * 0.45 + sandGrain * 0.8;
+                        float bank = smoothstep(0.0, 0.22, reach) *
+                            saturate(_LandBankStrength) * smoothstep(0.35, 0.75, meshNormal.y);
+                        // Damp, darker sand right at the waterline.
+                        sand *= lerp(0.82, 1.0, smoothstep(0.0, bankWidth * 0.25, bankDistance));
                         materialAlbedo = lerp(materialAlbedo, sand, bank);
                     }
                 }
@@ -1384,7 +1395,9 @@ Shader "Custom/BiomeTerrainHDRP"
                     seasonalAlbedo *= 1.0 - inherentWet * min(_WetAlbedoDarkenMaximum, 0.10);
 
                     // Boost smoothness (wet surfaces are glossier)
-                    smoothness = lerp(smoothness, min(smoothness + _WetSmoothnessBoost, 0.99), inherentWet);
+                    // The campaign style keeps wet ground matte-damp; full puddle gloss reads as plastic from above.
+                    float wetSmoothnessCap = campaignStyle ? 0.3 : 0.99;
+                    smoothness = lerp(smoothness, min(smoothness + _WetSmoothnessBoost, wetSmoothnessCap), inherentWet);
 
                     // Subtle normal perturbation for puddles/wetness feel
                     float2 wetUV = worldPos.xz * _WetNormalTiling;
@@ -1574,7 +1587,8 @@ Shader "Custom/BiomeTerrainHDRP"
                     float3 campaignH = normalize(campaignLightDir + V);
                     float campaignGloss = exp2(smoothness * 10.0 + 1.0);
                     float campaignSpec = pow(saturate(dot(finalSurfaceNormalWS, campaignH)), campaignGloss)
-                        * smoothness * saturate(dot(finalSurfaceNormalWS, campaignLightDir));
+                        * smoothness * smoothstep(0.2, 0.45, smoothness)
+                        * saturate(dot(finalSurfaceNormalWS, campaignLightDir));
                     simpleCampaignLit += campaignSpec * campaignShadow * saturate(_CampaignSpecularStrength)
                         * saturate(_CampaignLightColor.rgb) * campaignAO;
                 }

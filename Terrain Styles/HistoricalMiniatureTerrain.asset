@@ -116,7 +116,7 @@ MonoBehaviour:
   mountainNormalContribution: 0.85
   detailRatioMin: 0.35
   detailRatioMax: 1.85
-  groundSmoothness: 0.15
+  groundSmoothness: 0.08
   groundMetallic: 0
   seasonalColorStrength: 0.04
   maximumWetnessDarkening: 0.04
@@ -152,8 +152,8 @@ MonoBehaviour:
   riverBankHeight: 0.35
   lakeBankHeight: 0.3
   rockyCoastStrength: 0.15
-  shorelineGroundWidth: 0.48
-  shorelineGroundStrength: 0.95
+  shorelineGroundWidth: 0.7
+  shorelineGroundStrength: 1
   shorelineGroundColor: {r: 0.69, g: 0.62, b: 0.46, a: 1}
   enableHillCrown: 1
   hillCrownHeight: 0.45
@@ -190,7 +190,7 @@ MonoBehaviour:
   skyAmbientColor: {r: 0.8, g: 0.88, b: 1, a: 1}
   groundAmbientColor: {r: 0.62, g: 0.54, b: 0.46, a: 1}
   wrapLighting: 0.25
-  specularStrength: 0.35
+  specularStrength: 0.15
   heightShadingStrength: 0.12
   macroBrightnessVariation: 0.17
   macroSaturationVariation: 0.18
