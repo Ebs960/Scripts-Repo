@@ -340,6 +340,7 @@ public sealed class BiomeTerrainHDRPShaderGUI : ShaderGUI
             DrawShaderProperty(materialEditor, Find(properties, "_CampaignAmbientFloor"), "Ambient Floor");
             DrawShaderProperty(materialEditor, Find(properties, "_CampaignDirectionalStrength"), "Directional Strength");
             DrawShaderProperty(materialEditor, Find(properties, "_CampaignAOStrength"), "AO Strength");
+            DrawShaderProperty(materialEditor, Find(properties, "_CampaignShadowStrength"), "Sun Shadow Strength");
             EditorGUI.indentLevel--;
         }
 

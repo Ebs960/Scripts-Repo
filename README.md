@@ -31,6 +31,7 @@ panorama aspect/continuity, stable tree bounds, rejected transitions and
 repeated wrapped picking for all presets and the legacy save dimensions.
 
 Campaign terrain keeps broad regional elevation but uses gentler local relief.
+The Historical Miniature style emphasizes the authored ground textures, softens land-biome color boundaries, and uses the Coast surface's sand texture along low shorelines. These are visual layers only; the hex grid, tile biomes and gameplay overlays are unchanged.
 Mountain ridges do not pull neighboring lowland corners upward; foothills taper
 into plains, and standard Earth biomes use lightly smoothed post-geology climate.
 The active terrain profile controls a sandy/silty land-side shoreline

@@ -25,6 +25,7 @@ Shader "Custom/BiomeTerrainHDRP"
         [HideInInspector] _LandBankWidth ("Land Bank Width", Float) = 0
         [HideInInspector] _LandBankStrength ("Land Bank Strength", Float) = 0
         [HideInInspector] _LandBankColor ("Land Bank Color", Color) = (0.69,0.62,0.46,1)
+        [HideInInspector] _LandBankSand ("Land Bank Sand (slice, tiling)", Vector) = (-1,1,0,0)
 
         [Header(Frozen Water)]
         _FreezeMaskTex ("Freeze Mask (R=freeze,G=lake,B=river)", 2D) = "black" {}
@@ -103,6 +104,7 @@ Shader "Custom/BiomeTerrainHDRP"
 
         [Header(Biome Blending)]
         _BiomeBlendRadius ("Biome Blend Radius (texels)", Range(0, 16)) = 4.0
+        [HideInInspector] _BiomeBlendWrap ("Wrap Biome Blend", Float) = 0
 
         [Header(Snow Detail)]
         _SnowNormalStrength ("Snow Normal Strength", Range(0, 2)) = 0.5
@@ -174,6 +176,7 @@ Shader "Custom/BiomeTerrainHDRP"
         _CampaignGroundAmbientColor ("Campaign Ground Bounce Ambient", Color) = (1,1,1,1)
         _CampaignWrapLighting ("Campaign Wrap Lighting", Range(0,1)) = 0
         _CampaignSpecularStrength ("Campaign Specular Strength", Range(0,1)) = 0
+        _CampaignShadowStrength ("Campaign Sun Shadow Strength", Range(0,1)) = 0
         _CampaignHeightRange ("Height Shading (seaY, mountainY, strength, flat01)", Vector) = (0, 1, 0, 0)
         _CampaignMacroVariation ("Macro Variation (brightness, saturation, cellsX, cellsY)", Vector) = (0, 0, 16, 8)
 
@@ -267,6 +270,7 @@ Shader "Custom/BiomeTerrainHDRP"
     float4 _TileSeasonMask_ST;
     float4 _LandBankArea;
     float4 _LandBankColor;
+    float4 _LandBankSand;
     float _LandBankWidth;
     float _LandBankStrength;
     float4 _FreezeMask_ST;
@@ -282,6 +286,7 @@ Shader "Custom/BiomeTerrainHDRP"
     float _FreezeOpaqueThreshold;
     
     float _BiomeBlendRadius;
+    float _BiomeBlendWrap;
     float _SnowNormalStrength;
     float _SnowNormalTiling;
     float _SnowSparkleStrength;
@@ -335,6 +340,7 @@ Shader "Custom/BiomeTerrainHDRP"
     float4 _CampaignGroundAmbientColor;
     float _CampaignWrapLighting;
     float _CampaignSpecularStrength;
+    float _CampaignShadowStrength;
     float4 _CampaignHeightRange;     // x=sea Y, y=mountain Y, z=strength, w=flat height as 0-1
     float4 _CampaignMacroVariation;  // x=brightness, y=saturation, z/w=noise cells across map UV
 
@@ -984,6 +990,49 @@ Shader "Custom/BiomeTerrainHDRP"
                 return s;
             }
 
+            // Blend the visible color only. Tile identity, normals, cliffs, and overlays
+            // still come from the owning tile.
+            float3 BlendGroundBiomes(float3 baseAlbedo, int centerBiome, float2 uv, float2 worldXZ,
+                float2 worldDx, float2 worldDy, float camDist)
+            {
+                float2 cells = max(1.0, round(_BiomeIndexMap_TexelSize.zw / (2.0 * _BiomeBlendRadius)));
+                float2 noiseCells = max(1.0, round(cells * 0.45));
+                float2 warp = float2(CampaignMacroNoise(uv, noiseCells, 13.0),
+                                     CampaignMacroNoise(uv, noiseCells, 37.0));
+                float2 p = uv * cells - 0.5 + 0.65 * warp;
+                float2 cell = floor(p);
+                float2 t = smoothstep(0.0, 1.0, frac(p));
+                float3 result = baseAlbedo;
+                [unroll]
+                for (int i = 0; i < 4; i++)
+                {
+                    float2 corner = float2(i & 1, i >> 1);
+                    float2 sampleUV = (cell + corner + 0.5) / cells;
+                    sampleUV.x = _BiomeBlendWrap > 0.5 ? frac(sampleUV.x) : clamp(
+                        sampleUV.x, 0.5 * _BiomeIndexMap_TexelSize.x, 1.0 - 0.5 * _BiomeIndexMap_TexelSize.x);
+                    sampleUV.y = clamp(sampleUV.y, 0.5 * _BiomeIndexMap_TexelSize.y, 1.0 - 0.5 * _BiomeIndexMap_TexelSize.y);
+                    float4 neighbor = SAMPLE_TEXTURE2D_LOD(_BiomeIndexMap, sampler_BiomeIndexMap, sampleUV, 0);
+                    int biome = clamp((int)(neighbor.g + 0.5), 0, 63);
+                    float slice = round(neighbor.r);
+                    float2 w = lerp(1.0 - t, t, corner);
+                    [branch]
+                    if (biome != centerBiome && neighbor.b < 0.5 && _BiomeParams[biome].w < 0.5 &&
+                        slice >= 0.0 && slice < _TotalSlices && w.x * w.y > 0.001)
+                    {
+                        float tiling = _TriTiling * max(_BiomeParams[biome].x, 0.01);
+                        float3 sampled = SAMPLE_TEXTURE2D_ARRAY_GRAD(_BiomeAlbedoArray, sampler_BiomeAlbedoArray,
+                            worldXZ * tiling, slice, worldDx * tiling, worldDy * tiling).rgb;
+                        float4 average = CampaignSliceAverage(slice);
+                        float3 color = CampaignBiomeColor(biome, 0.0, average, sampled);
+                        float3 albedo = average.a > 0.5
+                            ? CampaignStylizeAlbedo(sampled, color, average, CampaignDetailStrength(biome, 0.0, camDist).x)
+                            : sampled;
+                        result += (albedo - baseAlbedo) * (w.x * w.y);
+                    }
+                }
+                return saturate(result);
+            }
+
             // ===================== Fragment Shader =====================
 
             float4 frag(Varyings input) : SV_Target
@@ -995,6 +1044,8 @@ Shader "Custom/BiomeTerrainHDRP"
                 int terrainDebugMode = (int)round(_TerrainDebugMode);
                 // Convert to absolute WS so triplanar UVs are world-anchored (no camera swimming).
                 float3 worldPos = GetAbsolutePositionWS(input.positionWS);
+                float2 groundDx = ddx(worldPos.xz);
+                float2 groundDy = ddy(worldPos.xz);
                 float3 V = normalize(_WorldSpaceCameraPos - worldPos);
                 // Use camera-forward distance: how far the sampled world point
                 // lies along the camera view ray. This ties fades strictly to
@@ -1009,8 +1060,8 @@ Shader "Custom/BiomeTerrainHDRP"
                 // ==========================================================
                 // AUTHORITATIVE BASE SUBSTRATE
                 // Biome -> BiomeVisualData -> SurfaceFamilyData -> centerSlice.
-                // The owning tile's SurfaceFamily albedo is the only source of base color.
-                // Dynamic systems below are explicit layers and never rewrite baseAlbedo.
+                // The owning tile supplies the base material. The campaign can soften
+                // color boundaries between adjacent dry land surfaces.
                 // ==========================================================
                 float4 centerSample = SAMPLE_TEXTURE2D_LOD(_BiomeIndexMap, sampler_BiomeIndexMap, uv, 0);
                 float centerSlice = round(centerSample.r);
@@ -1051,7 +1102,11 @@ Shader "Custom/BiomeTerrainHDRP"
                     styleDetail = CampaignDetailStrength(centerBiome, styleMountainMask, camDist);
                     styleFade = CampaignDetailFade(camDist);
                     styleBiomeColor = CampaignBiomeColor(centerBiome, styleMountainMask, sliceAverage, baseAlbedo);
-                    baseAlbedo = CampaignStylizeAlbedo(baseAlbedo, styleBiomeColor, sliceAverage, styleDetail.x);
+                    if (sliceAverage.a > 0.5)
+                        baseAlbedo = CampaignStylizeAlbedo(baseAlbedo, styleBiomeColor, sliceAverage, styleDetail.x);
+                    [branch]
+                    if (_BiomeBlendRadius > 0.0 && styleMountainMask < 0.5 && biomeParams.w < 0.5 && isTopFace)
+                        baseAlbedo = BlendGroundBiomes(baseAlbedo, centerBiome, uv, worldPos.xz, groundDx, groundDy, camDist);
                 }
                 float microNormalScale = campaignStyle ? styleDetail.y : 1.0;
                 float3 substrateAlbedo = baseAlbedo;
@@ -1220,9 +1275,27 @@ Shader "Custom/BiomeTerrainHDRP"
                 {
                     float2 bankUV = (worldPos.xz - _LandBankArea.xy) * _LandBankArea.zw;
                     float bankDistance = SAMPLE_TEXTURE2D(_LandBankDistanceTex, sampler_LandBankDistanceTex, bankUV).r;
-                    float bank = (1.0 - smoothstep(0.0, _LandBankWidth, bankDistance)) *
-                        saturate(_LandBankStrength) * smoothstep(0.35, 0.75, meshNormal.y) * (1.0 - mountainMask);
-                    materialAlbedo = lerp(materialAlbedo, _LandBankColor.rgb, bank);
+                    [branch]
+                    if (bankDistance < _LandBankWidth * 1.325 && mountainMask < 0.5 && meshNormal.y > 0.35)
+                    {
+                        float2 bankNoiseCells = max(1.0, float2(_MapWidth, _MapHeight) * 1.5);
+                        float bankWidth = _LandBankWidth * (1.0 + 0.65 * CampaignMacroNoise(bankUV, bankNoiseCells, 19.0));
+                        float bank = (1.0 - smoothstep(bankWidth * 0.18, bankWidth, bankDistance)) *
+                            saturate(_LandBankStrength) * smoothstep(0.35, 0.75, meshNormal.y);
+                        float3 sand = _LandBankColor.rgb;
+                        if (_LandBankSand.x >= 0.0 && _LandBankSand.x < _TotalSlices)
+                        {
+                            float2 sandUV = worldPos.xz * _LandBankSand.y;
+                            float repeats = max(1.0, round(_LandBankSand.y / _LandBankArea.z));
+                            sandUV.x = bankUV.x * repeats;
+                            float2 sandTiling = float2(repeats * _LandBankArea.z, _LandBankSand.y);
+                            float3 sampled = SAMPLE_TEXTURE2D_ARRAY_GRAD(_BiomeAlbedoArray, sampler_BiomeAlbedoArray,
+                                sandUV, _LandBankSand.x, groundDx * sandTiling, groundDy * sandTiling).rgb;
+                            sand = lerp(sampled, CampaignStylizeAlbedo(sampled, sand,
+                                CampaignSliceAverage(_LandBankSand.x), 1.0), 0.4);
+                        }
+                        materialAlbedo = lerp(materialAlbedo, sand, bank);
+                    }
                 }
 
                 // Mask convention: R=metallic, G=AO, B=height, A=smoothness.
@@ -1467,7 +1540,19 @@ Shader "Custom/BiomeTerrainHDRP"
                 float campaignHemi = saturate(finalSurfaceNormalWS.y * 0.5 + 0.5);
                 float3 campaignAmbient = saturate(_CampaignAmbientFloor)
                     * lerp(saturate(_CampaignGroundAmbientColor.rgb), saturate(_CampaignSkyAmbientColor.rgb), campaignHemi);
-                float3 campaignDirect = campaignNdotL * saturate(_CampaignDirectionalStrength)
+                // Real HDRP cascaded sun shadows: hills, trees, units and buildings shade the ground.
+                // Only the direct term is shadowed, so shaded ground keeps the sky/bounce fill.
+                float campaignShadow = 1.0;
+                if (_CampaignShadowStrength > 0.0001 && _DirectionalShadowIndex >= 0)
+                {
+                    DirectionalLightData shadowSun = _DirectionalLightDatas[_DirectionalShadowIndex];
+                    HDShadowContext campaignShadowContext = InitShadowContext();
+                    float sunShadow = GetDirectionalShadowAttenuation(campaignShadowContext,
+                        input.positionCS.xy, input.positionWS, normalize(meshNormal),
+                        shadowSun.shadowIndex, -shadowSun.forward);
+                    campaignShadow = lerp(1.0, sunShadow, saturate(_CampaignShadowStrength));
+                }
+                float3 campaignDirect = campaignNdotL * campaignShadow * saturate(_CampaignDirectionalStrength)
                     * saturate(_CampaignLightColor.rgb);
                 float3 campaignShade = min(campaignAmbient + campaignDirect, 1.0);
                 // Add restrained geometry occlusion to the authored AO. This makes stepped
@@ -1490,7 +1575,7 @@ Shader "Custom/BiomeTerrainHDRP"
                     float campaignGloss = exp2(smoothness * 10.0 + 1.0);
                     float campaignSpec = pow(saturate(dot(finalSurfaceNormalWS, campaignH)), campaignGloss)
                         * smoothness * saturate(dot(finalSurfaceNormalWS, campaignLightDir));
-                    simpleCampaignLit += campaignSpec * saturate(_CampaignSpecularStrength)
+                    simpleCampaignLit += campaignSpec * campaignShadow * saturate(_CampaignSpecularStrength)
                         * saturate(_CampaignLightColor.rgb) * campaignAO;
                 }
 

@@ -471,7 +471,7 @@ public sealed class VegetationModelLibrary : IDisposable
             return model;
         }
 
-        var cold = new[] { Biome.Tundra, Biome.Glacier, Biome.Arctic, Biome.Temperate };
+        var cold = new[] { Biome.Tundra, Biome.Glacier, Biome.Arctic, Biome.IcicleField };
         var broad = new[] { Biome.Temperate, Biome.Plains, Biome.Tropical, Biome.Swamp };
         var dry = new[] { Biome.Savannah, Biome.Desert };
         Register(Fallback("Procedural Conifer", VegetationCategory.Tree, cold, new Vector2(0.34f, 0.46f), 0.12f,

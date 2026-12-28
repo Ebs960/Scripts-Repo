@@ -723,6 +723,7 @@ public class HexMapChunkManager : MonoBehaviour
         public float ambientFloor, directionalStrength, aoStrength;
         public Color skyAmbientColor, groundAmbientColor;
         public float wrapLighting, specularStrength, heightShadingStrength;
+        public float sunShadowStrength, minimumSunElevation;
         public float macroBrightnessVariation, macroSaturationVariation, macroVariationScaleHexes;
         public float seasonalColorStrength, wetAlbedoDarkenMaximum;
     }
@@ -848,6 +849,8 @@ public class HexMapChunkManager : MonoBehaviour
             wrapLighting = lighting ? p.wrapLighting : 0f,
             specularStrength = lighting ? p.specularStrength : 0f,
             heightShadingStrength = lighting ? p.heightShadingStrength : 0f,
+            sunShadowStrength = lighting ? p.sunShadowStrength : 0f,
+            minimumSunElevation = lighting ? p.minimumSunElevation : 0f,
             macroBrightnessVariation = lighting ? p.macroBrightnessVariation : 0f,
             macroSaturationVariation = lighting ? p.macroSaturationVariation : 0f,
             macroVariationScaleHexes = lighting ? Mathf.Max(1f, p.macroVariationScaleHexes) : 7f,
@@ -3687,6 +3690,7 @@ public class HexMapChunkManager : MonoBehaviour
         // Normal sampling and biome blending parameters
         sharedMaterial.SetFloat("_BiomeNormalStrength", biomeNormalStrength);
         sharedMaterial.SetFloat("_BiomeBlendRadius", biomeBlendRadius);
+        sharedMaterial.SetFloat("_BiomeBlendWrap", enableWrap ? 1f : 0f);
 
         // Triplanar parameters
         sharedMaterial.SetFloat("_TriTiling", triplanarTiling);
@@ -3731,6 +3735,21 @@ public class HexMapChunkManager : MonoBehaviour
         return sun;
     }
 
+    /// <summary>Raises a surface-to-light direction to at least the given angle above the horizon, keeping its heading.</summary>
+    internal static Vector3 ClampSunElevation(Vector3 direction, float minimumElevationDegrees)
+    {
+        if (direction.sqrMagnitude < 1e-6f) return Vector3.up;
+        direction.Normalize();
+        if (minimumElevationDegrees <= 0f) return direction;
+        float minimumSin = Mathf.Sin(Mathf.Min(minimumElevationDegrees, 89f) * Mathf.Deg2Rad);
+        if (direction.y >= minimumSin) return direction;
+        Vector3 heading = new Vector3(direction.x, 0f, direction.z);
+        if (heading.sqrMagnitude < 1e-6f) return Vector3.up;
+        heading.Normalize();
+        float minimumCos = Mathf.Sqrt(1f - minimumSin * minimumSin);
+        return new Vector3(heading.x * minimumCos, minimumSin, heading.z * minimumCos);
+    }
+
     private void BindCampaignLighting(Material material)
     {
         if (material == null) return;
@@ -3740,8 +3759,9 @@ public class HexMapChunkManager : MonoBehaviour
         // Direction is surface-to-light. With no sun, a straight-up neutral light leaves
         // authored albedo intact and can never produce the old white-terrain failure.
         Vector3 direction = sun != null ? -sun.transform.forward : Vector3.up;
-        Color color = sun != null ? sun.color : Color.white;
         ref readonly TerrainStyleValues s = ref Style;
+        direction = ClampSunElevation(direction, s.minimumSunElevation);
+        Color color = sun != null ? sun.color : Color.white;
         if (s.profileActive && _activeStyle.overrideSunColor &&
             (managerOverrides & CampaignTerrainStyleOverride.CampaignLighting) == 0)
             color = _activeStyle.sunColor;
@@ -3754,6 +3774,7 @@ public class HexMapChunkManager : MonoBehaviour
         material.SetColor("_CampaignGroundAmbientColor", s.groundAmbientColor);
         material.SetFloat("_CampaignWrapLighting", s.wrapLighting);
         material.SetFloat("_CampaignSpecularStrength", s.specularStrength);
+        material.SetFloat("_CampaignShadowStrength", sun != null && sun.shadows != LightShadows.None ? s.sunShadowStrength : 0f);
 
         VegetationLighting vegetationLighting = VegetationLighting.Default;
         vegetationLighting.lightDirection = direction;
@@ -5651,6 +5672,17 @@ public class HexMapChunkManager : MonoBehaviour
             1f / grid.HorizontalPeriod, 1f / (lookup.maxZCorner - lookup.minZCorner)));
         sharedMaterial.SetColor("_LandBankColor", _activeStyle.shorelineGroundColor);
         sharedMaterial.SetFloat("_LandBankStrength", _activeStyle.shorelineGroundStrength);
+        // Coast's surface family contains SeaSand. Use the same texture array as the terrain.
+        var sand = new Vector4(-1f, 1f, 0f, 0f);
+        if (biomeIndexLookup != null && biomeIndexLookup.TryGetValue(Biome.Coast, out int coast) &&
+            biomeSurfaceMapArray != null && coast < biomeSurfaceMapArray.Length &&
+            biomeParamsArray != null && coast < biomeParamsArray.Length)
+        {
+            Vector4 surface = biomeSurfaceMapArray[coast];
+            sand.x = surface.x + Mathf.Clamp(surface.w, 0f, Mathf.Max(0f, surface.y - 1f));
+            sand.y = triplanarTiling * Mathf.Max(0.01f, biomeParamsArray[coast].x);
+        }
+        sharedMaterial.SetVector("_LandBankSand", sand);
     }
 
     /// <summary>

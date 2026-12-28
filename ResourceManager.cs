@@ -362,7 +362,7 @@ public class ResourceManager : MonoBehaviour
                 }
                 if (!biomeAllowed) continue;
 
-                float spawnChance = rd.spawnChance * Mathf.Max(0f, GameSetupData.resourceSpawnMultiplier);
+                float spawnChance = rd.GetSpawnChance(tileData.biome) * Mathf.Max(0f, GameSetupData.resourceSpawnMultiplier);
                 if (Random.value <= Mathf.Clamp01(spawnChance))
                 {
                     SpawnResourceInstance(rd, idx, planetIndex);
@@ -618,6 +618,7 @@ public class ResourceManager : MonoBehaviour
             var existing = GetResourceInstanceAtTile(tileIndex, planetIndex);
             if (existing != null && existing.data == newResource)
             {
+                existing.SetFallbackVisualVisible(!newResource.hideCampaignVisual);
                 NotifyManagedTileResourceChanged(tileIndex, oldResource, newResource, planetIndex);
                 return;
             }
@@ -632,11 +633,19 @@ public class ResourceManager : MonoBehaviour
             if (ts != null) surfacePos = ts.GetTileSurfacePosition(tileIndex, 0f);
             if (newResource.isOrbitalResource) surfacePos.y += PlanetGenerator.GetOrbitHeight(planetIndex);
 
-            GameObject go = SimpleObjectPool.Instance != null
-                ? SimpleObjectPool.Instance.Get(newResource.prefab, surfacePos, Quaternion.identity)
-                : Instantiate(newResource.prefab, surfacePos, Quaternion.identity);
+            GameObject go;
+            if (newResource.hideCampaignVisual)
+            {
+                go = new GameObject($"{newResource.resourceName} Resource ({planetIndex}:{tileIndex})");
+                go.transform.SetPositionAndRotation(surfacePos, Quaternion.identity);
+            }
+            else if (SimpleObjectPool.Instance != null)
+                go = SimpleObjectPool.Instance.Get(newResource.prefab, surfacePos, Quaternion.identity);
+            else
+                go = Instantiate(newResource.prefab, surfacePos, Quaternion.identity);
 
             var inst = go.GetComponent<ResourceInstance>() ?? go.AddComponent<ResourceInstance>();
+            inst.SetFallbackVisualVisible(!newResource.hideCampaignVisual);
 
             // Parent and align
             try

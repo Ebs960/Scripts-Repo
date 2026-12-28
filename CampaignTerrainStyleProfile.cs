@@ -155,7 +155,7 @@ public class CampaignTerrainStyleProfile : ScriptableObject
 
     [Header("Hill Shape")]
     public bool enableHillCrown = true;
-    [Min(0f)] public float hillCrownHeight = 0.20f;
+    [Min(0f)] public float hillCrownHeight = 0.45f;
     [Min(0.1f)] public float hillCrownSharpness = 1.25f;
     [Min(1f)] public float hillHeightVariationWorldScale = 24f;
     [Range(0f, 1f)] public float hillHeightVariationSecondaryStrength = 0.05f;
@@ -169,13 +169,13 @@ public class CampaignTerrainStyleProfile : ScriptableObject
 
     [Header("Hill Exposed Rock")]
     public bool enableHillRockPatches;
-    [Range(0f, 1f)] public float hillRockCoverage = 0.20f;
-    [Range(0f, 1f)] public float hillRockBlend = 0.35f;
-    [Range(0f, 1f)] public float hillRockNormal = 0.35f;
+    [Range(0f, 1f)] public float hillRockCoverage = 0.38f;
+    [Range(0f, 1f)] public float hillRockBlend = 0.60f;
+    [Range(0f, 1f)] public float hillRockNormal = 0.55f;
     [Min(0.1f)] public float hillRockPatchScale = 10f;
     [Range(0f, 1f)] public float hillRockNoise = 0.55f;
-    [Range(0f, 1f)] public float hillRockSlope = 0.30f;
-    [Range(0.01f, 1f)] public float hillRockSoftness = 0.18f;
+    [Range(0f, 1f)] public float hillRockSlope = 0.16f;
+    [Range(0.01f, 1f)] public float hillRockSoftness = 0.22f;
     public int hillRockSeed = 2718;
 
     [Header("Surface Variation")]
@@ -245,6 +245,12 @@ public class CampaignTerrainStyleProfile : ScriptableObject
     public bool overrideSunColor = true;
     [Tooltip("Neutral, slightly warm sunlight used while Override Sun Color is on.")]
     public Color sunColor = new Color(1f, 0.97f, 0.91f, 1f);
+    [Range(0f, 1f)]
+    [Tooltip("How strongly hills, trees, units and buildings shadow the ground. Requires shadows on the campaign sun.")]
+    public float sunShadowStrength = 0.65f;
+    [Range(5f, 80f)]
+    [Tooltip("The terrain sun is raised to at least this angle above the horizon, so a low or below-horizon scene light never leaves flat ground unlit.")]
+    public float minimumSunElevation = 25f;
 
 #if UNITY_EDITOR
     /// <summary>Raised after an inspector edit so a running terrain can re-read the profile.</summary>

@@ -15,6 +15,7 @@ MonoBehaviour:
   resourceName: Jungle
   icon: {fileID: 21300000, guid: f98112266481ac34c8a159a020d72c94, type: 3}
   prefab: {fileID: 454919038202320767, guid: 3d994acedaded464296872809af900db, type: 3}
+  hideCampaignVisual: 1
   selectSound: {fileID: 8300000, guid: 2cf73344c8ba0eb469b0475a1f27b004, type: 3}
   selectPitchVariation: 0.1
   allowedBiomes: 06000000

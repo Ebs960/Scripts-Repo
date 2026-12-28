@@ -15,12 +15,18 @@ MonoBehaviour:
   resourceName: Wood
   icon: {fileID: 21300000, guid: f98112266481ac34c8a159a020d72c94, type: 3}
   prefab: {fileID: 454919038202320767, guid: c15468abb3c4ee446a67dc5a93f8b5b3, type: 3}
+  hideCampaignVisual: 1
   category: 3
   selectSound: {fileID: 8300000, guid: 2cf73344c8ba0eb469b0475a1f27b004, type: 3}
   selectPitchVariation: 0.1
-  allowedBiomes: 05000000
+  allowedBiomes: 05000000030000000a000000
   allowedUnderwaterBiomes: 
   spawnChance: 0.33
+  biomeSpawnChances:
+  - biome: 3
+    chance: 0.08
+  - biome: 10
+    chance: 0.1
   isOrbitalResource: 0
   requiredTechsToReveal: []
   requiredCulturesToReveal: []

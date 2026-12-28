@@ -12,6 +12,13 @@ public enum ResourceCategory
 }
 
 [System.Serializable]
+public struct ResourceBiomeSpawnChance
+{
+    public Biome biome;
+    [Range(0f, 1f)] public float chance;
+}
+
+[System.Serializable]
 public class ResourceSurplusYield
 {
     [Tooltip("Yield granted per surplus unit of this resource each turn.")]
@@ -37,6 +44,8 @@ public class ResourceData : ScriptableObject
     public string resourceName;
     public Sprite icon;
     public GameObject prefab;
+    [Tooltip("Hide this resource's campaign-map prefab because another system supplies its world visual.")]
+    public bool hideCampaignVisual;
     [Tooltip("Additional world-space height applied after the visual ground anchor (or visible mesh bounds) is aligned to terrain.")]
     public float visualGroundOffset;
     [Tooltip("Category for inventory/breakdown display (Metals, Livestock, Fuel, etc.)")]
@@ -70,6 +79,18 @@ public class ResourceData : ScriptableObject
     public Biome[] allowedUnderwaterBiomes;
     [Tooltip("Chance (0–1) that this resource spawns on a valid tile")]
     public float spawnChance;
+    [Tooltip("Optional spawn chances for specific surface biomes that are already allowed.")]
+    public ResourceBiomeSpawnChance[] biomeSpawnChances;
+
+    public float GetSpawnChance(Biome biome)
+    {
+        if (biomeSpawnChances != null)
+            foreach (ResourceBiomeSpawnChance entry in biomeSpawnChances)
+                if (entry.biome == biome)
+                    return entry.chance;
+        return spawnChance;
+    }
+
     [Header("Orbital")]
     [Tooltip("If true, this resource spawns in the orbit layer above a tile instead of on the surface. Uses allowedBiomes to check the surface biome below.")]
     public bool isOrbitalResource = false;

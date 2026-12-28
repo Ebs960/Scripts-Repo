@@ -110,19 +110,19 @@ MonoBehaviour:
   mountainBiomeColorInfluence: 0.3
   cliffRockColor: {r: 0.5, g: 0.46, b: 0.4, a: 1}
   cliffBiomeColorInfluence: 0.35
-  groundTextureContribution: 0.45
-  groundNormalContribution: 0.65
+  groundTextureContribution: 0.95
+  groundNormalContribution: 0.85
   mountainTextureContribution: 0.6
   mountainNormalContribution: 0.85
-  detailRatioMin: 0.5
-  detailRatioMax: 1.5
+  detailRatioMin: 0.35
+  detailRatioMax: 1.85
   groundSmoothness: 0.15
   groundMetallic: 0
   seasonalColorStrength: 0.04
   maximumWetnessDarkening: 0.04
-  detailFadeStartHexes: 14
+  detailFadeStartHexes: 22
   detailFadeEndHexes: 60
-  farDetailMultiplier: 0.35
+  farDetailMultiplier: 0.55
   flatHeightAboveSea: 0.45
   hillHeightAboveSea: 1.35
   mountainHeightAboveSea: 2
@@ -152,11 +152,11 @@ MonoBehaviour:
   riverBankHeight: 0.35
   lakeBankHeight: 0.3
   rockyCoastStrength: 0.15
-  shorelineGroundWidth: 0.3
-  shorelineGroundStrength: 0.75
+  shorelineGroundWidth: 0.48
+  shorelineGroundStrength: 0.95
   shorelineGroundColor: {r: 0.69, g: 0.62, b: 0.46, a: 1}
-  enableHillCrown: 0
-  hillCrownHeight: 0.2
+  enableHillCrown: 1
+  hillCrownHeight: 0.45
   hillCrownSharpness: 1.25
   hillHeightVariationWorldScale: 24
   hillHeightVariationSecondaryStrength: 0.2
@@ -165,13 +165,13 @@ MonoBehaviour:
   surfaceUndulationStrength: 0.65
   surfaceUndulationSecondaryStrength: 0.14
   enableHillRockPatches: 1
-  hillRockCoverage: 0.18
-  hillRockBlend: 0.32
-  hillRockNormal: 0.28
+  hillRockCoverage: 0.38
+  hillRockBlend: 0.6
+  hillRockNormal: 0.55
   hillRockPatchScale: 12
   hillRockNoise: 0.55
-  hillRockSlope: 0.28
-  hillRockSoftness: 0.16
+  hillRockSlope: 0.16
+  hillRockSoftness: 0.22
   hillRockSeed: 2718
   groundVariantMode: 2
   mountainVariantMode: 2
@@ -184,16 +184,18 @@ MonoBehaviour:
   topSubdivision: 2
   mountainTopSubdivision: 4
   smoothTopNormals: 1
-  campaignAmbientFloor: 0.4
-  campaignDirectionalStrength: 0.6
+  campaignAmbientFloor: 0.36
+  campaignDirectionalStrength: 0.72
   campaignAOStrength: 0.55
-  skyAmbientColor: {r: 0.93, g: 0.97, b: 1, a: 1}
-  groundAmbientColor: {r: 0.66, g: 0.58, b: 0.5, a: 1}
-  wrapLighting: 0.3
+  skyAmbientColor: {r: 0.8, g: 0.88, b: 1, a: 1}
+  groundAmbientColor: {r: 0.62, g: 0.54, b: 0.46, a: 1}
+  wrapLighting: 0.25
   specularStrength: 0.35
   heightShadingStrength: 0.12
-  macroBrightnessVariation: 0.09
-  macroSaturationVariation: 0.12
-  macroVariationScaleHexes: 7
+  macroBrightnessVariation: 0.17
+  macroSaturationVariation: 0.18
+  macroVariationScaleHexes: 5
   overrideSunColor: 1
-  sunColor: {r: 1, g: 0.97, b: 0.91, a: 1}
+  sunColor: {r: 1, g: 0.91, b: 0.78, a: 1}
+  sunShadowStrength: 0.65
+  minimumSunElevation: 25

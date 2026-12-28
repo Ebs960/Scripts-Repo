@@ -29,7 +29,6 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
         public float hexRadius;
         public int seed;
         public VegetationBiomeRule rule;
-        public bool wood;
         public bool nearRiver;
         public float improvementClear;
         public float resourceClear;
@@ -46,7 +45,6 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
     private readonly Dictionary<HexMapChunk, int> _chunkIndex = new Dictionary<HexMapChunk, int>();
     private readonly Queue<int> _buildQueue = new Queue<int>();
     private readonly HashSet<int> _queued = new HashSet<int>();
-    private readonly Dictionary<int, ResourceInstance> _hiddenFallbacks = new Dictionary<int, ResourceInstance>();
     private readonly List<Transform> _renderTransforms = new List<Transform>(4);
     private readonly Vector2[] _roadDirections = new Vector2[6];
     private readonly Vector2[] _waterDirections = new Vector2[6];
@@ -137,13 +135,9 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
         TryBeginRebuild();
     }
 
-    /// <summary>Restores hidden resource visuals and drops every instance.</summary>
+    /// <summary>Drops every cached instance batch.</summary>
     public void ClearVegetation()
     {
-        foreach (ResourceInstance instance in _hiddenFallbacks.Values)
-            if (instance != null)
-                instance.SetFallbackVisualVisible(true);
-        _hiddenFallbacks.Clear();
         _buildQueue.Clear();
         _queued.Clear();
         _chunks.Clear();
@@ -300,14 +294,7 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
         _renderer.ClearChunk(chunkIndex);
         if (chunk == null) return;
         foreach (int tileIndex in chunk.TileIndices)
-        {
-            if (_hiddenFallbacks.TryGetValue(tileIndex, out ResourceInstance hidden))
-            {
-                if (hidden != null) hidden.SetFallbackVisualVisible(true);
-                _hiddenFallbacks.Remove(tileIndex);
-            }
             PlaceTile(chunkIndex, chunk, tileIndex);
-        }
     }
 
     private void PlaceTile(int chunkIndex, HexMapChunk chunk, int tileIndex)
@@ -317,10 +304,12 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
         if ((uint)tileIndex < (uint)_snow.Length) _snow[tileIndex] = tile.hasSnow;
         if (!tile.isLand || tile.isLake) return;
         if (!tile.isPassable && !tile.isMountain && !tile.isRiver) return;
+
+        bool wood = _database.IsWoodResource(tile.resource);
+        if (wood) HideFallback(tileIndex);
         if (tile.controllingCity != null && tile.controllingCity.centerTileIndex == tileIndex) return;
 
         VegetationQualityPreset preset = _quality.ActivePreset;
-        bool wood = _database.IsWoodResource(tile.resource);
         VegetationBiomeRule rule = _database.GetRule(tile.biome);
         if (rule == null && !wood) return;
 
@@ -332,7 +321,6 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
             hexRadius = _manager.VegetationHexRadius,
             seed = unchecked(_planet.Seed * 486187739 ^ PlacementSalt),
             rule = rule,
-            wood = wood,
             cap = preset.maximumInstancesPerTile,
             roadDirections = _roadDirections,
             waterDirections = _waterDirections,
@@ -345,7 +333,6 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
             context.resourceClear = _database.resourceClearRadius * context.hexRadius;
         context.road = tile.improvement != null && tile.improvement.isRoad;
 
-        bool forestNeighbor = false;
         int[] neighbors = _tileSystem.GetNeighbors(tileIndex);
         float noise = ForestDistribution.UnitValue(context.seed ^ 0x1B873593, tileIndex, 0);
         for (int i = 0; i < neighbors.Length; i++)
@@ -355,7 +342,6 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
             noise += ForestDistribution.UnitValue(context.seed ^ 0x1B873593, n, 0);
             if (other == null) continue;
             if (other.isRiver) context.nearRiver = true;
-            if (_database.IsWoodResource(other.resource)) forestNeighbor = true;
             Vector2 offset = _manager.GetWrappedTileOffset(tileIndex, n);
             if (offset.sqrMagnitude < 1e-8f) continue;
             if (context.road && other.improvement != null && other.improvement.isRoad && context.roadNeighborCount < 6)
@@ -369,28 +355,26 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
         float patchNoise = noise / (neighbors.Length + 1);
         float patch = Mathf.Max(0.05f, 1f + (patchNoise - 0.5f) * 3.5f * _database.clusterContrast);
         float moisture = Mathf.Max(0f, _database.moistureDensity.Evaluate(Mathf.Clamp01(tile.moisture)));
-        float elevation = tile.isMountain ? _database.mountainDensity : tile.isHill ? _database.hillDensity : 1f;
+        float elevation = tile.isHill ? _database.hillDensity : 1f;
         float plants = moisture * elevation * patch;
 
         Biome biome = tile.biome;
         float Rule(Func<VegetationBiomeRule, float> get) => rule != null ? get(rule) : 0f;
 
-        if (wood)
+        if (tile.isMountain)
         {
-            float trees = ForestDistribution.TreeCount(_database.treesPerWoodTile.x, _database.treesPerWoodTile.y, context.seed, tileIndex);
-            int before = context.placed;
-            // Trees are the logical Wood resource's visuals and are not subject to the decorative cap.
-            Place(ref context, chunkIndex, chunk, VegetationCategory.Tree, trees, 1, biome, uncapped: true);
-            if (context.placed > before) HideFallback(tileIndex);
+            Place(ref context, chunkIndex, chunk, VegetationCategory.Rock, Rule(r => r.rocks) * 3f, 8, biome);
+            return;
         }
 
-        Place(ref context, chunkIndex, chunk, VegetationCategory.Tree, Rule(r => r.scatteredTrees) * elevation * patch, 2, biome);
-        Place(ref context, chunkIndex, chunk, VegetationCategory.DeadTree, Rule(r => r.deadTrees) * patch, 3, biome);
-
-        float undergrowth = wood ? Rule(r => r.undergrowth) + 2f : forestNeighbor ? _database.forestEdgeUndergrowth : 0f;
-        float ferns = wood ? Rule(r => r.ferns) + 1f : forestNeighbor ? Rule(r => r.ferns) * 0.5f : 0f;
-        Place(ref context, chunkIndex, chunk, VegetationCategory.Undergrowth, undergrowth * moisture, 4, biome);
-        Place(ref context, chunkIndex, chunk, VegetationCategory.Fern, ferns * moisture, 5, biome);
+        if (wood)
+        {
+            Vector2Int range = _database.GetForestTreeRange(biome);
+            float trees = ForestDistribution.TreeCount(range.x, range.y, context.seed, tileIndex);
+            // Resource trees do not use the decorative cap; sparse stands spread out rather than clustering.
+            bool sparse = biome == Biome.Savannah || biome == Biome.Swamp;
+            Place(ref context, chunkIndex, chunk, VegetationCategory.Tree, trees, 1, biome, uncapped: true, clustered: !sparse);
+        }
 
         float reeds = Rule(r => r.reeds) * moisture;
         if (context.waterEdgeCount > 0 || context.nearRiver) reeds += _database.waterEdgeReeds;
@@ -398,13 +382,13 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
         Place(ref context, chunkIndex, chunk, VegetationCategory.Reed, reeds, 6, biome);
 
         Place(ref context, chunkIndex, chunk, VegetationCategory.Bush, Rule(r => r.bushes) * plants * (wood ? 1.2f : 1f), 7, biome);
-        float rockTerrain = tile.isMountain ? 3f : tile.isHill ? 1.6f : 1f;
+        float rockTerrain = tile.isHill ? 1.6f : 1f;
         Place(ref context, chunkIndex, chunk, VegetationCategory.Rock, Rule(r => r.rocks) * rockTerrain, 8, biome);
         Place(ref context, chunkIndex, chunk, VegetationCategory.Grass, Rule(r => r.grass) * plants * (wood ? 0.45f : 1f), 9, biome);
     }
 
     private void Place(ref TileContext context, int chunkIndex, HexMapChunk chunk, VegetationCategory category,
-        float expected, int stream, Biome biome, bool uncapped = false)
+        float expected, int stream, Biome biome, bool uncapped = false, bool clustered = true)
     {
         VegetationCategoryQuality quality = _quality.ActivePreset.Get(category);
         if (quality == null || expected <= 0f) return;
@@ -415,7 +399,9 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
         if (!uncapped) count = Mathf.Min(count, context.cap - context.placed);
         if (count <= 0) return;
 
-        int clusters = ForestDistribution.TreeCount(_database.clustersPerTile.x, _database.clustersPerTile.y, seed, context.index);
+        int clusters = clustered
+            ? ForestDistribution.TreeCount(_database.clustersPerTile.x, _database.clustersPerTile.y, seed, context.index)
+            : 0;
         float spread = _database.tileSpread * context.hexRadius;
         Matrix4x4 worldToChunk = chunk.transform.worldToLocalMatrix;
         float chunkScale = Mathf.Max(0.0001f, chunk.transform.lossyScale.y);
@@ -536,7 +522,6 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
         ResourceInstance fallback = ResourceManager.Instance.GetResourceInstanceAtTile(tileIndex, _planet.planetIndex);
         if (fallback == null) return;
         fallback.SetFallbackVisualVisible(false);
-        _hiddenFallbacks[tileIndex] = fallback;
     }
 
     private void RefreshSnow()

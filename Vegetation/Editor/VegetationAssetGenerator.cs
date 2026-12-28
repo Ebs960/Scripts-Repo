@@ -26,6 +26,7 @@ public static class VegetationAssetGenerator
             return;
         Generate(false);
         SetUpPlantModels(false);
+        VegetationLodGenerator.Generate(false);
     }
 
     public const string PlantsFolder = "Assets/Scripts Repo/Terrain and Planet Generators/Plants";

@@ -96,7 +96,9 @@ public sealed class VegetationDatabase : ScriptableObject
     [Header("Forests")]
     [Tooltip("Tiles with these resources render a forest of individual trees and hide the resource's fallback prefab.")]
     public ResourceData[] woodResources = Array.Empty<ResourceData>();
-    public Vector2Int treesPerWoodTile = new Vector2Int(7, 11);
+    public Vector2Int treesPerWoodTile = new Vector2Int(14, 18);
+    public Vector2Int savannaTreesPerWoodTile = new Vector2Int(1, 3);
+    public Vector2Int swampTreesPerWoodTile = new Vector2Int(2, 4);
     [Tooltip("Placement radius inside the tile, as a fraction of the hex radius.")]
     [Range(0.2f, 0.85f)] public float tileSpread = 0.78f;
     [Tooltip("Number of clumps trees and plants gather into on one tile.")]
@@ -173,6 +175,13 @@ public sealed class VegetationDatabase : ScriptableObject
         _ => summerTint,
     };
 
+    public Vector2Int GetForestTreeRange(Biome biome) => biome switch
+    {
+        Biome.Savannah => savannaTreesPerWoodTile,
+        Biome.Swamp => swampTreesPerWoodTile,
+        _ => treesPerWoodTile,
+    };
+
     public bool IsWoodResource(ResourceData resource)
     {
         if (resource == null || woodResources == null) return false;
@@ -244,14 +253,14 @@ public sealed class VegetationDatabase : ScriptableObject
     }
 
     private static readonly Biome[] Temperate = { Biome.Temperate, Biome.Plains };
-    private static readonly Biome[] Cold = { Biome.Tundra, Biome.Temperate, Biome.Glacier, Biome.Arctic };
+    private static readonly Biome[] Cold = { Biome.Tundra, Biome.Glacier, Biome.Arctic, Biome.IcicleField };
     private static readonly Biome[] Rainforest = { Biome.Tropical };
     private static readonly Biome[] Savanna = { Biome.Savannah, Biome.Desert };
     private static readonly Biome[] Wetland = { Biome.Swamp };
     private static readonly Biome[] Barren =
         { Biome.Desert, Biome.Tundra, Biome.Savannah, Biome.Swamp, Biome.Scorched, Biome.Ashlands, Biome.Volcanic, Biome.Steamlands, Biome.Hellscape };
-    private static readonly Biome[] TemperateBush = { Biome.Temperate, Biome.Plains, Biome.Tundra };
-    private static readonly Biome[] SavannaBush = { Biome.Savannah, Biome.Desert, Biome.Plains };
+    private static readonly Biome[] TemperateBush = { Biome.Temperate, Biome.Plains };
+    private static readonly Biome[] SavannaBush = { Biome.Savannah, Biome.Desert };
     private static readonly Biome[] TropicalBush = { Biome.Tropical, Biome.Swamp };
     private static readonly Biome[] Shore =
         { Biome.Temperate, Biome.Plains, Biome.Tropical, Biome.Savannah, Biome.Swamp, Biome.Tundra, Biome.Desert };
@@ -273,22 +282,22 @@ public sealed class VegetationDatabase : ScriptableObject
             });
         }
 
-        var tree = new Vector2(0.3f, 0.42f);
+        var tree = new Vector2(0.75f, 1.05f);
         Add("Temperate Tree 1", VegetationCategory.Tree, Temperate, tree, 0.18f);
         Add("Temperate Tree 2", VegetationCategory.Tree, Temperate, tree, 0.18f);
         Add("Temperate Tree 3", VegetationCategory.Tree, Temperate, tree, 0.18f);
-        Add("Conifer Tree 1", VegetationCategory.Tree, Cold, new Vector2(0.34f, 0.48f), 0.12f, 0.8f);
-        Add("Conifer Tree 2", VegetationCategory.Tree, Cold, new Vector2(0.34f, 0.48f), 0.12f, 0.8f);
-        Add("Rainforest Tree 1", VegetationCategory.Tree, Rainforest, new Vector2(0.36f, 0.52f), 0.15f);
-        Add("Rainforest Tree 2", VegetationCategory.Tree, Rainforest, new Vector2(0.36f, 0.52f), 0.15f);
-        Add("Rainforest Tree 3", VegetationCategory.Tree, Rainforest, new Vector2(0.36f, 0.52f), 0.15f);
-        Add("Savanna Tree 1", VegetationCategory.Tree, Savanna, new Vector2(0.26f, 0.36f), 0.15f);
-        Add("Savanna Tree 2", VegetationCategory.Tree, Savanna, new Vector2(0.26f, 0.36f), 0.15f);
+        Add("Conifer Tree 1", VegetationCategory.Tree, Cold, new Vector2(0.85f, 1.2f), 0.12f, 0.8f);
+        Add("Conifer Tree 2", VegetationCategory.Tree, Cold, new Vector2(0.85f, 1.2f), 0.12f, 0.8f);
+        Add("Rainforest Tree 1", VegetationCategory.Tree, Rainforest, new Vector2(0.9f, 1.3f), 0.15f);
+        Add("Rainforest Tree 2", VegetationCategory.Tree, Rainforest, new Vector2(0.9f, 1.3f), 0.15f);
+        Add("Rainforest Tree 3", VegetationCategory.Tree, Rainforest, new Vector2(0.9f, 1.3f), 0.15f);
+        Add("Savanna Tree 1", VegetationCategory.Tree, Savanna, new Vector2(0.65f, 0.9f), 0.15f);
+        Add("Savanna Tree 2", VegetationCategory.Tree, Savanna, new Vector2(0.65f, 0.9f), 0.15f);
         Add("Dead Tree 1", VegetationCategory.DeadTree, Barren, new Vector2(0.22f, 0.34f), 0.05f);
         Add("Dead Tree 2", VegetationCategory.DeadTree, Barren, new Vector2(0.22f, 0.34f), 0.05f);
-        Add("Swamp Tree 1", VegetationCategory.Tree, Wetland, new Vector2(0.3f, 0.44f), 0.15f);
-        Add("Swamp Tree 2", VegetationCategory.Tree, Wetland, new Vector2(0.3f, 0.44f), 0.15f);
-        Add("Swamp Tree 3", VegetationCategory.Tree, Wetland, new Vector2(0.3f, 0.44f), 0.15f);
+        Add("Swamp Tree 1", VegetationCategory.Tree, Wetland, new Vector2(0.75f, 1.1f), 0.15f);
+        Add("Swamp Tree 2", VegetationCategory.Tree, Wetland, new Vector2(0.75f, 1.1f), 0.15f);
+        Add("Swamp Tree 3", VegetationCategory.Tree, Wetland, new Vector2(0.75f, 1.1f), 0.15f);
         Add("Temperate Bush 1", VegetationCategory.Bush, TemperateBush, new Vector2(0.07f, 0.11f), 0.3f);
         Add("Savanna Bush 1", VegetationCategory.Bush, SavannaBush, new Vector2(0.07f, 0.11f), 0.3f);
         Add("Tropical Bush 1", VegetationCategory.Bush, TropicalBush, new Vector2(0.07f, 0.11f), 0.3f);
