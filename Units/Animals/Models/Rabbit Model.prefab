@@ -159,15 +159,17 @@ MonoBehaviour:
   labelAnchor: {fileID: 0}
   weaponHolder: {fileID: 0}
   projectileWeaponHolder: {fileID: 0}
+  projectileHandHolder: {fileID: 0}
   shieldHolder: {fileID: 0}
-  armorHolder: {fileID: 0}
   miscHolder: {fileID: 0}
   _equippedWeapon: {fileID: 0}
   _equippedProjectileWeapon: {fileID: 0}
   _equippedShield: {fileID: 0}
   _equippedArmor: {fileID: 0}
   _equippedMiscellaneous: {fileID: 0}
+  _equippedTool: {fileID: 0}
   updateEquipmentInEditor: 1
+  equipmentPreviewCulture: 0
   _activeProjectile: {fileID: 0}
   unitLabelPrefab: {fileID: 2985757512682955238, guid: 34179e55795ab524d985e7c20dba34dd, type: 3}
   healthPopupVerticalOffset: 1.5
@@ -176,17 +178,49 @@ MonoBehaviour:
   healthPopupScale: 1.2
   healthPopupFontSize: 7
   takesWeatherDamage: 0
-  currentTileIndex: 0
+  attackPointsPerTurn: 1
+  crisisActorTags: 0
+  crisisOriginalOwnerCivIndex: -1
+  _currentTileIndex: 0
   currentLayer: 0
-  planetIndex: -1
+  spaceLocation:
+    locationType: 0
+    planetIndex: -1
+    planetaryTileIndex: -1
+    spaceTileIndex: -1
+  spaceMovementPointsPerTurn: 3
+  currentSpaceMovementPoints: 3
+  currentSpaceTileIndex: -1
+  queuedSpacePath: 
+  queuedSpacePathCursor: 0
+  spaceVisionRange: 2
+  spaceReconRange: 5
+  canPerformSpaceRecon: 0
+  reconActionCost: 1
+  spaceFleetId: -1
+  isPackedInSpaceFleet: 0
+  hasUsedSpaceReactionThisTurn: 0
+  _planetIndex: -1
   moveSpeed: 2
   useAnimationEventForProjectiles: 1
+  trappedTurnsRemaining: 0
+  persistentId: 
   attack: 0
+  meleeAttack: 0
+  rangedAttack: 0
+  cityAttack: 0
+  groundAttack: 0
+  underwaterAttack: 0
+  airAttack: 0
+  spaceAttack: 0
   defense: 0
   health: 0
   range: 0
   useOverrideStats: 0
   <data>k__BackingField: {fileID: 11400000, guid: 5571e81397a508843a27aadf863bbd51, type: 2}
+  militaryFormationId: 
+  militaryFormationType: 0
+  militaryFormationName: 
   OnUnitLoaded:
     m_PersistentCalls:
       m_Calls: []
@@ -199,6 +233,7 @@ MonoBehaviour:
   OnUnloadedFromTransport:
     m_PersistentCalls:
       m_Calls: []
+  storedMissiles: []
 --- !u!114 &-1968363884850758670
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -214,4 +249,5 @@ MonoBehaviour:
   iconImage: {fileID: 0}
   tooltipRoot: {fileID: 0}
   tooltipText: {fileID: 0}
+  alwaysShowText: 0
   offset: {x: 0, y: 8, z: 0}

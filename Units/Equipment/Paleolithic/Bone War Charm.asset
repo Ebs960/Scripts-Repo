@@ -16,13 +16,14 @@ MonoBehaviour:
   equipmentName: Bone War Charm
   icon: {fileID: 21300000, guid: d8ff2a7939549fa43ba492649d33a973, type: 3}
   equipmentPrefab: {fileID: 0}
+  cultureGroupVisualOverrides: []
   equipmentAge: 0
-  rarity: 0
   gameplayTags:
   - miscellaneous
   - battlefield
   equipmentType: 3
   category: 5
+  armorModelVisualOverrides: []
   projectileData: {fileID: 0}
   projectileCategory: 0
   usesProjectiles: 0
@@ -30,6 +31,9 @@ MonoBehaviour:
   projectileNockName: ProjectileNock
   useEquipmentProjectileSpawn: 1
   isTwoHanded: 0
+  animationFamily: 0
+  animationProfileOverride: {fileID: 0}
+  backEquipmentPrefab: {fileID: 0}
   attackBonusAgainst: []
   defenseBonusAgainst: []
   combatModifiersAgainst: []
@@ -39,6 +43,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: e17df6d84b75e0a4ca54b5e6f6819008, type: 2}
   requiredCultures: []
   requiredBuildings: []
+  requiredBandStructures:
+  - {fileID: 11400000, guid: 1ce063573841c1946935b174126bd229, type: 2}
   productionCost: 16
   goldCost: 28
   requiredResourceCosts: []
@@ -54,7 +60,9 @@ MonoBehaviour:
   airAttackBonus: 0
   spaceAttackBonus: 0
   defenseBonus: 0
-  healthBonus: 0
+  isProtectiveArmor: 0
+  armorPenetration: 0
+  healthBonus: 2
   movementBonus: 0
   rangeBonus: 0
   sightRangeBonus: 0
@@ -74,5 +82,3 @@ MonoBehaviour:
   earthquakeDamageReductionPct: 0
   floodDamageReductionPct: 0
   stormDamageReductionPct: 0
-  requiredBandStructures:
-  - {fileID: 11400000, guid: 1ce063573841c1946935b174126bd229, type: 2}

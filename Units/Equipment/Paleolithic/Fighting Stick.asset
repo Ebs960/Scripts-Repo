@@ -11,23 +11,31 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: d829dba301d0fda4a97b989185c8de0d, type: 3}
   m_Name: Fighting Stick
+  m_EditorClassIdentifier: 
   stableId: legacy.equipment.fighting.stick
-  m_EditorClassIdentifier:
   equipmentName: Fighting Stick
-  equipmentAge: 0
-  rarity: 0
-  gameplayTags:
-  - legacy
   icon: {fileID: 0}
   equipmentPrefab: {fileID: 0}
+  cultureGroupVisualOverrides: []
+  equipmentAge: 0
+  gameplayTags:
+  - legacy
   equipmentType: 4
+  category: 5
+  armorModelVisualOverrides: []
   projectileData: {fileID: 0}
+  projectileCategory: 0
+  usesProjectiles: 0
   projectileSpawnName: ProjectileSpawn
+  projectileNockName: ProjectileNock
   useEquipmentProjectileSpawn: 1
   isTwoHanded: 0
   animationFamily: 5
+  animationProfileOverride: {fileID: 0}
+  backEquipmentPrefab: {fileID: 0}
   attackBonusAgainst: []
   defenseBonusAgainst: []
+  combatModifiersAgainst: []
   workPointsBonus: 5
   minimumLevel: 1
   requiredTechs: []
@@ -37,6 +45,7 @@ MonoBehaviour:
     building: {fileID: 11400000, guid: 1c260bf3627dd386c4fe0d2a9c87171a, type: 2}
     useBuildingCategoryFilter: 0
     buildingCategory: 0
+  requiredBandStructures: []
   productionCost: 1
   goldCost: 2
   requiredResourceCosts: []
@@ -44,14 +53,32 @@ MonoBehaviour:
   substituteResourceGroups: []
   requiredManufacturingCapabilities: []
   attackBonus: 0.25
-  defenseBonus: 0.5
+  meleeAttackBonus: 0
+  rangedAttackBonus: 0
+  cityAttackBonus: 0
+  groundAttackBonus: 0
+  underwaterAttackBonus: 0
+  airAttackBonus: 0
+  spaceAttackBonus: 0
+  defenseBonus: 0.25
+  isProtectiveArmor: 0
+  armorPenetration: 0
   healthBonus: 0
   movementBonus: 0
   rangeBonus: 0
-  attackPointsBonus: 0
+  sightRangeBonus: 0
+  conditionalStatBonuses: []
+  auraBonuses: []
+  grantedAbilities: []
+  onHitEffects: []
   foodPerTurn: 0
   goldPerTurn: 0
   sciencePerTurn: 0
   culturePerTurn: 0
   faithPerTurn: 0
   policyPointsPerTurn: 0
+  reducesWeatherDamage: 0
+  weatherDamageReduction: 0
+  earthquakeDamageReductionPct: 0
+  floodDamageReductionPct: 0
+  stormDamageReductionPct: 0

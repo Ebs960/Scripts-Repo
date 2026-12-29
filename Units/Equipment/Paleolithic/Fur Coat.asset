@@ -16,8 +16,8 @@ MonoBehaviour:
   equipmentName: Fur Coat
   icon: {fileID: 21300000, guid: 12197c2cad46cef419fea0bfc52cf048, type: 3}
   equipmentPrefab: {fileID: 0}
+  cultureGroupVisualOverrides: []
   equipmentAge: 0
-  rarity: 0
   gameplayTags:
   - body
   - cold-weather
@@ -289,6 +289,9 @@ MonoBehaviour:
   projectileNockName: ProjectileNock
   useEquipmentProjectileSpawn: 1
   isTwoHanded: 0
+  animationFamily: 0
+  animationProfileOverride: {fileID: 0}
+  backEquipmentPrefab: {fileID: 0}
   attackBonusAgainst: []
   defenseBonusAgainst: []
   combatModifiersAgainst: []
@@ -298,6 +301,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: e17df6d84b75e0a4ca54b5e6f6819008, type: 2}
   requiredCultures: []
   requiredBuildings: []
+  requiredBandStructures: []
   productionCost: 16
   goldCost: 28
   requiredResourceCosts: []
@@ -314,6 +318,7 @@ MonoBehaviour:
   spaceAttackBonus: 0
   defenseBonus: 1
   isProtectiveArmor: 1
+  armorPenetration: 0
   healthBonus: 2
   movementBonus: 0
   rangeBonus: 0
@@ -329,7 +334,7 @@ MonoBehaviour:
   faithPerTurn: 0
   policyPointsPerTurn: 0
   reducesWeatherDamage: 1
-  weatherDamageReduction: 0.25
+  weatherDamageReduction: 0.4
   earthquakeDamageReductionPct: 0
   floodDamageReductionPct: 0
   stormDamageReductionPct: 0

@@ -151,12 +151,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9ae6cf45da7f324438112f48d10b3b1d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlanetaryCameraManager
-  panSpeed: 80
+  panSpeed: 40
   zoomSpeed: 40
-  minHeight: 24
+  minHeight: 26
   maxHeight: 85
   rotateSpeed: 50
-  minPitchAngle: 30
+  minPitchAngle: 48
   maxPitchAngle: 85
   allowMouseDrag: 1
   mouseSensitivity: 2
