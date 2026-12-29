@@ -46,31 +46,9 @@ float2 PeriodicTiling(float size)
     return float2(max(1, round(f / max(1e-6, _EnvironmentArea.z))) * _EnvironmentArea.z, f);
 }
 
-void GroundLayer(float slice, float share, float strength, float2 xz, float2 dx, float2 dy,
-    float fade, float3 meshN, float3 palette, float3 baseRGB, float3 baseN, float4 baseMask,
-    inout float3 rgb, inout float3 normal, inout float4 mask)
-{
-    [branch] if (share * strength < 0.003) return;
-    GroundSample s;
-    if (slice < 0)
-    {
-        rgb = lerp(rgb, baseRGB, share * strength);
-        normal = normalize(lerp(normal, baseN, share * strength));
-        mask = lerp(mask, baseMask, share * strength);
-        return;
-    }
-    float2 scale = PeriodicTiling(_GroundScales.w);
-    s = ReadGround(slice, xz * scale, dx * scale, dy * scale);
-    float grain = dot(s.rgb, float3(0.3,0.59,0.11));
-    s.rgb = lerp(s.rgb, palette * (0.52 + 1.75 * grain), _GroundOptional.w);
-    float weight = saturate(share + (s.mask.b - mask.b) * _GroundMix.z * share * (1.0 - share) * 3.0);
-    ApplyGround(s, weight * strength, fade * _GroundMix.w, meshN, rgb, normal, mask);
-}
-
-void ContinuousGround(float2 areaUV, float3 pos, float2 dx, float2 dy, int biome, float4 env,
+void ContinuousGround(float2 areaUV, float3 pos, float2 dx, float2 dy, int4 ids, float4 weights, float4 env,
     float fade, float3 meshN, float3 palette, float strength, inout float3 rgb, inout float3 normal, inout float4 mask)
 {
-    float3 layers = _GroundLayers[biome].xyz;
     float2 cells = rcp(max(_EnvironmentArea.zw, 1e-6));
     float broad = CampaignMacroNoise(areaUV, cells / _GroundScales.x, _GroundSeed);
     float patches = CampaignMacroNoise(areaUV, cells / _GroundScales.y, 34.0 + _GroundSeed);
@@ -80,24 +58,40 @@ void ContinuousGround(float2 areaUV, float3 pos, float2 dx, float2 dy, int biome
     float soft = max(0.02, _GroundMix.y);
     float secondary = smoothstep(-soft, soft, broad + patches * 0.75 + flecks * 0.25 + env.b * _GroundResponse.z - env.r * 0.22);
     float detail = smoothstep(0.18 - soft, 0.18 + soft, patches * 0.52 + flecks * 0.7 + env.b * 0.29) * fade;
-    if (env.g > 0.18 && _GroundOptional.x >= 0)
+    // Accumulate shared slices before sampling. Slot nine is the biome substrate.
+    float shares[10];
+    [unroll] for (int i = 0; i < 10; ++i) shares[i] = 0;
+    float forest = _GroundOptional.x >= 0 ? smoothstep(0.10, 0.84, env.g) : 0;
+    float rock = _GroundOptional.y >= 0 ? saturate(smoothstep(0.35, 0.95, env.a) * _GroundResponse.w) * (1 - forest) : 0;
+    float3 split = float3((1-secondary)*(1-detail), secondary*(1-detail), detail) * (1-forest-rock);
+    [unroll] for (int j = 0; j < 4; ++j)
     {
-        layers.z = _GroundOptional.x;
-        detail = smoothstep(0.18, 0.84, env.g) * (0.82 + patches * 0.3);
+        int3 layers = (int3)_GroundLayers[ids[j]].xyz;
+        [unroll] for (int k = 0; k < 3; ++k)
+            shares[layers[k] < 0 ? 9 : layers[k]] += weights[j] * split[k];
     }
-    else if (env.a > 0.4 && _GroundOptional.y >= 0)
+    shares[max(0, (int)_GroundOptional.x)] += forest;
+    shares[max(0, (int)_GroundOptional.y)] += rock;
+    float2 scale = PeriodicTiling(_GroundScales.w);
+    float total = shares[9];
+    float3 colorSum = rgb * total, normalSum = normal * total;
+    float4 maskSum = mask * total;
+    [loop] for (int layer = 0; layer < 9; ++layer)
     {
-        layers.z = _GroundOptional.y;
-        detail = smoothstep(0.4, 0.95, env.a) * _GroundResponse.w;
+        [branch] if (shares[layer] < 0.002) continue;
+        GroundSample s = ReadGround(layer, pos.xz * scale, dx * scale, dy * scale);
+        float grain = dot(s.rgb, float3(0.3,0.59,0.11));
+        float w = shares[layer] * exp2(clamp((s.mask.b - mask.b) * _GroundMix.z * 3, -4, 4));
+        colorSum += w * lerp(s.rgb, palette * (0.52 + 1.75 * grain), _GroundOptional.w);
+        float3 bump = s.bump - meshN * dot(meshN, s.bump);
+        normalSum += w * normalize(meshN + bump * fade * _GroundMix.w);
+        maskSum += w * s.mask;
+        total += w;
     }
-    float3 baseRGB = rgb, baseN = normal;
-    float4 baseMask = mask;
-    if (layers.x >= 0)
-        GroundLayer(layers.x, 1, strength, pos.xz, dx, dy, fade, meshN, palette, baseRGB, baseN, baseMask, rgb, normal, mask);
-    if (layers.y >= 0 || layers.x >= 0)
-        GroundLayer(layers.y, secondary, strength, pos.xz, dx, dy, fade, meshN, palette, baseRGB, baseN, baseMask, rgb, normal, mask);
-    if (layers.z >= 0 || layers.x >= 0)
-        GroundLayer(layers.z, detail, strength, pos.xz, dx, dy, fade, meshN, palette, baseRGB, baseN, baseMask, rgb, normal, mask);
+    float inv = rcp(max(total, 1e-5));
+    rgb = lerp(rgb, colorSum * inv, strength);
+    normal = normalize(lerp(normal, normalSum * inv, strength));
+    mask = lerp(mask, maskSum * inv, strength);
 }
 
 void RockFace(float3 pos, float3 dx, float3 dy, float3 meshN, float3 weights, float amount,

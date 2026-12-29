@@ -10,12 +10,13 @@ public static class CampaignCliffGenerator
         var random = new System.Random(unchecked(seed ^ 0x434c4946));
         var counts = new byte[grid.TileCount];
         var candidates = new List<(int tile, float score)>();
-        int hills = 0, placed = 0;
+        int placed = 0;
         maxEdges = Mathf.Clamp(maxEdges, 1, 6);
         minimumDrop = Mathf.Max(0.001f, minimumDrop);
         float Rand() => (float)random.NextDouble();
         bool Land(int i) => tiles.TryGetValue(i, out var t) && t != null && t.isPassable &&
             t.isLand && !t.isMountain && !t.isLake && !t.isRiver && t.biome != Biome.Lava;
+        bool Protected(HexTileData t) => t.HasCity || t.HasImprovement || t.HasResource || t.district != null;
         bool Open(int a, int b) => !HexEdgeTraversal.HasCliffBetween(grid, tiles, a, b);
 
         // Test against every earlier removal. A surviving detour between the two endpoints
@@ -38,15 +39,14 @@ public static class CampaignCliffGenerator
         {
             if (!tiles.TryGetValue(i, out var tile) || tile == null) continue;
             tile.cliffEdgeMask = tile.cliffHigherSideMask = 0;
-            if (!Land(i) || !tile.isHill) continue;
-            hills++;
+            if (!Land(i) || !tile.isHill || Protected(tile)) continue;
             int upland = 0;
             float relief = 0;
             foreach (int n in grid.neighbors[i])
             {
                 if (!tiles.TryGetValue(n, out var other) || other == null) continue;
                 if (other.isHill || other.isMountain) upland++;
-                if (Land(n) && !other.isHill) relief = Mathf.Max(relief, tile.elevation - other.elevation);
+                if (!Protected(other) && ((Land(n) && !other.isHill) || (coast > 0 && other.waterType == TileWaterType.Ocean && !other.isRiver))) relief = Mathf.Max(relief, tile.elevation - other.elevation);
             }
             if (relief < minimumDrop) continue;
             Vector3 p = grid.tileCenters[i];
@@ -67,18 +67,20 @@ public static class CampaignCliffGenerator
             return true;
         }
 
+        int target = Mathf.RoundToInt(candidates.Count * Mathf.Clamp01(frequency));
         // Always leave an alternate landing on the same coast.
-        for (int i = 0; i < grid.TileCount; i++)
+        foreach (var candidate in candidates)
         {
-            if (!Land(i) || !tiles[i].isHill || Rand() >= coast * (0.5f + tiles[i].visualRelief01)) continue;
+            if (placed >= target) break;
+            int i = candidate.tile;
+            if (Rand() >= coast * (0.5f + tiles[i].visualRelief01)) continue;
             foreach (int n in grid.neighbors[i])
                 if (tiles.TryGetValue(n, out var sea) && sea != null && sea.waterType == TileWaterType.Ocean &&
-                    !sea.isRiver && tiles[i].elevation - sea.elevation >= minimumDrop &&
+                    !sea.isRiver && !Protected(sea) && tiles[i].elevation - sea.elevation >= minimumDrop &&
                     counts[n] < maxEdges && HasRamp(i, n, true) && Add(i, n)) break;
         }
 
         candidates.Sort((a, b) => a.score == b.score ? a.tile.CompareTo(b.tile) : b.score.CompareTo(a.score));
-        int target = Mathf.RoundToInt(hills * Mathf.Clamp01(frequency));
         foreach (var candidate in candidates)
         {
             if (placed >= target) break;
@@ -92,8 +94,9 @@ public static class CampaignCliffGenerator
                 float highest = float.NegativeInfinity;
                 foreach (int n in grid.neighbors[i])
                 {
-                    if (!Land(n) || tiles[n].isHill || counts[n] >= maxEdges || !Open(i, n)) continue;
+                    if (!Land(n) || Protected(tiles[n]) || tiles[n].isHill || counts[n] >= maxEdges || !Open(i, n)) continue;
                     float drop = tiles[i].elevation - tiles[n].elevation;
+                    if (previous >= 0 && !grid.neighbors[previous].Contains(n)) continue;
                     if (drop < minimumDrop || !HasRamp(i, n, false)) continue;
                     bool joined = counts[n] > 0 || (previous >= 0 && grid.neighbors[previous].Contains(n));
                     float score = drop / (1 + drop) + Rand() * 0.24f + (joined ? continuity : 0f);

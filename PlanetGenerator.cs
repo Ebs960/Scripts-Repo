@@ -183,7 +183,19 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
     public int seed = 12345;
 
     [System.NonSerialized] internal PauseMenuManager.PlanetSeedSaveData savedCliffs;
+    [System.Serializable]
+    public class PlanetCliffSettings
+    {
+        public PlanetType planet;
+        [Range(0f, 1f)] public float frequency = 0.30f;
+        [Min(0f)] public float minimumDrop = 0.30f;
+        [Range(0f, 1f)] public float continuity = 0.65f;
+        [Range(1, 6)] public int maxEdges = 2;
+        [Range(0f, 1f)] public float plateau = 0.20f;
+        [Range(0f, 1f)] public float coastal = 0.08f;
+    }
     [Header("Campaign Cliff Generation")]
+    public List<PlanetCliffSettings> planetCliffOverrides = new List<PlanetCliffSettings>();
     [Range(0f, 1f)] public float cliffFrequency = 0.30f;
     [Min(0f)] public float cliffMinimumHeightDifference = 0.30f;
     [Range(0f, 1f)] public float cliffFormationContinuity = 0.65f;
@@ -3481,15 +3493,27 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
 
         // ---------- 6.55 Compute Water Metadata for chunk-based water mesh system ----------
         ComputeWaterMetadata(data, grid, tileCount);
-        if (savedCliffs != null)
+        var rendererForCliffs = terrainRenderer != null ? terrainRenderer :
+            UnityEngine.Object.FindAnyObjectByType<HexMapChunkManager>(FindObjectsInactive.Include);
+        if (rendererForCliffs == null || !rendererForCliffs.SupportsCliffs(planetType))
+        {
+            HexEdgeTraversal.RestoreMasks(grid, data, null, null);
+            savedCliffs = null;
+        }
+        else if (savedCliffs != null)
         {
             // Legacy saves have no masks. Keep their original, fully open edges.
             HexEdgeTraversal.RestoreMasks(grid, data, savedCliffs.cliffEdgeMasks, savedCliffs.cliffHigherSideMasks);
             savedCliffs = null;
         }
         else
-            CampaignCliffGenerator.Generate(grid, data, seed, cliffFrequency, cliffMinimumHeightDifference,
-                cliffFormationContinuity, cliffMaximumEdgesPerTile, cliffPlateauFrequency, coastalCliffFrequency);
+        {
+            var settings = planetCliffOverrides?.Find(p => p != null && p.planet == planetType);
+            CampaignCliffGenerator.Generate(grid, data, seed, settings?.frequency ?? cliffFrequency,
+                settings?.minimumDrop ?? cliffMinimumHeightDifference, settings?.continuity ?? cliffFormationContinuity,
+                settings?.maxEdges ?? cliffMaximumEdgesPerTile, settings?.plateau ?? cliffPlateauFrequency,
+                settings?.coastal ?? coastalCliffFrequency);
+        }
         UnitMovementController.Instance?.ClearPathCache();
 
         // ---------- 6.6. Elevation is already in world-space units ----------

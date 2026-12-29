@@ -2083,7 +2083,7 @@ internal sealed class CampaignMovementRange : System.IDisposable
     byte[] pixels;
     TileSystem tiles;
     Object selection;
-    int origin, budget, turn;
+    int origin, budget, turn, revision, world;
     bool dirty;
     void FogChanged(int civ, List<int> changed) => dirty = true;
     void Invalidate() => dirty = true;
@@ -2113,13 +2113,13 @@ internal sealed class CampaignMovementRange : System.IDisposable
         int start = unit != null ? unit.currentTileIndex : band != null ? band.CurrentTileIndex : herd != null ? herd.currentTileIndex : -1;
         int points = unit != null ? unit.currentMovePoints : band != null ? band.CurrentMovePoints : herd != null ? herd.movementPoints : 0;
         int now = GameManager.Instance != null ? GameManager.Instance.currentTurn : 0;
-        if (who == null || ts == null || points <= 0 || start < 0 || HexEdgeTraversal.UnitIgnoresCliffs(unit) ||
+        if (who == null || ts == null || points < 0 || start < 0 || HexEdgeTraversal.UnitIgnoresCliffs(unit) ||
             (band != null && band.State != BandState.Packed) || (herd != null && !herd.isPacked))
         {
             if (target != null) Clear();
             return;
         }
-        if (!dirty && ts == tiles && who == selection && origin == start && budget == points && turn == now && target != null) return;
+        if (!dirty && revision == HexEdgeTraversal.Revision && world == SimulationCacheEpoch.World && ts == tiles && who == selection && origin == start && budget == points && turn == now && target != null) return;
         Clear();
         var manager = ts.ResolveTerrainRenderer();
         if (manager == null || manager.SharedMaterial == null || manager.Grid == null) return;
@@ -2137,6 +2137,11 @@ internal sealed class CampaignMovementRange : System.IDisposable
         dirty = false;
         origin = start;
         budget = points;
+        revision = HexEdgeTraversal.Revision;
+        world = SimulationCacheEpoch.World;
+        var group = unit?.GetStackedUnits();
+        if (group != null)
+            foreach (var member in group) points = Mathf.Min(points, member.currentMovePoints);
         selection = who;
         turn = now;
         System.Array.Clear(pixels, 0, pixels.Length);
@@ -2153,15 +2158,17 @@ internal sealed class CampaignMovementRange : System.IDisposable
             foreach (int n in ts.GetNeighbors(tile))
             {
                 if (!HexEdgeTraversal.KnownEdge(ts, tile, n)) continue;
-                if (!HexEdgeTraversal.CanCross(ts, tile, n, unit))
+                if (!HexEdgeTraversal.CanMoveGroup(ts, tile, n, unit, group))
                 {
-                    if (HexEdgeTraversal.TryGetDirection(ts, tile, n, out int direction))
+                    if (HexEdgeTraversal.TryGetDirection(ts, tile, n, out int direction) &&
+                        HexEdgeTraversal.HasCliff(ts.GetTileData(tile), direction))
                         pixels[tile] |= (byte)(1 << direction);
                     continue;
                 }
                 if (spent >= points || n == start) continue;
                 var data = ts.GetTileData(n);
                 int cost = unit == null ? Band.GetMovementCost(data) : BiomeHelper.GetMovementCost(data, unit);
+                if (herd != null && cost < 99) cost = 1;
                 if (cost >= 99 || (unit != null && !unit.CanMoveToFrom(tile, n))) continue;
                 if (unit == null && occupancy?.GetOccupantObject(n, TileLayer.Surface) != null) continue;
                 int total = (int)spent + Mathf.Max(1, cost) + CombatHelpers.GetZoneOfControlCost(n, unit, ts.planetIndex);

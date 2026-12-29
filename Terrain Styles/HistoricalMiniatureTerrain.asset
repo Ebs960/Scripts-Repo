@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a69becd9c8a84c388e1ca656cdf22dc1, type: 3}
   m_Name: HistoricalMiniatureTerrain
   m_EditorClassIdentifier: Assembly-CSharp::CampaignTerrainStyleProfile
-  planetTypes: 00000000
+  planetTypes: 000000000100000002000000030000000400000005000000060000000700000008000000090000000a0000000b000000
   biomeColors:
   - biome: 0
     baseColor: {r: 0.5, g: 0.49, b: 0.42, a: 1}
@@ -155,6 +155,38 @@ MonoBehaviour:
   shorelineGroundWidth: 0.35
   shorelineGroundStrength: 1
   shorelineGroundColor: {r: 0.69, g: 0.62, b: 0.46, a: 1}
+  shorelineWidthVariation: 0.6
+  shorelineUnderwaterExtent: 0.2
+  shorelineWetDarkening: 0.3
+  shoreMaterials:
+  - environment: 0
+    material: 5
+    tint: {r: 1.12, g: 1.05, b: 0.92, a: 1}
+    widthMultiplier: 1.15
+  - environment: 1
+    material: 5
+    tint: {r: 0.92, g: 0.9, b: 0.86, a: 1}
+    widthMultiplier: 1
+  - environment: 2
+    material: 5
+    tint: {r: 1.18, g: 1.14, b: 1.04, a: 1}
+    widthMultiplier: 1.25
+  - environment: 3
+    material: 6
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    widthMultiplier: 0.8
+  - environment: 4
+    material: 7
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    widthMultiplier: 0.9
+  - environment: 5
+    material: 7
+    tint: {r: 1.05, g: 1.02, b: 0.97, a: 1}
+    widthMultiplier: 0.45
+  - environment: 6
+    material: 8
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    widthMultiplier: 0.5
   enableHillCrown: 1
   hillCrownHeight: 0.2
   hillCrownSharpness: 1
@@ -177,6 +209,219 @@ MonoBehaviour:
   mountainVariantMode: 2
   singleVariantIndex: 0
   rockVariantIndex: 0
+  groundAlbedoArray: {fileID: 18700000, guid: 83ec13252499fe14a97d67f7608ae19c, type: 2}
+  groundNormalArray: {fileID: 18700000, guid: b742dbdfe60795f4e87065ccb215b7da, type: 2}
+  groundMaskArray: {fileID: 18700000, guid: 4dcc83ba031c26c458f94d29c9caef50, type: 2}
+  groundAvailableMask: 511
+  biomeGroundMaterials:
+  - biome: 0
+    primary: -1
+    secondary: -1
+    detail: -1
+  - biome: 1
+    primary: -1
+    secondary: -1
+    detail: -1
+  - biome: 2
+    primary: -1
+    secondary: 1
+    detail: 4
+  - biome: 3
+    primary: 0
+    secondary: 1
+    detail: -1
+  - biome: 4
+    primary: -1
+    secondary: 0
+    detail: 1
+  - biome: 5
+    primary: -1
+    secondary: 0
+    detail: 3
+  - biome: 6
+    primary: -1
+    secondary: 2
+    detail: 3
+  - biome: 7
+    primary: -1
+    secondary: 6
+    detail: 8
+  - biome: 8
+    primary: -1
+    secondary: 6
+    detail: 4
+  - biome: 9
+    primary: 2
+    secondary: 7
+    detail: -1
+  - biome: 10
+    primary: -1
+    secondary: -1
+    detail: -1
+  - biome: 11
+    primary: -1
+    secondary: -1
+    detail: -1
+  - biome: 12
+    primary: -1
+    secondary: -1
+    detail: -1
+  - biome: 13
+    primary: -1
+    secondary: -1
+    detail: -1
+  - biome: 14
+    primary: -1
+    secondary: 1
+    detail: 4
+  - biome: 15
+    primary: -1
+    secondary: 4
+    detail: 8
+  - biome: 16
+    primary: -1
+    secondary: -1
+    detail: -1
+  - biome: 17
+    primary: -1
+    secondary: 4
+    detail: 8
+  - biome: 18
+    primary: -1
+    secondary: 4
+    detail: 8
+  - biome: 19
+    primary: -1
+    secondary: -1
+    detail: -1
+  - biome: 20
+    primary: -1
+    secondary: 6
+    detail: 8
+  - biome: 21
+    primary: -1
+    secondary: 6
+    detail: 8
+  - biome: 22
+    primary: -1
+    secondary: -1
+    detail: -1
+  - biome: 23
+    primary: -1
+    secondary: -1
+    detail: -1
+  - biome: 24
+    primary: -1
+    secondary: 1
+    detail: 4
+  - biome: 25
+    primary: -1
+    secondary: -1
+    detail: -1
+  - biome: 26
+    primary: -1
+    secondary: -1
+    detail: -1
+  - biome: 27
+    primary: -1
+    secondary: -1
+    detail: -1
+  - biome: 28
+    primary: -1
+    secondary: -1
+    detail: -1
+  - biome: 29
+    primary: -1
+    secondary: -1
+    detail: -1
+  - biome: 30
+    primary: -1
+    secondary: -1
+    detail: -1
+  - biome: 31
+    primary: -1
+    secondary: -1
+    detail: -1
+  - biome: 32
+    primary: -1
+    secondary: -1
+    detail: -1
+  - biome: 33
+    primary: -1
+    secondary: -1
+    detail: -1
+  - biome: 34
+    primary: -1
+    secondary: -1
+    detail: -1
+  - biome: 35
+    primary: -1
+    secondary: 1
+    detail: 4
+  - biome: 36
+    primary: -1
+    secondary: -1
+    detail: -1
+  - biome: 37
+    primary: -1
+    secondary: -1
+    detail: -1
+  - biome: 38
+    primary: -1
+    secondary: -1
+    detail: -1
+  - biome: 39
+    primary: -1
+    secondary: -1
+    detail: -1
+  - biome: 40
+    primary: -1
+    secondary: -1
+    detail: -1
+  - biome: 41
+    primary: -1
+    secondary: -1
+    detail: -1
+  groundLargeScaleHexes: 9
+  groundMediumScaleHexes: 0.9
+  groundSmallScaleHexes: 0.06
+  groundBlendStrength: 0.7
+  groundTransitionSoftness: 0.25
+  groundHeightBlendContrast: 0.5
+  groundMaterialColorInfluence: 0.45
+  groundTextureSizeHexes: 0.55
+  groundNormalStrength: 0.6
+  environmentTexelsPerHex: 4
+  forestFloorDarkening: 0.2
+  moistureDarkening: 0.08
+  exposedEarthStrength: 0.5
+  rockExposureStrength: 0.55
+  cliffMinimumVisualDrop: 0.55
+  cliffEndRampFraction: 0.3
+  cliffLipHeight: 0.07
+  cliffRecessDepth: 0.09
+  cliffTalusFraction: 0.12
+  cliffFaceRows: 4
+  cliffTextureSizeHexes: 0.45
+  gameplayCliffColor: {r: 0.47, g: 0.43, b: 0.38, a: 1}
+  cliffBaseOcclusion: 0.4
+  mountainSummitOffset: 0.22
+  mountainSecondaryPeakStrength: 0.55
+  mountainRidgeContinuity: 0.8
+  mountainFoothillHeight: 0.28
+  mountainFoundationFraction: 0.3
+  mountainElevationRockExposure: 0.55
+  mountainSnowLine: 0.68
+  mountainSnowSoftness: 0.08
+  treeHeightVariation: 0.2
+  leafTintVariation: 0.09
+  vegetationContactStrength: 0.17
+  atmosphereColor: {r: 0.72, g: 0.79, b: 0.88, a: 1}
+  atmosphereStartHexes: 30
+  atmosphereEndHexes: 140
+  atmosphereStrength: 0.18
+  distantDesaturation: 0.2
+  reliefShadingStrength: 0.3
   hexTopScale: 1
   bevelWidth: 0.035
   bevelDrop: 0.025
@@ -184,6 +429,15 @@ MonoBehaviour:
   topSubdivision: 2
   mountainTopSubdivision: 4
   smoothTopNormals: 1
+  enableAdjacencyBasedMountains: 0
+  mountainModelDatabase: {fileID: 0}
+  modularMountainFoundationOffset: 0.2
+  openEdgeBurialDepth: 0.03
+  interiorSummitVariationStrength: 0.15
+  mountainRockTextureContribution: 0.4
+  mountainNormalMapContribution: 0.5
+  mountainBiomeMaterialBlending: 0.3
+  dynamicMountainSnow: 1
   campaignAmbientFloor: 0.29
   campaignDirectionalStrength: 0.72
   campaignAOStrength: 0.55

@@ -785,7 +785,7 @@ Shader "Custom/BiomeTerrainHDRP"
             {
                 float3 positionOS : POSITION;
                 float2 uv : TEXCOORD0;
-                float4 relief : TEXCOORD6;
+                float4 relief : TEXCOORD1;
                 float3 normalOS : NORMAL;
                 float4 tangentOS : TANGENT;
             };
@@ -1007,8 +1007,10 @@ Shader "Custom/BiomeTerrainHDRP"
             // Blend the visible color only. Tile identity, normals, cliffs, and overlays
             // still come from the owning tile.
             float3 BlendGroundBiomes(float3 baseAlbedo, int centerBiome, float2 uv, float2 worldXZ,
-                float2 worldDx, float2 worldDy, float camDist)
+                float2 worldDx, float2 worldDy, float camDist, out int4 ids, out float4 weights)
             {
+                ids = centerBiome;
+                weights = 0;
                 float2 cells = max(1.0, round(_BiomeIndexMap_TexelSize.zw / (2.0 * _BiomeBlendRadius)));
                 float2 noiseCells = max(1.0, round(cells * 0.45));
                 float2 warp = float2(CampaignMacroNoise(uv, noiseCells, 13.0),
@@ -1029,10 +1031,12 @@ Shader "Custom/BiomeTerrainHDRP"
                     int biome = clamp((int)(neighbor.g + 0.5), 0, 63);
                     float slice = round(neighbor.r);
                     float2 w = lerp(1.0 - t, t, corner);
+                    weights[i] = w.x * w.y;
                     [branch]
                     if (biome != centerBiome && neighbor.b < 0.5 && _BiomeParams[biome].w < 0.5 &&
                         slice >= 0.0 && slice < _TotalSlices && w.x * w.y > 0.001)
                     {
+                        ids[i] = biome;
                         float tiling = _TriTiling * max(_BiomeParams[biome].x, 0.01);
                         float3 sampled = SAMPLE_TEXTURE2D_ARRAY_GRAD(_BiomeAlbedoArray, sampler_BiomeAlbedoArray,
                             worldXZ * tiling, slice, worldDx * tiling, worldDy * tiling).rgb;
@@ -1112,6 +1116,8 @@ Shader "Custom/BiomeTerrainHDRP"
                 bool campaignStyle = _CampaignStyleEnabled > 0.5;
                 float2 styleDetail = float2(0.0, 1.0); // x=texture strength, y=normal strength
                 float styleFade = 1.0;
+                int4 groundIds = centerBiome;
+                float4 groundWeights = float4(1,0,0,0);
                 float3 styleBiomeColor = baseAlbedo;
                 if (campaignStyle)
                 {
@@ -1124,7 +1130,7 @@ Shader "Custom/BiomeTerrainHDRP"
                         baseAlbedo = CampaignStylizeAlbedo(baseAlbedo, styleBiomeColor, sliceAverage, styleDetail.x);
                     [branch]
                     if (_BiomeBlendRadius > 0.0 && styleMountainMask < 0.5 && biomeParams.w < 0.5 && meshNormal.y > 0.1 && input.relief.x < 0.01)
-                        baseAlbedo = BlendGroundBiomes(baseAlbedo, centerBiome, uv, worldPos.xz, groundDx, groundDy, camDist);
+                        baseAlbedo = BlendGroundBiomes(baseAlbedo, centerBiome, uv, worldPos.xz, groundDx, groundDy, camDist, groundIds, groundWeights);
                 }
                 float microNormalScale = campaignStyle ? styleDetail.y : 1.0;
                 float3 substrateAlbedo = baseAlbedo;
@@ -1158,7 +1164,7 @@ Shader "Custom/BiomeTerrainHDRP"
                     env = SAMPLE_TEXTURE2D_LOD(_EnvironmentMap, sampler_LandBankDistanceTex, controlUV, 0);
                     float mixAmount = _GroundMix.x * lod * (1.0 - saturate(centerSample.b) * smoothstep(0, 0.38, input.relief.z));
                     [branch] if (mixAmount > 0.001)
-                        ContinuousGround(controlUV, worldPos, groundDx, groundDy, centerBiome, env, lod, meshNormal, styleBiomeColor,
+                        ContinuousGround(controlUV, worldPos, groundDx, groundDy, groundIds, groundWeights, env, lod, meshNormal, baseAlbedo,
                             mixAmount, materialAlbedo, normalWS, mask);
                     materialAlbedo *= (1.0 - env.g * _GroundResponse.x) * (1.0 - env.r * _GroundResponse.y);
                 }
@@ -1333,7 +1339,7 @@ Shader "Custom/BiomeTerrainHDRP"
                 float smoothness = min(saturate(rawSmoothnessChannel * _SmoothnessMultiplier - roughnessOffset), 0.45);
                 if (campaignStyle)
                 {
-                    metallic = saturate(_CampaignGroundDetail.w);
+                    metallic = lerp(saturate(_CampaignGroundDetail.w), rawMetallicChannel, max(face, _GroundMix.x * lod));
                     smoothness = lerp(saturate(_CampaignGroundDetail.z), smoothness, max(face, _GroundMix.x * lod));
                     // Texture AO is micro-detail, so it fades with distance like the albedo detail.
                     ao = lerp(1.0, ao, styleFade);

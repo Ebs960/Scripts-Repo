@@ -13,7 +13,10 @@ public sealed class EnvironmentControlMap : IDisposable
 
     private readonly HexGrid _grid;
     private readonly bool _wrap;
-    private bool _dirty;
+    const int Block = 32;
+    readonly System.Collections.Generic.HashSet<int> _dirtyBlocks = new System.Collections.Generic.HashSet<int>();
+    Texture2D _patch;
+    int Columns => (Width + Block - 1) / Block;
     private readonly Func<int, Vector4> _evaluateTile;
     private readonly Vector4[] _tileValues;
     private readonly Color32[] _pixels;
@@ -60,6 +63,7 @@ public sealed class EnvironmentControlMap : IDisposable
         for (int x = 0; x < Width; x++)
             _pixels[y * Width + x] = BlendTexel(x, y);
         Upload();
+        _dirtyBlocks.Clear();
     }
 
     /// <summary>Re-evaluates one tile and refreshes only the texels it influences.</summary>
@@ -81,16 +85,33 @@ public sealed class EnvironmentControlMap : IDisposable
             if (!_wrap && (rawX < 0 || rawX >= Width)) continue;
             int x = ((rawX % Width) + Width) % Width;
             _pixels[y * Width + x] = BlendTexel(x, y);
-            _dirty = true;
+            _dirtyBlocks.Add(y / Block * Columns + x / Block);
         }
         if (!deferUpload) Flush();
     }
 
     public void Flush()
     {
-        if (!_dirty) return;
-        Upload();
-        _dirty = false;
+        if (_dirtyBlocks.Count == 0 || Texture == null) return;
+        // Both textures stay readable so region copies update CPU and GPU data.
+        if (_dirtyBlocks.Count > 8 || _dirtyBlocks.Count * Block * Block >= Width * Height ||
+            (SystemInfo.copyTextureSupport & UnityEngine.Rendering.CopyTextureSupport.Basic) == 0)
+            Upload();
+        else
+        {
+            if (_patch == null) _patch = new Texture2D(Block, Block, TextureFormat.RGBA32, false, true);
+            foreach (int id in _dirtyBlocks)
+            {
+                int x = id % Columns * Block, y = id / Columns * Block;
+                int w = Mathf.Min(Block, Width - x), h = Mathf.Min(Block, Height - y);
+                var buffer = _patch.GetPixelData<Color32>(0);
+                for (int row = 0; row < h; row++)
+                    Unity.Collections.NativeArray<Color32>.Copy(_pixels, (y + row) * Width + x, buffer, row * Block, w);
+                _patch.Apply(false, false);
+                Graphics.CopyTexture(_patch, 0, 0, 0, 0, w, h, Texture, 0, 0, x, y);
+            }
+        }
+        _dirtyBlocks.Clear();
     }
 
     /// <summary>Bilinear CPU sample matching the GPU texture, in 0..1 per channel.</summary>
@@ -110,6 +131,12 @@ public sealed class EnvironmentControlMap : IDisposable
 
     public void Dispose()
     {
+        if (_patch != null)
+        {
+            if (Application.isPlaying) UnityEngine.Object.Destroy(_patch);
+            else UnityEngine.Object.DestroyImmediate(_patch);
+            _patch = null;
+        }
         if (Texture == null) return;
         if (Application.isPlaying) UnityEngine.Object.Destroy(Texture);
         else UnityEngine.Object.DestroyImmediate(Texture);

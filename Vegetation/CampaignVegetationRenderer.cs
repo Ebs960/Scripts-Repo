@@ -264,7 +264,7 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
         _manager?.RefreshEnvironment(tileIndex);
         if (_manager == null || _chunks.Count == 0) return;
         MarkChunkForTile(tileIndex);
-        if (!includeNeighbors || _tileSystem == null) return;
+        if ((!includeNeighbors && _manager.EnvironmentMap == null) || _tileSystem == null) return;
         foreach (int neighbor in _tileSystem.GetNeighbors(tileIndex))
             MarkChunkForTile(neighbor);
     }
@@ -427,7 +427,12 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
                 if (category == VegetationCategory.Rock && context.tile.cliffEdgeMask != 0 && attempt == 0)
                 {
                     int face = 0;
-                    while (face < 5 && !HexEdgeTraversal.HasCliff(context.tile, face)) face++;
+                    for (int d = 0; d < 6; d++)
+                    {
+                        if (!HexEdgeTraversal.HasCliff(context.tile, d)) continue;
+                        face = d;
+                        if (!HexEdgeTraversal.IsHigherSide(context.tile, d)) break;
+                    }
                     float angle = face * Mathf.PI / 3f;
                     offset = offset * 0.32f + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (0.61f * context.hexRadius);
                 }
@@ -445,7 +450,7 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
                             (offset / context.hexRadius - new Vector2(0.23f, -0.18f)).sqrMagnitude < 0.13f) continue;
                         if (chance > Mathf.Clamp01(0.15f + localEnv.y * 1.2f)) continue;
                     }
-                    else if (chance < localEnv.y * 0.8f + localEnv.z * 0.22f) continue;
+                    else if (chance < localEnv.y * 0.8f + localEnv.z * 0.22f + localEnv.w * 0.32f + Mathf.Max(0f, 0.25f - localEnv.x)) continue;
                 }
                 float groundY = _manager.SampleRenderedTerrainSurfaceY(context.index, world.x, world.z);
                 if (groundY < seaLevel - 0.0005f) continue;

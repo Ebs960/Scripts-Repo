@@ -244,7 +244,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
     }
 
     public List<int> FindPathForHerd(Herd herd, int destination) =>
-        herd == null ? null : FindPathOnPlanet(herd.currentTileIndex, destination, herd.planetIndex, null, true);
+        herd == null ? null : FindPathOnPlanet(herd.currentTileIndex, destination, herd.planetIndex, null, true, true);
 
     public List<int> FindPathForBand(Band band, int destination)
     {
@@ -252,7 +252,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
     }
 
     // requireWalkableLand: bands have no unit-type rules, so they must be kept to passable land explicitly.
-    private List<int> FindPathOnPlanet(int startIndex, int endIndex, int pIndex, BaseUnit unit, bool requireWalkableLand)
+    private List<int> FindPathOnPlanet(int startIndex, int endIndex, int pIndex, BaseUnit unit, bool requireWalkableLand, bool herdPath = false)
     {
         PathQueries++;
         var ts = TileSystem.GetForPlanet(pIndex) ?? TileSystem.Instance;
@@ -278,8 +278,10 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         int unitId = unit != null ? unit.GetRuntimeId() : 0;
         int currentTurn = GameManager.Instance != null ? GameManager.Instance.currentTurn : 0;
         var cacheKey = (pIndex, startIndex, endIndex, unitId, requireWalkableLand);
+        var group = unit?.GetStackedUnits();
+        bool cacheable = !requireWalkableLand && (group == null || group.Count == 0);
         // Band paths depend on live occupancy, which may change repeatedly within one turn.
-        if (!requireWalkableLand && pathCache.TryGetValue(cacheKey, out var cached) && cached.turn == currentTurn)
+        if (cacheable && pathCache.TryGetValue(cacheKey, out var cached) && cached.turn == currentTurn)
         {
             PathCacheHits++;
             return cached.path != null ? new List<int>(cached.path) : null;
@@ -323,14 +325,14 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
                     path.Add(trace);
                     if (!cameFrom.TryGetValue(trace, out int prev))
                     {
-                        CacheResult(cacheKey, null, currentTurn);
+                        if (cacheable) CacheResult(cacheKey, null, currentTurn);
                         return null;
                     }
                     trace = prev;
                 }
                 path.Reverse();
                 PathExpansions += expanded;
-                CacheResult(cacheKey, path, currentTurn);
+                if (cacheable) CacheResult(cacheKey, path, currentTurn);
                 return path;
             }
 
@@ -340,7 +342,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
                 PathAborts++;
                 PathExpansions += expanded;
                 Debug.LogWarning($"[UnitMovementController] Aborting path search: expanded > {MaxPathSearchNodes} nodes (start={startIndex} end={endIndex})");
-                CacheResult(cacheKey, null, currentTurn);
+                if (cacheable) CacheResult(cacheKey, null, currentTurn);
                 return null;
             }
 
@@ -348,7 +350,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
             {
                 var neighborTile = ts.GetTileData(neighbor);
                 if (neighborTile == null) continue;
-                if (!isOrbit && !HexEdgeTraversal.CanCross(ts, current, neighbor, unit)) continue;
+                if (!isOrbit && !HexEdgeTraversal.CanMoveGroup(ts, current, neighbor, unit, group)) continue;
                 if (bandOccupancy?.GetOccupantObject(neighbor, TileLayer.Surface) != null) continue;
                 int moveCost;
                 if (isOrbit)
@@ -362,6 +364,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
                         : BiomeHelper.GetMovementCost(neighborTile, unit);
                     if (moveCost >= 99) continue;
 
+                    if (herdPath) moveCost = 1;
                     // Zone of Control: entering tiles adjacent to enemy units costs extra MP
                     moveCost += CombatHelpers.GetZoneOfControlCost(neighbor, unit, pIndex);
                 }
@@ -387,7 +390,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         }
 
         PathExpansions += expanded;
-        CacheResult(cacheKey, null, currentTurn);
+        if (cacheable) CacheResult(cacheKey, null, currentTurn);
         return null;
     }
 
@@ -420,6 +423,14 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         return tile != null ? Mathf.Max(1, BiomeHelper.GetMovementCost(tile, unit)) : int.MaxValue;
     }
 
+    static int PreviewCost(BaseUnit unit, HexTileData tile, int index)
+    {
+        if (unit.currentLayer == TileLayer.Orbit)
+            return unit is CombatUnit c && c.data != null ? 1 : BiomeHelper.DefaultOrbitMovementCost;
+        return tile == null ? 99 : BiomeHelper.GetMovementCost(tile, unit) +
+            CombatHelpers.GetZoneOfControlCost(index, unit, unit.planetIndex);
+    }
+
     private void CacheResult((int, int, int, int, bool) key, List<int> path, int turn)
     {
         if (key.Item5) return;
@@ -444,6 +455,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
 
         if (startIndex == endIndex) return new List<int>();
 
+        var group = unit?.GetStackedUnits();
         bool isOrbit = unit != null && unit.currentLayer == TileLayer.Orbit;
         int orbitCost = BiomeHelper.DefaultOrbitMovementCost;
         if (isOrbit)
@@ -489,7 +501,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
             {
                 var neighborTile = ts.GetTileData(neighbor);
                 if (neighborTile == null) continue;
-                if (!isOrbit && !HexEdgeTraversal.CanCross(ts, current, neighbor, unit)) continue;
+                if (!isOrbit && !HexEdgeTraversal.CanMoveGroup(ts, current, neighbor, unit, group)) continue;
 
                 float moveCost;
                 if (isOrbit)
@@ -860,6 +872,12 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         int startIdx = unit.moveOrderNextStep;
         int remaining = unit.currentMovePoints;
         int fullPerTurn = unit.GetStartingMovePoints();
+        var group = unit.GetStackedUnits();
+        foreach (var member in group)
+        {
+            remaining = Mathf.Min(remaining, member.currentMovePoints);
+            fullPerTurn = Mathf.Min(fullPerTurn, member.GetStartingMovePoints());
+        }
 
         var ts = TileSystem.GetForPlanet(unit.planetIndex) ?? TileSystem.Instance;
         var segments = new List<List<int>>();
@@ -868,12 +886,12 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
 
         for (int i = startIdx; i < path.Count; i++)
         {
-            if (!HexEdgeTraversal.CanCross(ts, i == startIdx ? unit.currentTileIndex : path[i - 1], path[i], unit)) break;
+            if (!HexEdgeTraversal.CanMoveGroup(ts, i == startIdx ? unit.currentTileIndex : path[i - 1], path[i], unit, group)) break;
             var td = ts != null ? ts.GetTileData(path[i]) : null;
-            int cost = td != null ? BiomeHelper.GetMovementCost(td, unit) : 1;
+            int cost = PreviewCost(unit, td, path[i]);
             if (cost >= 99) break;
 
-            if (remaining < cost)
+            if (remaining <= 0)
             {
                 if (currentSeg.Count > 0)
                 {
@@ -881,7 +899,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
                     currentSeg.Clear();
                 }
                 if (fullPerTurn <= 0) break;
-                while (remaining < cost) remaining += fullPerTurn;
+                remaining = fullPerTurn;
             }
 
             currentSeg.Add(path[i]);
@@ -904,6 +922,12 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
 
         int remaining = unit.currentMovePoints;
         int fullPerTurn = unit.GetStartingMovePoints();
+        var group = unit.GetStackedUnits();
+        foreach (var member in group)
+        {
+            remaining = Mathf.Min(remaining, member.currentMovePoints);
+            fullPerTurn = Mathf.Min(fullPerTurn, member.GetStartingMovePoints());
+        }
         var ts = TileSystem.GetForPlanet(unit.planetIndex) ?? TileSystem.Instance;
         var segments = new List<List<int>>();
         var currentSeg = new List<int>();
@@ -911,13 +935,13 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         int from = unit.currentTileIndex;
         foreach (int tileIndex in path)
         {
-            if (!HexEdgeTraversal.CanCross(ts, from, tileIndex, unit)) break;
+            if (!HexEdgeTraversal.CanMoveGroup(ts, from, tileIndex, unit, group)) break;
             from = tileIndex;
             var td = ts != null ? ts.GetTileData(tileIndex) : null;
-            int cost = td != null ? BiomeHelper.GetMovementCost(td, unit) : 1;
+            int cost = PreviewCost(unit, td, tileIndex);
             if (cost >= 99) break;
 
-            if (remaining < cost)
+            if (remaining <= 0)
             {
                 if (currentSeg.Count > 0)
                 {
@@ -925,7 +949,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
                     currentSeg.Clear();
                 }
                 if (fullPerTurn <= 0) break;
-                while (remaining < cost) remaining += fullPerTurn;
+                remaining = fullPerTurn;
             }
 
             currentSeg.Add(tileIndex);
@@ -1180,7 +1204,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
             if (!HexEdgeTraversal.CanCross(ts, from, tileIndex)) break;
             from = tileIndex;
             int cost = 1;
-            if (remaining < cost)
+            if (remaining <= 0)
             {
                 if (currentSeg.Count > 0)
                 {
@@ -1188,7 +1212,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
                     currentSeg.Clear();
                 }
                 if (fullPerTurn <= 0) break;
-                while (remaining < cost) remaining += fullPerTurn;
+                remaining = fullPerTurn;
             }
 
             currentSeg.Add(tileIndex);

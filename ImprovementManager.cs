@@ -1033,6 +1033,7 @@ public class ImprovementManager : MonoBehaviour
         if (tileData != null)
         {
             tileData.improvement = job.data;
+            HexEdgeTraversal.InvalidateAccessibility();
             // Persist owner on tile data for save/load and gameplay checks
             tileData.improvementOwner = job.owner;
             tileData.improvementInstanceObject = null;
@@ -1808,6 +1809,7 @@ public class ImprovementManager : MonoBehaviour
             data.RefundDismantleCosts(refundCiv);
 
         tileData.improvement = null;
+        HexEdgeTraversal.InvalidateAccessibility();
         tileData.improvementOwner = null;
         tileData.improvementInstanceObject = null;
         tileData.builtUpgrades = null;

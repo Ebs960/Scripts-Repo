@@ -775,6 +775,10 @@ public partial class HexMapChunkManager : MonoBehaviour
     }
 
     /// <summary>True while a style profile owns surface sampling, mesh generation and material styling.</summary>
+    internal bool SupportsCliffs(PlanetType type) =>
+        campaignTerrainStyle != null && campaignTerrainStyle.AppliesTo(type) &&
+        terrainShader != null && terrainShader.name == "Custom/BiomeTerrainHDRP";
+
     internal bool UsesCampaignTerrainStyle => Style.profileActive;
     internal bool SmoothTopNormals => Style.smoothTopNormals;
     public MountainVisualRenderer MountainRenderer => mountainVisualRenderer;
@@ -998,9 +1002,10 @@ public partial class HexMapChunkManager : MonoBehaviour
             float ramp = Mathf.Max(0.01f, _activeStyle.cliffEndRampFraction);
             float lip = SmoothStep(0f, ramp, Mathf.Min(edgeT, 1f - edgeT));
             float crag = PeriodicRollingNoise(worldX, worldZ, _hexRadius * 0.1f, planetGenerator.seed ^ 11437);
-            float ledge = Mathf.Max(high, low + _activeStyle.cliffMinimumVisualDrop);
+            float talus = Mathf.Clamp01(_activeStyle.cliffTalusFraction * (0.5f + 0.4f * crag));
+            float ledge = Mathf.Max(high, low + _activeStyle.cliffMinimumVisualDrop / Mathf.Max(0.1f, 1f - talus));
             float target = upper ? ledge + _activeStyle.cliffLipHeight * (1f + crag)
-                : low + _activeStyle.cliffTalusFraction * (ledge - low) * (0.5f + 0.4f * crag);
+                : low + talus * (ledge - low);
             edgeY = Mathf.Lerp(edgeY, target, lip);
         }
         float edgeBlend = hasTile && UsesSoftTerraceForTile(tileIndex, tile)
@@ -2926,7 +2931,7 @@ public partial class HexMapChunkManager : MonoBehaviour
         float saddle = Mathf.Sin(Mathf.PI * edgeT);
         float continuity = _activeStyle != null ? _activeStyle.mountainRidgeContinuity : 0.4f;
         float arm = Mathf.Lerp(Mathf.Abs(Vector2.Dot(ridge, new Vector2(outward.x, outward.z))), 1f, radial01);
-        return peak + connection * continuity * arm * saddle * saddle * SmoothStep(0.15f, 0.94f, radial01);
+        return peak + connection * continuity * arm * saddle * Mathf.Lerp(0.35f, 1f, saddle) * SmoothStep(0.15f, 0.85f, radial01);
     }
 
     internal bool IsSameTerrainTier(int a, int b)
@@ -7247,7 +7252,7 @@ public partial class HexMapChunkManager : MonoBehaviour
             _regionalReliefCached[tileIndex] = false;
         UpdateTerrainDataTexturesForTile(tileIndex);
         RefreshEnvironment(tileIndex, true);
-        UnitMovementController.Instance?.ClearPathCache();
+        HexEdgeTraversal.InvalidateAccessibility();
 
         if (tileToChunk.TryGetValue(tileIndex, out HexMapChunk chunk))
         {
@@ -7332,7 +7337,7 @@ public partial class HexMapChunkManager : MonoBehaviour
                     _regionalReliefCached[index] = false;
         UpdateTerrainDataTexturesForTiles(tileList);
         foreach (int index in tileList) RefreshEnvironment(index, true);
-        UnitMovementController.Instance?.ClearPathCache();
+        HexEdgeTraversal.InvalidateAccessibility();
 
         HashSet<HexMapChunk> affectedChunks = new HashSet<HexMapChunk>();
 

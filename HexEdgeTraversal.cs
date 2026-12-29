@@ -36,7 +36,6 @@ public static class HexEdgeTraversal
         CombatUnit combat = unit as CombatUnit;
         return combat != null && combat.data != null
             && (CombatUnitData.IsAirCategory(combat.data.unitType)
-                || CombatUnitData.IsNavalCategory(combat.data.unitType)
                 || CombatUnitData.IsSpaceCategory(combat.data.unitType));
     }
 
@@ -70,13 +69,38 @@ public static class HexEdgeTraversal
 
     // Optional per-edge permission (bridges, climbing abilities, technology). Null units
     // represent infrastructure, herds or bands. Topology itself is never modified.
-    public static Func<TileSystem, int, int, BaseUnit, bool> CrossingPermission { get; set; }
+    static Func<TileSystem, int, int, BaseUnit, bool> permission;
+    public static Func<TileSystem, int, int, BaseUnit, bool> CrossingPermission
+    {
+        get => permission;
+        set { permission = value; InvalidateAccessibility(); }
+    }
+
+    public static int Revision { get; private set; }
+    public static void InvalidateAccessibility()
+    {
+        Revision++;
+        UnitMovementController.Instance?.ClearPathCache();
+    }
+
+    public static bool CanMoveGroup(TileSystem tiles, int from, int to, BaseUnit leader, List<BaseUnit> members)
+    {
+        if (!CanCross(tiles, from, to, leader)) return false;
+        if (members == null || members.Count == 0) return true;
+        var tile = tiles.GetTileData(to);
+        foreach (var member in members)
+            if (!CanCross(tiles, from, to, member) || tile == null ||
+                BiomeHelper.GetMovementCost(tile, member) >= 99) return false;
+        return true;
+    }
 
     public static bool CanCross(TileSystem tiles, int fromTile, int toTile, BaseUnit unit = null)
     {
         if (!TryGetDirection(tiles, fromTile, toTile, out int direction)) return false;
         if (!HasCliff(tiles.GetTileData(fromTile), direction) &&
             !HasCliff(tiles.GetTileData(toTile), (direction + 3) % 6)) return true;
+        if (unit is CombatUnit ship && ship.data != null && CombatUnitData.IsNavalCategory(ship.data.unitType) &&
+            tiles.GetTileData(fromTile)?.IsWaterTile == true && tiles.GetTileData(toTile)?.IsWaterTile == true) return true;
         return UnitIgnoresCliffs(unit) || CrossingPermission?.Invoke(tiles, fromTile, toTile, unit) == true;
     }
 
@@ -133,6 +157,7 @@ public static class HexEdgeTraversal
         }
         first.cliffHigherSideMask &= first.cliffEdgeMask;
         second.cliffHigherSideMask &= second.cliffEdgeMask;
+        InvalidateAccessibility();
         return true;
     }
 
@@ -140,6 +165,7 @@ public static class HexEdgeTraversal
         IList<int> edgeMasks, IList<int> higherSideMasks)
     {
         if (grid == null || tiles == null) return;
+        InvalidateAccessibility();
         foreach (var tile in tiles.Values)
             if (tile != null) tile.cliffEdgeMask = tile.cliffHigherSideMask = 0;
         if (edgeMasks == null || edgeMasks.Count == 0) return;

@@ -776,7 +776,7 @@ public class HexMapChunk : MonoBehaviour
                         // Shared sample at each knot. End columns stay on the exact vertical seam.
                         float rough = ForestDistribution.UnitValue(tileIndex * 31 + edge, column, row);
                         float span = Mathf.Min(fullRadius * style.cliffRecessDepth, (top.y - foot.y) * 0.32f);
-                        return point + outward * (span * (t * t - rough) * Mathf.Sin(Mathf.PI * t));
+                        return point + outward * (span * (t * t - rough * 0.72f + 0.22f * Mathf.Sin(4f * Mathf.PI * t + tileIndex)) * Mathf.Sin(Mathf.PI * t));
                     }
                     for (int row = 0; row < rows; row++)
                     {

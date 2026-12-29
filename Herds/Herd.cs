@@ -744,7 +744,7 @@ public class Herd : MonoBehaviour
         if (ts == null || !ts.IsReady()) return false;
 
         var td = ts.GetTileData(tileIndex);
-        if (td == null || !td.isPassable || movementPoints <= 0) return false;
+        if (Band.GetMovementCost(td) >= 99 || movementPoints <= 0) return false;
         if (!HexEdgeTraversal.CanCross(ts, currentTileIndex, tileIndex)) return false;
 
         var occ = TileOccupancyManager.GetForPlanet(planetIndex) ?? TileOccupancyManager.Instance;

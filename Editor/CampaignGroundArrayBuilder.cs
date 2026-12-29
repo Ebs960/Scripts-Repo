@@ -12,7 +12,12 @@ public static class CampaignGroundArrayBuilder
         "Gravel", "Wet_Sand", "Frozen_Earth", "River_Mud", "Cliff_Rock" };
 
     [MenuItem("Tools/Campaign Terrain/Build Ground Material Arrays")]
-    public static void Build()
+    public static void Build() => BuildArrays(1024);
+
+    [MenuItem("Tools/Campaign Terrain/Build Ground Material Arrays (512)")]
+    public static void BuildLow() => BuildArrays(512);
+
+    static void BuildArrays(int size)
     {
         var profile = AssetDatabase.LoadAssetAtPath<CampaignTerrainStyleProfile>(Output + "HistoricalMiniatureTerrain.asset");
         if (!profile) throw new InvalidOperationException("Campaign terrain profile not found.");
@@ -27,14 +32,25 @@ public static class CampaignGroundArrayBuilder
                 {
                     Debug.LogWarning("Optional terrain map missing. Using biome fallback for " + path);
                     valid = false;
+                    continue;
                 }
+                var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+                if (!importer) throw new InvalidDataException(path);
+                importer.textureType = TextureImporterType.Default;
+                importer.sRGBTexture = kind == "Albedo";
+                importer.alphaSource = TextureImporterAlphaSource.FromInput;
+                importer.alphaIsTransparency = false;
+                importer.mipmapEnabled = true;
+                importer.wrapMode = TextureWrapMode.Repeat;
+                importer.filterMode = FilterMode.Trilinear;
+                if (AssetDatabase.WriteImportSettingsIfDirty(path)) AssetDatabase.ImportAsset(path);
             }
             if (valid) available |= 1 << i;
         }
         if (available == 0) return;
-        profile.groundAlbedoArray = MakeArray("Albedo", available);
-        profile.groundNormalArray = MakeArray("Normal", available);
-        profile.groundMaskArray = MakeArray("Mask", available);
+        profile.groundAlbedoArray = MakeArray("Albedo", available, size);
+        profile.groundNormalArray = MakeArray("Normal", available, size);
+        profile.groundMaskArray = MakeArray("Mask", available, size);
         profile.groundAvailableMask = available;
         profile.groundVariantMode = CampaignSurfaceVariantMode.ContinuousBlend;
         foreach (Biome biome in Enum.GetValues(typeof(Biome)))
@@ -49,12 +65,12 @@ public static class CampaignGroundArrayBuilder
     }
 
     // Read the supplied tangent-space XY directly. This avoids platform-dependent
-    // normal swizzling. Use the 512 mip to keep all three arrays together under 10 MiB.
-    static Texture2DArray MakeArray(string kind, int available)
+    // normal swizzling.
+    static Texture2DArray MakeArray(string kind, int available, int size)
     {
         bool linear = kind != "Albedo";
         TextureFormat format = kind == "Normal" ? TextureFormat.BC5 : TextureFormat.BC7;
-        var array = new Texture2DArray(512, 512, Names.Length, format, true, linear)
+        var array = new Texture2DArray(size, size, Names.Length, format, true, linear)
         {
             name = "CampaignGround" + kind, wrapMode = TextureWrapMode.Repeat,
             filterMode = FilterMode.Trilinear, anisoLevel = 2
@@ -66,12 +82,13 @@ public static class CampaignGroundArrayBuilder
             var tex = new Texture2D(2, 2, TextureFormat.RGBA32, true, linear);
             try
             {
-                if (!ImageConversion.LoadImage(tex, File.ReadAllBytes(path)) || tex.width != 1024 || tex.height != 1024)
-                    throw new InvalidDataException("Expected a 1024x1024 PNG at " + path);
+                if (!ImageConversion.LoadImage(tex, File.ReadAllBytes(path)) || tex.width < size || tex.height != tex.width || !Mathf.IsPowerOfTwo(tex.width))
+                    throw new InvalidDataException("Expected a square power-of-two PNG at least as large as the array at " + path);
+                int firstMip = Mathf.RoundToInt(Mathf.Log(tex.width / size, 2f));
                 tex.Apply(true, false);
                 EditorUtility.CompressTexture(tex, format, TextureCompressionQuality.Normal);
                 for (int mip = 0; mip < array.mipmapCount; mip++)
-                    array.SetPixelData(tex.GetPixelData<byte>(mip + 1), mip, slice);
+                    array.SetPixelData(tex.GetPixelData<byte>(mip + firstMip), mip, slice);
             }
             finally { UnityEngine.Object.DestroyImmediate(tex); }
         }
