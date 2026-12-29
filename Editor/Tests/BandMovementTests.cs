@@ -53,6 +53,12 @@ public sealed class BandMovementTests
             new[] { 1, 2, 5 }, new[] { 0, 4 }, new[] { 0, 3 },
             new[] { 2, 4 }, new[] { 1, 3, 5 }, new[] { 0, 4 }
         });
+        SetField(tiles, "tileCenters", new[]
+        {
+            Vector3.zero, Vector3.right,
+            new Vector3(0f, 0f, 1.732f), new Vector3(1f, 0f, 1.732f),
+            new Vector3(2f, 0f, 0f), new Vector3(2f, 0f, 1.732f)
+        });
 
         var instanceField = typeof(UnitMovementController).GetField("<Instance>k__BackingField", BindingFlags.Static | BindingFlags.NonPublic);
         previousMovement = UnitMovementController.Instance;
@@ -100,6 +106,22 @@ public sealed class BandMovementTests
     {
         Assert.That(movement.FindPathForBand(band, 4), Is.EqualTo(new[] { 2, 3, 4 }));
         Assert.That(movement.FindPathForBand(band, 5), Is.Null);
+    }
+
+    [Test]
+    public void BandPathRoutesAroundACliffAndPreservesOrdinaryNeighborQueries()
+    {
+        tileData[0].cliffEdgeMask = 1 << (int)HexEdgeDirection.Right;
+        tileData[1].cliffEdgeMask = 1 << (int)HexEdgeDirection.Left;
+
+        Assert.That(tiles.GetNeighbors(0), Does.Contain(1));
+        Assert.That(HexEdgeTraversal.CanCross(tiles, 0, 1), Is.False);
+        Assert.That(HexEdgeTraversal.CanCross(tiles, 1, 0), Is.False);
+
+        List<int> path = movement.FindPathForBand(band, 1);
+        Assert.That(path, Is.Not.Null);
+        Assert.That(path[0], Is.Not.EqualTo(1));
+        Assert.That(path[path.Count - 1], Is.EqualTo(1));
     }
 
     [Test]

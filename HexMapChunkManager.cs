@@ -164,31 +164,31 @@ public class HexMapChunkManager : MonoBehaviour
     [SerializeField]
     [Tooltip("Width of the visual hex-top bevel as a fraction of the full gameplay hex radius.")]
     [FormerlySerializedAs("steppedBevelWidth")]
-    private float bevelWidth = 0.04f;
+    private float bevelWidth = 0.035f;
 
     [Min(0f)]
     [SerializeField]
     [Tooltip("Vertical drop from the flat top to the outer edge of the hex-top bevel.")]
     [FormerlySerializedAs("steppedBevelDrop")]
-    private float bevelDrop = 0.05f;
+    private float bevelDrop = 0.025f;
 
     [Header("Elevation Heights (legacy / manager override)")]
     [FormerlySerializedAs("steppedFlatHeightAboveSea")]
     [Tooltip("Elevation Heights group. Superseded by an active Campaign Terrain Style profile unless Manager Overrides lists Elevation Heights.")]
     [SerializeField] private float flatHeightAboveSea = 0.75f;
     [FormerlySerializedAs("steppedHillHeightAboveSea")]
-    [SerializeField] private float hillHeightAboveSea = 3.5f;
+    [SerializeField] private float hillHeightAboveSea = 1.2f;
     [FormerlySerializedAs("steppedMountainHeightAboveSea")]
-    [SerializeField] private float mountainHeightAboveSea = 6f;
+    [SerializeField] private float mountainHeightAboveSea = 1.5f;
 
     [Header("Hill Height Variation (legacy / manager override)")]
     [SerializeField] private bool enableHillHeightVariation = true;
     [Tooltip("Elevation Heights group.")]
-    [SerializeField, Range(0f, 2f)] private float hillHeightVariation = 1.15f;
+    [SerializeField, Range(0f, 2f)] private float hillHeightVariation = 0.4f;
     [Tooltip("Hill Shape group. Superseded by an active Campaign Terrain Style profile unless Manager Overrides lists Hill Shape.")]
-    [SerializeField, Min(1f)] private float hillHeightVariationWorldScale = 12f;
-    [SerializeField, Range(0f, 1f)] private float hillHeightVariationSecondaryStrength = 0.25f;
-    [SerializeField, Min(1f)] private float hillHeightVariationSecondaryScale = 5f;
+    [SerializeField, Min(1f)] private float hillHeightVariationWorldScale = 24f;
+    [SerializeField, Range(0f, 1f)] private float hillHeightVariationSecondaryStrength = 0.05f;
+    [SerializeField, Min(1f)] private float hillHeightVariationSecondaryScale = 8f;
     [SerializeField] private int hillHeightVariationSeed = 7331;
     [Tooltip("Elevation Heights group.")]
     [SerializeField, Min(0.1f)] private float minimumFlatToHillStep = 1.5f;
@@ -232,16 +232,16 @@ public class HexMapChunkManager : MonoBehaviour
 
     [Header("Mountain Shape")]
     [SerializeField] private bool enableMountainShape = true;
-    [SerializeField, Range(0f, 6f)] private float mountainPeakHeightShoulder = 1.05f;
-    [SerializeField, Range(0f, 8f)] private float mountainPeakHeightSummit = 2.4f;
+    [SerializeField, Range(0f, 6f)] private float mountainPeakHeightShoulder = 0.85f;
+    [SerializeField, Range(0f, 8f)] private float mountainPeakHeightSummit = 2.2f;
     [SerializeField, Range(0.2f, 1f)] private float mountainRidgeLengthShoulder = 0.95f;
     [SerializeField, Range(0.2f, 1f)] private float mountainRidgeLengthSummit = 0.90f;
-    [SerializeField, Range(0.1f, 1f)] private float mountainRidgeWidthShoulder = 0.62f;
-    [SerializeField, Range(0.1f, 1f)] private float mountainRidgeWidthSummit = 0.48f;
+    [SerializeField, Range(0.1f, 1f)] private float mountainRidgeWidthShoulder = 0.78f;
+    [SerializeField, Range(0.1f, 1f)] private float mountainRidgeWidthSummit = 0.60f;
     [SerializeField, Range(0.3f, 3f)] private float mountainPeakSharpnessShoulder = 0.9f;
     [SerializeField, Range(0.3f, 3f)] private float mountainPeakSharpnessSummit = 1.2f;
-    [SerializeField, Range(0f, 0.25f)] private float mountainShapeAsymmetry = 0.08f;
-    [SerializeField, Range(0.4f, 0.95f)] private float mountainBoundaryFalloffStart = 0.90f;
+    [SerializeField, Range(0f, 0.25f)] private float mountainShapeAsymmetry = 0.16f;
+    [SerializeField, Range(0.4f, 0.95f)] private float mountainBoundaryFalloffStart = 0.65f;
 
 #if UNITY_EDITOR
     private void OnValidate()
@@ -304,7 +304,7 @@ public class HexMapChunkManager : MonoBehaviour
     [SerializeField] private bool forceRawTerrainAlbedo = false;
     [Header("Campaign Terrain Lighting (legacy / manager override)")]
     [Tooltip("Campaign Lighting group. Superseded by an active Campaign Terrain Style profile unless Manager Overrides lists Campaign Lighting.")]
-    [Range(0f, 1f)] [SerializeField] private float campaignAmbientFloor = 0.64f;
+    [Range(0f, 1f)] [SerializeField] private float campaignAmbientFloor = 0.29f;
     [Range(0f, 1f)] [SerializeField] private float campaignDirectionalStrength = 0.36f;
     [Range(0f, 1f)] [SerializeField] private float campaignAOStrength = 0.30f;
     [Tooltip("Optional campaign sun. RenderSettings.sun, then the brightest enabled directional light, are used when this is unset.")]

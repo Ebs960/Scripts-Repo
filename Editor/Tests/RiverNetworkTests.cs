@@ -657,6 +657,7 @@ public sealed class RiverNetworkTests
 
         Vector3 land = grid.tileCenters[Tile(3, 4)], water = grid.tileCenters[Tile(3, 5)];
         Assert.That(At(Vector3.Lerp(land, water, 0.42f)), Is.LessThan(0.25f), "shore");
+        Assert.That(At(water), Is.LessThan(0f), "underwater signed distance");
         Assert.That(At(grid.tileCenters[Tile(10, 3)]), Is.LessThan(0.1f), "river");
         Assert.That(At(grid.tileCenters[Tile(3, 2)]), Is.EqualTo(WaterShoreField.MaximumDistance), "inland");
     }

@@ -1789,7 +1789,10 @@ public class UnitSelectionManager : MonoBehaviour
                     CampaignArmyPanel.Active?.Show(combatUnit);
                     CampaignArmyPanel.Active?.Inspect(combatUnit);
                 }
-                if (!canMove) UIManager.Instance?.ShowNotification($"{unitName} cannot move there!");
+                if (!canMove)
+                    UIManager.Instance?.ShowNotification(IsCliffMoveBlocked(combatUnit, targetTileIndex)
+                        ? "Impassable cliff."
+                        : $"{unitName} cannot move there!");
                 return;
             }
             canMove = combatUnit.CanMoveTo(targetTileIndex);
@@ -1815,9 +1818,20 @@ public class UnitSelectionManager : MonoBehaviour
         {
             if (UIManager.Instance != null)
             {
-                UIManager.Instance.ShowNotification($"{unitName} cannot move there!");
+                UIManager.Instance.ShowNotification(IsCliffMoveBlocked(selectedUnit, targetTileIndex)
+                    ? "Impassable cliff."
+                    : $"{unitName} cannot move there!");
             }
         }
+    }
+
+    private static bool IsCliffMoveBlocked(BaseUnit unit, int targetTileIndex)
+    {
+        if (unit == null || unit.currentLayer == TileLayer.Orbit) return false;
+        var tiles = TileSystem.GetForPlanet(unit.planetIndex) ?? TileSystem.Instance;
+        return HexEdgeTraversal.TryGetDirection(tiles, unit.currentTileIndex, targetTileIndex, out _)
+            && !HexEdgeTraversal.CanCross(tiles, unit.currentTileIndex, targetTileIndex,
+                HexEdgeTraversal.UnitIgnoresCliffs(unit));
     }
 
     /// <summary>

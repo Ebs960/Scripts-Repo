@@ -10,7 +10,58 @@ public enum CampaignSurfaceVariantMode
     [Tooltip("One variant per stable region (mountain range, then continent).")]
     PerRegion,
     [Tooltip("Every tile of a surface family uses the same variant.")]
-    SingleVariant
+    SingleVariant,
+    [Tooltip("Single variant substrate plus world-space blending of primary, secondary and detail ground materials.")]
+    ContinuousBlend
+}
+
+/// <summary>
+/// Slices of the campaign ground material arrays, in the order the editor array builder writes them.
+/// BiomeBase uses the biome's own surface texture and is the fallback whenever a slice is missing.
+/// </summary>
+public enum CampaignGroundMaterial
+{
+    BiomeBase = -1,
+    DryGrass = 0,
+    ExposedBrownSoil = 1,
+    MoistSoil = 2,
+    ForestFloor = 3,
+    Gravel = 4,
+    WetSand = 5,
+    FrozenEarth = 6,
+    RiverMud = 7,
+    CliffRock = 8
+}
+
+public enum CampaignShoreEnvironment
+{
+    Tropical,
+    Temperate,
+    Desert,
+    Arctic,
+    Marsh,
+    River,
+    CoastalCliff
+}
+
+[Serializable]
+public struct CampaignBiomeGroundMaterials
+{
+    public Biome biome;
+    public CampaignGroundMaterial primary;
+    public CampaignGroundMaterial secondary;
+    public CampaignGroundMaterial detail;
+}
+
+[Serializable]
+public struct CampaignShoreMaterial
+{
+    public CampaignShoreEnvironment environment;
+    public CampaignGroundMaterial material;
+    [Tooltip("Linear multiplier applied to the material color; warms, pales or mutes the bank.")]
+    public Color tint;
+    [Min(0f), Tooltip("Multiplier on Shoreline Ground width for this environment.")]
+    public float widthMultiplier;
 }
 
 /// <summary>
@@ -104,9 +155,9 @@ public class CampaignTerrainStyleProfile : ScriptableObject
 
     [Header("Elevation Heights")]
     public float flatHeightAboveSea = 0.45f;
-    public float hillHeightAboveSea = 1.75f;
-    public float mountainHeightAboveSea = 2.50f;
-    [Range(0f, 2f)] public float hillHeightVariation = 0.45f;
+    public float hillHeightAboveSea = 1.20f;
+    public float mountainHeightAboveSea = 1.50f;
+    [Range(0f, 2f)] public float hillHeightVariation = 0.40f;
     [Range(0f, 3f)] public float mountainHeightVariation = 0.90f;
     [Min(0.1f)] public float minimumFlatToHillStep = 0.60f;
     [Min(0.1f)] public float minimumHillToMountainStep = 0.60f;
@@ -133,9 +184,9 @@ public class CampaignTerrainStyleProfile : ScriptableObject
     [Min(1f)] public float regionalScaleHexes = 12f;
     [Min(0f)] public float regionalElevationStrength = 1.2f;
     [Min(1f)] public float localScaleHexes = 3f;
-    [Min(0f)] public float localElevationStrength = 0.45f;
+    [Min(0f)] public float localElevationStrength = 0.35f;
     [Min(0.1f)] public float surfaceScaleHexes = 0.8f;
-    [Min(0f)] public float surfaceElevationStrength = 0.10f;
+    [Min(0f)] public float surfaceElevationStrength = 0.055f;
     [Min(0f)] public float generatedElevationInfluence = 1.2f;
     [Min(0f)] public float inlandWaterElevationRange = 2.5f;
     [Tooltip("Relief retained one, two, three and four tiles from coastal water.")]
@@ -149,29 +200,37 @@ public class CampaignTerrainStyleProfile : ScriptableObject
     [Range(0f, 1f)] public float rockyCoastStrength = 0.15f;
     [Header("Shoreline Ground")]
     [Tooltip("Width of sandy or silty land along water, in hex radii.")]
-    [Range(0f, 1f)] public float shorelineGroundWidth = 0.3f;
+    [Range(0f, 1f)] public float shorelineGroundWidth = 0.35f;
     [Range(0f, 1f)] public float shorelineGroundStrength = 0.75f;
     public Color shorelineGroundColor = new Color(0.69f, 0.62f, 0.46f, 1f);
+    [Range(0f, 1f), Tooltip("Variation of beach width along the coast.")]
+    public float shorelineWidthVariation = 0.6f;
+    [Range(0f, 0.5f), Tooltip("How far wet sand continues beneath the water, as a fraction of the beach width.")]
+    public float shorelineUnderwaterExtent = 0.2f;
+    [Range(0f, 1f), Tooltip("Darkening of sand right at the waterline.")]
+    public float shorelineWetDarkening = 0.3f;
+    [Tooltip("Material per shoreline environment. Missing environments use the built-in defaults.")]
+    public List<CampaignShoreMaterial> shoreMaterials = new List<CampaignShoreMaterial>();
 
     [Header("Hill Shape")]
     public bool enableHillCrown = true;
-    [Min(0f)] public float hillCrownHeight = 0.45f;
-    [Min(0.1f)] public float hillCrownSharpness = 1.25f;
+    [Min(0f)] public float hillCrownHeight = 0.20f;
+    [Min(0.1f)] public float hillCrownSharpness = 1.00f;
     [Min(1f)] public float hillHeightVariationWorldScale = 24f;
     [Range(0f, 1f)] public float hillHeightVariationSecondaryStrength = 0.05f;
     [Min(1f)] public float hillHeightVariationSecondaryScale = 8f;
     [Range(0f, 1f)]
     [Tooltip("Share of a Hill tile's height taken from its own relief instead of the broad regional signal. " +
              "Low values make neighboring hills form one coherent upland.")]
-    public float hillLocalReliefInfluence = 0.20f;
+    public float hillLocalReliefInfluence = 0.25f;
     [Range(0f, 1f)] public float surfaceUndulationStrength = 0.32f;
     [Range(0f, 1f)] public float surfaceUndulationSecondaryStrength = 0.06f;
 
     [Header("Hill Exposed Rock")]
     public bool enableHillRockPatches;
-    [Range(0f, 1f)] public float hillRockCoverage = 0.38f;
-    [Range(0f, 1f)] public float hillRockBlend = 0.60f;
-    [Range(0f, 1f)] public float hillRockNormal = 0.55f;
+    [Range(0f, 1f)] public float hillRockCoverage = 0.18f;
+    [Range(0f, 1f)] public float hillRockBlend = 0.40f;
+    [Range(0f, 1f)] public float hillRockNormal = 0.35f;
     [Min(0.1f)] public float hillRockPatchScale = 10f;
     [Range(0f, 1f)] public float hillRockNoise = 0.55f;
     [Range(0f, 1f)] public float hillRockSlope = 0.16f;
@@ -188,13 +247,93 @@ public class CampaignTerrainStyleProfile : ScriptableObject
     [Tooltip("Rock texture variant used for every cliff and mountain rock overlay.")]
     public int rockVariantIndex = 0;
 
+    [Header("Ground Material Arrays")]
+    [Tooltip("Built by Tools > Campaign Terrain > Build Ground Material Arrays from Terrain_Materials_PBR_Pack.")]
+    public Texture2DArray groundAlbedoArray;
+    public Texture2DArray groundNormalArray;
+    [Tooltip("R metallic, G AO, B height, A smoothness.")]
+    public Texture2DArray groundMaskArray;
+
+    [Header("Continuous Ground Blending")]
+    [Tooltip("Per-biome primary, secondary and detail ground. Biomes without an entry use built-in defaults.")]
+    public List<CampaignBiomeGroundMaterials> biomeGroundMaterials = new List<CampaignBiomeGroundMaterials>();
+    [Range(5f, 15f), Tooltip("Large-scale variation, in hexes.")]
+    public float groundLargeScaleHexes = 9f;
+    [Range(0.3f, 2f), Tooltip("Medium-scale patches, in hexes.")]
+    public float groundMediumScaleHexes = 0.9f;
+    [Range(0.02f, 0.15f), Tooltip("Small-scale detail, in hexes.")]
+    public float groundSmallScaleHexes = 0.06f;
+    [Range(0f, 1f)] public float groundBlendStrength = 0.7f;
+    [Range(0.02f, 1f), Tooltip("Width of transitions between ground materials.")]
+    public float groundTransitionSoftness = 0.25f;
+    [Range(0f, 1f), Tooltip("Use material height maps to sharpen transitions into natural, height-driven edges.")]
+    public float groundHeightBlendContrast = 0.5f;
+    [Range(0f, 1f), Tooltip("How far ground materials are pulled toward the biome color. 0 keeps the raw material color.")]
+    public float groundMaterialColorInfluence = 0.45f;
+    [Min(0.05f), Tooltip("World size of one ground texture repeat, in hexes.")]
+    public float groundTextureSizeHexes = 0.55f;
+    [Range(0f, 1f)] public float groundNormalStrength = 0.6f;
+
+    [Header("Environmental Control Map")]
+    [Range(2, 8), Tooltip("Control texels per hex. R moisture, G forest, B exposed earth, A rock.")]
+    public int environmentTexelsPerHex = 4;
+    [Range(0f, 0.5f), Tooltip("Darkening of forest floors beneath tree cover.")]
+    public float forestFloorDarkening = 0.2f;
+    [Range(0f, 0.3f)] public float moistureDarkening = 0.08f;
+    [Range(0f, 1f)] public float exposedEarthStrength = 0.5f;
+    [Range(0f, 1f)] public float rockExposureStrength = 0.55f;
+
+    [Header("Gameplay Cliffs")]
+    [Min(0f), Tooltip("Smallest rendered height of a gameplay cliff, in world units.")]
+    public float cliffMinimumVisualDrop = 0.55f;
+    [Range(0f, 0.5f), Tooltip("Fraction of an edge over which an isolated cliff ramps down into an accessible slope.")]
+    public float cliffEndRampFraction = 0.3f;
+    [Range(0f, 0.3f), Tooltip("Height of the irregular rocky lip along the top of a cliff.")]
+    public float cliffLipHeight = 0.07f;
+    [Range(0f, 0.3f), Tooltip("Depth of recesses in a cliff face, as a fraction of the hex radius.")]
+    public float cliffRecessDepth = 0.09f;
+    [Range(0f, 0.4f), Tooltip("Scree slope at the cliff base, as a fraction of the drop.")]
+    public float cliffTalusFraction = 0.12f;
+    [Range(2, 8)] public int cliffFaceRows = 4;
+    [Min(0.05f), Tooltip("World size of one cliff rock texture repeat, in hexes.")]
+    public float cliffTextureSizeHexes = 0.45f;
+    public Color gameplayCliffColor = new Color(0.47f, 0.43f, 0.38f, 1f);
+    [Range(0f, 1f), Tooltip("Ambient occlusion at cliff bases and in recesses.")]
+    public float cliffBaseOcclusion = 0.4f;
+
+    [Header("Mountain Formation")]
+    [Range(0f, 0.6f), Tooltip("Offset of the main summit from the tile center, as a fraction of the hex radius.")]
+    public float mountainSummitOffset = 0.22f;
+    [Range(0f, 1f), Tooltip("Height of the irregular secondary peak relative to the summit.")]
+    public float mountainSecondaryPeakStrength = 0.55f;
+    [Range(0f, 1f), Tooltip("Ridge arm strength toward connected mountain neighbors.")]
+    public float mountainRidgeContinuity = 0.8f;
+    [Min(0f), Tooltip("Height of foothills rising from adjacent lowland and hill tiles, in world units.")]
+    public float mountainFoothillHeight = 0.28f;
+    [Range(0.25f, 0.35f), Tooltip("Lower share of mountain surfaces that blends into surrounding ground.")]
+    public float mountainFoundationFraction = 0.3f;
+    [Range(0f, 1f), Tooltip("Additional exposed rock with elevation on mountains.")]
+    public float mountainElevationRockExposure = 0.55f;
+    [Range(0f, 1f), Tooltip("Normalized mountain height where permanent snow starts in temperate climates.")]
+    public float mountainSnowLine = 0.68f;
+    [Range(0.01f, 0.3f)] public float mountainSnowSoftness = 0.08f;
+
+    [Header("Atmosphere")]
+    public Color atmosphereColor = new Color(0.72f, 0.79f, 0.88f, 1f);
+    [Min(0f)] public float atmosphereStartHexes = 30f;
+    [Min(0f)] public float atmosphereEndHexes = 140f;
+    [Range(0f, 0.6f)] public float atmosphereStrength = 0.18f;
+    [Range(0f, 1f)] public float distantDesaturation = 0.2f;
+    [Range(0f, 1f), Tooltip("Extra directional shading from macro terrain shape on hills and mountains.")]
+    public float reliefShadingStrength = 0.3f;
+
     [Header("Hex Geometry")]
     [Range(0.90f, 1f)] public float hexTopScale = 1.00f;
     [Range(0f, 0.15f)] public float bevelWidth = 0.06f;
     [Min(0f)] public float bevelDrop = 0.05f;
     [Range(0f, 0.95f)]
     [Tooltip("For inland land tiles, the fraction of the top radius that stays level before a smooth edge transition begins.")]
-    public float softTerraceTransitionStart = 0.68f;
+    public float softTerraceTransitionStart = 0.45f;
     [Range(1, 4)] public int topSubdivision = 2;
     [Range(2, 4)] public int mountainTopSubdivision = 3;
     [Tooltip("Shade tile tops continuously across same-tier neighbors. Bevels and elevation walls keep their own hard normals.")]
@@ -214,7 +353,7 @@ public class CampaignTerrainStyleProfile : ScriptableObject
     public bool dynamicMountainSnow = true;
 
     [Header("Campaign Lighting")]
-    [Range(0f, 1f)] public float campaignAmbientFloor = 0.40f;
+    [Range(0f, 1f)] public float campaignAmbientFloor = 0.29f;
     [Range(0f, 1f)] public float campaignDirectionalStrength = 0.60f;
     [Range(0f, 1f)]
     [Tooltip("Terrain AO strength.")]
@@ -277,6 +416,94 @@ public class CampaignTerrainStyleProfile : ScriptableObject
         return false;
     }
 
+    public bool HasGroundMaterialArrays =>
+        groundAlbedoArray != null && groundNormalArray != null && groundMaskArray != null &&
+        groundNormalArray.depth == groundAlbedoArray.depth && groundMaskArray.depth == groundAlbedoArray.depth;
+
+    public CampaignBiomeGroundMaterials ResolveGroundMaterials(Biome biome)
+    {
+        if (biomeGroundMaterials != null)
+            for (int i = 0; i < biomeGroundMaterials.Count; i++)
+                if (biomeGroundMaterials[i].biome == biome) return biomeGroundMaterials[i];
+        return DefaultGroundMaterials(biome);
+    }
+
+    public CampaignShoreMaterial ResolveShoreMaterial(CampaignShoreEnvironment environment)
+    {
+        if (shoreMaterials != null)
+            for (int i = 0; i < shoreMaterials.Count; i++)
+                if (shoreMaterials[i].environment == environment) return shoreMaterials[i];
+        return DefaultShoreMaterial(environment);
+    }
+
+    /// <summary>Natural ground layering used when a biome has no explicit entry.</summary>
+    public static CampaignBiomeGroundMaterials DefaultGroundMaterials(Biome biome)
+    {
+        CampaignGroundMaterial p = CampaignGroundMaterial.BiomeBase, s, d;
+        switch (biome)
+        {
+            case Biome.Plains: s = CampaignGroundMaterial.DryGrass; d = CampaignGroundMaterial.ExposedBrownSoil; break;
+            case Biome.Savannah: p = CampaignGroundMaterial.DryGrass; s = CampaignGroundMaterial.ExposedBrownSoil; d = CampaignGroundMaterial.BiomeBase; break;
+            case Biome.Tropical: s = CampaignGroundMaterial.MoistSoil; d = CampaignGroundMaterial.ForestFloor; break;
+            case Biome.Temperate: s = CampaignGroundMaterial.DryGrass; d = CampaignGroundMaterial.ForestFloor; break;
+            case Biome.Desert:
+            case Biome.MoonDunes:
+            case Biome.MartianDunes:
+            case Biome.TitanDunes: s = CampaignGroundMaterial.ExposedBrownSoil; d = CampaignGroundMaterial.Gravel; break;
+            case Biome.Tundra: s = CampaignGroundMaterial.FrozenEarth; d = CampaignGroundMaterial.Gravel; break;
+            case Biome.Arctic:
+            case Biome.Glacier:
+            case Biome.IcicleField: s = CampaignGroundMaterial.FrozenEarth; d = CampaignGroundMaterial.CliffRock; break;
+            case Biome.Swamp: p = CampaignGroundMaterial.MoistSoil; s = CampaignGroundMaterial.RiverMud; d = CampaignGroundMaterial.BiomeBase; break;
+            case Biome.Volcanic:
+            case Biome.Ashlands:
+            case Biome.Scorched: s = CampaignGroundMaterial.Gravel; d = CampaignGroundMaterial.CliffRock; break;
+            default: s = CampaignGroundMaterial.BiomeBase; d = CampaignGroundMaterial.BiomeBase; break;
+        }
+        return new CampaignBiomeGroundMaterials { biome = biome, primary = p, secondary = s, detail = d };
+    }
+
+    public static CampaignShoreMaterial DefaultShoreMaterial(CampaignShoreEnvironment environment)
+    {
+        switch (environment)
+        {
+            case CampaignShoreEnvironment.Tropical:
+                return new CampaignShoreMaterial { environment = environment, material = CampaignGroundMaterial.WetSand, tint = new Color(1.12f, 1.05f, 0.92f, 1f), widthMultiplier = 1.15f };
+            case CampaignShoreEnvironment.Desert:
+                return new CampaignShoreMaterial { environment = environment, material = CampaignGroundMaterial.WetSand, tint = new Color(1.18f, 1.14f, 1.04f, 1f), widthMultiplier = 1.25f };
+            case CampaignShoreEnvironment.Arctic:
+                return new CampaignShoreMaterial { environment = environment, material = CampaignGroundMaterial.FrozenEarth, tint = Color.white, widthMultiplier = 0.8f };
+            case CampaignShoreEnvironment.Marsh:
+                return new CampaignShoreMaterial { environment = environment, material = CampaignGroundMaterial.RiverMud, tint = Color.white, widthMultiplier = 0.9f };
+            case CampaignShoreEnvironment.River:
+                return new CampaignShoreMaterial { environment = environment, material = CampaignGroundMaterial.RiverMud, tint = new Color(1.05f, 1.02f, 0.97f, 1f), widthMultiplier = 0.45f };
+            case CampaignShoreEnvironment.CoastalCliff:
+                return new CampaignShoreMaterial { environment = environment, material = CampaignGroundMaterial.CliffRock, tint = Color.white, widthMultiplier = 0.5f };
+            default:
+                return new CampaignShoreMaterial { environment = environment, material = CampaignGroundMaterial.WetSand, tint = new Color(0.92f, 0.9f, 0.86f, 1f), widthMultiplier = 1f };
+        }
+    }
+
+    public static CampaignShoreEnvironment ShoreEnvironmentFor(Biome biome)
+    {
+        switch (biome)
+        {
+            case Biome.Tropical:
+            case Biome.Savannah: return CampaignShoreEnvironment.Tropical;
+            case Biome.Desert:
+            case Biome.Scorched:
+            case Biome.MoonDunes:
+            case Biome.MartianDunes:
+            case Biome.TitanDunes: return CampaignShoreEnvironment.Desert;
+            case Biome.Tundra:
+            case Biome.Arctic:
+            case Biome.Glacier:
+            case Biome.IcicleField: return CampaignShoreEnvironment.Arctic;
+            case Biome.Swamp: return CampaignShoreEnvironment.Marsh;
+            default: return CampaignShoreEnvironment.Temperate;
+        }
+    }
+
     private void OnValidate()
     {
         detailRatioMax = Mathf.Max(detailRatioMax, 1f);
@@ -295,6 +522,9 @@ public class CampaignTerrainStyleProfile : ScriptableObject
         hillRockNoise = Mathf.Clamp01(hillRockNoise);
         hillRockSlope = Mathf.Clamp01(hillRockSlope);
         hillRockSoftness = Mathf.Clamp(hillRockSoftness, 0.01f, 1f);
+        atmosphereEndHexes = Mathf.Max(atmosphereEndHexes, atmosphereStartHexes + 0.01f);
+        environmentTexelsPerHex = Mathf.Clamp(environmentTexelsPerHex, 2, 8);
+        cliffFaceRows = Mathf.Clamp(cliffFaceRows, 2, 8);
 #if UNITY_EDITOR
         EditedInInspector?.Invoke(this);
 #endif

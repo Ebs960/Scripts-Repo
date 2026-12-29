@@ -1,0 +1,9 @@
+Nine seamless terrain PBR materials, 1024 x 1024. Every material contains three aligned PNG maps. All maps are filtered from the 2048 masters; the existing brown soil design is retained. Normals are renormalized after filtering.
+
+Import Albedo as Default, sRGB ON; import Normal as Normal Map (positive-Y), sRGB OFF; import Mask as Default, sRGB OFF, Alpha Source Input Texture Alpha, Alpha Is Transparency OFF.
+Use Repeat wrap and mipmaps for every map. BC7 for albedo/mask and BC5 for normal where supported by texture array workflow. All textures have the same dimensions.
+Mask: R metallic (0), G approximate ambient occlusion, B height, A smoothness. This matches the project's custom terrain shader convention. Height and AO are estimated using the common procedural relief.
+Normal encoding is RGB tangent-space with positive Y. If your terrain array builder reads raw channel data, configure it consistently with its shader decoding method.
+Preview is an offline simulated directional-lit repeat, not a Unity render. Test tiling scale, normal strength and color in the game.
+
+Albedo, AO and smoothness are lightly quantized for compact distribution; normals and height retain full 8-bit encoding.

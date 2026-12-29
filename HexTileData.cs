@@ -54,6 +54,10 @@ public class HexTileData
     public bool isRiver;
     public bool isPassable;
     public int movementCost;
+    /// <summary>Six-bit mask of impassable cliff edges, using HexEdgeDirection.</summary>
+    public byte cliffEdgeMask;
+    /// <summary>Subset of cliffEdgeMask whose neighboring tile is lower.</summary>
+    public byte cliffHigherSideMask;
     public bool isHill; // Preserving existing property
     public bool isMountain; // New flag replacing Biome.Mountain enum use
     public bool isMoonTile; // Preserving existing property

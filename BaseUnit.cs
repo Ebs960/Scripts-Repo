@@ -3333,6 +3333,14 @@ public abstract class BaseUnit : MonoBehaviour
 
         if (currentLayer == TileLayer.Orbit) return true;
 
+        if (HexEdgeTraversal.TryGetDirection(ts, currentTileIndex, tileIndex, out _)
+            && !HexEdgeTraversal.CanCross(ts, currentTileIndex, tileIndex,
+                HexEdgeTraversal.UnitIgnoresCliffs(this)))
+        {
+            if (LogMovementRejections) Debug.LogWarning($"[BaseUnit] CanReachTile false: impassable cliff unit={name} from={currentTileIndex} to={tileIndex}");
+            return false;
+        }
+
         int moveCost = BiomeHelper.GetMovementCost(td, this);
         if (moveCost >= 99)
         {
@@ -3395,6 +3403,14 @@ public abstract class BaseUnit : MonoBehaviour
             }
             catch { }
             return true;
+        }
+
+        if (HexEdgeTraversal.TryGetDirection(ts, currentTileIndex, tileIndex, out _)
+            && !HexEdgeTraversal.CanCross(ts, currentTileIndex, tileIndex,
+                HexEdgeTraversal.UnitIgnoresCliffs(this)))
+        {
+            if (LogMovementRejections) Debug.LogWarning($"[BaseUnit] CanMoveTo false: impassable cliff unit={name} from={currentTileIndex} to={tileIndex}");
+            return false;
         }
 
         // Movement cost — single source of truth shared with FindPath

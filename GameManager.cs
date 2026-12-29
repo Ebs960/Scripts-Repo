@@ -2785,7 +2785,13 @@ public class GameManager : MonoBehaviour
                 {
                     planetIndex = pair.Key,
                     seed = pair.Value.seed,
-                    explored = planetData.TryGetValue(pair.Key, out var planet) && planet.isExplored
+                    explored = planetData.TryGetValue(pair.Key, out var planet) && planet.isExplored,
+                    cliffEdgeMasks = pair.Value.data != null
+                        ? pair.Value.data.OrderBy(tile => tile.Key).Select(tile => (int)tile.Value.cliffEdgeMask).ToList()
+                        : null,
+                    cliffHigherSideMasks = pair.Value.data != null
+                        ? pair.Value.data.OrderBy(tile => tile.Key).Select(tile => (int)tile.Value.cliffHigherSideMask).ToList()
+                        : null
                 }).ToList(),
             saveName = string.IsNullOrEmpty(saveName) ? $"save_{System.DateTime.Now:yyyyMMdd_HHmmss}" : saveName,
             currentTurn = currentTurn,
@@ -3390,6 +3396,22 @@ public class GameManager : MonoBehaviour
                 completed?.Invoke(false, "The regenerated planet layout does not match the saved campaign.");
                 yield break;
             }
+        }
+
+        foreach (PauseMenuManager.PlanetSeedSaveData savedSeed in saveData.planetSeeds)
+        {
+            if (savedSeed == null || savedSeed.cliffEdgeMasks == null || savedSeed.cliffEdgeMasks.Count == 0
+                || !planetGenerators.TryGetValue(savedSeed.planetIndex, out PlanetGenerator generated)
+                || generated == null)
+                continue;
+
+            HexEdgeTraversal.RestoreMasks(generated.Grid, generated.data,
+                savedSeed.cliffEdgeMasks, savedSeed.cliffHigherSideMasks);
+            UnitMovementController.Instance?.ClearPathCache();
+            TileSystem tileSystem = TileSystem.GetForPlanet(savedSeed.planetIndex);
+            if (tileSystem == null) continue;
+            foreach (KeyValuePair<int, HexTileData> tile in generated.data)
+                tileSystem.SetTileData(tile.Key, tile.Value);
         }
 
         foreach (var seed in saveData.planetSeeds)

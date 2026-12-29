@@ -53,6 +53,11 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         PathQueries = 0;
     }
 
+    public void ClearPathCache()
+    {
+        pathCache.Clear();
+    }
+
     internal sealed class MinHeap
     {
         private readonly List<(int tile, float priority, float cost)> heap = new List<(int, float, float)>();
@@ -340,6 +345,8 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
             {
                 var neighborTile = ts.GetTileData(neighbor);
                 if (neighborTile == null) continue;
+                if (!isOrbit && !HexEdgeTraversal.CanCross(ts, current, neighbor,
+                    HexEdgeTraversal.UnitIgnoresCliffs(unit))) continue;
                 if (bandOccupancy?.GetOccupantObject(neighbor, TileLayer.Surface) != null) continue;
                 int moveCost;
                 if (isOrbit)
@@ -480,6 +487,8 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
             {
                 var neighborTile = ts.GetTileData(neighbor);
                 if (neighborTile == null) continue;
+                if (!isOrbit && !HexEdgeTraversal.CanCross(ts, current, neighbor,
+                    HexEdgeTraversal.UnitIgnoresCliffs(unit))) continue;
 
                 float moveCost;
                 if (isOrbit)
@@ -617,6 +626,14 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         {
             int targetTile = path[stepIndex];
             var tileData = ts != null ? ts.GetTileData(targetTile) : null;
+            if (unit.currentLayer != TileLayer.Orbit
+                && !HexEdgeTraversal.CanCross(ts, unit.currentTileIndex, targetTile,
+                    HexEdgeTraversal.UnitIgnoresCliffs(unit)))
+            {
+                orderCancelled = true;
+                breakReason = $"impassable cliff between tiles {unit.currentTileIndex} and {targetTile} at step {stepIndex}";
+                break;
+            }
 
             int movementCost;
             if (unit.currentLayer == TileLayer.Orbit)

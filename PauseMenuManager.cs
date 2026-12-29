@@ -123,6 +123,8 @@ public class PauseMenuManager : MonoBehaviour
         public int planetIndex;
         public int seed;
         public bool explored;
+        public List<int> cliffEdgeMasks;
+        public List<int> cliffHigherSideMasks;
     }
 
     [Serializable]

@@ -102,7 +102,7 @@ public static class WaterShoreField
         return result;
     }
 
-    /// <summary>Distance on land to still water or a river waterline, in hex radii.</summary>
+    /// <summary>Signed distance to the rendered waterline in hex radii: positive on land, negative underwater.</summary>
     public static float[] BuildLandBank(HexGrid grid, IReadOnlyDictionary<int, HexTileData> tiles,
         RiverCourseMap courses, Func<float, float> riverWaterlineRadius, int width, int height)
     {
@@ -119,22 +119,44 @@ public static class WaterShoreField
             var world = new Vector3(left + (x + 0.5f) * stepX, 0f, lookup.minZCorner + (y + 0.5f) * stepZ);
             int index = grid.GetTileAtPosition(world);
             float distance = MaximumDistance;
-            if (index >= 0 && tiles.TryGetValue(index, out HexTileData tile) &&
-                tile.waterType != TileWaterType.Ocean && tile.waterType != TileWaterType.Lake)
+            if (index >= 0 && tiles.TryGetValue(index, out HexTileData tile))
             {
                 Vector3 center = grid.tileCenters[index];
                 var local = new Vector2(world.x - center.x, world.z - center.z);
                 local.x -= grid.HorizontalPeriod * Mathf.Round(local.x / grid.HorizontalPeriod);
-                if (courses != null && courses.TrySample(index, local, out RiverCourseMap.Sample river))
-                    distance = Mathf.Min(distance, Mathf.Max(0f, river.distance - riverWaterlineRadius(river.waterY)) / radius);
 
-                foreach (int neighbor in grid.neighbors[index])
+                bool stillWater = tile.waterType == TileWaterType.Ocean || tile.waterType == TileWaterType.Lake;
+                if (stillWater)
                 {
-                    if (neighbor < 0 || !tiles.TryGetValue(neighbor, out HexTileData other) ||
-                        (other.waterType != TileWaterType.Ocean && other.waterType != TileWaterType.Lake)) continue;
-                    Vector3 delta = grid.tileCenters[neighbor] - center;
-                    delta.x -= grid.HorizontalPeriod * Mathf.Round(delta.x / grid.HorizontalPeriod);
-                    distance = Mathf.Min(distance, DistanceToHex(local - new Vector2(delta.x, delta.z), radius) / radius);
+                    float distanceToLand = MaximumDistance;
+                    foreach (int neighbor in grid.neighbors[index])
+                    {
+                        if (!tiles.TryGetValue(neighbor, out HexTileData other)
+                            || !other.isLand || other.isLake || other.isRiver)
+                            continue;
+                        Vector3 delta = grid.tileCenters[neighbor] - center;
+                        delta.x -= grid.HorizontalPeriod * Mathf.Round(delta.x / grid.HorizontalPeriod);
+                        distanceToLand = Mathf.Min(distanceToLand,
+                            DistanceToHex(local - new Vector2(delta.x, delta.z), radius) / radius);
+                    }
+                    distance = -distanceToLand;
+                }
+                else
+                {
+                    if (courses != null && courses.TrySample(index, local, out RiverCourseMap.Sample river))
+                        distance = Mathf.Min(distance,
+                            (river.distance - riverWaterlineRadius(river.waterY)) / radius);
+
+                    foreach (int neighbor in grid.neighbors[index])
+                    {
+                        if (!tiles.TryGetValue(neighbor, out HexTileData other)
+                            || (other.waterType != TileWaterType.Ocean && other.waterType != TileWaterType.Lake))
+                            continue;
+                        Vector3 delta = grid.tileCenters[neighbor] - center;
+                        delta.x -= grid.HorizontalPeriod * Mathf.Round(delta.x / grid.HorizontalPeriod);
+                        distance = Mathf.Min(distance,
+                            DistanceToHex(local - new Vector2(delta.x, delta.z), radius) / radius);
+                    }
                 }
             }
             result[y * width + x] = distance;

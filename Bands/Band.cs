@@ -1063,6 +1063,7 @@ public sealed class Band : MonoBehaviour
         var tile = ts != null ? ts.GetTileData(targetTileIndex) : null;
         if (GetMovementCost(tile) >= 99) { reason = "Target tile is not passable land."; return false; }
         if (currentTileIndex < 0 || ts.GetWrappedHexDistance(currentTileIndex, targetTileIndex) != 1) { reason = "Target tile must be adjacent."; return false; }
+        if (!HexEdgeTraversal.CanCross(ts, currentTileIndex, targetTileIndex)) { reason = "Impassable cliff."; return false; }
         var occ = TileOccupancyManager.GetForPlanet(planetIndex) ?? TileOccupancyManager.Instance;
         if (occ != null && occ.GetOccupantObject(targetTileIndex, TileLayer.Surface) != null) { reason = "Target tile is occupied."; return false; }
         return true;

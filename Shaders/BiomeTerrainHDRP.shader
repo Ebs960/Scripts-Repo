@@ -1276,7 +1276,9 @@ Shader "Custom/BiomeTerrainHDRP"
                     float2 bankUV = (worldPos.xz - _LandBankArea.xy) * _LandBankArea.zw;
                     float bankDistance = SAMPLE_TEXTURE2D(_LandBankDistanceTex, sampler_LandBankDistanceTex, bankUV).r;
                     [branch]
-                    if (bankDistance < _LandBankWidth * 1.45 && mountainMask < 0.5 && meshNormal.y > 0.35)
+                    if (bankDistance < _LandBankWidth * 1.45
+                        && bankDistance > -_LandBankWidth * 0.20
+                        && mountainMask < 0.5 && meshNormal.y > 0.35)
                     {
                         // The Coast biome's own sand creeps inland: a coarse noise varies how far each
                         // stretch of beach reaches, and fine noise plus the sand's own grain break up

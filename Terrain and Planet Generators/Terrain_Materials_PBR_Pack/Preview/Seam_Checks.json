@@ -1,0 +1,110 @@
+{
+  "Exposed_Brown_Soil_Albedo.png": [
+    0.849,
+    0.903
+  ],
+  "Exposed_Brown_Soil_Normal.png": [
+    1.076,
+    1.01
+  ],
+  "Exposed_Brown_Soil_Mask.png": [
+    0.851,
+    0.905
+  ],
+  "Dry_Grass_Albedo.png": [
+    1.06,
+    0.953
+  ],
+  "Dry_Grass_Normal.png": [
+    0.99,
+    1.027
+  ],
+  "Dry_Grass_Mask.png": [
+    0.781,
+    0.856
+  ],
+  "Moist_Soil_Albedo.png": [
+    0.906,
+    0.915
+  ],
+  "Moist_Soil_Normal.png": [
+    1.061,
+    1.038
+  ],
+  "Moist_Soil_Mask.png": [
+    0.898,
+    0.846
+  ],
+  "Forest_Floor_Albedo.png": [
+    0.882,
+    1.058
+  ],
+  "Forest_Floor_Normal.png": [
+    1.033,
+    1.073
+  ],
+  "Forest_Floor_Mask.png": [
+    0.807,
+    0.886
+  ],
+  "Gravel_Albedo.png": [
+    0.954,
+    0.96
+  ],
+  "Gravel_Normal.png": [
+    0.984,
+    0.952
+  ],
+  "Gravel_Mask.png": [
+    0.91,
+    0.847
+  ],
+  "Wet_Sand_Albedo.png": [
+    0.879,
+    0.828
+  ],
+  "Wet_Sand_Normal.png": [
+    1.025,
+    1.023
+  ],
+  "Wet_Sand_Mask.png": [
+    0.856,
+    0.789
+  ],
+  "Frozen_Earth_Albedo.png": [
+    0.993,
+    0.75
+  ],
+  "Frozen_Earth_Normal.png": [
+    0.994,
+    1.054
+  ],
+  "Frozen_Earth_Mask.png": [
+    0.801,
+    0.844
+  ],
+  "River_Mud_Albedo.png": [
+    1.214,
+    0.762
+  ],
+  "River_Mud_Normal.png": [
+    1.101,
+    1.052
+  ],
+  "River_Mud_Mask.png": [
+    0.874,
+    0.798
+  ],
+  "Cliff_Rock_Albedo.png": [
+    0.938,
+    0.868
+  ],
+  "Cliff_Rock_Normal.png": [
+    1.055,
+    1.04
+  ],
+  "Cliff_Rock_Mask.png": [
+    0.957,
+    0.856
+  ]
+}

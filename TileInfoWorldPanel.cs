@@ -211,7 +211,14 @@ public class TileInfoWorldPanel : MonoBehaviour
                 resourceText.text = "Resource: None";
         }
 
-        string elevInfo = $"Elev: {tileData.elevation:F2}m\nHill: {(tileData.isHill ? "Yes" : "No")}\nMountain: {(tileData.isMountain ? "Yes" : "No")}";
+        string cliffEdges = string.Empty;
+        for (int direction = 0; direction < 6; direction++)
+        {
+            if (!HexEdgeTraversal.HasCliff(tileData, direction)) continue;
+            if (cliffEdges.Length > 0) cliffEdges += ", ";
+            cliffEdges += ((HexEdgeDirection)direction).ToString();
+        }
+        string elevInfo = $"Elev: {tileData.elevation:F2}m\nHill: {(tileData.isHill ? "Yes" : "No")}\nMountain: {(tileData.isMountain ? "Yes" : "No")}\nCliff edges: {(cliffEdges.Length == 0 ? "None" : cliffEdges)}";
         if (elevationText != null)
             elevationText.text = elevInfo;
         else if (yieldsText != null)

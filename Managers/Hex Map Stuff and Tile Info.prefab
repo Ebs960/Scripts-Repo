@@ -60,16 +60,16 @@ MonoBehaviour:
   chunksX: 14
   chunksZ: 9
   hexTopScale: 1
-  bevelWidth: 0.04
-  bevelDrop: 0.05
+  bevelWidth: 0.035
+  bevelDrop: 0.025
   flatHeightAboveSea: 0.75
-  hillHeightAboveSea: 3.5
-  mountainHeightAboveSea: 6
+  hillHeightAboveSea: 1.2
+  mountainHeightAboveSea: 1.5
   enableHillHeightVariation: 1
-  hillHeightVariation: 1.15
-  hillHeightVariationWorldScale: 12
-  hillHeightVariationSecondaryStrength: 0.697
-  hillHeightVariationSecondaryScale: 5
+  hillHeightVariation: 0.4
+  hillHeightVariationWorldScale: 24
+  hillHeightVariationSecondaryStrength: 0.05
+  hillHeightVariationSecondaryScale: 8
   hillHeightVariationSeed: 7331
   minimumFlatToHillStep: 1.5
   minimumHillToMountainStep: 1.5
@@ -89,16 +89,16 @@ MonoBehaviour:
   topSubdivision: 2
   mountainTopSubdivision: 3
   enableMountainShape: 1
-  mountainPeakHeightShoulder: 1.05
-  mountainPeakHeightSummit: 2.4
+  mountainPeakHeightShoulder: 0.85
+  mountainPeakHeightSummit: 2.2
   mountainRidgeLengthShoulder: 0.95
   mountainRidgeLengthSummit: 0.9
-  mountainRidgeWidthShoulder: 0.62
-  mountainRidgeWidthSummit: 0.48
+  mountainRidgeWidthShoulder: 0.78
+  mountainRidgeWidthSummit: 0.6
   mountainPeakSharpnessShoulder: 0.9
   mountainPeakSharpnessSummit: 1.2
-  mountainShapeAsymmetry: 0.08
-  mountainBoundaryFalloffStart: 0.9
+  mountainShapeAsymmetry: 0.16
+  mountainBoundaryFalloffStart: 0.65
   oceanFloorDepthBelowSea: 2
   abyssalDepthBelowSea: 3.5
   trenchDepthBelowSea: 5.5
@@ -116,7 +116,7 @@ MonoBehaviour:
   wetAlbedoDarkenMaximum: 0.1
   seasonalColorStrength: 0.08
   forceRawTerrainAlbedo: 0
-  campaignAmbientFloor: 0.64
+  campaignAmbientFloor: 0.29
   campaignDirectionalStrength: 0.36
   campaignAOStrength: 0.3
   campaignDirectionalLight: {fileID: 0}

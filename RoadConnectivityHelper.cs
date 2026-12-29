@@ -27,6 +27,7 @@ public static class RoadConnectivityHelper
         var neighborTiles = ts.GetNeighbors(sourceCity.centerTileIndex);
         foreach (int t in neighborTiles)
         {
+            if (!HexEdgeTraversal.CanCross(ts, sourceCity.centerTileIndex, t)) continue;
             var td = ts.GetTileData(t);
             if (td == null) continue;
             if (td.improvement != null && td.improvement.isRoad)
@@ -51,6 +52,7 @@ public static class RoadConnectivityHelper
             // Explore neighbors that are roads
             foreach (int n in ts.GetNeighbors(idx))
             {
+                if (!HexEdgeTraversal.CanCross(ts, idx, n)) continue;
                 if (visited.Contains(n)) continue;
                 var nd = ts.GetTileData(n);
                 if (nd == null) continue;
@@ -88,6 +90,7 @@ public static class RoadConnectivityHelper
 
         foreach (int tileIndex in ts.GetNeighbors(sourceCity.centerTileIndex))
         {
+            if (!HexEdgeTraversal.CanCross(ts, sourceCity.centerTileIndex, tileIndex)) continue;
             if (!IsRoadTile(ts, tileIndex)) continue;
 
             visited.Add(tileIndex);
@@ -112,6 +115,7 @@ public static class RoadConnectivityHelper
 
             foreach (int neighbor in ts.GetNeighbors(current))
             {
+                if (!HexEdgeTraversal.CanCross(ts, current, neighbor)) continue;
                 if (visited.Contains(neighbor)) continue;
                 if (!IsRoadTile(ts, neighbor)) continue;
 
@@ -144,7 +148,7 @@ public static class RoadConnectivityHelper
 
         foreach (int neighbor in tileSystem.GetNeighbors(roadTileIndex))
         {
-            if (neighbor == city.centerTileIndex)
+            if (neighbor == city.centerTileIndex && HexEdgeTraversal.CanCross(tileSystem, roadTileIndex, neighbor))
                 return true;
         }
 

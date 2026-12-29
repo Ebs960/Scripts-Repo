@@ -124,9 +124,9 @@ MonoBehaviour:
   detailFadeEndHexes: 60
   farDetailMultiplier: 0.55
   flatHeightAboveSea: 0.45
-  hillHeightAboveSea: 1.35
-  mountainHeightAboveSea: 2
-  hillHeightVariation: 0.65
+  hillHeightAboveSea: 1.2
+  mountainHeightAboveSea: 1.5
+  hillHeightVariation: 0.4
   mountainHeightVariation: 0.9
   minimumFlatToHillStep: 0.6
   minimumHillToMountainStep: 0.6
@@ -141,9 +141,9 @@ MonoBehaviour:
   regionalScaleHexes: 12
   regionalElevationStrength: 1.2
   localScaleHexes: 3
-  localElevationStrength: 0.45
+  localElevationStrength: 0.35
   surfaceScaleHexes: 0.8
-  surfaceElevationStrength: 0.1
+  surfaceElevationStrength: 0.055
   generatedElevationInfluence: 1.2
   inlandWaterElevationRange: 2.5
   coastalReliefFalloff: {x: 0.15, y: 0.4, z: 0.7, w: 0.9}
@@ -152,22 +152,22 @@ MonoBehaviour:
   riverBankHeight: 0.35
   lakeBankHeight: 0.3
   rockyCoastStrength: 0.15
-  shorelineGroundWidth: 0.7
+  shorelineGroundWidth: 0.35
   shorelineGroundStrength: 1
   shorelineGroundColor: {r: 0.69, g: 0.62, b: 0.46, a: 1}
   enableHillCrown: 1
-  hillCrownHeight: 0.45
-  hillCrownSharpness: 1.25
+  hillCrownHeight: 0.2
+  hillCrownSharpness: 1
   hillHeightVariationWorldScale: 24
-  hillHeightVariationSecondaryStrength: 0.2
+  hillHeightVariationSecondaryStrength: 0.05
   hillHeightVariationSecondaryScale: 8
-  hillLocalReliefInfluence: 0.4
-  surfaceUndulationStrength: 0.65
-  surfaceUndulationSecondaryStrength: 0.14
+  hillLocalReliefInfluence: 0.25
+  surfaceUndulationStrength: 0.32
+  surfaceUndulationSecondaryStrength: 0.06
   enableHillRockPatches: 1
-  hillRockCoverage: 0.38
-  hillRockBlend: 0.6
-  hillRockNormal: 0.55
+  hillRockCoverage: 0.18
+  hillRockBlend: 0.4
+  hillRockNormal: 0.35
   hillRockPatchScale: 12
   hillRockNoise: 0.55
   hillRockSlope: 0.16
@@ -178,13 +178,13 @@ MonoBehaviour:
   singleVariantIndex: 0
   rockVariantIndex: 0
   hexTopScale: 1
-  bevelWidth: 0.06
-  bevelDrop: 0.05
-  softTerraceTransitionStart: 0.68
+  bevelWidth: 0.035
+  bevelDrop: 0.025
+  softTerraceTransitionStart: 0.45
   topSubdivision: 2
   mountainTopSubdivision: 4
   smoothTopNormals: 1
-  campaignAmbientFloor: 0.36
+  campaignAmbientFloor: 0.29
   campaignDirectionalStrength: 0.72
   campaignAOStrength: 0.55
   skyAmbientColor: {r: 0.8, g: 0.88, b: 1, a: 1}
