@@ -835,7 +835,7 @@ public class ArmyGroup
             if (dist >= 3) continue;
             foreach (int n in ts.GetNeighbors(tile))
             {
-                if (n >= 0 && !visited.Contains(n)) { visited.Add(n); queue.Enqueue((n, dist + 1)); }
+                if (n >= 0 && !visited.Contains(n) && HexEdgeTraversal.CanCross(ts, tile, n)) { visited.Add(n); queue.Enqueue((n, dist + 1)); }
             }
         }
         return best >= 0 ? best : targetTile;
@@ -982,7 +982,7 @@ public class ArmyGroupManager
             if (dist >= 3) continue;
             foreach (int n in ts.GetNeighbors(tile))
             {
-                if (n >= 0 && !visited.Contains(n)) { visited.Add(n); queue.Enqueue((n, dist + 1)); }
+                if (n >= 0 && !visited.Contains(n) && HexEdgeTraversal.CanCross(ts, tile, n)) { visited.Add(n); queue.Enqueue((n, dist + 1)); }
             }
         }
         return best >= 0 ? best : targetTile;

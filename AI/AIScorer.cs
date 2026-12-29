@@ -264,7 +264,7 @@ public static class AIScorer
     {
         var ts = TileSystem.GetForPlanet(unit.planetIndex) ?? TileSystem.Instance;
         if (ts == null) return float.MinValue;
-        float score = 0f;
+        float score = HexEdgeTraversal.UnitIgnoresCliffs(unit) ? 0f : HexEdgeTraversal.DefensiveValue(ts, tileIndex, unit.owner);
 
         // Danger
         score += dangerMap.GetDanger(tileIndex) * W_DANGER_PENALTY;
@@ -335,7 +335,7 @@ public static class AIScorer
         var td = ts.GetTileData(tileIndex);
         if (td == null || !td.isLand) return float.MinValue;
 
-        float score = 5f;
+        float score = 5f + HexEdgeTraversal.DefensiveValue(ts, tileIndex, worker.owner);
 
         // ── Workable area yields (2-ring BFS like City.GetTerritoryTiles) ──
         float totalFood = 0f, totalProd = 0f, totalGold = 0f, totalScience = 0f;

@@ -150,7 +150,7 @@ public class WorkerUnit : BaseUnit
         for (int i = 0; i < neighbors.Length; i++)
         {
             if (currentWorkPoints <= 0) break;
-            if (neighbors[i] >= 0 && TryAutoContributeAtTile(neighbors[i]))
+            if (neighbors[i] >= 0 && HexEdgeTraversal.CanCross(ts, currentTileIndex, neighbors[i], this) && TryAutoContributeAtTile(neighbors[i]))
                 return;
         }
     }
@@ -541,7 +541,7 @@ public class WorkerUnit : BaseUnit
         var neighbors = ts.GetNeighbors(originTile);
         for (int i = 0; i < neighbors.Length; i++)
         {
-            if (neighbors[i] == tileIndex) return true;
+            if (neighbors[i] == tileIndex) return HexEdgeTraversal.CanCross(ts, originTile, tileIndex, this);
         }
         return false;
     }

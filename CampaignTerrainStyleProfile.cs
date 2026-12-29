@@ -253,6 +253,7 @@ public class CampaignTerrainStyleProfile : ScriptableObject
     public Texture2DArray groundNormalArray;
     [Tooltip("R metallic, G AO, B height, A smoothness.")]
     public Texture2DArray groundMaskArray;
+    [HideInInspector] public int groundAvailableMask = 0x1ff;
 
     [Header("Continuous Ground Blending")]
     [Tooltip("Per-biome primary, secondary and detail ground. Biomes without an entry use built-in defaults.")]
@@ -318,6 +319,11 @@ public class CampaignTerrainStyleProfile : ScriptableObject
     public float mountainSnowLine = 0.68f;
     [Range(0.01f, 0.3f)] public float mountainSnowSoftness = 0.08f;
 
+    [Header("Forest and contact shading")]
+    [Range(0f, 0.4f)] public float treeHeightVariation = 0.20f;
+    [Range(0f, 0.3f)] public float leafTintVariation = 0.09f;
+    [Range(0f, 0.5f)] public float vegetationContactStrength = 0.17f;
+
     [Header("Atmosphere")]
     public Color atmosphereColor = new Color(0.72f, 0.79f, 0.88f, 1f);
     [Min(0f)] public float atmosphereStartHexes = 30f;
@@ -329,8 +335,8 @@ public class CampaignTerrainStyleProfile : ScriptableObject
 
     [Header("Hex Geometry")]
     [Range(0.90f, 1f)] public float hexTopScale = 1.00f;
-    [Range(0f, 0.15f)] public float bevelWidth = 0.06f;
-    [Min(0f)] public float bevelDrop = 0.05f;
+    [Range(0f, 0.15f)] public float bevelWidth = 0.035f;
+    [Min(0f)] public float bevelDrop = 0.025f;
     [Range(0f, 0.95f)]
     [Tooltip("For inland land tiles, the fraction of the top radius that stays level before a smooth edge transition begins.")]
     public float softTerraceTransitionStart = 0.45f;

@@ -620,8 +620,14 @@ public class HexMapChunk : MonoBehaviour
         var triangles = new List<int>(tileIndices.Count * (18 * maximumSubdivision * maximumSubdivision + 72 * maximumSubdivision));
         var topLookup = new Dictionary<Vector2Int, int>();
         var edgeTop = new int[6, maximumSubdivision + 1];
-        var rim = new Vector3[maximumSubdivision + 1];
-        var lowerY = new float[maximumSubdivision + 1];
+        var rim = new Vector3[7];
+        var lowerY = new float[7];
+        var relief = new List<Vector4>(vertexEstimate);
+        void FillRelief(int tile)
+        {
+            while (relief.Count < vertices.Count)
+                relief.Add(manager.ReliefData(tile, vertices[relief.Count].y + flatY));
+        }
 
         foreach (int tileIndex in tileIndices)
         {
@@ -693,51 +699,59 @@ public class HexMapChunk : MonoBehaviour
                 int neighborIndex = grid.GetTileAtPosition(mapCenter + outward * (fullRadius * 1.05f));
                 bool hasNeighbor = neighborIndex >= 0 && neighborIndex != tileIndex;
 
-                // Rim: the tile's real outer edge, and the neighbor's real surface along the same line.
-                for (int k = 0; k <= subdivisions; k++)
+                bool cliff = manager.IsCliff(tileIndex, edge);
+                // Use the same knot sequence on both rims even across different chunk LODs.
+                int cuts = hasNeighbor && hasBevel ? Mathf.Max(subdivisions, manager.GetTopSubdivision(neighborIndex)) : subdivisions;
+                for (int k = 0; k <= cuts; k++)
                 {
-                    Vector3 offset = Vector3.Lerp(outerA, outerB, k / (float)subdivisions);
+                    Vector3 offset = Vector3.Lerp(outerA, outerB, k / (float)cuts);
                     float worldX = mapCenter.x + offset.x;
                     float worldZ = mapCenter.z + offset.z;
                     float rimY = hasBevel
                         ? manager.SampleRenderedTerrainSurfaceY(tileIndex, worldX, worldZ) - flatY
                         : vertices[edgeTop[edge, k]].y;
                     rim[k] = new Vector3(localCenter.x + offset.x, rimY, localCenter.z + offset.z);
-                    if (!hasNeighbor)
-                    {
-                        lowerY[k] = rimY - Mathf.Max(10f, manager.SeamDepth);
-                        continue;
-                    }
-                    lowerY[k] = manager.SampleRenderedTerrainSurfaceY(neighborIndex, worldX, worldZ) - flatY;
+                    lowerY[k] = hasNeighbor ? manager.SampleRenderedTerrainSurfaceY(neighborIndex, worldX, worldZ) - flatY
+                        : rimY - Mathf.Max(10f, manager.SeamDepth);
                     if (separatedHexes) lowerY[k] = Mathf.Min(lowerY[k], rimY - manager.SeamDepth);
                 }
 
+                Vector2 SurfaceUV(Vector3 v) => MapPositionToUV(new Vector3(v.x + chunkOriginX, 0f, v.z + chunkOriginZ));
                 if (hasBevel)
                 {
-                    // Bevel vertices are separate from the top so the hex outline keeps its own facet.
-                    int bevelStart = vertices.Count;
+                    int start = vertices.Count;
                     for (int k = 0; k <= subdivisions; k++)
                     {
-                        AddVertex(vertices[edgeTop[edge, k]], centerUV, Vector3.zero, edgeTangent, vertices, uvs, normals, tangents);
-                        AddVertex(rim[k], centerUV, Vector3.zero, edgeTangent, vertices, uvs, normals, tangents);
+                        int top = edgeTop[edge, k];
+                        AddVertex(vertices[top], uvs[top], Vector3.zero, edgeTangent, vertices, uvs, normals, tangents);
                     }
-                    for (int k = 0; k < subdivisions; k++)
+                    int outer = vertices.Count;
+                    for (int k = 0; k <= cuts; k++)
+                        AddVertex(rim[k], SurfaceUV(rim[k]), Vector3.zero, edgeTangent, vertices, uvs, normals, tangents);
+                    int a = 0, b = 0;
+                    while (a < subdivisions || b < cuts)
                     {
-                        int innerA = bevelStart + k * 2, rimA = innerA + 1, innerB = innerA + 2, rimB = innerA + 3;
-                        Vector3 face = Vector3.Cross(vertices[rimB] - vertices[innerA], vertices[rimA] - vertices[innerA]);
-                        if (face.y < 0f) face = -face;
-                        normals[innerA] += face; normals[rimA] += face; normals[innerB] += face; normals[rimB] += face;
-                        triangles.Add(innerA); triangles.Add(rimB); triangles.Add(rimA);
-                        triangles.Add(innerA); triangles.Add(innerB); triangles.Add(rimB);
+                        int inside = start + a, outside = outer + b;
+                        bool advanceRim = b < cuts && (a == subdivisions || (b + 1) * subdivisions <= (a + 1) * cuts);
+                        int next = advanceRim ? outer + (++b) : start + (++a);
+                        AddTopTriangle(inside, next, outside, vertices, normals, triangles);
                     }
-                    for (int i = bevelStart; i < vertices.Count; i++)
-                        normals[i] = normals[i].sqrMagnitude > 0.000001f ? normals[i].normalized : Vector3.up;
+                    for (int i = start; i < vertices.Count; i++)
+                    {
+                        Vector3 face = normals[i].sqrMagnitude > 1e-8f ? normals[i].normalized : Vector3.up;
+                        if (smoothNormals && !cliff)
+                        {
+                            float fraction = i < outer ? (i - start) / (float)subdivisions : (i - outer) / (float)cuts;
+                            face = Vector3.Lerp(manager.GetStyledBoundaryNormal(tileIndex, edge, fraction), face, 0.23f).normalized;
+                        }
+                        normals[i] = face;
+                    }
                 }
 
                 // Wall: only where this tile's rim is above the neighbor's surface. The lower tile
                 // adds nothing, and a crossing is split exactly where both rims meet.
                 const float epsilon = 0.0005f;
-                for (int k = 0; k < subdivisions; k++)
+                for (int k = 0; k < cuts; k++)
                 {
                     float dropA = rim[k].y - lowerY[k];
                     float dropB = rim[k + 1].y - lowerY[k + 1];
@@ -751,28 +765,60 @@ public class HexMapChunk : MonoBehaviour
                     else if (dropB <= epsilon)
                         upperB = lowerB = Vector3.Lerp(upperA, upperB, Mathf.Clamp01(dropA / (dropA - dropB)));
 
-                    int wallStart = vertices.Count;
-                    // Wall UVs use the owning (upper) tile center for stable biome selection.
-                    AddVertex(upperA, centerUV, outward, edgeTangent, vertices, uvs, normals, tangents);
-                    AddVertex(upperB, centerUV, outward, edgeTangent, vertices, uvs, normals, tangents);
-                    AddVertex(lowerA, centerUV, outward, edgeTangent, vertices, uvs, normals, tangents);
-                    AddVertex(lowerB, centerUV, outward, edgeTangent, vertices, uvs, normals, tangents);
-                    if (dropA > epsilon)
+                    var style = manager.ActiveTerrainStyle;
+                    int rows = cliff ? Mathf.Clamp(style.cliffFaceRows, 2, 8) : 1;
+                    if (cliff) FillRelief(tileIndex);
+                    Vector3 FacePoint(Vector3 top, Vector3 foot, int column, int row)
                     {
-                        triangles.Add(wallStart); triangles.Add(wallStart + 3); triangles.Add(wallStart + 2);
+                        float t = row / (float)rows;
+                        Vector3 point = Vector3.Lerp(top, foot, t);
+                        if (!cliff || column == 0 || column == cuts || row == 0 || row == rows) return point;
+                        // Shared sample at each knot. End columns stay on the exact vertical seam.
+                        float rough = ForestDistribution.UnitValue(tileIndex * 31 + edge, column, row);
+                        float span = Mathf.Min(fullRadius * style.cliffRecessDepth, (top.y - foot.y) * 0.32f);
+                        return point + outward * (span * (t * t - rough) * Mathf.Sin(Mathf.PI * t));
                     }
-                    if (dropB > epsilon)
+                    for (int row = 0; row < rows; row++)
                     {
-                        triangles.Add(wallStart); triangles.Add(wallStart + 1); triangles.Add(wallStart + 3);
+                        Vector3 p = FacePoint(upperA, lowerA, k, row);
+                        Vector3 q = FacePoint(upperB, lowerB, k + 1, row);
+                        Vector3 u = FacePoint(upperA, lowerA, k, row + 1);
+                        Vector3 v = FacePoint(upperB, lowerB, k + 1, row + 1);
+                        Vector3 normal = Vector3.Cross(q - u, v - p).normalized;
+                        if (Vector3.Dot(normal, outward) < 0f) normal = -normal;
+                        int wallStart = vertices.Count;
+                        AddVertex(p, SurfaceUV(p), normal, edgeTangent, vertices, uvs, normals, tangents);
+                        AddVertex(q, SurfaceUV(q), normal, edgeTangent, vertices, uvs, normals, tangents);
+                        AddVertex(u, SurfaceUV(u), normal, edgeTangent, vertices, uvs, normals, tangents);
+                        AddVertex(v, SurfaceUV(v), normal, edgeTangent, vertices, uvs, normals, tangents);
+                        if (cliff)
+                        {
+                            for (int corner = 0; corner < 4; corner++)
+                            {
+                                float t = (row + (corner >> 1)) / (float)rows;
+                                relief.Add(new Vector4(0.55f + 0.45f * Mathf.Sin(Mathf.PI * t),
+                                    t * t + 0.15f * (1f - Vector3.Dot(normal, outward)), 0, 0));
+                            }
+                        }
+                        if (dropA > epsilon)
+                        {
+                            triangles.Add(wallStart); triangles.Add(wallStart + 3); triangles.Add(wallStart + 2);
+                        }
+                        if (dropB > epsilon)
+                        {
+                            triangles.Add(wallStart); triangles.Add(wallStart + 1); triangles.Add(wallStart + 3);
+                        }
                     }
                 }
             }
+            FillRelief(tileIndex);
         }
 
         mesh.Clear();
         mesh.indexFormat = IndexFormat.UInt32;
         mesh.SetVertices(vertices);
         mesh.SetUVs(0, uvs);
+        mesh.SetUVs(1, relief);
         mesh.SetNormals(normals);
         mesh.SetTangents(tangents);
         mesh.SetTriangles(triangles, 0);
@@ -842,7 +888,8 @@ public class HexMapChunk : MonoBehaviour
     {
         if (mesh != null)
         {
-            Destroy(mesh);
+            if (Application.isPlaying) Destroy(mesh);
+            else DestroyImmediate(mesh);
         }
         // Don't destroy material - it's shared/managed by ChunkManager
     }

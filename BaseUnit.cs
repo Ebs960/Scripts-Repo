@@ -3334,8 +3334,7 @@ public abstract class BaseUnit : MonoBehaviour
         if (currentLayer == TileLayer.Orbit) return true;
 
         if (HexEdgeTraversal.TryGetDirection(ts, currentTileIndex, tileIndex, out _)
-            && !HexEdgeTraversal.CanCross(ts, currentTileIndex, tileIndex,
-                HexEdgeTraversal.UnitIgnoresCliffs(this)))
+            && !HexEdgeTraversal.CanCross(ts, currentTileIndex, tileIndex, this))
         {
             if (LogMovementRejections) Debug.LogWarning($"[BaseUnit] CanReachTile false: impassable cliff unit={name} from={currentTileIndex} to={tileIndex}");
             return false;
@@ -3368,7 +3367,11 @@ public abstract class BaseUnit : MonoBehaviour
     /// Uses the same movement-cost threshold (>= 99) as FindPath so the two
     /// never disagree on passability.
     /// </summary>
-    public bool CanMoveTo(int tileIndex)
+    public bool CanMoveTo(int tileIndex) => CanMoveToFrom(currentTileIndex, tileIndex);
+
+    // Path validation must use the predecessor of this step, even on a detour back
+    // to a tile adjacent to the unit's original position.
+    internal bool CanMoveToFrom(int fromTile, int tileIndex)
     {
         // CombatUnit: turn-consuming actions (orbit entry/exit) block further movement
         var cu = this as CombatUnit;
@@ -3405,9 +3408,8 @@ public abstract class BaseUnit : MonoBehaviour
             return true;
         }
 
-        if (HexEdgeTraversal.TryGetDirection(ts, currentTileIndex, tileIndex, out _)
-            && !HexEdgeTraversal.CanCross(ts, currentTileIndex, tileIndex,
-                HexEdgeTraversal.UnitIgnoresCliffs(this)))
+        if (HexEdgeTraversal.TryGetDirection(ts, fromTile, tileIndex, out _)
+            && !HexEdgeTraversal.CanCross(ts, fromTile, tileIndex, this))
         {
             if (LogMovementRejections) Debug.LogWarning($"[BaseUnit] CanMoveTo false: impassable cliff unit={name} from={currentTileIndex} to={tileIndex}");
             return false;

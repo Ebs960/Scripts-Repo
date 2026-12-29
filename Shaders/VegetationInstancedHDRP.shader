@@ -190,6 +190,7 @@ Shader "Custom/VegetationInstancedHDRP"
         o.normalWS = normalWS;
         o.uv = input.uv * _BaseColorMap_ST.xy + _BaseColorMap_ST.zw;
         float3 vertexColor = _UseVertexColor > 0.5 ? input.color.rgb : float3(1.0, 1.0, 1.0);
+        vertexColor *= 1.0 - _VegWindParams.z * (1.0 - smoothstep(0.0, 0.26, positionMS.y / max(0.0001, _VegModel.x)));
         o.color = float4(vertexColor * UnpackTint(instance.tint).rgb, 1.0);
         o.fade = float4(fadeIn, fadeOut, (float)fog, (state & 4u) != 0u ? 1.0 : 0.0);
         return o;

@@ -90,7 +90,7 @@ public enum TerrainDebugMode
 /// materials, world wrapping, water integration, season masks, and exact mesh picking.
 /// PlanetTextureBaker remains responsible for minimap and tile lookup data only.
 /// </summary>
-public class HexMapChunkManager : MonoBehaviour
+public partial class HexMapChunkManager : MonoBehaviour
 {
 
 
@@ -659,6 +659,7 @@ public class HexMapChunkManager : MonoBehaviour
         if (planetGenerator != null && planetGenerator.data != null &&
             planetGenerator.data.TryGetValue(tileIndex, out HexTileData tile))
         {
+            if (Style.profileActive && tile.cliffEdgeMask != 0) subdivision = Mathf.Max(4, subdivision);
             if (tile.elevationTier == ElevationTier.Mountain)
                 subdivision = Mathf.Clamp(Style.mountainTopSubdivision, 2, 4);
             else if (UsesSoftTerraceForTile(tileIndex, tile))
@@ -986,6 +987,22 @@ public class HexMapChunkManager : MonoBehaviour
         float edgeT = edgeDistance > 0.0001f ? Mathf.Clamp01(0.5f + 0.5f * along / (edgeDistance * 0.5773503f)) : 0.5f;
         float edgeY = Mathf.Lerp(GetSharedCornerWorldY(tileIndex, edge), GetSharedCornerWorldY(tileIndex, (edge + 1) % 6), edgeT);
         bool hasTile = TryGetTile(tileIndex, out HexTileData tile);
+        if (hasTile && HexEdgeTraversal.HasCliff(tile, edge))
+        {
+            // Both sides compute the same datum. Isolated ends taper to their shared corner.
+            bool upper = HexEdgeTraversal.IsHigherSide(tile, edge);
+            int other = NeighborAtEdge(tileIndex, edge);
+            float otherY = GetRenderedTerrainWorldY(other);
+            float high = upper ? baseY : otherY;
+            float low = upper ? otherY : baseY;
+            float ramp = Mathf.Max(0.01f, _activeStyle.cliffEndRampFraction);
+            float lip = SmoothStep(0f, ramp, Mathf.Min(edgeT, 1f - edgeT));
+            float crag = PeriodicRollingNoise(worldX, worldZ, _hexRadius * 0.1f, planetGenerator.seed ^ 11437);
+            float ledge = Mathf.Max(high, low + _activeStyle.cliffMinimumVisualDrop);
+            float target = upper ? ledge + _activeStyle.cliffLipHeight * (1f + crag)
+                : low + _activeStyle.cliffTalusFraction * (ledge - low) * (0.5f + 0.4f * crag);
+            edgeY = Mathf.Lerp(edgeY, target, lip);
+        }
         float edgeBlend = hasTile && UsesSoftTerraceForTile(tileIndex, tile)
             ? SmoothStep(s.softTerraceTransitionStart, 1f, radial01)
             : radial01;
@@ -999,7 +1016,8 @@ public class HexMapChunkManager : MonoBehaviour
             landY = Mathf.Lerp(bank, Mathf.Max(landY, bank), riverBlend);
         }
         if (s.hillCrown && hasTile && tile.isLand && tile.elevationTier == ElevationTier.Hill && !tile.isRiver && !tile.isLake)
-            landY += Mathf.Pow(Mathf.Clamp01(1f - radial01 * radial01), s.hillCrownSharpness) * s.hillCrownHeight;
+            landY += Mathf.Pow(Mathf.Clamp01(1f - radial01 * radial01), s.hillCrownSharpness)
+                * s.hillCrownHeight * (0.52f + 0.35f * GetHillMacroSignal(tileIndex));
 
         float bevelSpan = outerRadius / innerRadius - 1f;
         if (radial > 1f && bevelSpan > 0.0001f)
@@ -1014,6 +1032,24 @@ public class HexMapChunkManager : MonoBehaviour
             int waterDistance = Mathf.Min(_geographicalCoastDistance[tileIndex],
                 Mathf.Min(_geographicalRiverDistance[tileIndex], _geographicalLakeDistance[tileIndex]));
             micro *= Mathf.Clamp01(waterDistance * 0.5f);
+        }
+        if (hasTile && UsesGeographicalElevation && radial01 > 0.45f &&
+            !tile.isRiver && !HexEdgeTraversal.HasCliff(tile, edge))
+        {
+            int other = NeighborAtEdge(tileIndex, edge);
+            if (TryGetTile(other, out var adjacent) && adjacent.elevationTier == ElevationTier.Mountain && tile.isLand &&
+                tile.elevationTier != ElevationTier.Mountain && !tile.IsWaterTile)
+                landY += _activeStyle.mountainFoothillHeight * Mathf.Sin(Mathf.PI * edgeT) * SmoothStep(0.45f, 0.7f, radial01) * (1f - SmoothStep(0.7f, 1f, radial01));
+            if (adjacent != null && !adjacent.isRiver &&
+                (IsStillWater(tile) != IsStillWater(adjacent)))
+            {
+                float water = IsStillWater(tile) ? GetTileWaterSurfaceY(tileIndex, tile) : GetTileWaterSurfaceY(other, adjacent);
+                float signed = (IsStillWater(tile) ? -1f : 1f) * (0.8660254f - edgeDistance / _hexRadius);
+                float wave = WaterShoreField.CoastOffset(grid, worldX, worldZ);
+                float slope = water + (signed + wave) * 1.5f;
+                float taper = SmoothStep(0f, 0.18f, Mathf.Min(edgeT, 1f - edgeT));
+                landY = Mathf.Lerp(landY, slope, taper * (1f - SmoothStep(0.09f, 0.38f, Mathf.Abs(signed))));
+            }
         }
         float carve = SampleRiverCarve(tileIndex, localX, localZ, landY, out float riverInfluence);
         // Undulation must never lift a river bed back above its water surface.
@@ -1053,7 +1089,11 @@ public class HexMapChunkManager : MonoBehaviour
         var tangent = new Vector3(-EdgeNormalZ[edge], 0f, EdgeNormalX[edge]);
         int neighbor = grid.GetTileAtPosition(center + outward * (_hexRadius * 1.05f));
         float acrossSlope;
-        if (TryGetTile(tileIndex, out HexTileData tile) && UsesSoftTerraceForTile(tileIndex, tile))
+        if (TryGetTile(tileIndex, out HexTileData tile) && HexEdgeTraversal.HasCliff(tile, edge))
+            acrossSlope = 0f;
+        else if (UsesGeographicalElevation && TryGetTile(neighbor, out var opposite) && tile.isLand && opposite.isLand)
+            acrossSlope = (GetRenderedTerrainWorldY(neighbor) - baseY) / (_hexRadius * 1.7320508f);
+        else if (UsesSoftTerraceForTile(tileIndex, tile))
             acrossSlope = 0f;
         else if (neighbor >= 0 && neighbor != tileIndex && IsSameTerrainTier(tileIndex, neighbor))
             acrossSlope = (GetRenderedTerrainWorldY(neighbor) - baseY) / (_hexRadius * 1.7320508f);
@@ -1068,7 +1108,7 @@ public class HexMapChunkManager : MonoBehaviour
     private int ChooseStyledSurfaceVariant(HexTileData tile, int stableSeed, int variantCount, int surfaceIndex, bool mountainSlices)
     {
         CampaignSurfaceVariantMode mode = mountainSlices ? _activeStyle.mountainVariantMode : _activeStyle.groundVariantMode;
-        if (mode == CampaignSurfaceVariantMode.SingleVariant)
+        if (mode == CampaignSurfaceVariantMode.SingleVariant || mode == CampaignSurfaceVariantMode.ContinuousBlend)
             return Mathf.Clamp(_activeStyle.singleVariantIndex, 0, variantCount - 1);
         if (mode == CampaignSurfaceVariantMode.PerTile)
             return ChooseSurfaceVariant(stableSeed, variantCount, -1);
@@ -1207,6 +1247,7 @@ public class HexMapChunkManager : MonoBehaviour
         if (!active) return;
 
         CampaignTerrainStyleProfile p = _activeStyle;
+        BindGround(material, p);
         material.SetVectorArray("_CampaignBiomeBaseColor", campaignBiomeBaseColors);
         material.SetVectorArray("_CampaignBiomeMountainColor", campaignBiomeMountainColors);
         material.SetVectorArray("_CampaignBiomeDetailScale", campaignBiomeDetailScales);
@@ -1231,6 +1272,7 @@ public class HexMapChunkManager : MonoBehaviour
     {
         bool wasStyled = _styleResolved && _style.profileActive;
         ResolveTerrainStyle();
+        BuildEnvironment();
         PrepareModularMountainPlan();
         if ((wasStyled || _style.profileActive) && biomeIndexLookup != null && bakeResult.lut != null)
         {
@@ -1415,6 +1457,7 @@ public class HexMapChunkManager : MonoBehaviour
 
     private void LateUpdate()
     {
+        _environment?.Flush();
         bool applied = false;
 
         if (_geographicalRefreshPending && _buildCoroutine == null && chunks != null)
@@ -1842,7 +1885,7 @@ public class HexMapChunkManager : MonoBehaviour
             yield break;
         }
 
-        // Create shared material
+        BuildEnvironment();
         CreateSharedMaterial();
 
         if (logTransformChainOnBuild && ShouldRunDiagnostics())
@@ -2834,8 +2877,18 @@ public class HexMapChunkManager : MonoBehaviour
         Vector2 across = new Vector2(-ridge.y, ridge.x);
         float along = Vector2.Dot(local, ridge) / innerRadius;
         float perpendicular = Vector2.Dot(local, across) / innerRadius;
+        int shapeSeed = unchecked(tileIndex * 19349663 ^ (planetGenerator != null ? planetGenerator.seed : 0));
+        float offset = _activeStyle != null ? _activeStyle.mountainSummitOffset : 0f;
+        float phase = HashAngle(shapeSeed);
+        along -= offset * Mathf.Cos(phase);
+        perpendicular -= offset * Mathf.Sin(phase);
         float ridgeLength = Mathf.Lerp(mountainRidgeLengthShoulder, mountainRidgeLengthSummit, prominence);
         float ridgeWidth = Mathf.Lerp(mountainRidgeWidthShoulder, mountainRidgeWidthSummit, prominence);
+        if (_activeStyle != null)
+        {
+            ridgeWidth *= 0.83f + 0.34f * HashToUnitFloat(shapeSeed ^ 101);
+            perpendicular += mountainShapeAsymmetry * Mathf.Sin(3.7f * along + phase) * radial01;
+        }
         float elliptical = along * along / (ridgeLength * ridgeLength) + perpendicular * perpendicular / (ridgeWidth * ridgeWidth);
         float sharpness = Mathf.Lerp(mountainPeakSharpnessShoulder, mountainPeakSharpnessSummit, prominence);
         float ridgeCrest = Mathf.Pow(Mathf.Clamp01(1f - elliptical), sharpness);
@@ -2844,6 +2897,14 @@ public class HexMapChunkManager : MonoBehaviour
         float asymmetry = 1f + mountainShapeAsymmetry * Mathf.Sin((along * 2.1f + perpendicular * 3.7f) + tileIndex * 0.618f);
         float boundaryFalloff = 1f - SmoothStep(mountainBoundaryFalloffStart, 1f, radial01);
         float peakHeight = Mathf.Lerp(mountainPeakHeightShoulder, mountainPeakHeightSummit, prominence);
+        if (_activeStyle != null)
+        {
+            float spur = along + 0.57f * (Mathf.Cos(phase) > 0 ? 1 : -1);
+            float cross = perpendicular - 0.21f * Mathf.Sin(phase);
+            float secondary = Mathf.Pow(Mathf.Clamp01(1f - spur * spur * 4f - cross * cross * 7f), 1.7f);
+            crest = 0.32f * shoulder + 0.68f * ridgeCrest + secondary * _activeStyle.mountainSecondaryPeakStrength * 0.65f;
+            peakHeight *= 0.86f + 0.28f * HashToUnitFloat(shapeSeed ^ 869);
+        }
         float peak = crest * asymmetry * boundaryFalloff * peakHeight;
         if (radial01 <= 0.15f) return peak;
 
@@ -2863,7 +2924,9 @@ public class HexMapChunkManager : MonoBehaviour
         float tangent = -local.x * EdgeNormalZ[edge] + local.y * EdgeNormalX[edge];
         float edgeT = Mathf.Clamp01(0.5f + 0.5f * tangent / (edgeDistance * 0.5773503f));
         float saddle = Mathf.Sin(Mathf.PI * edgeT);
-        return peak + connection * 0.4f * saddle * saddle * SmoothStep(0.15f, 1f, radial01);
+        float continuity = _activeStyle != null ? _activeStyle.mountainRidgeContinuity : 0.4f;
+        float arm = Mathf.Lerp(Mathf.Abs(Vector2.Dot(ridge, new Vector2(outward.x, outward.z))), 1f, radial01);
+        return peak + connection * continuity * arm * saddle * saddle * SmoothStep(0.15f, 0.94f, radial01);
     }
 
     internal bool IsSameTerrainTier(int a, int b)
@@ -2899,6 +2962,11 @@ public class HexMapChunkManager : MonoBehaviour
             }
         }
 
+        if (_activeStyle != null && TryFormationCorner(tileIndex, firstNeighbor, secondNeighbor, out float ledge))
+        {
+            if (_geographicalCorners != null) _geographicalCorners[cacheIndex] = ledge;
+            return ledge;
+        }
         float firstY = firstNeighbor >= 0 ? GetRenderedTerrainWorldY(firstNeighbor) : sum;
         float secondY = secondNeighbor >= 0 ? GetRenderedTerrainWorldY(secondNeighbor) : sum;
         bool mountainBoundary = TryGetMountainBoundaryHeight(tileIndex, firstNeighbor, secondNeighbor,
@@ -3004,7 +3072,7 @@ public class HexMapChunkManager : MonoBehaviour
             minimum = Mathf.Min(minimum, height);
             maximum = Mathf.Max(maximum, height);
         }
-        return maximum - minimum <= s.smoothLandTransitionLimit;
+        return UsesGeographicalElevation || maximum - minimum <= s.smoothLandTransitionLimit;
     }
 
     private float MountainCornerConnection(int first, int second)
@@ -3784,6 +3852,7 @@ public class HexMapChunkManager : MonoBehaviour
         vegetationLighting.skyAmbient = s.skyAmbientColor;
         vegetationLighting.groundAmbient = s.groundAmbientColor;
         vegetationLighting.wrap = s.wrapLighting;
+        vegetationLighting.contactStrength = _activeStyle != null ? _activeStyle.vegetationContactStrength : 0f;
         _vegetationLighting = vegetationLighting;
         if (vegetationRenderer != null)
             vegetationRenderer.SetLighting(_vegetationLighting);
@@ -5063,7 +5132,7 @@ public class HexMapChunkManager : MonoBehaviour
     private float GetRiverWaterlineRadius(float waterY)
     {
         float bankY = (planetGenerator != null ? planetGenerator.SeaLevelWorldY : 0f) + Style.flatHeightAboveSea;
-        float depth = Mathf.Max(0f, bankY - waterY);
+        float depth = UsesGeographicalElevation ? 0.25f : Mathf.Max(0f, bankY - waterY);
         float submerged = Mathf.Clamp01(depth / Mathf.Max(0.001f, Mathf.Max(riverChannelCarveDepth, depth + 0.08f)));
         // Inverse of the smoothstep that shapes the bank in SampleRiverCarve.
         float along = 0.5f - Mathf.Sin(Mathf.Asin(1f - 2f * (1f - submerged)) / 3f);
@@ -5626,8 +5695,16 @@ public class HexMapChunkManager : MonoBehaviour
         float seaRiverHalfWidth = GetRiverWaterlineRadius(GetOceanWaterSurfaceY());
         float[] distances = WaterShoreField.Build(grid, planetGenerator.data, RiverCourses, seaRiverHalfWidth, width, height);
         _shoreDistanceTex = CreateField("WaterShoreDistance", distances, width, height);
+        var shores = new byte[width * height];
         _landBankDistanceTex = CreateField("LandBankDistance",
-            WaterShoreField.BuildLandBank(grid, planetGenerator.data, RiverCourses, GetRiverWaterlineRadius, width, height), width, height);
+            WaterShoreField.BuildLandBank(grid, planetGenerator.data, RiverCourses, GetRiverWaterlineRadius, width, height, shores), width, height);
+        _shoreKinds = new Texture2D(width, height, TextureFormat.R8, false, true)
+        {
+            name = "Bank environments", filterMode = FilterMode.Point,
+            wrapModeU = enableWrap ? TextureWrapMode.Repeat : TextureWrapMode.Clamp, wrapModeV = TextureWrapMode.Clamp
+        };
+        _shoreKinds.SetPixelData(shores, 0);
+        _shoreKinds.Apply(false, true);
         int oceanWidth = Mathf.Max(64, width / 4), oceanHeight = Mathf.Max(32, height / 4);
         _openOceanTex = CreateField("WaterOpenOcean",
             WaterShoreField.BuildOpenOcean(grid, planetGenerator.data, oceanWidth, oceanHeight), oceanWidth, oceanHeight);
@@ -5649,8 +5726,11 @@ public class HexMapChunkManager : MonoBehaviour
         }
     }
 
+    private Texture2D _shoreKinds;
     private void DestroyShoreDistanceField()
     {
+        if (_shoreKinds != null) DestroyImmediate(_shoreKinds);
+        _shoreKinds = null;
         if (_shoreDistanceTex != null) DestroyImmediate(_shoreDistanceTex);
         if (_landBankDistanceTex != null) DestroyImmediate(_landBankDistanceTex);
         if (_openOceanTex != null) DestroyImmediate(_openOceanTex);
@@ -5667,6 +5747,7 @@ public class HexMapChunkManager : MonoBehaviour
         if (!enabled) return;
         HexGridLookupData lookup = grid.GetLookupData();
         sharedMaterial.SetTexture("_LandBankDistanceTex", _landBankDistanceTex);
+        sharedMaterial.SetTexture("_ShoreKinds", _shoreKinds);
         sharedMaterial.SetVector("_LandBankArea", new Vector4(
             lookup.offsetX - lookup.s * 0.8660254f, lookup.minZCorner,
             1f / grid.HorizontalPeriod, 1f / (lookup.maxZCorner - lookup.minZCorner)));
@@ -7165,6 +7246,8 @@ public class HexMapChunkManager : MonoBehaviour
         if (_regionalReliefCached != null && tileIndex >= 0 && tileIndex < _regionalReliefCached.Length)
             _regionalReliefCached[tileIndex] = false;
         UpdateTerrainDataTexturesForTile(tileIndex);
+        RefreshEnvironment(tileIndex, true);
+        UnitMovementController.Instance?.ClearPathCache();
 
         if (tileToChunk.TryGetValue(tileIndex, out HexMapChunk chunk))
         {
@@ -7248,6 +7331,8 @@ public class HexMapChunkManager : MonoBehaviour
                 if (index >= 0 && index < _regionalReliefCached.Length)
                     _regionalReliefCached[index] = false;
         UpdateTerrainDataTexturesForTiles(tileList);
+        foreach (int index in tileList) RefreshEnvironment(index, true);
+        UnitMovementController.Instance?.ClearPathCache();
 
         HashSet<HexMapChunk> affectedChunks = new HashSet<HexMapChunk>();
 
@@ -7371,6 +7456,7 @@ public class HexMapChunkManager : MonoBehaviour
     /// </summary>
     public void DestroyAllChunks()
     {
+        ReleaseEnvironment();
         if (vegetationRenderer != null)
             vegetationRenderer.ClearVegetation();
         mountainVisualRenderer?.ClearVisuals();

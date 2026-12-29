@@ -281,8 +281,7 @@ public sealed class BattleResultApplier
     private static IEnumerable<int> GetPlacementCandidates(BattleResult result, EngagementPreview preview, CombatUnit unit, BattleUnitOutcome outcome)
     {
         int startingTile = outcome.SuggestedCampaignTile >= 0 ? outcome.SuggestedCampaignTile : unit.currentTileIndex;
-        if (outcome.Retreated && outcome.WithdrawalCampaignTile >= 0)
-            yield return outcome.WithdrawalCampaignTile;
+        int origin = unit.currentTileIndex >= 0 ? unit.currentTileIndex : startingTile;
         bool winner = outcome.Side == result.WinningSide;
         int preferredTile = outcome.Retreated && outcome.WithdrawalCampaignTile >= 0
             ? outcome.WithdrawalCampaignTile
@@ -293,32 +292,33 @@ public sealed class BattleResultApplier
         if (!outcome.Retreated && winner && outcome.Side == BattleSide.Defender)
             preferredTile = preview.AnchorTile;
 
-        if (preferredTile >= 0)
-            yield return preferredTile;
-
-        bool mustWithdraw = !winner || outcome.Retreated;
-        if (!mustWithdraw && startingTile >= 0 && startingTile != preferredTile)
-            yield return startingTile;
-
         var tileSystem = TileSystem.GetForPlanet(preview.PlanetIndex) ?? TileSystem.Instance;
-        int retreatOrigin = startingTile >= 0 ? startingTile : preview.AnchorTile;
-        if (tileSystem == null || retreatOrigin < 0)
-            yield break;
+        if (tileSystem == null || origin < 0) yield break;
 
-        var seen=new HashSet<int>{retreatOrigin}; var queue=new Queue<(int tile,int depth)>(); queue.Enqueue((retreatOrigin,0));
-        while(queue.Count>0)
+        // Even a suggested withdrawal cell or a victorious advance must have a legal route.
+        var seen = new HashSet<int> { origin };
+        var queue = new Queue<(int tile, int depth)>();
+        var alternatives = new List<int>();
+        queue.Enqueue((origin, 0));
+        while (queue.Count > 0)
         {
-            var current=queue.Dequeue(); if(current.depth>=3)continue;
-            int[] neighbors=tileSystem.GetNeighbors(current.tile); System.Array.Sort(neighbors);
-            for(int i=0;i<neighbors.Length;i++)
+            var current = queue.Dequeue();
+            if (current.depth >= 3) continue;
+            int[] neighbors = (int[])tileSystem.GetNeighbors(current.tile).Clone();
+            System.Array.Sort(neighbors);
+            foreach (int candidate in neighbors)
             {
-                int candidate=neighbors[i]; if(!seen.Add(candidate))continue;
-                var tile=tileSystem.GetTileData(candidate);
-                if(tile!=null&&UnitLayerRules.CanUnitUseTileOnLayer(unit,tile,unit.currentLayer)
-                    && (tile.owner==null||tile.owner==unit.owner)) yield return candidate;
-                queue.Enqueue((candidate,current.depth+1));
+                if (!HexEdgeTraversal.CanCross(tileSystem, current.tile, candidate, unit) || !seen.Add(candidate)) continue;
+                var tile = tileSystem.GetTileData(candidate);
+                if (tile == null || !UnitLayerRules.CanUnitUseTileOnLayer(unit, tile, unit.currentLayer)) continue;
+                if (candidate == preferredTile) yield return candidate;
+                if (tile.owner != null && tile.owner != unit.owner) continue;
+                if (candidate != preferredTile) alternatives.Add(candidate);
+                queue.Enqueue((candidate, current.depth + 1));
             }
         }
+        if (preferredTile == origin || (winner && !outcome.Retreated)) yield return origin;
+        foreach (int candidate in alternatives) yield return candidate;
     }
 
     private static IEnumerable<int> GetSpacePlacementCandidates(BattleResult result, EngagementPreview preview, CombatUnit unit, BattleUnitOutcome outcome)

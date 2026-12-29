@@ -243,6 +243,9 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         return FindPathOnPlanet(startIndex, endIndex, planetIndex, unit, false);
     }
 
+    public List<int> FindPathForHerd(Herd herd, int destination) =>
+        herd == null ? null : FindPathOnPlanet(herd.currentTileIndex, destination, herd.planetIndex, null, true);
+
     public List<int> FindPathForBand(Band band, int destination)
     {
         return band == null ? null : FindPathOnPlanet(band.CurrentTileIndex, destination, band.PlanetIndex, null, true);
@@ -345,8 +348,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
             {
                 var neighborTile = ts.GetTileData(neighbor);
                 if (neighborTile == null) continue;
-                if (!isOrbit && !HexEdgeTraversal.CanCross(ts, current, neighbor,
-                    HexEdgeTraversal.UnitIgnoresCliffs(unit))) continue;
+                if (!isOrbit && !HexEdgeTraversal.CanCross(ts, current, neighbor, unit)) continue;
                 if (bandOccupancy?.GetOccupantObject(neighbor, TileLayer.Surface) != null) continue;
                 int moveCost;
                 if (isOrbit)
@@ -487,8 +489,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
             {
                 var neighborTile = ts.GetTileData(neighbor);
                 if (neighborTile == null) continue;
-                if (!isOrbit && !HexEdgeTraversal.CanCross(ts, current, neighbor,
-                    HexEdgeTraversal.UnitIgnoresCliffs(unit))) continue;
+                if (!isOrbit && !HexEdgeTraversal.CanCross(ts, current, neighbor, unit)) continue;
 
                 float moveCost;
                 if (isOrbit)
@@ -627,8 +628,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
             int targetTile = path[stepIndex];
             var tileData = ts != null ? ts.GetTileData(targetTile) : null;
             if (unit.currentLayer != TileLayer.Orbit
-                && !HexEdgeTraversal.CanCross(ts, unit.currentTileIndex, targetTile,
-                    HexEdgeTraversal.UnitIgnoresCliffs(unit)))
+                && !HexEdgeTraversal.CanCross(ts, unit.currentTileIndex, targetTile, unit))
             {
                 orderCancelled = true;
                 breakReason = $"impassable cliff between tiles {unit.currentTileIndex} and {targetTile} at step {stepIndex}";
@@ -868,6 +868,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
 
         for (int i = startIdx; i < path.Count; i++)
         {
+            if (!HexEdgeTraversal.CanCross(ts, i == startIdx ? unit.currentTileIndex : path[i - 1], path[i], unit)) break;
             var td = ts != null ? ts.GetTileData(path[i]) : null;
             int cost = td != null ? BiomeHelper.GetMovementCost(td, unit) : 1;
             if (cost >= 99) break;
@@ -907,8 +908,11 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         var segments = new List<List<int>>();
         var currentSeg = new List<int>();
 
+        int from = unit.currentTileIndex;
         foreach (int tileIndex in path)
         {
+            if (!HexEdgeTraversal.CanCross(ts, from, tileIndex, unit)) break;
+            from = tileIndex;
             var td = ts != null ? ts.GetTileData(tileIndex) : null;
             int cost = td != null ? BiomeHelper.GetMovementCost(td, unit) : 1;
             if (cost >= 99) break;
@@ -1031,7 +1035,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
     public void IssueHerdMove(Herd herd, int targetTileIndex)
     {
         if (herd == null) return;
-        var fullPath = FindPath(herd.currentTileIndex, targetTileIndex, null);
+        var fullPath = FindPathForHerd(herd, targetTileIndex);
         if (fullPath == null || fullPath.Count == 0)
         {
             try { if (UIManager.Instance != null && herd.owner == CivilizationManager.Instance?.playerCiv) UIManager.Instance.ShowNotification("Herd can't reach that tile!"); } catch { }
@@ -1135,8 +1139,11 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         var ts = TileSystem.GetForPlanet(band.PlanetIndex) ?? TileSystem.Instance;
         var result = new List<List<int>>();
         var segment = new List<int>();
+        int from = band.CurrentTileIndex;
         foreach (int index in path)
         {
+            if (!HexEdgeTraversal.CanCross(ts, from, index)) break;
+            from = index;
             var tile = ts != null ? ts.GetTileData(index) : null;
             int cost = Band.GetMovementCost(tile);
             if (cost >= 99) break;
@@ -1166,8 +1173,12 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         var segments = new System.Collections.Generic.List<System.Collections.Generic.List<int>>();
         var currentSeg = new System.Collections.Generic.List<int>();
 
+        var ts = TileSystem.GetForPlanet(herd.planetIndex) ?? TileSystem.Instance;
+        int from = herd.currentTileIndex;
         foreach (int tileIndex in path)
         {
+            if (!HexEdgeTraversal.CanCross(ts, from, tileIndex)) break;
+            from = tileIndex;
             int cost = 1;
             if (remaining < cost)
             {
@@ -1218,6 +1229,11 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
             while (nextStep < path.Count && (travelled >= stepEnds[nextStep] - 0.0001f || travelled >= total - 0.0001f))
             {
                 int previous = herd.currentTileIndex;
+                if (!HexEdgeTraversal.CanCross(ts, previous, path[nextStep]))
+                {
+                    herd.transform.position = ts.GetTileSurfacePosition(previous);
+                    yield break;
+                }
                 herd.currentTileIndex = path[nextStep];
                 try { if (occ != null && previous >= 0) occ.ClearOccupant(previous, TileLayer.Surface); } catch { }
                 try { if (occ != null) occ.SetOccupant(path[nextStep], herd.gameObject, TileLayer.Surface); } catch { }

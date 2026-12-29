@@ -20,6 +20,12 @@ Shader "Custom/BiomeTerrainHDRP"
         _TileSeasonMask ("Tile Season Mask (R=snow,G=wet,B=dry)", 2D) = "white" {}
         _TileSeasonMask_TexSize ("Tile Season Mask TexSize", Vector) = (0,0,0,0)
         _TileSeasonMask_ST ("Tile Season Mask ST", Vector) = (1,1,0,0)
+        [HideInInspector] _GroundAlbedo ("Campaign ground", 2DArray) = "" {}
+        [HideInInspector] _GroundNormal ("Ground XY", 2DArray) = "" {}
+        [HideInInspector] _GroundMask ("Ground MAHS", 2DArray) = "" {}
+        [HideInInspector] _EnvironmentMap ("Environment", 2D) = "black" {}
+        [HideInInspector] _ShoreKinds ("Shore environment", 2D) = "black" {}
+        [HideInInspector] _MovementEdges ("Movement edges", 2D) = "black" {}
         [HideInInspector] _LandBankDistanceTex ("Land Bank Distance", 2D) = "white" {}
         [HideInInspector] _LandBankArea ("Land Bank Area", Vector) = (0,0,0,0)
         [HideInInspector] _LandBankWidth ("Land Bank Width", Float) = 0
@@ -376,6 +382,8 @@ Shader "Custom/BiomeTerrainHDRP"
         return n - 0.5;
     }
 
+    #include "CampaignGround.hlsl"
+
     // Per-biome arrays (set via SetVectorArray from C#, max 64 biomes)
     float4 _BiomeParams[64];
     float4 _BiomeRoughnessOffsets[16]; // packed: each float4 holds 4 biome offsets (max 64 biomes)
@@ -577,7 +585,7 @@ Shader "Custom/BiomeTerrainHDRP"
         // triplanar tiling is small. This biases the per-axis sample UVs by a
         // deterministic tile-local offset.
         float2 tileIdx = floor(mapUV / max(_BiomeIndexMap_TexelSize.xy, 1e-6));
-        float2 tileHash = HexHash(tileIdx);
+        float2 tileHash = _CampaignStyleEnabled > 0.5 ? float2(0,0) : HexHash(tileIdx);
 
         // Hex-tiled triplanar (9 samples: 3 axes x 3 hex cells)
         float4 sX = SampleHexTiled(TEXTURE2D_ARRAY_ARGS(tex, samp), worldPos.zy * tiling + tileHash, sliceIndex);
@@ -619,7 +627,7 @@ Shader "Custom/BiomeTerrainHDRP"
 
         // Per-tile hash to offset hex sampling similarly to albedo sampling.
         float2 tileIdx = floor(mapUV / max(_BiomeIndexMap_TexelSize.xy, 1e-6));
-        float2 tileHash = HexHash(tileIdx);
+        float2 tileHash = _CampaignStyleEnabled > 0.5 ? float2(0,0) : HexHash(tileIdx);
 
         // Hex-tiled triplanar normals with whiteout reorientation
         float3 tnX = SampleNormalHexTiled(TEXTURE2D_ARRAY_ARGS(tex, samp), worldPos.zy * tiling + tileHash, sliceIndex);
@@ -777,6 +785,7 @@ Shader "Custom/BiomeTerrainHDRP"
             {
                 float3 positionOS : POSITION;
                 float2 uv : TEXCOORD0;
+                float4 relief : TEXCOORD6;
                 float3 normalOS : NORMAL;
                 float4 tangentOS : TANGENT;
             };
@@ -785,6 +794,7 @@ Shader "Custom/BiomeTerrainHDRP"
             {
                 float4 positionCS : SV_POSITION;
                 float2 uv : TEXCOORD0;
+                float4 relief : TEXCOORD6;
                 float3 positionWS : TEXCOORD1;
                 float3 normalWS : TEXCOORD2;
                 float3 tangentWS : TEXCOORD3;
@@ -799,6 +809,7 @@ Shader "Custom/BiomeTerrainHDRP"
             {
                 float3 positionOS : INTERNALTESSPOS;
                 float2 uv : TEXCOORD0;
+                float4 relief : TEXCOORD6;
                 float3 normalOS : NORMAL;
                 float4 tangentOS : TANGENT;
             };
@@ -815,6 +826,7 @@ Shader "Custom/BiomeTerrainHDRP"
                 FwdHullCP o;
                 o.positionOS = input.positionOS;
                 o.uv = input.uv;
+                o.relief = input.relief;
                 o.normalOS = input.normalOS;
                 o.tangentOS = input.tangentOS;
                 return o;
@@ -861,6 +873,7 @@ Shader "Custom/BiomeTerrainHDRP"
                 o.bitangentWS = cross(o.normalWS, o.tangentWS) * tangentOS.w;
                 o.viewDirWS = GetWorldSpaceNormalizeViewDir(o.positionWS);
                 o.uv = uv;
+                o.relief = bary.x * patch[0].relief + bary.y * patch[1].relief + bary.z * patch[2].relief;
                 return o;
             }
 
@@ -878,6 +891,7 @@ Shader "Custom/BiomeTerrainHDRP"
                 o.bitangentWS = cross(o.normalWS, o.tangentWS) * input.tangentOS.w;
                 o.viewDirWS = GetWorldSpaceNormalizeViewDir(o.positionWS);
                 o.uv = input.uv;
+                o.relief = input.relief;
                 return o;
             }
 
@@ -1044,8 +1058,9 @@ Shader "Custom/BiomeTerrainHDRP"
                 int terrainDebugMode = (int)round(_TerrainDebugMode);
                 // Convert to absolute WS so triplanar UVs are world-anchored (no camera swimming).
                 float3 worldPos = GetAbsolutePositionWS(input.positionWS);
-                float2 groundDx = ddx(worldPos.xz);
-                float2 groundDy = ddy(worldPos.xz);
+                float3 groundDDX = ddx(worldPos), groundDDY = ddy(worldPos);
+                float2 groundDx = groundDDX.xz;
+                float2 groundDy = groundDDY.xz;
                 float3 V = normalize(_WorldSpaceCameraPos - worldPos);
                 // Use camera-forward distance: how far the sampled world point
                 // lies along the camera view ray. This ties fades strictly to
@@ -1073,6 +1088,9 @@ Shader "Custom/BiomeTerrainHDRP"
                 float4 biomeParams = _BiomeParams[centerBiome];
                 float effectiveTiling = _TriTiling * max(biomeParams.x, 0.01);
                 bool isTopFace = meshNormal.y >= 0.70;
+                // Canonicalize ghost columns without quantizing the sampling position.
+                if (_CampaignStyleEnabled > 0.5 && _EnvironmentArea.z > 0)
+                    worldPos.x -= round((worldPos.x - (uv.x - 0.5) * _MapWidth) * _EnvironmentArea.z) / _EnvironmentArea.z;
 
                 // Flat stepped tops use one predictable XZ planar lookup. Bevels/walls retain
                 // triplanar sampling for projection continuity, always from centerSlice.
@@ -1105,7 +1123,7 @@ Shader "Custom/BiomeTerrainHDRP"
                     if (sliceAverage.a > 0.5)
                         baseAlbedo = CampaignStylizeAlbedo(baseAlbedo, styleBiomeColor, sliceAverage, styleDetail.x);
                     [branch]
-                    if (_BiomeBlendRadius > 0.0 && styleMountainMask < 0.5 && biomeParams.w < 0.5 && isTopFace)
+                    if (_BiomeBlendRadius > 0.0 && styleMountainMask < 0.5 && biomeParams.w < 0.5 && meshNormal.y > 0.1 && input.relief.x < 0.01)
                         baseAlbedo = BlendGroundBiomes(baseAlbedo, centerBiome, uv, worldPos.xz, groundDx, groundDy, camDist);
                 }
                 float microNormalScale = campaignStyle ? styleDetail.y : 1.0;
@@ -1131,6 +1149,20 @@ Shader "Custom/BiomeTerrainHDRP"
                     _CliffSlopeThreshold + cliffBlendWidth,
                     meshNormal.y);
                 float3 materialAlbedo = baseAlbedo;
+                float4 env = 0;
+                float face = campaignStyle ? saturate(input.relief.x) : 0.0;
+                float lod = 1.0 - smoothstep(_DetailFadeStart, max(_DetailFadeStart + 0.01, _DetailFadeEnd), camDist);
+                if (campaignStyle && _EnvironmentArea.z > 0 && biomeParams.w < 0.5 && face < 0.01)
+                {
+                    float2 controlUV = (worldPos.xz - _EnvironmentArea.xy) * _EnvironmentArea.zw;
+                    env = SAMPLE_TEXTURE2D_LOD(_EnvironmentMap, sampler_LandBankDistanceTex, controlUV, 0);
+                    float mixAmount = _GroundMix.x * lod * (1.0 - saturate(centerSample.b) * smoothstep(0, 0.38, input.relief.z));
+                    [branch] if (mixAmount > 0.001)
+                        ContinuousGround(controlUV, worldPos, groundDx, groundDy, centerBiome, env, lod, meshNormal, styleBiomeColor,
+                            mixAmount, materialAlbedo, normalWS, mask);
+                    materialAlbedo *= (1.0 - env.g * _GroundResponse.x) * (1.0 - env.r * _GroundResponse.y);
+                }
+                if (campaignStyle) sideBlend *= face > 0.01 ? 1.0 : 0.18;
 
                 // Mountain rock is an independent, Mountain-only slope response. The
                 // selected mountain override slice remains the substrate, preserving the
@@ -1145,6 +1177,11 @@ Shader "Custom/BiomeTerrainHDRP"
                     mountainSlope);
                 mountainRockBlend *= mountainMask * saturate(_MountainRockStrength) * _EnableMountainRockBlend;
 
+                if (campaignStyle && mountainMask > 0.5)
+                {
+                    float rise = smoothstep(0, max(0.01, _PeakMix.x), input.relief.z);
+                    mountainRockBlend = rise * saturate(mountainRockBlend + _PeakMix.y * input.relief.z + mountainSlope * 0.42);
+                }
                 if (mountainRockBlend > 0.001 && _CliffSliceCount > 0.5)
                 {
                     float mountainHash = frac(sin(dot(worldPos.xz, float2(12.9898, 78.233))) * 43758.5453);
@@ -1186,7 +1223,11 @@ Shader "Custom/BiomeTerrainHDRP"
                     mask.a = lerp(mask.a, max(0.05, mask.a * 0.3), mountainRockBlend);
                 }
 
-                if (sideBlend > 0.001 && _CliffStrength > 0.001 && _CliffSliceCount > 0.5)
+                [branch] if (face > 0.01 && _GroundOptional.z >= 0)
+                {
+                    RockFace(worldPos, groundDDX, groundDDY, meshNormal, triWeights, face, styleFade, materialAlbedo, normalWS, mask);
+                }
+                else if (sideBlend > 0.001 && _CliffStrength > 0.001 && _CliffSliceCount > 0.5)
                 {
                     float hash = frac(sin(dot(worldPos.xz, float2(12.9898, 78.233))) * 43758.5453);
                     // floor(hash * count) covers [0, count-1] and remains valid for
@@ -1213,7 +1254,7 @@ Shader "Custom/BiomeTerrainHDRP"
                     mask.a = lerp(mask.a, max(0.05, mask.a * 0.3), cliffAmount);
                 }
 
-                if (_EnableHillRockPatches > 0.5 && _CliffSliceCount > 0.5)
+                if (face < 0.01 && lod > 0.01 && _EnableHillRockPatches > 0.5 && _CliffSliceCount > 0.5)
                 {
                     float hillMask = SAMPLE_TEXTURE2D_LOD(_HillMaskTex, sampler_BiomeIndexMap, uv, 0).r;
                     if (hillMask > 0.5 && _HillRockCoverage > 0.001 && _HillRockBlend > 0.001)
@@ -1271,44 +1312,12 @@ Shader "Custom/BiomeTerrainHDRP"
                     }
                 }
 
-                if (_LandBankWidth > 0.001 && _LandBankArea.z > 0.0)
+                if (_LandBankWidth > 0.001 && _LandBankArea.z > 0.0 && face < 0.01)
                 {
                     float2 bankUV = (worldPos.xz - _LandBankArea.xy) * _LandBankArea.zw;
-                    float bankDistance = SAMPLE_TEXTURE2D(_LandBankDistanceTex, sampler_LandBankDistanceTex, bankUV).r;
-                    [branch]
-                    if (bankDistance < _LandBankWidth * 1.45
-                        && bankDistance > -_LandBankWidth * 0.20
-                        && mountainMask < 0.5 && meshNormal.y > 0.35)
-                    {
-                        // The Coast biome's own sand creeps inland: a coarse noise varies how far each
-                        // stretch of beach reaches, and fine noise plus the sand's own grain break up
-                        // its inland edge so it reads as drifted sand rather than a painted stripe.
-                        float2 bankNoiseCells = max(1.0, float2(_MapWidth, _MapHeight) * 1.5);
-                        float bankWidth = _LandBankWidth * (1.0 + 0.8 * CampaignMacroNoise(bankUV, bankNoiseCells, 19.0));
-                        float fineNoise = CampaignMacroNoise(bankUV, bankNoiseCells * 7.0, 37.0);
-                        float3 sand = _LandBankColor.rgb;
-                        float sandGrain = 0.0;
-                        if (_LandBankSand.x >= 0.0 && _LandBankSand.x < _TotalSlices)
-                        {
-                            float2 sandUV = worldPos.xz * _LandBankSand.y;
-                            float repeats = max(1.0, round(_LandBankSand.y / _LandBankArea.z));
-                            sandUV.x = bankUV.x * repeats;
-                            float2 sandTiling = float2(repeats * _LandBankArea.z, _LandBankSand.y);
-                            float3 sampled = SAMPLE_TEXTURE2D_ARRAY_GRAD(_BiomeAlbedoArray, sampler_BiomeAlbedoArray,
-                                sandUV, _LandBankSand.x, groundDx * sandTiling, groundDy * sandTiling).rgb;
-                            float4 sandAverage = CampaignSliceAverage(_LandBankSand.x);
-                            if (sandAverage.a > 0.5)
-                                sandGrain = dot(sampled - sandAverage.rgb, float3(0.3, 0.59, 0.11));
-                            // Keep the real texture; only a light pull keeps it in the map's palette.
-                            sand = lerp(sampled, CampaignStylizeAlbedo(sampled, sand, sandAverage, 1.0), 0.15);
-                        }
-                        float reach = 1.0 - bankDistance / max(bankWidth, 0.001) + fineNoise * 0.45 + sandGrain * 0.8;
-                        float bank = smoothstep(0.0, 0.22, reach) *
-                            saturate(_LandBankStrength) * smoothstep(0.35, 0.75, meshNormal.y);
-                        // Damp, darker sand right at the waterline.
-                        sand *= lerp(0.82, 1.0, smoothstep(0.0, bankWidth * 0.25, bankDistance));
-                        materialAlbedo = lerp(materialAlbedo, sand, bank);
-                    }
+                    float bankDistance = SAMPLE_TEXTURE2D_LOD(_LandBankDistanceTex, sampler_LandBankDistanceTex, bankUV, 0).r;
+                    [branch] if (bankDistance < _LandBankWidth * 2.5 && bankDistance >= -_LandBankWidth * _ShoreMix.y)
+                        PaintBank(bankUV, bankDistance, worldPos, groundDx, groundDy, meshNormal, styleFade, materialAlbedo, normalWS, mask);
                 }
 
                 // Mask convention: R=metallic, G=AO, B=height, A=smoothness.
@@ -1325,7 +1334,7 @@ Shader "Custom/BiomeTerrainHDRP"
                 if (campaignStyle)
                 {
                     metallic = saturate(_CampaignGroundDetail.w);
-                    smoothness = saturate(_CampaignGroundDetail.z);
+                    smoothness = lerp(saturate(_CampaignGroundDetail.z), smoothness, max(face, _GroundMix.x * lod));
                     // Texture AO is micro-detail, so it fades with distance like the albedo detail.
                     ao = lerp(1.0, ao, styleFade);
                 }
@@ -1358,6 +1367,12 @@ Shader "Custom/BiomeTerrainHDRP"
                 float4 seasonMaskSample = SAMPLE_TEXTURE2D(_TileSeasonMask, sampler_BiomeIndexMap, seasonUV);
                 // seasonMaskSample.r = snow, .g = wet, .b = dry
                 snowMask *= seasonMaskSample.r;
+                if (campaignStyle && mountainMask > 0.5)
+                {
+                    float lineHeight = _PeakMix.z + (input.relief.w - 0.5) * 0.68;
+                    float alpine = smoothstep(lineHeight - _PeakMix.w, lineHeight + _PeakMix.w, input.relief.z);
+                    snowMask = max(snowMask, alpine * smoothstep(0.24, 0.78, meshNormal.y));
+                }
 
                 if (snowMask > 0.01)
                 {
@@ -1552,6 +1567,7 @@ Shader "Custom/BiomeTerrainHDRP"
                     / (1.0 + campaignWrap));
                 // Hemispherical ambient: sky light from above, warmer and darker ground bounce on
                 // walls and shaded slopes. Directional light carries the sun tint.
+                if (campaignStyle) campaignNdotL = lerp(campaignNdotL, saturate(dot(meshNormal, campaignLightDir)), _ReliefMix.z);
                 float campaignHemi = saturate(finalSurfaceNormalWS.y * 0.5 + 0.5);
                 float3 campaignAmbient = saturate(_CampaignAmbientFloor)
                     * lerp(saturate(_CampaignGroundAmbientColor.rgb), saturate(_CampaignSkyAmbientColor.rgb), campaignHemi);
@@ -1573,6 +1589,8 @@ Shader "Custom/BiomeTerrainHDRP"
                 // Add restrained geometry occlusion to the authored AO. This makes stepped
                 // bevels and walls readable even when a surface family's AO map is white.
                 float geometryAO = lerp(0.62, 1.0, saturate(meshNormal.y));
+                if (campaignStyle)
+                    geometryAO *= (1.0 - _ReliefMix.y * saturate(input.relief.y)) * (1.0 - _ReliefMix.w * env.g);
                 float campaignAO = lerp(1.0, min(saturate(ao), geometryAO),
                     saturate(_CampaignAOStrength));
                 // Height shading: channels and low coasts sink, uplands lift slightly.
@@ -1603,6 +1621,41 @@ Shader "Custom/BiomeTerrainHDRP"
                 // Simple Campaign is the sole production lighting model. Seasonal material
                 // treatment is complete before this point; gameplay overlays follow below.
                 float3 finalColor = simpleCampaignLit;
+                if (campaignStyle)
+                {
+                    float haze = smoothstep(_Haze.x, max(_Haze.x + 0.01, _Haze.y), camDist);
+                    float luma = dot(finalColor, float3(0.2126, 0.7152, 0.0722));
+                    finalColor = lerp(lerp(finalColor, luma.xxx, haze * _Haze.w), _HazeColor.rgb, haze * _Haze.z);
+                }
+
+                // Movement range is fogged with the ground. Work in canonical map space
+                // so copies in wrapped columns reference the same six edge bits.
+                if (_RangeGrid.z > 0)
+                {
+                    int index = DecodeTileIndex(uv);
+                    int width = (int)_RangeGrid.z;
+                    int2 cell = int2(index % width, index / width);
+                    int bits = (int)round(LOAD_TEXTURE2D(_MovementEdges, cell).r * 255);
+                    if ((bits & 64) != 0)
+                    {
+                        float2 center = _RangeGrid.xy + float2((cell.x + 0.5 * (cell.y & 1)) * 1.7320508, cell.y * 1.5) * _RangeRadius;
+                        float2 offset = (worldPos.xz - center) / _RangeRadius;
+                        float period = width * 1.7320508;
+                        offset.x -= round(offset.x / period) * period;
+                        float edgeDist = max(abs(offset.x), 0.5 * abs(offset.x) + 0.8660254 * abs(offset.y));
+                        finalColor = lerp(finalColor, float3(0.12, 0.65, 0.8), 0.08 * smoothstep(0.56, 0.83, edgeDist));
+                        if ((bits & 63) != 0)
+                        {
+                            [unroll] for (int d = 0; d < 6; d++)
+                            {
+                                float angle = d * 1.04719755;
+                                float dist = dot(offset, float2(cos(angle), sin(angle)));
+                                if ((bits & (1 << d)) != 0)
+                                    finalColor = lerp(finalColor, float3(1.0, 0.25, 0.055), 0.85 * smoothstep(0.74, 0.80, dist));
+                            }
+                        }
+                    }
+                }
 
                 // Gameplay presentation is applied after the terrain material and lighting.
                 if (_EnableFog > 0.5)
@@ -1631,12 +1684,12 @@ Shader "Custom/BiomeTerrainHDRP"
                 if (_ShowHexGrid > 0.5)
                 {
                     // center and 4-neighbors
-                    float center = round(SAMPLE_TEXTURE2D_LOD(_BiomeIndexMap, sampler_BiomeIndexMap, uv, 0).r);
+                    float center = DecodeTileIndex(uv);
                     float2 bstep = _BiomeIndexMap_TexelSize.xy;
-                    float r = round(SAMPLE_TEXTURE2D_LOD(_BiomeIndexMap, sampler_BiomeIndexMap, uv + float2(bstep.x, 0), 0).r);
-                    float l = round(SAMPLE_TEXTURE2D_LOD(_BiomeIndexMap, sampler_BiomeIndexMap, uv - float2(bstep.x, 0), 0).r);
-                    float u = round(SAMPLE_TEXTURE2D_LOD(_BiomeIndexMap, sampler_BiomeIndexMap, uv + float2(0, bstep.y), 0).r);
-                    float d = round(SAMPLE_TEXTURE2D_LOD(_BiomeIndexMap, sampler_BiomeIndexMap, uv - float2(0, bstep.y), 0).r);
+                    float r = DecodeTileIndex(uv + float2(bstep.x, 0));
+                    float l = DecodeTileIndex(uv - float2(bstep.x, 0));
+                    float u = DecodeTileIndex(uv + float2(0, bstep.y));
+                    float d = DecodeTileIndex(uv - float2(0, bstep.y));
 
                     float edgeCount = 0.0;
                     edgeCount += (abs(center - r) > 0.5) ? 1.0 : 0.0;

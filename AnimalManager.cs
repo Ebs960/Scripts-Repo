@@ -471,12 +471,14 @@ public class AnimalManager : MonoBehaviour
         if (fullPath == null || fullPath.Count == 0) return false;
 
         int remainingMovePoints = unit.currentMovePoints;
+        int previous = unit.currentTileIndex;
         foreach (int tileIndex in fullPath)
         {
             var tileData = ts.GetTileData(tileIndex);
             int movementCost = tileData != null ? BiomeHelper.GetMovementCost(tileData, unit) : 1;
             if (movementCost >= 99 || remainingMovePoints < movementCost) return false;
-            if (!unit.CanMoveTo(tileIndex)) return false;
+            if (!HexEdgeTraversal.CanCross(ts, previous, tileIndex, unit) || !unit.CanMoveToFrom(previous, tileIndex)) return false;
+            previous = tileIndex;
 
             remainingMovePoints -= movementCost;
         }
@@ -500,7 +502,7 @@ public class AnimalManager : MonoBehaviour
         {
             // A destination the unit cannot stand on can never have a usable path; reject it
             // before paying for pathfinding.
-            if (!unit.CanMoveTo(candidate)) continue;
+            if (!unit.CanMoveToFrom(candidate, candidate)) continue;
             if (HasReachablePathThisTurn(unit, candidate))
             {
                 reachable.Add(candidate);

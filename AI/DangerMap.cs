@@ -90,7 +90,7 @@ public class DangerMap
                         if (!IsThreateningUnit(enemy, perspective) || enemy.currentTileIndex < 0 || enemy.planetIndex != planetIndex) continue;
                         int key = enemy.GetRuntimeId();
                         MarkThreatRadiusTracked(ts, key, enemy.currentTileIndex, enemy.CurrentAttack,
-                            Mathf.FloorToInt(enemy.CurrentRange), 1f);
+                            Mathf.FloorToInt(enemy.CurrentRange), 1f, source: enemy);
                     }
                 if (civ.workerUnits != null)
                     foreach (var w in civ.workerUnits)
@@ -156,12 +156,12 @@ public class DangerMap
     /// <summary>
     /// Add/update a threat at a new position (call after unit moves).
     /// </summary>
-    public void UpdateThreat(int threatKey, int centerTile, float attackPower, int range, float weight)
+    public void UpdateThreat(int threatKey, int centerTile, float attackPower, int range, float weight, BaseUnit source = null)
     {
         var contributions = RemoveThreatContributions(threatKey);
         var ts = TileSystem.GetForPlanet(PlanetIndex) ?? TileSystem.Instance;
         if (ts == null) return;
-        MarkThreatRadiusTracked(ts, threatKey, centerTile, attackPower, range, weight, contributions);
+        MarkThreatRadiusTracked(ts, threatKey, centerTile, attackPower, range, weight, contributions, source);
     }
 
     // ──────────────── Event handlers ────────────────
@@ -209,7 +209,7 @@ public class DangerMap
         }
         else if (unit is WorkerUnit) { weight = 0.5f; }
 
-        UpdateThreat(key, args.ToTileIndex, unit.CurrentAttack, range, weight);
+        UpdateThreat(key, args.ToTileIndex, unit.CurrentAttack, range, weight, unit);
     }
 
     private void OnUnitKilled(GameEventManager.CombatEventArgs args)
@@ -224,7 +224,7 @@ public class DangerMap
     // ──────────────── Tracked BFS ────────────────
 
     private void MarkThreatRadiusTracked(TileSystem ts, int threatKey, int centerTile, float attackPower, int range, float weight,
-        List<(int tile, float amount)> contributions = null)
+        List<(int tile, float amount)> contributions = null, BaseUnit source = null)
     {
         if (contributions == null)
             contributions = new List<(int, float)>(range <= 0 ? 1 : 7 * range);
@@ -256,6 +256,7 @@ public class DangerMap
             if (neighbors == null) continue;
             foreach (int n in neighbors)
             {
+                if (range == 1 && !HexEdgeTraversal.CanCross(ts, tile, n, source)) continue;
                 if (n >= 0 && !bfsVisited.Contains(n))
                 {
                     bfsVisited.Add(n);

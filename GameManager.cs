@@ -2158,6 +2158,8 @@ public class GameManager : MonoBehaviour
         }
         generator.planetIndex = planetIndex;
         generator.SetGenerationSeed(GetPlanetGenerationSeed(planetIndex));
+        // Restore topology before OnSurfaceGenerated builds meshes and tile caches.
+        generator.savedCliffs = pendingLoadSave?.planetSeeds?.FirstOrDefault(p => p != null && p.planetIndex == planetIndex);
 
         // Assign the exact ScriptableObject entry that requested this planet.
         if (assignedConfig != null)
@@ -2787,10 +2789,10 @@ public class GameManager : MonoBehaviour
                     seed = pair.Value.seed,
                     explored = planetData.TryGetValue(pair.Key, out var planet) && planet.isExplored,
                     cliffEdgeMasks = pair.Value.data != null
-                        ? pair.Value.data.OrderBy(tile => tile.Key).Select(tile => (int)tile.Value.cliffEdgeMask).ToList()
+                        ? Enumerable.Range(0, pair.Value.Grid.TileCount).Select(i => pair.Value.data.TryGetValue(i, out var t) && t != null ? (int)t.cliffEdgeMask : 0).ToList()
                         : null,
                     cliffHigherSideMasks = pair.Value.data != null
-                        ? pair.Value.data.OrderBy(tile => tile.Key).Select(tile => (int)tile.Value.cliffHigherSideMask).ToList()
+                        ? Enumerable.Range(0, pair.Value.Grid.TileCount).Select(i => pair.Value.data.TryGetValue(i, out var t) && t != null ? (int)t.cliffHigherSideMask : 0).ToList()
                         : null
                 }).ToList(),
             saveName = string.IsNullOrEmpty(saveName) ? $"save_{System.DateTime.Now:yyyyMMdd_HHmmss}" : saveName,
@@ -3396,22 +3398,6 @@ public class GameManager : MonoBehaviour
                 completed?.Invoke(false, "The regenerated planet layout does not match the saved campaign.");
                 yield break;
             }
-        }
-
-        foreach (PauseMenuManager.PlanetSeedSaveData savedSeed in saveData.planetSeeds)
-        {
-            if (savedSeed == null || savedSeed.cliffEdgeMasks == null || savedSeed.cliffEdgeMasks.Count == 0
-                || !planetGenerators.TryGetValue(savedSeed.planetIndex, out PlanetGenerator generated)
-                || generated == null)
-                continue;
-
-            HexEdgeTraversal.RestoreMasks(generated.Grid, generated.data,
-                savedSeed.cliffEdgeMasks, savedSeed.cliffHigherSideMasks);
-            UnitMovementController.Instance?.ClearPathCache();
-            TileSystem tileSystem = TileSystem.GetForPlanet(savedSeed.planetIndex);
-            if (tileSystem == null) continue;
-            foreach (KeyValuePair<int, HexTileData> tile in generated.data)
-                tileSystem.SetTileData(tile.Key, tile.Value);
         }
 
         foreach (var seed in saveData.planetSeeds)

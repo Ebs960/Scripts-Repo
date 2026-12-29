@@ -157,7 +157,8 @@ public static class CombatHelpers
             if (unitObj != null)
             {
                 var unit = unitObj.GetComponent<CombatUnit>();
-                if (unit != null && unit.owner != movingUnit.owner && unit.currentHealth > 0)
+                if (unit != null && unit.owner != movingUnit.owner && unit.currentHealth > 0 &&
+                    (unit.CurrentRange >= 2 || HexEdgeTraversal.CanCross(ts, n, tileIndex, unit)))
                 {
                     hasAdjacentEnemy = true;
                     break;
@@ -166,7 +167,7 @@ public static class CombatHelpers
 
             // Check for a hostile improvement on the neighbor tile that grants ZoC
             var neighborTileData = ts.GetTileData(n);
-            if (neighborTileData?.improvement != null && neighborTileData.improvement.grantsZoneOfControl)
+            if (neighborTileData?.improvement != null && neighborTileData.improvement.grantsZoneOfControl && HexEdgeTraversal.CanCross(ts, n, tileIndex))
             {
                 // Only applies if the improvement belongs to an enemy civ
                 if (neighborTileData.improvementOwner != null && neighborTileData.improvementOwner != movingUnit.owner)

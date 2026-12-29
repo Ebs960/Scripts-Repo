@@ -40,7 +40,7 @@ public static class ArmyTransferService
         if (left.owner == null || left.owner != right.owner) { reason = "Armies must belong to the same civilization."; return false; }
         if (left.planetIndex != right.planetIndex || left.currentLayer != right.currentLayer) { reason = "Armies must be on the same planet and layer."; return false; }
         var tiles = TileSystem.GetForPlanet(left.planetIndex) ?? TileSystem.Instance;
-        if (tiles == null || tiles.GetWrappedHexDistance(left.currentTileIndex, right.currentTileIndex) > 1)
+        if (tiles == null || (left.currentTileIndex != right.currentTileIndex && !HexEdgeTraversal.CanCross(tiles, left.currentTileIndex, right.currentTileIndex, left)))
         { reason = "Armies must rendezvous on adjacent tiles."; return false; }
         return true;
     }

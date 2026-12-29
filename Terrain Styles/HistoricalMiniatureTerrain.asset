@@ -173,7 +173,7 @@ MonoBehaviour:
   hillRockSlope: 0.16
   hillRockSoftness: 0.22
   hillRockSeed: 2718
-  groundVariantMode: 2
+  groundVariantMode: 3
   mountainVariantMode: 2
   singleVariantIndex: 0
   rockVariantIndex: 0

@@ -182,6 +182,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
     public bool randomSeed = true;
     public int seed = 12345;
 
+    [System.NonSerialized] internal PauseMenuManager.PlanetSeedSaveData savedCliffs;
     [Header("Campaign Cliff Generation")]
     [Range(0f, 1f)] public float cliffFrequency = 0.30f;
     [Min(0f)] public float cliffMinimumHeightDifference = 0.30f;
@@ -3480,7 +3481,16 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
 
         // ---------- 6.55 Compute Water Metadata for chunk-based water mesh system ----------
         ComputeWaterMetadata(data, grid, tileCount);
-        GenerateCampaignCliffs();
+        if (savedCliffs != null)
+        {
+            // Legacy saves have no masks. Keep their original, fully open edges.
+            HexEdgeTraversal.RestoreMasks(grid, data, savedCliffs.cliffEdgeMasks, savedCliffs.cliffHigherSideMasks);
+            savedCliffs = null;
+        }
+        else
+            CampaignCliffGenerator.Generate(grid, data, seed, cliffFrequency, cliffMinimumHeightDifference,
+                cliffFormationContinuity, cliffMaximumEdgesPerTile, cliffPlateauFrequency, coastalCliffFrequency);
+        UnitMovementController.Instance?.ClearPathCache();
 
         // ---------- 6.6. Elevation is already in world-space units ----------
         // No normalization needed. The elevation field on each tile IS the world-space
@@ -3501,98 +3511,6 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
             SeaLevelWorldY = manualSeaLevelWorldY;
         }
 
-        void GenerateCampaignCliffs()
-        {
-            if (grid == null || data == null || data.Count == 0) return;
-
-            foreach (HexTileData tile in data.Values)
-            {
-                if (tile == null) continue;
-                tile.cliffEdgeMask = 0;
-                tile.cliffHigherSideMask = 0;
-            }
-            UnitMovementController.Instance?.ClearPathCache();
-
-            var random = new System.Random(unchecked(seed ^ 0x434C4946));
-            int maxEdges = Mathf.Clamp(cliffMaximumEdgesPerTile, 1, 6);
-            float minimumDifference = Mathf.Max(0f, cliffMinimumHeightDifference);
-            float plateauFrequency = Mathf.Clamp01(cliffPlateauFrequency);
-            float coastFrequency = Mathf.Clamp01(coastalCliffFrequency);
-            int[] edgeCounts = new int[grid.TileCount];
-
-            for (int tileIndex = 0; tileIndex < grid.TileCount; tileIndex++)
-            {
-                if (!data.TryGetValue(tileIndex, out HexTileData tile) || tile == null
-                    || !tile.isLand || tile.isLake || tile.isRiver || !tile.isHill || tile.isMountain)
-                    continue;
-                if (random.NextDouble() >= Mathf.Clamp01(cliffFrequency)) continue;
-
-                int edgesToCreate = random.NextDouble() < plateauFrequency ? 2 : 1;
-                for (int edge = 0; edge < edgesToCreate && edgeCounts[tileIndex] < maxEdges; edge++)
-                {
-                    int bestNeighbor = -1;
-                    float bestScore = float.NegativeInfinity;
-                    foreach (int neighborIndex in grid.neighbors[tileIndex])
-                    {
-                        if (!data.TryGetValue(neighborIndex, out HexTileData neighbor) || neighbor == null
-                            || !neighbor.isLand || neighbor.isLake || neighbor.isRiver
-                            || neighbor.isMountain || edgeCounts[neighborIndex] >= maxEdges
-                            || HexEdgeTraversal.HasCliffBetween(grid, data, tileIndex, neighborIndex))
-                            continue;
-
-                        float difference = tile.elevation - neighbor.elevation;
-                        if (difference < minimumDifference) continue;
-                        float score = difference + tile.visualRelief01 * 0.2f + (float)random.NextDouble() * 0.25f;
-                        if (HasNearbyCliff(neighborIndex))
-                            score += Mathf.Clamp01(cliffFormationContinuity);
-                        if (score > bestScore)
-                        {
-                            bestScore = score;
-                            bestNeighbor = neighborIndex;
-                        }
-                    }
-
-                    if (bestNeighbor < 0 || !HexEdgeTraversal.SetCliffBetween(grid, data, tileIndex, bestNeighbor))
-                        break;
-                    edgeCounts[tileIndex]++;
-                    edgeCounts[bestNeighbor]++;
-                }
-            }
-
-            for (int tileIndex = 0; tileIndex < grid.TileCount; tileIndex++)
-            {
-                if (!data.TryGetValue(tileIndex, out HexTileData tile) || tile == null
-                    || !tile.isLand || tile.isRiver || tile.isLake
-                    || !(tile.isHill || tile.isMountain)
-                    || tile.elevation < minimumDifference)
-                    continue;
-                if (random.NextDouble() >= coastFrequency || edgeCounts[tileIndex] >= maxEdges) continue;
-
-                foreach (int neighborIndex in grid.neighbors[tileIndex])
-                {
-                    if (!data.TryGetValue(neighborIndex, out HexTileData neighbor) || neighbor == null
-                        || neighbor.waterType != TileWaterType.Ocean || neighbor.isRiver
-                        || edgeCounts[neighborIndex] >= maxEdges
-                        || HexEdgeTraversal.HasCliffBetween(grid, data, tileIndex, neighborIndex))
-                        continue;
-                    if (!HexEdgeTraversal.SetCliffBetween(grid, data, tileIndex, neighborIndex)) continue;
-                    edgeCounts[tileIndex]++;
-                    edgeCounts[neighborIndex]++;
-                    break;
-                }
-            }
-
-            bool HasNearbyCliff(int index)
-            {
-                foreach (int adjacent in grid.neighbors[index])
-                {
-                    if (data.TryGetValue(adjacent, out HexTileData adjacentTile)
-                        && adjacentTile != null && adjacentTile.cliffEdgeMask != 0)
-                        return true;
-                }
-                return false;
-            }
-        }
         if (ShouldLogDiagnostics())
             Debug.Log($"[PlanetGenerator] SeaLevelWorldY={SeaLevelWorldY:F3} (flatY={flatY:F3} coastElev={coastElevation:F3} matchCoast={seaLevelMatchCoast})");
 

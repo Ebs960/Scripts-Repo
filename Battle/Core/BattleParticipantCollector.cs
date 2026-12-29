@@ -281,7 +281,7 @@ public sealed class BattleParticipantCollector
             for (int i = 0; i < neighbors.Length; i++)
             {
                 int next = neighbors[i];
-                if (!seen.Add(next)) continue;
+                if (!HexEdgeTraversal.CanCross(tileSystem, current.tile, next, unit) || !seen.Add(next)) continue;
                 var data = tileSystem.GetTileData(next);
                 if (data == null || !UnitLayerRules.CanUnitUseTileOnLayer(unit, data, unit.currentLayer)) continue;
                 queue.Enqueue((next, current.distance + 1));

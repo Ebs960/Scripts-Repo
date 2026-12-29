@@ -22,7 +22,7 @@ public sealed class PreBattleRetreatService
             return false;
         }
 
-        int[] candidates = tileSystem.GetNeighbors(preview.Attacker.currentTileIndex);
+        int[] candidates = (int[])tileSystem.GetNeighbors(preview.Attacker.currentTileIndex).Clone();
         Array.Sort(candidates);
         foreach (int candidate in candidates)
         {
@@ -62,7 +62,7 @@ public sealed class PreBattleRetreatService
         {
             var unit = units[i]?.SourceUnit;
             var tile = tileSystem.GetTileData(tileIndex);
-            if (unit == null || unit.IsTransported || !UnitLayerRules.CanUnitUseTileOnLayer(unit, tile, unit.currentLayer))
+            if (unit == null || unit.IsTransported || !HexEdgeTraversal.CanCross(tileSystem, unit.currentTileIndex, tileIndex, unit) || !UnitLayerRules.CanUnitUseTileOnLayer(unit, tile, unit.currentLayer))
                 return false;
 
             if (representative == null || CampaignArmyService.IsRepresentative(unit))

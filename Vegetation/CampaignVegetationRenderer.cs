@@ -261,6 +261,7 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
 
     private void MarkTileDirty(int tileIndex, bool includeNeighbors)
     {
+        _manager?.RefreshEnvironment(tileIndex);
         if (_manager == null || _chunks.Count == 0) return;
         MarkChunkForTile(tileIndex);
         if (!includeNeighbors || _tileSystem == null) return;
@@ -334,6 +335,7 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
         context.road = tile.improvement != null && tile.improvement.isRoad;
 
         int[] neighbors = _tileSystem.GetNeighbors(tileIndex);
+        int wooded = 0;
         float noise = ForestDistribution.UnitValue(context.seed ^ 0x1B873593, tileIndex, 0);
         for (int i = 0; i < neighbors.Length; i++)
         {
@@ -341,10 +343,11 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
             HexTileData other = _tileSystem.GetTileDataFromPlanet(n, _planet.planetIndex);
             noise += ForestDistribution.UnitValue(context.seed ^ 0x1B873593, n, 0);
             if (other == null) continue;
+            if (_database.IsWoodResource(other.resource)) wooded++;
             if (other.isRiver) context.nearRiver = true;
             Vector2 offset = _manager.GetWrappedTileOffset(tileIndex, n);
             if (offset.sqrMagnitude < 1e-8f) continue;
-            if (context.road && other.improvement != null && other.improvement.isRoad && context.roadNeighborCount < 6)
+            if (context.road && other.improvement != null && other.improvement.isRoad && context.roadNeighborCount < 6 && HexEdgeTraversal.CanCross(_tileSystem, tileIndex, n))
                 _roadDirections[context.roadNeighborCount++] = offset.normalized;
             if ((!other.isLand || other.isLake) && context.waterEdgeCount < 6)
                 _waterDirections[context.waterEdgeCount++] = offset.normalized;
@@ -354,7 +357,9 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
         // Averaging the tile's and its neighbors' noise makes patches span tile borders and map wraps.
         float patchNoise = noise / (neighbors.Length + 1);
         float patch = Mathf.Max(0.05f, 1f + (patchNoise - 0.5f) * 3.5f * _database.clusterContrast);
-        float moisture = Mathf.Max(0f, _database.moistureDensity.Evaluate(Mathf.Clamp01(tile.moisture)));
+        var env = _manager.EnvironmentMap?.GetTileValue(tileIndex) ?? new Vector4(tile.moisture, wood ? 1 : 0, 0, 0);
+        float edge = wood ? 1f - wooded / 6f : Mathf.Clamp01(wooded * 0.45f);
+        float moisture = Mathf.Max(0f, _database.moistureDensity.Evaluate(env.x));
         float elevation = tile.isHill ? _database.hillDensity : 1f;
         float plants = moisture * elevation * patch;
 
@@ -371,19 +376,22 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
         {
             Vector2Int range = _database.GetForestTreeRange(biome);
             float trees = ForestDistribution.TreeCount(range.x, range.y, context.seed, tileIndex);
-            // Resource trees do not use the decorative cap and spread evenly across the tile instead of clumping.
+            // Keep resource identity and gameplay yields independent of the canopy.
+            trees *= 1f - edge * 0.21f;
             Place(ref context, chunkIndex, chunk, VegetationCategory.Tree, trees, 1, biome, uncapped: true, clustered: false);
         }
 
-        float reeds = Rule(r => r.reeds) * moisture;
+        float reeds = Rule(r => r.reeds) * moisture * Mathf.SmoothStep(0f, 1f, env.x);
         if (context.waterEdgeCount > 0 || context.nearRiver) reeds += _database.waterEdgeReeds;
         if (tile.biome == Biome.Desert || tile.biome == Biome.Glacier || tile.biome == Biome.Arctic) reeds *= 0.25f;
         Place(ref context, chunkIndex, chunk, VegetationCategory.Reed, reeds, 6, biome);
 
-        Place(ref context, chunkIndex, chunk, VegetationCategory.Bush, Rule(r => r.bushes) * plants * (wood ? 1.2f : 1f), 7, biome);
-        float rockTerrain = tile.isHill ? 1.6f : 1f;
-        Place(ref context, chunkIndex, chunk, VegetationCategory.Rock, Rule(r => r.rocks) * rockTerrain, 8, biome);
-        Place(ref context, chunkIndex, chunk, VegetationCategory.Grass, Rule(r => r.grass) * plants * (wood ? 0.45f : 1f), 9, biome);
+        Place(ref context, chunkIndex, chunk, VegetationCategory.Bush, Rule(r => r.bushes) * plants * (1f + edge * 1.4f), 7, biome);
+        if (edge > 0f)
+            Place(ref context, chunkIndex, chunk, VegetationCategory.Undergrowth, edge * plants * 2f, 12, biome);
+        float rockTerrain = (tile.isHill ? 1.25f : 1f) + env.w * 2.5f;
+        Place(ref context, chunkIndex, chunk, VegetationCategory.Rock, Rule(r => r.rocks) * rockTerrain + env.w * 1.5f, 8, biome);
+        Place(ref context, chunkIndex, chunk, VegetationCategory.Grass, Rule(r => r.grass) * plants * (1f - 0.7f * env.y) * (1f - 0.55f * env.w), 9, biome);
     }
 
     private void Place(ref TileContext context, int chunkIndex, HexMapChunk chunk, VegetationCategory category,
@@ -416,9 +424,29 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
             {
                 int item = i * 8 + attempt * 2;
                 Vector2 offset = SampleOffset(ref context, category, seed, item, clusters, spread, i, count, attempt);
+                if (category == VegetationCategory.Rock && context.tile.cliffEdgeMask != 0 && attempt == 0)
+                {
+                    int face = 0;
+                    while (face < 5 && !HexEdgeTraversal.HasCliff(context.tile, face)) face++;
+                    float angle = face * Mathf.PI / 3f;
+                    offset = offset * 0.32f + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (0.61f * context.hexRadius);
+                }
                 if (!IsClear(ref context, category, offset, out float riverDistance, out float channel)) continue;
 
                 Vector3 world = context.center + managerTransform.TransformVector(new Vector3(offset.x, 0f, offset.y));
+                if (_manager.EnvironmentMap != null && (category == VegetationCategory.Tree || category == VegetationCategory.Grass))
+                {
+                    Vector4 localEnv = _manager.EnvironmentMap.Sample(world.x, world.z);
+                    float chance = ForestDistribution.UnitValue(seed ^ 23173, context.index, item);
+                    if (category == VegetationCategory.Tree)
+                    {
+                        // One persistent glade per occasional forest tile. Retries preserve coverage outside it.
+                        if (ForestDistribution.UnitValue(seed, context.index, -19) < 0.14f &&
+                            (offset / context.hexRadius - new Vector2(0.23f, -0.18f)).sqrMagnitude < 0.13f) continue;
+                        if (chance > Mathf.Clamp01(0.15f + localEnv.y * 1.2f)) continue;
+                    }
+                    else if (chance < localEnv.y * 0.8f + localEnv.z * 0.22f) continue;
+                }
                 float groundY = _manager.SampleRenderedTerrainSurfaceY(context.index, world.x, world.z);
                 if (groundY < seaLevel - 0.0005f) continue;
                 if (category == VegetationCategory.Reed && context.waterEdgeCount == 0 && context.nearRiver &&
@@ -427,6 +455,10 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
 
                 float size = ForestDistribution.UnitValue(seed ^ 0x2A65C3D1, context.index, item);
                 float height = Mathf.Lerp(model.heightRange.x, model.heightRange.y, size) * context.hexRadius;
+                var style = _manager.ActiveTerrainStyle;
+                if (category == VegetationCategory.Tree && style != null)
+                    height = (model.heightRange.x + model.heightRange.y) * 0.5f * context.hexRadius
+                        * (1f + (size * 2f - 1f) * style.treeHeightVariation);
                 world.y = groundY + model.groundOffset * context.hexRadius;
                 Vector3 local = worldToChunk.MultiplyPoint3x4(world);
                 float jitter = ForestDistribution.UnitValue(seed ^ 0x7F4A7C15, context.index, item);
@@ -435,6 +467,11 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
                     : ForestDistribution.UnitValue(seed ^ 0x165667B1, context.index, item);
 
                 Color tint = model.tint * (context.rule != null ? context.rule.tint : Color.white) * Mathf.Lerp(0.88f, 1.1f, jitter);
+                if (style != null && (category == VegetationCategory.Tree || category == VegetationCategory.Bush))
+                {
+                    float warmth = (jitter * 2f - 1f) * style.leafTintVariation;
+                    tint *= new Color(1f + warmth, 1f + warmth * 0.3f, 1f - warmth, 1f);
+                }
                 if (category == VegetationCategory.Grass)
                     tint *= Color.Lerp(new Color(1.12f, 1.02f, 0.78f), Color.white, Mathf.Clamp01(context.tile.moisture * 1.6f));
 
@@ -502,6 +539,17 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
         riverDistance = float.MaxValue;
         channel = 0f;
         float distance = offset.magnitude;
+        if (context.tile.cliffEdgeMask != 0)
+        {
+            float nearest = float.MaxValue;
+            for (int d = 0; d < 6; d++)
+            {
+                if (!HexEdgeTraversal.HasCliff(context.tile, d)) continue;
+                float angle = d * Mathf.PI / 3f;
+                nearest = Mathf.Min(nearest, 0.8660254f - (offset.x * Mathf.Cos(angle) + offset.y * Mathf.Sin(angle)) / context.hexRadius);
+            }
+            if (nearest < (category == VegetationCategory.Rock ? 0.07f : 0.19f)) return false;
+        }
         if (context.improvementClear > 0f && distance < context.improvementClear) return false;
         if (context.resourceClear > 0f && distance < context.resourceClear) return false;
 

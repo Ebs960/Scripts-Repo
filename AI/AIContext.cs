@@ -445,7 +445,7 @@ public class AIContext
     /// </summary>
     private static float ScoreCitySiteLightweight(TileSystem ts, Civilization civ, int tileIndex, DangerMap dm, int planetIndex)
     {
-        float score = 5f;
+        float score = 5f + HexEdgeTraversal.DefensiveValue(ts, tileIndex, civ);
         int[] neighbors = ts.GetNeighbors(tileIndex);
         if (neighbors == null) return score;
 

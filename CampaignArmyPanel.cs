@@ -477,7 +477,7 @@ public sealed class CampaignArmyPanel : MonoBehaviour
                 if (improvement.isTrap || improvement.isOrbitalImprovement || builders.ContainsKey(improvement)) continue;
                 bool canBuild = improvements.CanStartOrContinueBuild(improvement, army.currentTileIndex, army.owner, army.planetIndex);
                 for (int i = 0; !canBuild && i < neighbors.Length; i++)
-                    canBuild = improvements.CanStartOrContinueBuild(improvement, neighbors[i], army.owner, army.planetIndex);
+                    canBuild = HexEdgeTraversal.CanCross(tiles, army.currentTileIndex, neighbors[i], builder) && improvements.CanStartOrContinueBuild(improvement, neighbors[i], army.owner, army.planetIndex);
                 if (canBuild) builders.Add(improvement, builder);
             }
         }

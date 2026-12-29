@@ -44,7 +44,7 @@ public static class RoadConnectivityHelper
             if (td == null) continue;
 
             // If the tile has a city that's not the source, add it
-            if (td.controllingCity != null && td.controllingCity != sourceCity)
+            if (td.controllingCity != null && td.controllingCity != sourceCity && IsRoadEndpointForCity(ts, idx, td.controllingCity))
             {
                 if (!result.Contains(td.controllingCity)) result.Add(td.controllingCity);
             }
@@ -199,6 +199,7 @@ public static class RoadConnectivityHelper
         // Initialize queue with adjacent road tiles, each with initial bottleneck equal to that tile's configured connection yield
         foreach (int t in neighborTiles)
         {
+            if (!HexEdgeTraversal.CanCross(ts, city.centerTileIndex, t)) continue;
             var td = ts.GetTileData(t);
             if (td == null || td.improvement == null) continue;
             var imp = td.improvement;
@@ -233,7 +234,7 @@ public static class RoadConnectivityHelper
             if (td == null) continue;
 
             // If this tile has an adjacent city that's not the source, record the current bottleneck as a candidate
-            if (td.controllingCity != null && td.controllingCity != city)
+            if (td.controllingCity != null && td.controllingCity != city && IsRoadEndpointForCity(ts, idx, td.controllingCity))
             {
                 var cur = tileBottlenecks.ContainsKey(idx) ? tileBottlenecks[idx] : new TileYield();
                 if (!bestCityYields.ContainsKey(td.controllingCity))
@@ -253,6 +254,7 @@ public static class RoadConnectivityHelper
             // Expand neighbors (only along road tiles)
             foreach (int n in ts.GetNeighbors(idx))
             {
+                if (!HexEdgeTraversal.CanCross(ts, idx, n)) continue;
                 var nd = ts.GetTileData(n);
                 if (nd == null || nd.improvement == null || !nd.improvement.isRoad) continue;
 

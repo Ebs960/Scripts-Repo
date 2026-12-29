@@ -1980,6 +1980,8 @@ public class CombatUnit : BaseUnit
                 {
                     int maxSteps = Mathf.FloorToInt(CurrentRange);
                     if (tileSteps > maxSteps) return false;
+                    if (tileSteps == 1 && maxSteps <= 1 && target.currentLayer == TileLayer.Surface
+                        && !HexEdgeTraversal.CanCross(ts, currentTileIndex, target.currentTileIndex, this)) return false;
 
                     // LOS check for ranged attacks (distance > 1)
                     if (tileSteps > 1 && !CombatHelpers.HasLineOfSight(currentTileIndex, target.currentTileIndex, planetIndex))
@@ -2035,6 +2037,8 @@ public class CombatUnit : BaseUnit
                 {
                     int maxSteps = Mathf.FloorToInt(CurrentRange);
                     if (tileSteps > maxSteps) return false;
+                    if (tileSteps == 1 && maxSteps <= 1 && target.currentLayer == TileLayer.Surface
+                        && !HexEdgeTraversal.CanCross(ts, currentTileIndex, target.currentTileIndex, this)) return false;
 
                     // LOS check for ranged attacks (distance > 1)
                     if (tileSteps > 1 && !CombatHelpers.HasLineOfSight(currentTileIndex, target.currentTileIndex, planetIndex))
@@ -2664,7 +2668,9 @@ public class CombatUnit : BaseUnit
         // Units may load from the carrier's tile or an adjacent tile. Aircraft and
         // spaceships may occupy a different map layer than the carrier, so layer is
         // intentionally not part of the adjacency check.
-        if (!IsSameOrAdjacentTile(unit.currentTileIndex))
+        if (!IsSameOrAdjacentTile(unit.currentTileIndex) ||
+            (unit.currentTileIndex != currentTileIndex && !HexEdgeTraversal.CanCross(
+                TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance, unit.currentTileIndex, currentTileIndex, unit)))
             return false;
 
         return true;

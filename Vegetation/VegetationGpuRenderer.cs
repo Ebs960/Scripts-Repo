@@ -211,7 +211,7 @@ public sealed class VegetationGpuRenderer : IDisposable
         float gustScale = database != null ? database.windGustScale : 0.08f;
         bool wind = preset == null || preset.wind;
         Shader.SetGlobalVector(WindId, new Vector4(direction.x, direction.y, speed, intensity));
-        Shader.SetGlobalVector(WindParamsId, new Vector4(gustScale / Mathf.Max(0.0001f, distanceUnit), wind ? 1f : 0f, 0f, 0f));
+        Shader.SetGlobalVector(WindParamsId, new Vector4(gustScale / Mathf.Max(0.0001f, distanceUnit), wind ? 1f : 0f, lighting.contactStrength, 0f));
 
         Vector3 light = lighting.lightDirection.sqrMagnitude > 1e-6f ? lighting.lightDirection.normalized : Vector3.up;
         Shader.SetGlobalVector(LightDirId, light);

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -43,6 +44,7 @@ public class UnitSelectionManager : MonoBehaviour
     {
         if (selectionIndicator != null)
             selectionIndicator.SetActive(visible && (selectedUnit != null || selectedBand != null || selectedHerd != null));
+        presentationVisible = visible;
         if (previewParent != null) previewParent.SetActive(visible);
     }
     // Frame guard: prevent OnTileClickedTileSystem from deselecting a unit
@@ -63,6 +65,8 @@ public class UnitSelectionManager : MonoBehaviour
     private BaseUnit pendingAttackTarget = null;
 
     // Path preview state
+    private readonly CampaignMovementRange movementRangeView = new CampaignMovementRange();
+    private bool presentationVisible = true;
     private bool isPreviewing = false;
     private int previewTargetTile = -1;
     private GameObject previewParent;
@@ -171,6 +175,8 @@ public class UnitSelectionManager : MonoBehaviour
         }
 
         HandleInput();
+        if (presentationVisible) movementRangeView.Show(eventTileSystem, selectedUnit, selectedBand, selectedHerd);
+        else movementRangeView.Clear();
     }
 
     private void LateUpdate()
@@ -207,6 +213,7 @@ public class UnitSelectionManager : MonoBehaviour
 
     private void OnDisable()
     {
+        movementRangeView.Dispose();
         UnitMovementController.VisualRouteAdvanced -= OnVisualRouteAdvanced;
         if (eventTileSystem != null)
         {
@@ -702,7 +709,7 @@ public class UnitSelectionManager : MonoBehaviour
         System.Collections.Generic.List<System.Collections.Generic.List<int>> segments = null;
         if (selectedHerd != null)
         {
-            previewPath = umc.FindPath(start, previewTargetTile, null);
+            previewPath = umc.FindPathForHerd(selectedHerd, previewTargetTile);
             segments = umc.GetPathSegmentsForHerd(selectedHerd, previewPath);
         }
         else if (selectedBand != null)
@@ -1719,7 +1726,7 @@ public class UnitSelectionManager : MonoBehaviour
                     {
                         int pathTile = fullPath[i];
                         int steps = ts.GetWrappedHexDistance(pathTile, targetUnit.currentTileIndex);
-                        if (steps <= maxRangeSteps)
+                        if (steps > 0 && steps <= maxRangeSteps && (maxRangeSteps > 1 || HexEdgeTraversal.CanCross(ts, pathTile, targetUnit.currentTileIndex, selectedUnit)))
                         {
                             approachTile = pathTile;
                             break;
@@ -1763,7 +1770,7 @@ public class UnitSelectionManager : MonoBehaviour
                 roster.Clear();
                 if (movingArmy != null)
                 {
-                    canMove = movingArmy.CanMoveTo(targetTileIndex);
+                    canMove = CanOrderMove(movingArmy, targetTileIndex);
                     unitName = movingArmy.UnitName;
                     if (canMove) movingArmy.MoveTo(targetTileIndex);
                     // A detachment owns no tile until it moves: one that stayed put rejoins its army.
@@ -1779,7 +1786,7 @@ public class UnitSelectionManager : MonoBehaviour
                     canMove = selectedWorkers.Count > 0;
                     unitName = "Workers";
                     foreach (var worker in selectedWorkers)
-                        if (worker != null && worker.CanMoveTo(targetTileIndex)) worker.MoveTo(targetTileIndex);
+                        if (worker != null && CanOrderMove(worker, targetTileIndex)) worker.MoveTo(targetTileIndex);
                 }
                 // The selected unit may now be a hidden member; keep the selection on a visible army.
                 var selectedArmy = CampaignArmyService.GetRepresentative(combatUnit);
@@ -1795,7 +1802,7 @@ public class UnitSelectionManager : MonoBehaviour
                         : $"{unitName} cannot move there!");
                 return;
             }
-            canMove = combatUnit.CanMoveTo(targetTileIndex);
+            canMove = CanOrderMove(combatUnit, targetTileIndex);
             unitName = combatUnit.data.unitName;
             
             if (canMove)
@@ -1805,7 +1812,7 @@ public class UnitSelectionManager : MonoBehaviour
         }
         else if (selectedUnit is WorkerUnit workerUnit)
         {
-            canMove = workerUnit.CanMoveTo(targetTileIndex);
+            canMove = CanOrderMove(workerUnit, targetTileIndex);
             unitName = workerUnit.data.unitName;
             
             if (canMove)
@@ -1825,13 +1832,22 @@ public class UnitSelectionManager : MonoBehaviour
         }
     }
 
+    private static bool CanOrderMove(BaseUnit unit, int destination)
+    {
+        if (unit.CanMoveTo(destination)) return true;
+        var ts = TileSystem.GetForPlanet(unit.planetIndex) ?? TileSystem.Instance;
+        if (!HexEdgeTraversal.TryGetDirection(ts, unit.currentTileIndex, destination, out _) ||
+            HexEdgeTraversal.CanCross(ts, unit.currentTileIndex, destination, unit)) return false;
+        var route = UnitMovementController.Instance?.FindPath(unit.currentTileIndex, destination, unit);
+        return route != null && route.Count > 1 && unit.CanMoveToFrom(route[route.Count - 2], destination);
+    }
+
     private static bool IsCliffMoveBlocked(BaseUnit unit, int targetTileIndex)
     {
         if (unit == null || unit.currentLayer == TileLayer.Orbit) return false;
         var tiles = TileSystem.GetForPlanet(unit.planetIndex) ?? TileSystem.Instance;
-        return HexEdgeTraversal.TryGetDirection(tiles, unit.currentTileIndex, targetTileIndex, out _)
-            && !HexEdgeTraversal.CanCross(tiles, unit.currentTileIndex, targetTileIndex,
-                HexEdgeTraversal.UnitIgnoresCliffs(unit));
+        return HexEdgeTraversal.KnownEdge(tiles, unit.currentTileIndex, targetTileIndex) && HexEdgeTraversal.TryGetDirection(tiles, unit.currentTileIndex, targetTileIndex, out _)
+            && !HexEdgeTraversal.CanCross(tiles, unit.currentTileIndex, targetTileIndex, unit);
     }
 
     /// <summary>
@@ -2053,5 +2069,113 @@ public class UnitSelectionManager : MonoBehaviour
         src.pitch = 1f + Random.Range(-pitchVar, pitchVar);
         src.Play();
         Destroy(go, clip.length + 0.1f);
+    }
+}
+
+/// <summary>One byte per tile on the selected planet. Bits 0-5 mark visible cliff
+/// directions and bit 6 marks this turn's reachable tiles. Never edit the geography LUT.</summary>
+internal sealed class CampaignMovementRange : System.IDisposable
+{
+    readonly Dictionary<int, int> costs = new Dictionary<int, int>();
+    readonly UnitMovementController.MinHeap open = new UnitMovementController.MinHeap();
+    Texture2D texture;
+    Material target;
+    byte[] pixels;
+    TileSystem tiles;
+    Object selection;
+    int origin, budget, turn;
+    bool dirty;
+    void FogChanged(int civ, List<int> changed) => dirty = true;
+    void Invalidate() => dirty = true;
+
+    public void Clear()
+    {
+        if (target != null) target.SetVector("_RangeGrid", Vector4.zero);
+        if (tiles != null)
+        {
+            tiles.OnFogChanged -= FogChanged;
+            tiles.OnMergedFogRebuilt -= Invalidate;
+        }
+        tiles = null;
+        target = null;
+        selection = null;
+    }
+
+    public void Dispose()
+    {
+        Clear();
+        if (texture != null) Object.Destroy(texture);
+    }
+
+    public void Show(TileSystem ts, BaseUnit unit, Band band, Herd herd)
+    {
+        Object who = unit != null ? (Object)unit : band != null ? (Object)band : herd;
+        int start = unit != null ? unit.currentTileIndex : band != null ? band.CurrentTileIndex : herd != null ? herd.currentTileIndex : -1;
+        int points = unit != null ? unit.currentMovePoints : band != null ? band.CurrentMovePoints : herd != null ? herd.movementPoints : 0;
+        int now = GameManager.Instance != null ? GameManager.Instance.currentTurn : 0;
+        if (who == null || ts == null || points <= 0 || start < 0 || HexEdgeTraversal.UnitIgnoresCliffs(unit) ||
+            (band != null && band.State != BandState.Packed) || (herd != null && !herd.isPacked))
+        {
+            if (target != null) Clear();
+            return;
+        }
+        if (!dirty && ts == tiles && who == selection && origin == start && budget == points && turn == now && target != null) return;
+        Clear();
+        var manager = ts.ResolveTerrainRenderer();
+        if (manager == null || manager.SharedMaterial == null || manager.Grid == null) return;
+        var grid = manager.Grid;
+        if (texture == null || texture.width != grid.Width || texture.height != grid.Height)
+        {
+            if (texture != null) Object.Destroy(texture);
+            texture = new Texture2D(grid.Width, grid.Height, TextureFormat.R8, false, true)
+                { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, name = "Visible movement edges" };
+            pixels = new byte[grid.TileCount];
+        }
+        tiles = ts;
+        tiles.OnFogChanged += FogChanged;
+        tiles.OnMergedFogRebuilt += Invalidate;
+        dirty = false;
+        origin = start;
+        budget = points;
+        selection = who;
+        turn = now;
+        System.Array.Clear(pixels, 0, pixels.Length);
+        costs.Clear();
+        open.Clear();
+        open.Enqueue(start, 0);
+        costs[start] = 0;
+        var occupancy = TileOccupancyManager.GetForPlanet(ts.planetIndex) ?? TileOccupancyManager.Instance;
+        while (open.Count != 0)
+        {
+            int tile = open.Dequeue(out float spent);
+            if (costs[tile] < spent || tile < 0 || tile >= pixels.Length) continue;
+            pixels[tile] |= 64;
+            foreach (int n in ts.GetNeighbors(tile))
+            {
+                if (!HexEdgeTraversal.KnownEdge(ts, tile, n)) continue;
+                if (!HexEdgeTraversal.CanCross(ts, tile, n, unit))
+                {
+                    if (HexEdgeTraversal.TryGetDirection(ts, tile, n, out int direction))
+                        pixels[tile] |= (byte)(1 << direction);
+                    continue;
+                }
+                if (spent >= points || n == start) continue;
+                var data = ts.GetTileData(n);
+                int cost = unit == null ? Band.GetMovementCost(data) : BiomeHelper.GetMovementCost(data, unit);
+                if (cost >= 99 || (unit != null && !unit.CanMoveToFrom(tile, n))) continue;
+                if (unit == null && occupancy?.GetOccupantObject(n, TileLayer.Surface) != null) continue;
+                int total = (int)spent + Mathf.Max(1, cost) + CombatHelpers.GetZoneOfControlCost(n, unit, ts.planetIndex);
+                if (costs.TryGetValue(n, out int old) && old <= total) continue;
+                costs[n] = total;
+                open.Enqueue(n, total);
+            }
+        }
+        texture.SetPixelData(pixels, 0);
+        texture.Apply(false, false);
+        target = manager.SharedMaterial;
+        var lookup = grid.GetLookupData();
+        target.SetTexture("_MovementEdges", texture);
+        target.SetVector("_RangeGrid", new Vector4(lookup.offsetX, lookup.offsetZ, grid.Width, grid.Height));
+        target.SetFloat("_RangeRadius", lookup.s);
     }
 }

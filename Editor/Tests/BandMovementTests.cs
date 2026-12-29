@@ -117,6 +117,10 @@ public sealed class BandMovementTests
         Assert.That(tiles.GetNeighbors(0), Does.Contain(1));
         Assert.That(HexEdgeTraversal.CanCross(tiles, 0, 1), Is.False);
         Assert.That(HexEdgeTraversal.CanCross(tiles, 1, 0), Is.False);
+        Assert.That(HexEdgeTraversal.CanCross(tiles, 0, 4), Is.False);
+        Assert.That(band.TryMove(1), Is.False);
+        Assert.That(band.CurrentTileIndex, Is.Zero);
+        Assert.That(movement.GetPathSegmentsForBand(band, new List<int> { 1, 4 }), Is.Empty);
 
         List<int> path = movement.FindPathForBand(band, 1);
         Assert.That(path, Is.Not.Null);

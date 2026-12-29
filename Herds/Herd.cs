@@ -432,7 +432,7 @@ public class Herd : MonoBehaviour
             {
                 foreach (var n in neighbors)
                 {
-                    if (n < 0) continue;
+                    if (!HexEdgeTraversal.CanCross(ts, currentTileIndex, n, unit)) continue;
                     var td = ts.GetTileData(n);
                     if (td == null || !td.isPassable) continue;
                     if (occ != null && occ.GetOccupantObject(n, TileLayer.Surface) != null) continue;
@@ -745,7 +745,7 @@ public class Herd : MonoBehaviour
 
         var td = ts.GetTileData(tileIndex);
         if (td == null || !td.isPassable || movementPoints <= 0) return false;
-        if (currentTileIndex < 0 || ts.GetWrappedHexDistance(currentTileIndex, tileIndex) != 1) return false;
+        if (!HexEdgeTraversal.CanCross(ts, currentTileIndex, tileIndex)) return false;
 
         var occ = TileOccupancyManager.GetForPlanet(planetIndex) ?? TileOccupancyManager.Instance;
         if (occ != null)

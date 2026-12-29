@@ -104,7 +104,7 @@ public static class WaterShoreField
 
     /// <summary>Signed distance to the rendered waterline in hex radii: positive on land, negative underwater.</summary>
     public static float[] BuildLandBank(HexGrid grid, IReadOnlyDictionary<int, HexTileData> tiles,
-        RiverCourseMap courses, Func<float, float> riverWaterlineRadius, int width, int height)
+        RiverCourseMap courses, Func<float, float> riverWaterlineRadius, int width, int height, byte[] environments = null)
     {
         HexGridLookupData lookup = grid.GetLookupData();
         float radius = lookup.s;
@@ -125,43 +125,77 @@ public static class WaterShoreField
                 var local = new Vector2(world.x - center.x, world.z - center.z);
                 local.x -= grid.HorizontalPeriod * Mathf.Round(local.x / grid.HorizontalPeriod);
 
-                bool stillWater = tile.waterType == TileWaterType.Ocean || tile.waterType == TileWaterType.Lake;
-                if (stillWater)
+                bool water = tile.waterType == TileWaterType.Ocean || tile.waterType == TileWaterType.Lake;
+                CampaignShoreEnvironment environment = CampaignShoreEnvironment.Temperate;
+                foreach (int n in grid.neighbors[index])
                 {
-                    float distanceToLand = MaximumDistance;
-                    foreach (int neighbor in grid.neighbors[index])
-                    {
-                        if (!tiles.TryGetValue(neighbor, out HexTileData other)
-                            || !other.isLand || other.isLake || other.isRiver)
-                            continue;
-                        Vector3 delta = grid.tileCenters[neighbor] - center;
-                        delta.x -= grid.HorizontalPeriod * Mathf.Round(delta.x / grid.HorizontalPeriod);
-                        distanceToLand = Mathf.Min(distanceToLand,
-                            DistanceToHex(local - new Vector2(delta.x, delta.z), radius) / radius);
-                    }
-                    distance = -distanceToLand;
+                    if (!tiles.TryGetValue(n, out var adjacent)) continue;
+                    bool otherWater = adjacent.waterType == TileWaterType.Ocean || adjacent.waterType == TileWaterType.Lake;
+                    if (water == otherWater) continue;
+                    Vector3 delta = grid.tileCenters[n] - center;
+                    delta.x -= grid.HorizontalPeriod * Mathf.Round(delta.x / grid.HorizontalPeriod);
+                    float d = DistanceToHex(local - new Vector2(delta.x, delta.z), radius) / radius;
+                    if (d >= distance) continue;
+                    distance = d;
+                    int direction = HexEdgeTraversal.GetDirection(center, grid.tileCenters[n], grid.HorizontalPeriod);
+                    var bank = water ? adjacent : tile;
+                    environment = HexEdgeTraversal.HasCliff(tile, direction)
+                        ? CampaignShoreEnvironment.CoastalCliff
+                        : CampaignTerrainStyleProfile.ShoreEnvironmentFor(bank.isRiver ? bank.riverBankBiome : bank.biome);
                 }
-                else
+                if (water) distance = -distance;
+                if (Mathf.Abs(distance) < 0.45f && environment != CampaignShoreEnvironment.CoastalCliff)
+                    distance += CoastOffset(grid, world.x, world.z);
+                if (courses != null && courses.TrySample(index, local, out var river))
                 {
-                    if (courses != null && courses.TrySample(index, local, out RiverCourseMap.Sample river))
-                        distance = Mathf.Min(distance,
-                            (river.distance - riverWaterlineRadius(river.waterY)) / radius);
-
-                    foreach (int neighbor in grid.neighbors[index])
+                    float channel = (river.distance - riverWaterlineRadius(river.waterY)) / radius;
+                    if (channel < distance)
                     {
-                        if (!tiles.TryGetValue(neighbor, out HexTileData other)
-                            || (other.waterType != TileWaterType.Ocean && other.waterType != TileWaterType.Lake))
-                            continue;
-                        Vector3 delta = grid.tileCenters[neighbor] - center;
-                        delta.x -= grid.HorizontalPeriod * Mathf.Round(delta.x / grid.HorizontalPeriod);
-                        distance = Mathf.Min(distance,
-                            DistanceToHex(local - new Vector2(delta.x, delta.z), radius) / radius);
+                        distance = channel;
+                        environment = CampaignShoreEnvironment.River;
                     }
                 }
+                if (environments != null) environments[y * width + x] = (byte)environment;
             }
             result[y * width + x] = distance;
         }
+        // Propagate the analytic near-bank samples across the second ring on both
+        // sides. Include the wrapped column on each sweep. Never propagate a sign.
+        float dx = stepX / radius, dz = stepZ / radius;
+        float diagonal = Mathf.Sqrt(dx * dx + dz * dz);
+        for (int pass = 0; pass < 2; pass++)
+        {
+            int dir = pass == 0 ? 1 : -1;
+            for (int j = 0; j < height; j++)
+            for (int i = 0; i < width + Mathf.Min(width, Mathf.CeilToInt(MaximumDistance / dx)); i++)
+            {
+                int x = pass == 0 ? i % width : width - 1 - i % width;
+                int y = pass == 0 ? j : height - 1 - j;
+                int pos = y * width + x;
+                float d = result[pos];
+                if (Mathf.Abs(d) < 0.48f) continue;
+                int previous = y * width + (x - dir + width) % width;
+                float near = Mathf.Min(Mathf.Abs(d), Mathf.Abs(result[previous]) + dx);
+                if (j != 0)
+                {
+                    int row = (y - dir) * width;
+                    near = Mathf.Min(near, Mathf.Abs(result[row + x]) + dz);
+                    near = Mathf.Min(near, Mathf.Abs(result[row + (x + width - 1) % width]) + diagonal);
+                    near = Mathf.Min(near, Mathf.Abs(result[row + (x + 1) % width]) + diagonal);
+                }
+                result[pos] = Mathf.Sign(d) * near;
+            }
+        }
         return result;
+    }
+
+    // In hex radii. The same periodic displacement drives the terrain/water intersection.
+    public static float CoastOffset(HexGrid grid, float x, float z)
+    {
+        float phase = x * (2f * Mathf.PI / grid.HorizontalPeriod);
+        float row = z / grid.GetLookupData().s;
+        return 0.032f * Mathf.Sin(phase * grid.Width + row * 2.7f)
+             + 0.012f * Mathf.Cos(phase * (grid.Width * 2 + 1) - row * 4.5f);
     }
 
     /// <summary>For every water tile, the offsets of all land tiles within two steps.</summary>

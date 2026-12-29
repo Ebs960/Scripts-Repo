@@ -209,7 +209,7 @@ public class AIPlanner
                 int bestTile = herd.currentTileIndex, bestForage = localForage;
                 foreach (int tile in ts.GetNeighbors(herd.currentTileIndex))
                 {
-                    if (occupancy?.GetOccupantObject(tile, TileLayer.Surface) != null) continue;
+                    if (!HexEdgeTraversal.CanCross(ts, herd.currentTileIndex, tile) || occupancy?.GetOccupantObject(tile, TileLayer.Surface) != null) continue;
                     int forage = HerdManager.Instance != null ? HerdManager.Instance.ComputeHerdForageShare(herd.planetIndex, tile, herd) : Mathf.Max(0, ts.GetTileData(tile)?.food ?? 0);
                     if (forage > bestForage + 1) { bestForage = forage; bestTile = tile; }
                 }
@@ -392,7 +392,7 @@ public class AIPlanner
             if (current.distance >= searchRadius) continue;
             foreach (int tile in ts.GetNeighbors(current.tile))
             {
-                if (!visited.Add(tile) || !IsAvailableBandTile(tile, ts, occupancy) ||
+                if (!HexEdgeTraversal.CanCross(ts, current.tile, tile) || !visited.Add(tile) || !IsAvailableBandTile(tile, ts, occupancy) ||
                     Band.GetMovementCost(ts.GetTileData(tile)) >= 99 ||
                     (dangerMap?.GetDanger(tile) ?? 0f) > 0f) continue;
                 if (NeedsBandMaterials(band, tile))
@@ -476,7 +476,7 @@ public class AIPlanner
         float bestDanger = dangerMap?.GetDanger(band.CurrentTileIndex) ?? 0f;
         foreach (int tile in ts.GetNeighbors(band.CurrentTileIndex))
         {
-            if (!IsAvailableBandTile(tile, ts, occupancy)) continue;
+            if (!HexEdgeTraversal.CanCross(ts, band.CurrentTileIndex, tile) || !IsAvailableBandTile(tile, ts, occupancy)) continue;
             float danger = dangerMap?.GetDanger(tile) ?? 0f;
             if (threatened && danger > bestDanger) continue;
             float score = ScoreBandTile(band, ts, tile, dangerMap);
@@ -546,7 +546,7 @@ public class AIPlanner
         foreach (int neighbor in ts.GetNeighbors(tile))
         {
             var nearby = ts.GetTileData(neighbor);
-            if (nearby == null) continue;
+            if (nearby == null || !HexEdgeTraversal.CanCross(ts, tile, neighbor)) continue;
             var nearbyYield = nearby.GetTotalYield();
             score += nearbyYield.Food + nearbyYield.Production * .5f;
         }

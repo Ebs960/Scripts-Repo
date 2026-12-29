@@ -1526,7 +1526,7 @@ public class TileSystem : MonoBehaviour
         return worldPosition;
     }
 
-    private HexMapChunkManager ResolveTerrainRenderer()
+    internal HexMapChunkManager ResolveTerrainRenderer()
     {
         bool BelongsToThisPlanet(HexMapChunkManager manager) =>
             manager != null && manager.PlanetGenerator != null &&

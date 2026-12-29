@@ -12,6 +12,8 @@ public sealed class EnvironmentControlMap : IDisposable
     private const float ApothemRatio = 0.8660254f;
 
     private readonly HexGrid _grid;
+    private readonly bool _wrap;
+    private bool _dirty;
     private readonly Func<int, Vector4> _evaluateTile;
     private readonly Vector4[] _tileValues;
     private readonly Color32[] _pixels;
@@ -27,11 +29,12 @@ public sealed class EnvironmentControlMap : IDisposable
     public EnvironmentControlMap(HexGrid grid, int texelsPerHex, bool wrap, Func<int, Vector4> evaluateTile)
     {
         _grid = grid;
+        _wrap = wrap;
         _evaluateTile = evaluateTile;
         HexGridLookupData lookup = grid.GetLookupData();
         _left = lookup.offsetX - lookup.s * ApothemRatio;
         _bottom = lookup.minZCorner;
-        _period = grid.HorizontalPeriod;
+        _period = Mathf.Max(0.001f, grid.HorizontalPeriod);
         _depth = Mathf.Max(0.001f, lookup.maxZCorner - lookup.minZCorner);
         Width = Mathf.Clamp(grid.Width * Mathf.Clamp(texelsPerHex, 2, 8), 16, 2048);
         _stepX = _period / Width;
@@ -60,7 +63,7 @@ public sealed class EnvironmentControlMap : IDisposable
     }
 
     /// <summary>Re-evaluates one tile and refreshes only the texels it influences.</summary>
-    public void UpdateTile(int tileIndex)
+    public void UpdateTile(int tileIndex, bool deferUpload = false)
     {
         if (tileIndex < 0 || tileIndex >= _tileValues.Length) return;
         Vector4 value = Saturate(_evaluateTile(tileIndex));
@@ -75,10 +78,19 @@ public sealed class EnvironmentControlMap : IDisposable
         for (int y = y0; y <= y1; y++)
         for (int rawX = x0; rawX <= x1; rawX++)
         {
+            if (!_wrap && (rawX < 0 || rawX >= Width)) continue;
             int x = ((rawX % Width) + Width) % Width;
             _pixels[y * Width + x] = BlendTexel(x, y);
+            _dirty = true;
         }
+        if (!deferUpload) Flush();
+    }
+
+    public void Flush()
+    {
+        if (!_dirty) return;
         Upload();
+        _dirty = false;
     }
 
     /// <summary>Bilinear CPU sample matching the GPU texture, in 0..1 per channel.</summary>
@@ -106,7 +118,7 @@ public sealed class EnvironmentControlMap : IDisposable
 
     private Vector4 Texel(int x, int y)
     {
-        x = ((x % Width) + Width) % Width;
+        x = _wrap ? ((x % Width) + Width) % Width : Mathf.Clamp(x, 0, Width - 1);
         Color32 c = _pixels[y * Width + x];
         return new Vector4(c.r, c.g, c.b, c.a) / 255f;
     }
@@ -128,7 +140,7 @@ public sealed class EnvironmentControlMap : IDisposable
         {
             if (index < 0 || index >= _tileValues.Length) return;
             float dx = world.x - _grid.tileCenters[index].x, dz = world.z - _grid.tileCenters[index].z;
-            dx -= _period * Mathf.Round(dx / _period);
+            if (_wrap) dx -= _period * Mathf.Round(dx / _period);
             float near = Mathf.Max(0f, 1f - Mathf.Sqrt(dx * dx + dz * dz) / _reach);
             near *= near;
             sum += _tileValues[index] * near;

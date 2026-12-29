@@ -571,7 +571,7 @@ public sealed class Band : MonoBehaviour
         var tile = ts != null ? ts.GetTileData(tileIndex) : null;
         int cost = GetMovementCost(tile);
         if (cost >= 99) return false;
-        if (currentTileIndex < 0 || ts.GetWrappedHexDistance(currentTileIndex, tileIndex) != 1) return false;
+        if (!HexEdgeTraversal.CanCross(ts, currentTileIndex, tileIndex)) return false;
         var occ = TileOccupancyManager.GetForPlanet(planetIndex) ?? TileOccupancyManager.Instance;
         if (occ != null && occ.GetOccupantObject(tileIndex, TileLayer.Surface) != null) return false;
         Vector3 visualStartWorldPosition = GetPackedVisualWorldPosition();

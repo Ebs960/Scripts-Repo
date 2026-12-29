@@ -81,6 +81,7 @@ public static class VegetationTileState
 /// <summary>Lighting values copied into shader globals by whichever map is rendering.</summary>
 public struct VegetationLighting
 {
+    public float contactStrength;
     public Vector3 lightDirection;
     public Color lightColor;
     public float directionalStrength;

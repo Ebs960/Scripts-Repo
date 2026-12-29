@@ -36,6 +36,7 @@ public static class HexEdgeTraversal
         CombatUnit combat = unit as CombatUnit;
         return combat != null && combat.data != null
             && (CombatUnitData.IsAirCategory(combat.data.unitType)
+                || CombatUnitData.IsNavalCategory(combat.data.unitType)
                 || CombatUnitData.IsSpaceCategory(combat.data.unitType));
     }
 
@@ -67,15 +68,40 @@ public static class HexEdgeTraversal
         return HasCliff(first, direction) || HasCliff(second, (direction + 3) % 6);
     }
 
-    public static bool CanCross(TileSystem tiles, int fromTile, int toTile, bool ignoreCliffs = false)
-    {
-        if (ignoreCliffs || !TryGetDirection(tiles, fromTile, toTile, out int direction))
-            return true;
+    // Optional per-edge permission (bridges, climbing abilities, technology). Null units
+    // represent infrastructure, herds or bands. Topology itself is never modified.
+    public static Func<TileSystem, int, int, BaseUnit, bool> CrossingPermission { get; set; }
 
-        HexTileData from = tiles.GetTileData(fromTile);
-        HexTileData to = tiles.GetTileData(toTile);
-        int opposite = (direction + 3) % 6;
-        return !HasCliff(from, direction) && !HasCliff(to, opposite);
+    public static bool CanCross(TileSystem tiles, int fromTile, int toTile, BaseUnit unit = null)
+    {
+        if (!TryGetDirection(tiles, fromTile, toTile, out int direction)) return false;
+        if (!HasCliff(tiles.GetTileData(fromTile), direction) &&
+            !HasCliff(tiles.GetTileData(toTile), (direction + 3) % 6)) return true;
+        return UnitIgnoresCliffs(unit) || CrossingPermission?.Invoke(tiles, fromTile, toTile, unit) == true;
+    }
+
+    public static bool KnownEdge(TileSystem tiles, int a, int b)
+    {
+        var fog = tiles?.GetMergedFogArray();
+        return fog != null && a >= 0 && b >= 0 && a < fog.Length && b < fog.Length && fog[a] > 0 && fog[b] > 0;
+    }
+
+    public static float DefensiveValue(TileSystem tiles, int index, Civilization owner)
+    {
+        if (tiles == null || owner == null) return 0f;
+        var fog = tiles.GetFogForCiv(UnitVisionManager.GetCivIndex(owner));
+        if (fog == null || index < 0 || index >= fog.Length || fog[index] == 0) return 0f;
+        int upper = 0, exits = 0;
+        foreach (int n in tiles.GetNeighbors(index))
+        {
+            if (n < 0 || n >= fog.Length || fog[n] == 0) continue;
+            var tile = tiles.GetTileData(n);
+            if (tile == null || !tile.isLand || tile.isMountain || !tile.isPassable) continue;
+            if (CanCross(tiles, index, n)) exits++;
+            else if (TryGetDirection(tiles, index, n, out int d) && IsHigherSide(tiles.GetTileData(index), d)) upper++;
+        }
+        if (upper == 0) return 0f;
+        return exits < 2 ? -1f : upper * 0.8f + (exits == 2 ? 0.75f : 0f);
     }
 
     public static bool SetCliffBetween(HexGrid grid, IDictionary<int, HexTileData> tiles,
@@ -113,7 +139,10 @@ public static class HexEdgeTraversal
     public static void RestoreMasks(HexGrid grid, IDictionary<int, HexTileData> tiles,
         IList<int> edgeMasks, IList<int> higherSideMasks)
     {
-        if (grid == null || tiles == null || edgeMasks == null || edgeMasks.Count == 0) return;
+        if (grid == null || tiles == null) return;
+        foreach (var tile in tiles.Values)
+            if (tile != null) tile.cliffEdgeMask = tile.cliffHigherSideMask = 0;
+        if (edgeMasks == null || edgeMasks.Count == 0) return;
         foreach (KeyValuePair<int, HexTileData> pair in tiles)
         {
             int index = pair.Key;
@@ -158,7 +187,7 @@ public static class HexEdgeTraversal
         }
     }
 
-    private static int GetDirection(Vector3 from, Vector3 to, float period)
+    public static int GetDirection(Vector3 from, Vector3 to, float period)
     {
         float dx = to.x - from.x;
         if (period > 0f) dx -= period * Mathf.Round(dx / period);

@@ -521,7 +521,7 @@ public class TradeNetworkManager : MonoBehaviour
             foreach (int neighbor in ts.GetNeighbors(current))
             {
                 var td = ts.GetTileData(neighbor);
-                if (!IsPlanetaryTradePassable(td, maritime, neighbor == goal)) continue;
+                if (!HexEdgeTraversal.CanCross(ts, current, neighbor) || !IsPlanetaryTradePassable(td, maritime, neighbor == goal)) continue;
                 int stepCost = GetPlanetaryTradeMovementCost(td, maritime);
                 int nextCost = currentCost + stepCost;
                 if (cost.TryGetValue(neighbor, out int known) && known <= nextCost) continue;

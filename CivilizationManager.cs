@@ -840,6 +840,7 @@ public class CivilizationManager : MonoBehaviour
         int bestApproachTile = -1;
         foreach (int neighbor in neighborIndices)
         {
+            if (unit.CurrentRange < 2 && !HexEdgeTraversal.CanCross(ts, neighbor, target.currentTileIndex, unit)) continue;
             if (!unit.CanMoveTo(neighbor)) continue;
             var path = UnitMovementController.Instance != null ? UnitMovementController.Instance.FindPath(unit.currentTileIndex, neighbor, unit) : null;
             if (path == null || path.Count == 0) continue;
@@ -1193,7 +1194,7 @@ public class CivilizationManager : MonoBehaviour
         int bestPathLength = int.MaxValue;
         foreach (int neighbor in neighborIndices)
         {
-            if (!worker.CanMoveTo(neighbor)) continue;
+            if (!HexEdgeTraversal.CanCross(ts, neighbor, target.currentTileIndex, worker) || !worker.CanMoveTo(neighbor)) continue;
             var path = UnitMovementController.Instance != null ? UnitMovementController.Instance.FindPath(worker.currentTileIndex, neighbor, worker) : null;
             if (path == null || path.Count == 0) continue;
             if (path.Count < bestPathLength) { bestPathLength = path.Count; bestApproachTile = neighbor; }
@@ -1260,7 +1261,7 @@ public class CivilizationManager : MonoBehaviour
             if (neighbors == null) continue;
             foreach (int n in neighbors)
             {
-                if (visited.Contains(n)) continue;
+                if (!HexEdgeTraversal.CanCross(ts, tile, n) || visited.Contains(n)) continue;
                 visited.Add(n);
                 queue.Enqueue((n, dist + 1));
             }

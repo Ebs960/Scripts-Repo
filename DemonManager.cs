@@ -156,6 +156,7 @@ public class DemonManager : MonoBehaviour
 
         foreach (int neighbor in neighbors)
         {
+            if (!HexEdgeTraversal.CanCross(ts, demon.currentTileIndex, neighbor, demon)) continue;
             var tileData = ts.GetTileData(neighbor);
             if (tileData == null || !CanDemonEnterTile(tileData, neighbor, demon.planetIndex)) continue;
 
@@ -254,6 +255,7 @@ public class DemonManager : MonoBehaviour
         validNeighborTiles.Clear();
         foreach (int neighbor in neighbors)
         {
+            if (!HexEdgeTraversal.CanCross(ts, demon.currentTileIndex, neighbor, demon)) continue;
             var tileData = ts.GetTileData(neighbor);
             if (tileData != null && CanDemonEnterTile(tileData, neighbor, demon.planetIndex))
             {
@@ -298,6 +300,7 @@ public class DemonManager : MonoBehaviour
         var ts = TileSystem.GetForPlanet(demon.planetIndex) ?? TileSystem.Instance;
         if (ts == null || !ts.IsReady()) return;
 
+        if (!HexEdgeTraversal.CanCross(ts, demon.currentTileIndex, targetTile, demon)) return;
         // Deduct movement point
         if (remainingMovePoints.ContainsKey(demon))
             remainingMovePoints[demon]--;

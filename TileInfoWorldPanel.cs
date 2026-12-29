@@ -189,12 +189,12 @@ public class TileInfoWorldPanel : MonoBehaviour
                 UpdateContentOrbit(tileData, tileIndex);
                 break;
             default:
-                UpdateContentSurface(tileData);
+                UpdateContentSurface(tileData, tileIndex);
                 break;
         }
     }
 
-    private void UpdateContentSurface(HexTileData tileData)
+    private void UpdateContentSurface(HexTileData tileData, int tileIndex)
     {
         if (biomeText != null)
         {
@@ -211,14 +211,24 @@ public class TileInfoWorldPanel : MonoBehaviour
                 resourceText.text = "Resource: None";
         }
 
+        var tiles = TileSystem.Instance;
+        var selected = UnitSelectionManager.Instance?.GetSelectedUnit();
+        bool blocked = selected != null && HexEdgeTraversal.KnownEdge(tiles, selected.currentTileIndex, tileIndex) &&
+            HexEdgeTraversal.TryGetDirection(tiles, selected.currentTileIndex, tileIndex, out _) &&
+            !HexEdgeTraversal.CanCross(tiles, selected.currentTileIndex, tileIndex, selected);
         string cliffEdges = string.Empty;
         for (int direction = 0; direction < 6; direction++)
         {
-            if (!HexEdgeTraversal.HasCliff(tileData, direction)) continue;
+            if (!HexEdgeTraversal.HasCliff(tileData, direction) || tiles == null) continue;
+            bool known = false;
+            foreach (int n in tiles.GetNeighbors(tileIndex))
+                if (HexEdgeTraversal.KnownEdge(tiles, tileIndex, n) &&
+                    HexEdgeTraversal.TryGetDirection(tiles, tileIndex, n, out int d) && d == direction) { known = true; break; }
+            if (!known) continue;
             if (cliffEdges.Length > 0) cliffEdges += ", ";
-            cliffEdges += ((HexEdgeDirection)direction).ToString();
+            cliffEdges += (HexEdgeDirection)direction + (HexEdgeTraversal.IsHigherSide(tileData, direction) ? " ↓" : " ↑");
         }
-        string elevInfo = $"Elev: {tileData.elevation:F2}m\nHill: {(tileData.isHill ? "Yes" : "No")}\nMountain: {(tileData.isMountain ? "Yes" : "No")}\nCliff edges: {(cliffEdges.Length == 0 ? "None" : cliffEdges)}";
+        string elevInfo = (blocked ? "Impassable cliff\n" : "") + $"Elev: {tileData.elevation:F2}m\nHill: {(tileData.isHill ? "Yes" : "No")}\nMountain: {(tileData.isMountain ? "Yes" : "No")}\nCliff edges: {(cliffEdges.Length == 0 ? "None" : cliffEdges)}";
         if (elevationText != null)
             elevationText.text = elevInfo;
         else if (yieldsText != null)

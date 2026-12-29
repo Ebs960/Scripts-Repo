@@ -10,6 +10,10 @@ public static class CivilianCaptureService
     public static bool ResolveAttack(CombatUnit attacker, WorkerUnit civilian)
     {
         if (attacker == null || civilian == null || attacker.owner == civilian.owner) return false;
+        var ts = TileSystem.GetForPlanet(attacker.planetIndex) ?? TileSystem.Instance;
+        int target = CivilianAttachmentService.GetStrategicTile(civilian);
+        if (attacker.CurrentRange < 2 && HexEdgeTraversal.TryGetDirection(ts, attacker.currentTileIndex, target, out _) &&
+            !HexEdgeTraversal.CanCross(ts, attacker.currentTileIndex, target, attacker)) return false;
         if (!CivilianAttachmentService.TryDetachForHostileContact(civilian, out string placementReason))
         {
             Debug.LogWarning($"[CivilianCapture] Capture rejected: {placementReason}");

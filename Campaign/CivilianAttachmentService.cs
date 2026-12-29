@@ -125,6 +125,7 @@ public static class CivilianAttachmentService
         candidates.AddRange(tiles.GetNeighbors(representative.currentTileIndex));
         foreach (int tile in candidates.Distinct())
         {
+            if (tile != representative.currentTileIndex && !HexEdgeTraversal.CanCross(tiles, representative.currentTileIndex, tile, civilian)) continue;
             var tileData = tiles.GetTileData(tile);
             if (tile < 0 || tileData == null || !tileData.isPassable) continue;
             int slot = occupancy.TryAddToStack(tile, representative.currentLayer, civilian.gameObject,

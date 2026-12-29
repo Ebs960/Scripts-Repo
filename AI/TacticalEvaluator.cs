@@ -668,6 +668,7 @@ public static class TacticalEvaluator
         float bestApproachScore = float.MinValue;
         foreach (int n in targetNeighbors)
         {
+            if (cu.CurrentRange < 2 && !HexEdgeTraversal.CanCross(ts, n, bestTarget.currentTileIndex, cu)) continue;
             if (!cu.CanReachTile(n)) continue;
             float s = AIScorer.ScoreTileForMovement(cu, n, bestTarget.currentTileIndex, dangerMap);
             if (s > bestApproachScore) { bestApproachScore = s; bestApproach = n; }
@@ -789,7 +790,7 @@ public static class TacticalEvaluator
             }
             if (dist >= forageRange) continue;
             foreach (int n in ts.GetNeighbors(tile))
-                if (n >= 0 && !visited.Contains(n)) { visited.Add(n); queue.Enqueue((n, dist + 1)); }
+                if (n >= 0 && !visited.Contains(n) && HexEdgeTraversal.CanCross(ts, tile, n, wu)) { visited.Add(n); queue.Enqueue((n, dist + 1)); }
         }
 
         if (bestTile >= 0 && wu.CanReachTile(bestTile))
@@ -823,7 +824,7 @@ public static class TacticalEvaluator
         float bestScore = float.MinValue;
         foreach (int n in targetNeighbors)
         {
-            if (!wu.CanReachTile(n)) continue;
+            if (!HexEdgeTraversal.CanCross(ts, n, nearest.currentTileIndex, wu) || !wu.CanReachTile(n)) continue;
             float s = AIScorer.ScoreTileForMovement(wu, n, nearest.currentTileIndex, dangerMap);
             if (s > bestScore) { bestScore = s; bestApproach = n; }
         }
@@ -919,7 +920,7 @@ public static class TacticalEvaluator
             int[] neighbors = ts.GetNeighbors(tile);
             if (neighbors == null) continue;
             foreach (int n in neighbors)
-                if (n >= 0 && !visited.Contains(n)) { visited.Add(n); queue.Enqueue((n, dist + 1)); }
+                if (n >= 0 && !visited.Contains(n) && HexEdgeTraversal.CanCross(ts, tile, n, wu)) { visited.Add(n); queue.Enqueue((n, dist + 1)); }
         }
 
         if (bestTile >= 0 && wu.CanReachTile(bestTile))
@@ -967,7 +968,7 @@ public static class TacticalEvaluator
             int[] neighbors = ts.GetNeighbors(tile);
             if (neighbors == null) continue;
             foreach (int n in neighbors)
-                if (n >= 0 && !visited.Contains(n)) { visited.Add(n); queue.Enqueue((n, dist + 1)); }
+                if (n >= 0 && !visited.Contains(n) && HexEdgeTraversal.CanCross(ts, tile, n, wu)) { visited.Add(n); queue.Enqueue((n, dist + 1)); }
         }
 
         if (bestTile >= 0 && bestTile != wu.currentTileIndex && wu.CanReachTile(bestTile))
@@ -1022,7 +1023,7 @@ public static class TacticalEvaluator
             if (neighbors == null) continue;
             foreach (int n in neighbors)
             {
-                if (n >= 0 && !visited.Contains(n))
+                if (n >= 0 && !visited.Contains(n) && HexEdgeTraversal.CanCross(ts, tile, n, unit))
                 {
                     if (n < fog.Length && fog[n] > 0)
                     {
