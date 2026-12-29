@@ -204,7 +204,8 @@ public partial class HexMapChunkManager
         bool wet = IsStillWater(a) || IsStillWater(b) || IsStillWater(c);
         if (edges < 2 && wet && !(IsStillWater(a) && IsStillWater(b) && IsStillWater(c)))
         {
-            int water = IsStillWater(a) ? i : IsStillWater(b) ? j : k;
+            int water = Mathf.Min(IsStillWater(a) ? i : int.MaxValue,
+                Mathf.Min(IsStillWater(b) ? j : int.MaxValue, IsStillWater(c) ? k : int.MaxValue));
             height = GetTileWaterSurfaceY(water, planetGenerator.data[water]) + Style.bevelDrop;
             return true;
         }

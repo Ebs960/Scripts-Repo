@@ -16,7 +16,7 @@ public sealed class WrappedGhostVisual : MonoBehaviour
     }
     sealed class SkinFrame
     {
-        public Mesh mesh;
+        public Mesh mesh, sourceMesh;
         public int frame = -1, users;
     }
     static readonly Dictionary<SkinnedMeshRenderer,SkinFrame> skinFrames = new();
@@ -24,16 +24,25 @@ public sealed class WrappedGhostVisual : MonoBehaviour
     readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
     Transform original;
     int children, nextTopologyCheck;
+    bool needsRebind;
+    readonly List<LODGroup> lodGroups = new();
+    readonly List<LOD[]> lodLayouts = new();
+    readonly Dictionary<Renderer, int> activeLevels = new();
     readonly List<Renderer> liveRenderers = new();
 
     public void Bind(Transform root)
     {
+        if (!root) return;
         original = root;
         children = root.childCount;
+        root.GetComponentsInChildren(true,lodGroups);
+        lodLayouts.Clear();
+        foreach (var group in lodGroups) lodLayouts.Add(group ? group.GetLODs() : System.Array.Empty<LOD>());
         liveRenderers.Clear();
         root.GetComponentsInChildren(true,liveRenderers);
         foreach (var renderer in liveRenderers)
         {
+            if (!renderer) continue;
             var skin = renderer as SkinnedMeshRenderer;
             var sourceMesh = renderer.GetComponent<MeshFilter>();
             if (!skin && (!(renderer is MeshRenderer) || !sourceMesh || !sourceMesh.sharedMesh)) continue;
@@ -59,27 +68,57 @@ public sealed class WrappedGhostVisual : MonoBehaviour
 
     public void Sync(Vector3 shift, Plane[] planes)
     {
-        if (!original) return;
-        if (original.childCount != children || Time.frameCount >= nextTopologyCheck)
+        if (!original) { ReleaseParts(); Destroy(gameObject); return; }
+        if (needsRebind || original.childCount != children || Time.frameCount >= nextTopologyCheck)
         {
             nextTopologyCheck = Time.frameCount + 24;
             int count = liveRenderers.Count;
             original.GetComponentsInChildren(true,liveRenderers);
-            if (count != liveRenderers.Count || original.childCount != children || parts.Exists(p => !p.source))
+            if (needsRebind || count != liveRenderers.Count || original.childCount != children || parts.Exists(p => !p.source || !p.mirror || !p.mesh))
             {
+                needsRebind = false;
                 ReleaseParts();
                 Bind(original);
             }
         }
+        var camera = Camera.main;
+        activeLevels.Clear();
+        for (int layout=0;layout<lodGroups.Count;++layout)
+        {
+            var group = lodGroups[layout];
+            if (!group || !group.enabled || !camera) continue;
+            var lods = lodLayouts[layout];
+            Vector3 center = group.transform.TransformPoint(group.localReferencePoint);
+            var scale = group.transform.lossyScale;
+            float size = group.size * Mathf.Max(Mathf.Abs(scale.x),Mathf.Abs(scale.y),Mathf.Abs(scale.z));
+            float height = camera.orthographic ? 2f * camera.orthographicSize :
+                2f * Mathf.Max(0.001f,Vector3.Distance(center,camera.transform.position)) * Mathf.Tan(camera.fieldOfView*Mathf.Deg2Rad*0.5f);
+            float fraction = size * QualitySettings.lodBias / Mathf.Max(0.001f,height);
+            int active = -1;
+            for (int i = Mathf.Min(QualitySettings.maximumLODLevel,lods.Length); i < lods.Length; ++i)
+                if (fraction >= lods[i].screenRelativeTransitionHeight) { active = i; break; }
+            for (int i=0;i<lods.Length;++i)
+                foreach (var renderer in lods[i].renderers)
+                    if (renderer && (!activeLevels.ContainsKey(renderer) || i == active)) activeLevels[renderer] = i == active ? 1 : 0;
+        }
         foreach (var part in parts)
         {
+            if (!part.source || !part.mesh || !part.mirror)
+            {
+                if (part.mirror) part.mirror.enabled = false;
+                needsRebind = true;
+                continue;
+            }
             var src = part.source;
-            bool show = src && src.enabled && !src.forceRenderingOff && src.gameObject.activeInHierarchy;
+            bool show = src && src.enabled && !src.forceRenderingOff && src.gameObject.activeInHierarchy && (!activeLevels.TryGetValue(src,out int level) || level != 0);
+            if (show)
+            {
+                var bounds = src.bounds; bounds.center += shift;
+                show = planes == null || GeometryUtility.TestPlanesAABB(planes,bounds);
+            }
+            show &= part.skin ? part.skin.sharedMesh && part.skinFrame != null : part.sourceMesh && part.sourceMesh.sharedMesh;
             if (show && part.skin)
             {
-                var bounds = src.bounds;
-                bounds.center += shift;
-                show = GeometryUtility.TestPlanesAABB(planes, bounds);
                 if (show)
                 {
                     var frame = part.skinFrame;
@@ -88,10 +127,11 @@ public sealed class WrappedGhostVisual : MonoBehaviour
                         frame.mesh = new Mesh { name = "Wrapped skin" };
                         frame.mesh.MarkDynamic();
                     }
-                    if (frame.frame != Time.frameCount)
+                    if (frame.frame != Time.frameCount || frame.sourceMesh != part.skin.sharedMesh)
                     {
                         part.skin.BakeMesh(frame.mesh);
                         frame.frame = Time.frameCount;
+                        frame.sourceMesh = part.skin.sharedMesh;
                     }
                     if (part.mesh.sharedMesh != frame.mesh) part.mesh.sharedMesh = frame.mesh;
                 }
@@ -129,7 +169,21 @@ public sealed class WrappedGhostVisual : MonoBehaviour
         var frame = part.skinFrame;
         if (frame == null || --frame.users > 0) return;
         if (frame.mesh) Destroy(frame.mesh);
-        skinFrames.Remove(part.skin);
+        if (!ReferenceEquals(part.skin,null)) skinFrames.Remove(part.skin);
     }
+    internal void HideMirror()
+    {
+        gameObject.SetActive(false);
+        foreach (var part in parts)
+        {
+            if (part.skinFrame == null || part.skinFrame.users > 1) continue;
+            if (part.mesh) part.mesh.sharedMesh = null;
+            if (part.skinFrame.mesh) Destroy(part.skinFrame.mesh);
+            part.skinFrame.mesh = null;
+            part.skinFrame.frame = -1;
+        }
+    }
+    internal static int CachedSkinCount => skinFrames.Count;
+    internal bool HasSource => original;
     void OnDestroy() { foreach (var p in parts) ReleaseSkin(p); }
 }

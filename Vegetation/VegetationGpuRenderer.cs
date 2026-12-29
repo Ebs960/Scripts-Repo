@@ -276,10 +276,16 @@ public sealed class VegetationGpuRenderer : IDisposable
             VegetationCategoryQuality quality = context.preset.Get(model.category);
             if (quality == null || quality.maxDistance <= 0f) continue;
 
-            float maxDistance = quality.maxDistance * unit;
+            bool grass = model.category == VegetationCategory.Grass;
+            bool campaignGrass = grass && context.mapTransform != default(Matrix4x4);
+            float zoom = context.camera.orthographic ? context.camera.orthographicSize :
+                Mathf.Abs(context.camera.transform.position.y - context.mapTransform.GetColumn(3).y);
+            float grassFade = campaignGrass ? 1f - Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(7f,25f,zoom / unit)) : 1f;
+            if (grassFade <= 0.005f) continue;
+            float maxDistance = quality.maxDistance * unit * Mathf.Lerp(0.45f,1f,grassFade);
             float fade = Mathf.Max(0.001f, quality.fadeLength * unit);
             BuildLodSchedule(model, quality, unit, maxDistance);
-            var thinning = new Vector4(Mathf.Min(quality.thinningStart * unit, maxDistance * 0.98f), maxDistance, quality.minimumDensity, 0f);
+            var thinning = new Vector4(Mathf.Min(quality.thinningStart * unit, maxDistance * 0.98f), maxDistance, quality.minimumDensity, grassFade);
             var modelParams = new Vector4(model.nativeHeight, model.windResponse, 0f, VegetationCategories.IsFoliage(model.category) ? 1f : 0f);
 
             for (int l = 0; l < _lodIndices.Count; l++)
@@ -315,7 +321,7 @@ public sealed class VegetationGpuRenderer : IDisposable
 
                 VegetationLod lod = model.lods[lodIndex];
                 int meshLod = lod.isBillboard ? int.MaxValue : CountMeshLodsBefore(model, lodIndex);
-                bool shadows = quality.castShadows && near < quality.shadowDistance * unit && bounds.SqrDistance(context.camera.transform.position) < Mathf.Pow(quality.shadowDistance * unit, 2f) && !lod.isBillboard && meshLod <= quality.maxShadowLod;
+                bool shadows = !grass && quality.castShadows && near < quality.shadowDistance * unit && bounds.SqrDistance(context.camera.transform.position) < Mathf.Pow(quality.shadowDistance * unit, 2f) && !lod.isBillboard && meshLod <= quality.maxShadowLod;
 
                 _block.Clear();
                 _block.SetBuffer(InstancesId, batch.instances);
@@ -372,6 +378,19 @@ public sealed class VegetationGpuRenderer : IDisposable
         _batchByModel[model] = batch;
         _batches.Add(batch);
         return batch;
+    }
+
+    internal void AddMemoryStats(ref long instances,ref long bytes)
+    {
+        if (_tileStates != null) bytes += (long)_tileStates.count * _tileStates.stride;
+        foreach (var batch in _batches)
+        {
+            instances += batch.total;
+            if (batch.instances != null) bytes += (long)batch.instances.count * batch.instances.stride;
+            if (batch.ranges == null) continue;
+            foreach (var range in batch.ranges)
+                if (range != null) bytes += (long)range.count * range.stride;
+        }
     }
 
     private void Upload(ModelBatch batch)

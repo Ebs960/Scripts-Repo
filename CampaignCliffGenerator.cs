@@ -14,7 +14,7 @@ public static class CampaignCliffGenerator
         maxEdges = Mathf.Clamp(maxEdges, 1, 6);
         minimumDrop = Mathf.Max(0.001f, minimumDrop);
         float Height(int i) => heights == null ? tiles[i].elevation : heights[i];
-        if (heights != null) minimumDrop = Mathf.Max(minimumDrop, 0.86f);
+        if (heights != null) minimumDrop = Mathf.Max(minimumDrop, 1.6f);
         float Rand() => (float)random.NextDouble();
         bool Land(int i) => tiles.TryGetValue(i, out var t) && t != null && t.isPassable &&
             t.isLand && !t.isMountain && !t.isLake && !t.isRiver && t.biome != Biome.Lava;

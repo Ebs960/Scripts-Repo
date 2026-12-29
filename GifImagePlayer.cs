@@ -90,6 +90,7 @@ public class GifImagePlayer : MonoBehaviour
         }
 
         StopPlayback();
+        ReleaseCacheExcept(normalizedPath);
         currentRelativePath = normalizedPath;
         targetImage.gameObject.SetActive(true);
         playbackCoroutine = StartCoroutine(PlayFrames(frames));
@@ -509,7 +510,7 @@ Finish:
 
         var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
         texture.SetPixels32(pixels);
-        texture.Apply(false, false);
+        texture.Apply(false, true);
         texture.wrapMode = TextureWrapMode.Clamp;
 
         return new GifFrameData
@@ -551,12 +552,19 @@ Finish:
     private void OnDisable()
     {
         StopPlayback();
+        ReleaseCacheExcept(null);
     }
 
-    private void OnDestroy()
+    private void OnDestroy() => ReleaseCacheExcept(null);
+
+    private void ReleaseCacheExcept(string keep)
     {
-        foreach (List<GifFrameData> frames in cache.Values)
+        var expired = new List<string>();
+        foreach (var entry in cache)
         {
+            if (entry.Key == keep) continue;
+            var frames = entry.Value;
+            expired.Add(entry.Key);
             for (int index = 0; index < frames.Count; index++)
             {
                 if (frames[index].texture != null)
@@ -564,6 +572,6 @@ Finish:
             }
         }
 
-        cache.Clear();
+        foreach (var key in expired) cache.Remove(key);
     }
 }

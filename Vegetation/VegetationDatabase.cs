@@ -109,8 +109,8 @@ public sealed class VegetationDatabase : ScriptableObject
     [Range(0f, 1f)] public float clusterContrast = 0.6f;
 
     [Header("Independent Category Density")]
-    [Min(0f)] public float treeDensity = 1f;
-    [Min(0f)] public float deadTreeDensity = 1f;
+    [Min(0f)] public float treeDensity = 0.5f;
+    [Min(0f)] public float deadTreeDensity = 0.5f;
     [Min(0f)] public float bushDensity = 1f;
     [Min(0f)] public float grassDensity = 1f;
     [Min(0f)] public float reedDensity = 1f;

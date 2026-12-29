@@ -1,0 +1,402 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4bc707d4f57c7d94caa3525e175e939a, type: 3}
+  m_Name: Campaign Vegetation Database
+  m_EditorClassIdentifier: Assembly-CSharp::VegetationDatabase
+  models:
+  - id: Temperate Tree 1
+    category: 0
+    prefab: {fileID: 919132149155446097, guid: 11b128fb62902584d81cf9f9dbc000e5, type: 3}
+    lodPrefabs:
+    - {fileID: 3130921882471771980, guid: 2bb2b11e19eac1446a6d60a5bf1832cc, type: 3}
+    - {fileID: 5115457207168886364, guid: d176ec078ca390b4ba2d4e322199abfa, type: 3}
+    billboardTexture: {fileID: 0}
+    biomes: 0500000004000000
+    weight: 1
+    heightRange: {x: 0.75, y: 1.05}
+    groundOffset: -0.004
+    windResponse: 0.18
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - id: Temperate Tree 3
+    category: 0
+    prefab: {fileID: 919132149155446097, guid: 07a703de6dd8edc4c9e3d1c4f2df386b, type: 3}
+    lodPrefabs:
+    - {fileID: 8666349579168187485, guid: b4c8cb23ac298c34b8f984f97dd127ec, type: 3}
+    - {fileID: 4339051057295449223, guid: fd2c04bf54dd2f34ea0b99ca8148e044, type: 3}
+    billboardTexture: {fileID: 0}
+    biomes: 0500000004000000
+    weight: 1
+    heightRange: {x: 0.75, y: 1.05}
+    groundOffset: -0.004
+    windResponse: 0.18
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - id: Conifer Tree 1
+    category: 0
+    prefab: {fileID: 919132149155446097, guid: b9697b04fc8b2364683978f94950cb4a, type: 3}
+    lodPrefabs:
+    - {fileID: 7566513833325106780, guid: 210dd5104d048504a80ea6191d192a1f, type: 3}
+    - {fileID: 5836648319093520599, guid: dadf4b441fff9db419785d8c63229ea2, type: 3}
+    billboardTexture: {fileID: 0}
+    biomes: 08000000070000001500000016000000
+    weight: 0.8
+    heightRange: {x: 0.85, y: 1.2}
+    groundOffset: -0.004
+    windResponse: 0.12
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - id: Conifer Tree 2
+    category: 0
+    prefab: {fileID: 919132149155446097, guid: e9d4930b73bdd4847bed23269a84e395, type: 3}
+    lodPrefabs:
+    - {fileID: 7669815394673502933, guid: b11ef6018d234eb48be8f59437ed8734, type: 3}
+    - {fileID: 297863271345017259, guid: a4ab5f3a83861a54798cb550a1627147, type: 3}
+    billboardTexture: {fileID: 0}
+    biomes: 08000000070000001500000016000000
+    weight: 0.8
+    heightRange: {x: 0.85, y: 1.2}
+    groundOffset: -0.004
+    windResponse: 0.12
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - id: Rainforest Tree 2
+    category: 0
+    prefab: {fileID: 919132149155446097, guid: e37064c746cae5a47bce49fca28dd66b, type: 3}
+    lodPrefabs:
+    - {fileID: 7850736147610357964, guid: 68df293e527f74f4b87e651937400dd3, type: 3}
+    - {fileID: 8667936640335523204, guid: bd3231ce68e4e1a4ca7d88c6a692e54f, type: 3}
+    billboardTexture: {fileID: 0}
+    biomes: 06000000
+    weight: 1
+    heightRange: {x: 0.9, y: 1.3}
+    groundOffset: -0.004
+    windResponse: 0.15
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - id: Savanna Tree 2
+    category: 0
+    prefab: {fileID: 919132149155446097, guid: 2bfb7bfb3ce403c419f75c8d214820ed, type: 3}
+    lodPrefabs:
+    - {fileID: 4989820813122777086, guid: 1767afc0ecc426544bc41637fafd336a, type: 3}
+    - {fileID: 1930668310872133884, guid: d0715b3f15f14664aa5d603ea1860422, type: 3}
+    billboardTexture: {fileID: 0}
+    biomes: 0300000002000000
+    weight: 1
+    heightRange: {x: 0.65, y: 0.9}
+    groundOffset: -0.004
+    windResponse: 0.15
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - id: Dead Tree 1
+    category: 1
+    prefab: {fileID: 919132149155446097, guid: d1230052adc47e04b95a466db5ac45d3, type: 3}
+    lodPrefabs:
+    - {fileID: 3325000185937199933, guid: a48715696bb10ff4cb7411f22107d5f3, type: 3}
+    - {fileID: 1254847479428220256, guid: b1c0e35756ed04c428437643850d81a2, type: 3}
+    billboardTexture: {fileID: 0}
+    biomes: 0200000008000000030000000a0000001300000012000000100000001100000014000000
+    weight: 1
+    heightRange: {x: 0.22, y: 0.34}
+    groundOffset: -0.004
+    windResponse: 0.05
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - id: Dead Tree 2
+    category: 1
+    prefab: {fileID: 919132149155446097, guid: 61fe0e44efc2ad14bafa768bb3afccff, type: 3}
+    lodPrefabs:
+    - {fileID: 8882910357228768599, guid: ca3292448341caf4baa4dc0af1a2cc4a, type: 3}
+    - {fileID: 4653891653259177369, guid: 27f30b621fe81f843a75c32db6bbf4f3, type: 3}
+    billboardTexture: {fileID: 0}
+    biomes: 0200000008000000030000000a0000001300000012000000100000001100000014000000
+    weight: 1
+    heightRange: {x: 0.22, y: 0.34}
+    groundOffset: -0.004
+    windResponse: 0.05
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - id: Swamp Tree 1
+    category: 0
+    prefab: {fileID: 0}
+    lodPrefabs: []
+    billboardTexture: {fileID: 0}
+    biomes: 0a000000
+    weight: 1
+    heightRange: {x: 0.75, y: 1.1}
+    groundOffset: -0.004
+    windResponse: 0.15
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - id: Swamp Tree 2
+    category: 0
+    prefab: {fileID: 919132149155446097, guid: a791c41e785daa94aa2b5786f65c83f6, type: 3}
+    lodPrefabs:
+    - {fileID: 8024692904909525009, guid: b2ce1a464754d004da9b636b12eef381, type: 3}
+    - {fileID: 3076310749971084020, guid: aa50a8461719df64fa34e21ce6f56023, type: 3}
+    billboardTexture: {fileID: 0}
+    biomes: 0a000000
+    weight: 1
+    heightRange: {x: 0.75, y: 1.1}
+    groundOffset: -0.004
+    windResponse: 0.15
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  grass:
+  - type: 0
+    mesh: {fileID: 4300000, guid: 5e6a3dfb2cc3bbc45adfc26b51979bb8, type: 2}
+    lodMesh: {fileID: 4300000, guid: 9f98edb0c36041242aea9d4062b9e993, type: 2}
+    material: {fileID: 2100000, guid: 212aff6b4a3950346b3e06f9ec081a23, type: 2}
+    biomes: 0500000004000000060000000a00000008000000
+    weight: 1.3
+    heightRange: {x: 0.035, y: 0.055}
+    generator:
+      bladeCount: {x: 4, y: 6}
+      height: {x: 0.32, y: 0.52}
+      width: {x: 0.06, y: 0.09}
+      curvature: {x: 0.65, y: 0.95}
+      spread: 0.12
+      segments: {x: 2, y: 2}
+      lean: 30
+      baseColor: {r: 0.2, g: 0.29, b: 0.12, a: 1}
+      tipColor: {r: 0.45, g: 0.55, b: 0.3, a: 1}
+      colorVariation: 0.1
+      seed: 4211
+  - type: 1
+    mesh: {fileID: 4300000, guid: a818fa09a29116540bf8f2a2a2f2681f, type: 2}
+    lodMesh: {fileID: 4300000, guid: 31c999c00aa8e7a49924530792953127, type: 2}
+    material: {fileID: 2100000, guid: 435131dae45777b4a9ed8845680e8bfc, type: 2}
+    biomes: 0500000004000000060000000a00000003000000
+    weight: 0.8
+    heightRange: {x: 0.07, y: 0.1}
+    generator:
+      bladeCount: {x: 5, y: 7}
+      height: {x: 0.8, y: 1.15}
+      width: {x: 0.06, y: 0.085}
+      curvature: {x: 0.2, y: 0.45}
+      spread: 0.1
+      segments: {x: 3, y: 3}
+      lean: 12
+      baseColor: {r: 0.16, g: 0.3, b: 0.09, a: 1}
+      tipColor: {r: 0.42, g: 0.62, b: 0.22, a: 1}
+      colorVariation: 0.12
+      seed: 7331
+  - type: 2
+    mesh: {fileID: 4300000, guid: f86acadf66a4b0946990e03b5fa82aef, type: 2}
+    lodMesh: {fileID: 4300000, guid: c2c248e344206fd40a528b5b4c9e2922, type: 2}
+    material: {fileID: 2100000, guid: 7faea7b5dfdf8254bb0fe8b31b0ce15d, type: 2}
+    biomes: 030000000200000008000000040000001300000012000000
+    weight: 1
+    heightRange: {x: 0.045, y: 0.07}
+    generator:
+      bladeCount: {x: 4, y: 6}
+      height: {x: 0.45, y: 0.78}
+      width: {x: 0.05, y: 0.08}
+      curvature: {x: 0.3, y: 1}
+      spread: 0.13
+      segments: {x: 2, y: 3}
+      lean: 24
+      baseColor: {r: 0.38, g: 0.3, b: 0.15, a: 1}
+      tipColor: {r: 0.8, g: 0.7, b: 0.43, a: 1}
+      colorVariation: 0.16
+      seed: 9127
+  vegetationShader: {fileID: 4800000, guid: 2987f4257a403714ebec68f73a0e189d, type: 3}
+  useProceduralFallbacks: 1
+  woodResources:
+  - {fileID: 11400000, guid: 12667ab8105402e4daffbddf9589d544, type: 2}
+  - {fileID: 11400000, guid: 040c7316ec5483e4a8515b88b4a59027, type: 2}
+  treesPerWoodTile: {x: 7, y: 9}
+  savannaTreesPerWoodTile: {x: 1, y: 2}
+  swampTreesPerWoodTile: {x: 1, y: 2}
+  tileSpread: 0.78
+  clustersPerTile: {x: 2, y: 4}
+  clusterRadius: 0.3
+  clusterContrast: 0.6
+  treeDensity: 0.5
+  deadTreeDensity: 0.5
+  bushDensity: 1
+  grassDensity: 1
+  reedDensity: 1
+  rockDensity: 1
+  fernDensity: 1
+  undergrowthDensity: 1
+  moistureDensity:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0.35
+      inSlope: 0
+      outSlope: 0.9
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1.25
+      inSlope: 0.9
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  hillDensity: 0.8
+  mountainDensity: 0.2
+  waterEdgeReeds: 5
+  forestEdgeUndergrowth: 3
+  improvementClearRadius: 0.55
+  resourceClearRadius: 0.3
+  roadClearHalfWidth: 0.16
+  riverBankClearance: 0.05
+  springTint: {r: 0.95, g: 1.05, b: 0.9, a: 1}
+  summerTint: {r: 1, g: 1, b: 1, a: 1}
+  autumnTint: {r: 1.18, g: 0.88, b: 0.55, a: 1}
+  winterTint: {r: 0.82, g: 0.82, b: 0.78, a: 1}
+  windDirection: {x: 0.8, y: 0.6}
+  windSpeed: 1.2
+  windIntensity: 0.35
+  windGustScale: 0.08
+  biomeRules:
+  - biome: 5
+    grass: 14
+    bushes: 1.4
+    rocks: 0.6
+    reeds: 0
+    ferns: 1.2
+    undergrowth: 1
+    deadTrees: 0.05
+    scatteredTrees: 0.35
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - biome: 4
+    grass: 16
+    bushes: 0.8
+    rocks: 0.5
+    reeds: 0
+    ferns: 0.2
+    undergrowth: 0.2
+    deadTrees: 0.04
+    scatteredTrees: 0.15
+    tint: {r: 1.05, g: 1.02, b: 0.9, a: 1}
+  - biome: 6
+    grass: 14
+    bushes: 2.2
+    rocks: 0.4
+    reeds: 0
+    ferns: 2.4
+    undergrowth: 2
+    deadTrees: 0
+    scatteredTrees: 0.5
+    tint: {r: 0.9, g: 1.08, b: 0.88, a: 1}
+  - biome: 3
+    grass: 12
+    bushes: 0.8
+    rocks: 0.6
+    reeds: 0
+    ferns: 0
+    undergrowth: 0
+    deadTrees: 0.12
+    scatteredTrees: 0.25
+    tint: {r: 1.12, g: 1.02, b: 0.76, a: 1}
+  - biome: 10
+    grass: 10
+    bushes: 1.4
+    rocks: 0.2
+    reeds: 4
+    ferns: 1.6
+    undergrowth: 1.5
+    deadTrees: 0.3
+    scatteredTrees: 0.3
+    tint: {r: 0.88, g: 0.95, b: 0.8, a: 1}
+  - biome: 8
+    grass: 6
+    bushes: 0.5
+    rocks: 1.2
+    reeds: 0
+    ferns: 0
+    undergrowth: 0.2
+    deadTrees: 0.25
+    scatteredTrees: 0.12
+    tint: {r: 0.92, g: 0.95, b: 0.88, a: 1}
+  - biome: 2
+    grass: 1.2
+    bushes: 0.25
+    rocks: 1.2
+    reeds: 0
+    ferns: 0
+    undergrowth: 0
+    deadTrees: 0.15
+    scatteredTrees: 0
+    tint: {r: 1.15, g: 1.02, b: 0.75, a: 1}
+  - biome: 7
+    grass: 0
+    bushes: 0
+    rocks: 0.5
+    reeds: 0
+    ferns: 0
+    undergrowth: 0
+    deadTrees: 0
+    scatteredTrees: 0
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - biome: 21
+    grass: 0
+    bushes: 0
+    rocks: 0.4
+    reeds: 0
+    ferns: 0
+    undergrowth: 0
+    deadTrees: 0
+    scatteredTrees: 0
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - biome: 19
+    grass: 0.6
+    bushes: 0
+    rocks: 1.3
+    reeds: 0
+    ferns: 0
+    undergrowth: 0
+    deadTrees: 0.3
+    scatteredTrees: 0
+    tint: {r: 0.85, g: 0.75, b: 0.6, a: 1}
+  - biome: 18
+    grass: 0.4
+    bushes: 0
+    rocks: 1.2
+    reeds: 0
+    ferns: 0
+    undergrowth: 0
+    deadTrees: 0.4
+    scatteredTrees: 0
+    tint: {r: 0.6, g: 0.58, b: 0.55, a: 1}
+  - biome: 16
+    grass: 0
+    bushes: 0
+    rocks: 1.6
+    reeds: 0
+    ferns: 0
+    undergrowth: 0
+    deadTrees: 0.2
+    scatteredTrees: 0
+    tint: {r: 0.6, g: 0.55, b: 0.5, a: 1}
+  - biome: 17
+    grass: 0.5
+    bushes: 0
+    rocks: 1.2
+    reeds: 0
+    ferns: 0
+    undergrowth: 0
+    deadTrees: 0.2
+    scatteredTrees: 0
+    tint: {r: 0.85, g: 0.85, b: 0.75, a: 1}
+  - biome: 20
+    grass: 0
+    bushes: 0
+    rocks: 1.4
+    reeds: 0
+    ferns: 0
+    undergrowth: 0
+    deadTrees: 0.3
+    scatteredTrees: 0
+    tint: {r: 0.7, g: 0.45, b: 0.4, a: 1}

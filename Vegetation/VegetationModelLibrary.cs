@@ -85,8 +85,11 @@ public sealed class VegetationModelLibrary : IDisposable
     public Shader Shader => _shader;
     public bool IsValid => _shader != null && _shader.isSupported;
 
-    public VegetationModelLibrary(VegetationDatabase database)
+    readonly bool campaignOnly;
+
+    public VegetationModelLibrary(VegetationDatabase database, bool campaignOnly = false)
     {
+        this.campaignOnly = campaignOnly;
         _database = database;
         _shader = database != null && database.vegetationShader != null ? database.vegetationShader : Shader.Find(ShaderName);
         for (int i = 0; i < _byCategory.Length; i++) _byCategory[i] = new List<VegetationModel>();
@@ -149,7 +152,7 @@ public sealed class VegetationModelLibrary : IDisposable
         {
             foreach (VegetationModelEntry entry in _database.models)
             {
-                if (entry == null || !entry.IsAssigned) continue;
+                if (entry == null || !entry.IsAssigned || (campaignOnly && entry.category != VegetationCategory.Tree && entry.category != VegetationCategory.DeadTree)) continue;
                 VegetationModel model = BuildFromPrefab(entry.prefab, entry.lodPrefabs, entry.billboardTexture,
                     entry.category, entry.id);
                 if (model == null) continue;
@@ -294,7 +297,20 @@ public sealed class VegetationModelLibrary : IDisposable
         model.nativeHeight = aligned.size.y;
         model.nativeFootprint = Mathf.Max(aligned.size.x, aligned.size.z);
         if (billboard != null && model.lods.Count > 0)
+        {
+            if (campaignOnly)
+            {
+                // Use the atlas when an authored distant mesh is too costly for its screen size.
+                for (int index=model.lods.Count-1;index>0;--index)
+                {
+                    long triangles = 0;
+                    foreach (var part in model.lods[index].parts)
+                        triangles += part.mesh.GetIndexCount(part.submesh)/3;
+                    if (triangles > (index == 1 ? 2200 : 800)) model.lods.RemoveAt(index);
+                }
+            }
             model.lods.Add(CreateBillboardLod(billboard, model.nativeHeight, model.nativeFootprint));
+        }
         return model.lods.Count > 0 ? model : null;
     }
 
@@ -412,6 +428,12 @@ public sealed class VegetationModelLibrary : IDisposable
         ProceduralGrassSettings settings = entry.generator.bladeCount.y > 0
             ? entry.generator
             : ProceduralGrassSettings.Default(entry.type);
+        if (campaignOnly)
+        {
+            settings.bladeCount = new Vector2Int(2,4);
+            mesh = null;
+            lodMesh = null;
+        }
         if (mesh == null)
         {
             mesh = ProceduralGrassMeshGenerator.Generate(settings, $"Procedural {entry.type} Grass");
@@ -484,6 +506,7 @@ public sealed class VegetationModelLibrary : IDisposable
             VegetationFallbackMeshes.Umbrella(false), VegetationFallbackMeshes.Umbrella(true)), true);
         Register(Fallback("Procedural Dead Tree", VegetationCategory.DeadTree, new[] { Biome.Any },
             new Vector2(0.2f, 0.3f), 0.04f, VegetationFallbackMeshes.DeadTree(), null), true);
+        if (campaignOnly) return;
         Register(Fallback("Procedural Bush", VegetationCategory.Bush, new[] { Biome.Any },
             new Vector2(0.06f, 0.1f), 0.3f, VegetationFallbackMeshes.Bush(false), VegetationFallbackMeshes.Bush(true)), true);
         Register(Fallback("Procedural Rock", VegetationCategory.Rock, new[] { Biome.Any },

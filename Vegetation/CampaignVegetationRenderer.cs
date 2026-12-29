@@ -161,7 +161,7 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
 
         if (_library == null)
         {
-            _library = new VegetationModelLibrary(_database);
+            _library = new VegetationModelLibrary(_database,campaignOnly: true);
             _renderer = new VegetationGpuRenderer(_library);
         }
         if (!_renderer.IsValid)
@@ -368,11 +368,7 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
         Biome biome = tile.biome;
         float Rule(Func<VegetationBiomeRule, float> get) => rule != null ? get(rule) : 0f;
 
-        if (tile.isMountain)
-        {
-            Place(ref context, chunkIndex, chunk, VegetationCategory.Rock, Rule(r => r.rocks) * 3f, 8, biome);
-            return;
-        }
+        if (tile.isMountain) return;
 
         if (wood)
         {
@@ -380,19 +376,11 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
             float trees = ForestDistribution.TreeCount(range.x, range.y, context.seed, tileIndex);
             // Keep resource identity and gameplay yields independent of the canopy.
             trees *= 1f - edge * 0.21f;
-            Place(ref context, chunkIndex, chunk, VegetationCategory.Tree, trees, 1, biome, uncapped: true, clustered: false);
+            float stressed = Mathf.Lerp(0.035f,0.15f,1f - Mathf.Clamp01(env.x));
+            Place(ref context, chunkIndex, chunk, VegetationCategory.Tree, trees * (1f-stressed), 1, biome, uncapped: true, clustered: false);
+            Place(ref context, chunkIndex, chunk, VegetationCategory.DeadTree, trees * stressed, 13, biome, uncapped: true, clustered: false);
         }
 
-        float reeds = Rule(r => r.reeds) * moisture * Mathf.SmoothStep(0f, 1f, env.x);
-        if (context.waterEdgeCount > 0 || context.nearRiver) reeds += _database.waterEdgeReeds;
-        if (tile.biome == Biome.Desert || tile.biome == Biome.Glacier || tile.biome == Biome.Arctic) reeds *= 0.25f;
-        Place(ref context, chunkIndex, chunk, VegetationCategory.Reed, reeds, 6, biome);
-
-        Place(ref context, chunkIndex, chunk, VegetationCategory.Bush, Rule(r => r.bushes) * plants * (1f + edge * 1.4f), 7, biome);
-        if (edge > 0f)
-            Place(ref context, chunkIndex, chunk, VegetationCategory.Undergrowth, edge * plants * 2f, 12, biome);
-        float rockTerrain = (tile.isHill ? 1.25f : 1f) + env.w * 2.5f;
-        Place(ref context, chunkIndex, chunk, VegetationCategory.Rock, Rule(r => r.rocks) * rockTerrain + env.w * 1.5f, 8, biome);
         Place(ref context, chunkIndex, chunk, VegetationCategory.Grass, Rule(r => r.grass) * plants * (1f - 0.7f * env.y) * (1f - 0.55f * env.w), 9, biome);
     }
 

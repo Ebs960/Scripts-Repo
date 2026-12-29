@@ -151,7 +151,7 @@ Shader "Custom/VegetationInstancedHDRP"
 
         // Distance thinning: instances with a high random value shrink away first, smoothly.
         float thin = saturate((dist - _VegThinning.x) / max(_VegThinning.y - _VegThinning.x, 0.001));
-        float density = lerp(1.0, _VegThinning.z, thin);
+        float density = lerp(1.0, _VegThinning.z, thin) * _VegThinning.w;
         float shrink = saturate((density - instance.random) / 0.08);
         if (shrink <= 0.0)
             return Culled();

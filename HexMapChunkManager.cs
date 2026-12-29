@@ -2869,7 +2869,8 @@ public partial class HexMapChunkManager : MonoBehaviour
         float ridgeWidth = Mathf.Lerp(mountainRidgeWidthShoulder, mountainRidgeWidthSummit, prominence);
         if (_activeStyle != null)
         {
-            ridgeWidth *= 0.83f + 0.34f * HashToUnitFloat(shapeSeed ^ 101);
+            ridgeLength *= 1.32f;
+            ridgeWidth *= 1.36f * (0.88f + 0.24f * HashToUnitFloat(shapeSeed ^ 101));
             perpendicular += mountainShapeAsymmetry * Mathf.Sin(3.7f * along + phase) * radial01;
         }
         float fault = 0f;
@@ -2886,6 +2887,7 @@ public partial class HexMapChunkManager : MonoBehaviour
             fault = (coarse * coarse * (0.65f + 0.35f * fine) - 0.55f) * _activeStyle.fractureStrength;
         }
         float sharpness = Mathf.Lerp(mountainPeakSharpnessShoulder, mountainPeakSharpnessSummit, prominence);
+        if (_activeStyle && tile.temperature >= 0.27f) sharpness *= 0.76f;
         float angular = Mathf.Abs(along) / Mathf.Max(0.1f, ridgeLength) * 0.55f + Mathf.Abs(perpendicular) / Mathf.Max(0.1f, ridgeWidth);
         float ridgeCrest = Mathf.Pow(Mathf.Clamp01(1f - angular), Mathf.Max(0.6f, sharpness * 0.7f));
         float shoulder = Mathf.Pow(Mathf.Clamp01(1f - radial01 * radial01), 1.25f);
@@ -2898,7 +2900,7 @@ public partial class HexMapChunkManager : MonoBehaviour
             float spur = along + 0.57f * (Mathf.Cos(phase) > 0 ? 1 : -1);
             float cross = perpendicular - 0.21f * Mathf.Sin(phase);
             float secondary = Mathf.Pow(Mathf.Clamp01(1f - spur * spur * 4f - cross * cross * 7f), 1.7f);
-            crest = 0.32f * shoulder + 0.68f * ridgeCrest + secondary * _activeStyle.mountainSecondaryPeakStrength * 0.65f;
+            crest = 0.47f * shoulder + 0.53f * ridgeCrest + secondary * _activeStyle.mountainSecondaryPeakStrength * 0.65f;
             float summit = Mathf.Lerp(_activeStyle.summitLow, _activeStyle.summitHigh,
                 Mathf.Clamp01(Mathf.Lerp(HashToUnitFloat(shapeSeed ^ 869),prominence,_activeStyle.summitProminenceInfluence)));
             peakHeight = Mathf.Max(0.5f, summit + GetOceanWaterSurfaceY() - GetRenderedTerrainWorldY(tileIndex));
@@ -6488,7 +6490,7 @@ public partial class HexMapChunkManager : MonoBehaviour
             bool visible = (shifted ? i == 0 : (i == 0 ? _ghostLeftSourceCols : _ghostRightSourceCols).Contains(column)) && go.activeInHierarchy;
             if (!visible)
             {
-                if (copies != null && copies[i] && copies[i].gameObject.activeSelf) copies[i].gameObject.SetActive(false);
+                if (copies != null && copies[i] && copies[i].gameObject.activeSelf) copies[i].HideMirror();
                 continue;
             }
             if (copies == null) _ghostObjects[go] = copies = new WrappedGhostVisual[2];

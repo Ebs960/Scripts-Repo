@@ -786,6 +786,7 @@ Shader "Custom/BiomeTerrainHDRP"
                 float3 positionOS : POSITION;
                 float2 uv : TEXCOORD0;
                 float4 relief : TEXCOORD1;
+                float2 selection : TEXCOORD2;
                 float3 normalOS : NORMAL;
                 float4 tangentOS : TANGENT;
             };
@@ -795,6 +796,7 @@ Shader "Custom/BiomeTerrainHDRP"
                 float4 positionCS : SV_POSITION;
                 float2 uv : TEXCOORD0;
                 float4 relief : TEXCOORD6;
+                float2 selection : TEXCOORD7;
                 float3 positionWS : TEXCOORD1;
                 float3 normalWS : TEXCOORD2;
                 float3 tangentWS : TEXCOORD3;
@@ -810,6 +812,7 @@ Shader "Custom/BiomeTerrainHDRP"
                 float3 positionOS : INTERNALTESSPOS;
                 float2 uv : TEXCOORD0;
                 float4 relief : TEXCOORD6;
+                float2 selection : TEXCOORD7;
                 float3 normalOS : NORMAL;
                 float4 tangentOS : TANGENT;
             };
@@ -827,6 +830,7 @@ Shader "Custom/BiomeTerrainHDRP"
                 o.positionOS = input.positionOS;
                 o.uv = input.uv;
                 o.relief = input.relief;
+                o.selection = input.selection;
                 o.normalOS = input.normalOS;
                 o.tangentOS = input.tangentOS;
                 return o;
@@ -873,6 +877,7 @@ Shader "Custom/BiomeTerrainHDRP"
                 o.bitangentWS = cross(o.normalWS, o.tangentWS) * tangentOS.w;
                 o.viewDirWS = GetWorldSpaceNormalizeViewDir(o.positionWS);
                 o.uv = uv;
+                o.selection = bary.x * patch[0].selection + bary.y * patch[1].selection + bary.z * patch[2].selection;
                 o.relief = bary.x * patch[0].relief + bary.y * patch[1].relief + bary.z * patch[2].relief;
                 return o;
             }
@@ -892,6 +897,7 @@ Shader "Custom/BiomeTerrainHDRP"
                 o.viewDirWS = GetWorldSpaceNormalizeViewDir(o.positionWS);
                 o.uv = input.uv;
                 o.relief = input.relief;
+                o.selection = input.selection;
                 return o;
             }
 
@@ -1696,16 +1702,14 @@ Shader "Custom/BiomeTerrainHDRP"
                 }
                 if (_EnableTerrainHighlights > 0.5 && _HighlightTileIndex >= 0.0)
                 {
-                    int currentTile = DecodeTileIndex(uv);
-                    if (currentTile == (int)_HighlightTileIndex)
+                    int currentTile = input.selection.x > 0.5 ? (int)round(input.selection.x)-1 : DecodeTileIndex(uv);
+                    if (currentTile == (int)_HighlightTileIndex && input.relief.x < 0.1)
                     {
-                        float2 stepUV = max(_BiomeIndexMap_TexelSize.xy, fwidth(uv) * 1.35);
-                        bool rim = DecodeTileIndex(uv + float2(stepUV.x,0)) != currentTile ||
-                                   DecodeTileIndex(uv - float2(stepUV.x,0)) != currentTile ||
-                                   DecodeTileIndex(uv + float2(0,stepUV.y)) != currentTile ||
-                                   DecodeTileIndex(uv - float2(0,stepUV.y)) != currentTile;
-                        finalColor = lerp(finalColor, rim ? float3(0.86,0.58,0.19) : _HighlightColor.rgb,
-                            rim ? 0.8 : min(0.12, _HighlightColor.a * 0.55));
+                        float edge = input.selection.y;
+                        float fringe = max(0.022,1.5*fwidth(edge));
+                        float rim = smoothstep(0.93-fringe,0.98,edge);
+                        finalColor = lerp(finalColor, lerp(_HighlightColor.rgb,float3(0.86,0.58,0.19),rim),
+                            lerp(min(0.12,_HighlightColor.a*0.55),0.8,rim));
                     }
                 }
 

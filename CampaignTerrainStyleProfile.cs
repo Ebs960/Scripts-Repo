@@ -205,7 +205,7 @@ public class CampaignTerrainStyleProfile : ScriptableObject
     public float distantReliefDistance = 36f;
     [Min(0f)] public float foothillHeight = 4.1f;
     [Min(0f)] public float summitLow = 5.5f, summitHigh = 8f;
-    [Range(0f, 1f)] public float fractureStrength = 0.32f;
+    [Range(0f, 1f)] public float fractureStrength = 0.19f;
     [Range(0f, 1f)] public float ridgeWarp = 0.23f;
     [Range(0f, 1f)] public float summitProminenceInfluence = 0.68f;
     [Range(0f, 1f)] public float sandstoneTerracing = 0.5f;
@@ -324,7 +324,7 @@ public class CampaignTerrainStyleProfile : ScriptableObject
 
     [Header("Gameplay Cliffs")]
     [Min(0f), Tooltip("Smallest rendered height of a gameplay cliff, in world units.")]
-    public float cliffMinimumVisualDrop = 1.3f;
+    public float cliffMinimumVisualDrop = 2.2f;
     [Range(0f, 0.5f), Tooltip("Fraction of an edge over which an isolated cliff ramps down into an accessible slope.")]
     public float cliffEndRampFraction = 0.3f;
     [Range(0f, 0.3f), Tooltip("Height of the irregular rocky lip along the top of a cliff.")]

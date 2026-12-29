@@ -175,6 +175,7 @@ public class DiplomacyUI : MonoBehaviour
         if (DiplomacyManager.Instance != null)
             DiplomacyManager.Instance.OnDiplomacyChanged -= HandleDiplomacyChanged;
         SubjectManager.ContractChanged -= HandleSubjectContractChanged;
+        leaderGifPlayer?.StopPlayback(true);
         CloseItemPicker();
         confirmationDialog?.HideWithoutCallback();
     }
@@ -236,6 +237,37 @@ public class DiplomacyUI : MonoBehaviour
     // ────────────────────────── Public API ──────────────────────────
 
     /// <summary>Open the diplomacy screen from the player's perspective.</summary>
+    readonly Dictionary<Civilization, Civilization> lastContact = new();
+    readonly Dictionary<Civilization, HashSet<Civilization>> contactsSeen = new();
+
+    bool IsKnownContact(Civilization other)
+    {
+        if (!other || !playerCiv || other == playerCiv) return false;
+        if (isIncomingProposal && currentOffer?.proposer == other) return true;
+        var manager = DiplomacyManager.Instance;
+        if (manager && (manager.GetRelationship(playerCiv,other) != DiplomaticState.Peace ||
+            manager.GetDiplomaticMemory(playerCiv).events.ContainsKey(other) ||
+            manager.GetDiplomaticMemory(other).events.ContainsKey(playerCiv))) return true;
+        if (!contactsSeen.TryGetValue(playerCiv,out var seen))
+            contactsSeen[playerCiv] = seen = new HashSet<Civilization>();
+        if (seen.Contains(other)) return true;
+        int viewer = UnitVisionManager.GetCivIndex(playerCiv);
+        bool Revealed(int planet,int index,int visibility)
+        {
+            var system = TileSystem.GetForPlanet(planet);
+            var fog = system && system.IsReady() ? system.GetFogForCiv(viewer) : null;
+            return fog != null && (uint)index < (uint)fog.Length && fog[index] >= visibility;
+        }
+        foreach (var city in other.cities)
+            if (city && Revealed(city.planetIndex,city.centerTileIndex,1)) return seen.Add(other);
+        foreach (var unit in other.combatUnits)
+            if (unit && !unit.isStored && Revealed(unit.planetIndex,unit.currentTileIndex,2)) return seen.Add(other);
+        foreach (var owned in other.ownedTilesByPlanet)
+            foreach (int tile in owned.Value)
+                if (Revealed(owned.Key,tile,1)) return seen.Add(other);
+        return false;
+    }
+
     public void Show(Civilization playerCiv)
     {
         if (isIncomingProposal && currentOffer != null)
@@ -257,6 +289,9 @@ public class DiplomacyUI : MonoBehaviour
         ClearNegotiationPanel();
         SetActiveTab(LedgerTab.Overview);
         CloseItemPicker();
+        if (!lastContact.TryGetValue(playerCiv,out var target) || !IsKnownContact(target))
+            target = CivilizationManager.Instance?.GetAllCivs().FirstOrDefault(IsKnownContact);
+        if (target) OnCivSelected(target);
     }
 
     /// <summary>
@@ -275,6 +310,9 @@ public class DiplomacyUI : MonoBehaviour
         }
         this.playerCiv = playerCiv;
         this.selectedCiv = offer.proposer;
+        lastContact[playerCiv] = offer.proposer;
+        if (!contactsSeen.TryGetValue(playerCiv,out var seen)) contactsSeen[playerCiv] = seen = new HashSet<Civilization>();
+        seen.Add(offer.proposer);
         isIncomingProposal = true;
         currentOffer = offer;
         gameObject.SetActive(true);
@@ -347,23 +385,30 @@ public class DiplomacyUI : MonoBehaviour
 
     private void ApplyAssignedArtwork()
     {
-        if (mainPanel != null && ledgerBackgroundSprite != null)
+        if (mainPanel != null)
         {
             var image = mainPanel.GetComponent<Image>();
-            if (image != null) image.sprite = ledgerBackgroundSprite;
+            if (image != null)
+            {
+                image.sprite = null;
+                image.color = new Color(0.024f,0.049f,0.088f,1f);
+                var frame = image.GetComponent<Outline>() ?? image.gameObject.AddComponent<Outline>();
+                frame.effectColor = new Color(0.63f,0.47f,0.26f,0.9f);
+                frame.effectDistance = new Vector2(2,-2);
+            }
         }
-        if (leaderPortraitFrameSprite != null && leaderPortraitImage != null)
+        if (leaderPortraitImage != null)
         {
             var frame = leaderPortraitImage.transform.parent != null
                 ? leaderPortraitImage.transform.parent.GetComponent<Image>()
                 : null;
-            if (frame != null) frame.sprite = leaderPortraitFrameSprite;
+            if (frame != null) { frame.sprite = null; frame.color = new Color(0.03f,0.065f,0.11f,1f); }
         }
         if (actionButtonSprite != null)
             foreach (var button in GetComponentsInChildren<Button>(true))
                 if (button != null && button.targetGraphic is Image image) image.sprite = actionButtonSprite;
         foreach (var button in GetComponentsInChildren<Button>(true))
-            PrepareButtonArtwork(button, 2.2f);
+            PrepareButtonArtwork(button, 1f);
         if (itemPickerSprite != null && itemPickerPanel != null)
         {
             var image = itemPickerPanel.GetComponent<Image>();
@@ -415,7 +460,7 @@ public class DiplomacyUI : MonoBehaviour
         if (CivilizationManager.Instance == null || civListItemPrefab == null || civListContainer == null) return;
 
         var civilizations = CivilizationManager.Instance.GetAllCivs()
-            .Where(civ => civ != null && civ != playerCiv)
+            .Where(IsKnownContact)
             .ToList();
         for (int i = 0; i < civilizations.Count; i++)
         {
@@ -450,6 +495,7 @@ public class DiplomacyUI : MonoBehaviour
         }
 
         selectedCiv = civ;
+        lastContact[playerCiv] = civ;
         isIncomingProposal = false;
         if (!outgoingDrafts.TryGetValue(civ, out currentOffer))
         {
@@ -469,7 +515,7 @@ public class DiplomacyUI : MonoBehaviour
         SetActiveTab(LedgerTab.Overview);
         RefreshActionButtons();
         // Determine initial mood from relationship
-        var relation = DiplomacyManager.Instance.GetRelationship(selectedCiv, playerCiv);
+        var relation = DiplomacyManager.Instance?.GetRelationship(selectedCiv, playerCiv) ?? DiplomaticState.Peace;
         if (relation == DiplomaticState.War)
             SetLeaderMood(LeaderMood.Angry);
         else if (relation == DiplomaticState.Alliance)
@@ -557,12 +603,11 @@ public class DiplomacyUI : MonoBehaviour
     {
         if (selectedCiv == null) return;
         var leader = selectedCiv.leader;
-        if (leader == null) return;
 
         // Background
         if (leaderBackground != null)
         {
-            if (leader.background != null)
+            if (leader != null && leader.background != null)
             {
                 leaderBackground.sprite = leader.background;
                 leaderBackground.gameObject.SetActive(true);
@@ -577,7 +622,8 @@ public class DiplomacyUI : MonoBehaviour
         if (office != null && office.governorId >= 0)
             UpdateElectedRulerVisual(ElectionManager.GetCurrentRulerPortrait(selectedCiv));
         else
-            UpdateLeaderVisual(leader, currentMood);
+            if (leader != null) UpdateLeaderVisual(leader, currentMood);
+            else UpdateElectedRulerVisual(null);
 
         // Name plates
         if (leaderNameText != null) leaderNameText.text = ElectionManager.GetCurrentRulerName(selectedCiv);
@@ -634,7 +680,8 @@ public class DiplomacyUI : MonoBehaviour
     public void SetLeaderMood(LeaderMood mood)
     {
         currentMood = mood;
-        if (selectedCiv == null || selectedCiv.leader == null) return;
+        if (selectedCiv == null) return;
+        if (selectedCiv.leader == null) { UpdateElectedRulerVisual(null); return; }
         if (selectedCiv.electionState?.currentOffice?.governorId >= 0)
         {
             UpdateElectedRulerVisual(ElectionManager.GetCurrentRulerPortrait(selectedCiv));
@@ -650,8 +697,9 @@ public class DiplomacyUI : MonoBehaviour
         if (leaderAnimator != null) leaderAnimator.gameObject.SetActive(false);
         if (leaderPortraitImage != null)
         {
-            leaderPortraitImage.sprite = portrait;
-            leaderPortraitImage.gameObject.SetActive(portrait != null);
+            leaderPortraitImage.sprite = portrait ?? selectedCiv?.civData?.icon ?? neutralLeaderPortrait;
+            leaderPortraitImage.preserveAspect = true;
+            leaderPortraitImage.gameObject.SetActive(leaderPortraitImage.sprite != null);
         }
     }
 
@@ -694,8 +742,9 @@ public class DiplomacyUI : MonoBehaviour
 
         if (leaderPortraitImage != null)
         {
-            leaderPortraitImage.sprite = leader.GetMoodSprite(mood);
-            leaderPortraitImage.gameObject.SetActive(true);
+            leaderPortraitImage.sprite = leader.GetMoodSprite(mood) ?? selectedCiv?.civData?.icon ?? neutralLeaderPortrait;
+            leaderPortraitImage.preserveAspect = true;
+            leaderPortraitImage.gameObject.SetActive(leaderPortraitImage.sprite != null);
         }
     }
 

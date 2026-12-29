@@ -626,7 +626,7 @@ public class HexMapChunk : MonoBehaviour
     {
         public readonly Dictionary<(int,int,int),float> heights = new();
         public readonly List<Vector3> positions = new(), normals = new();
-        public readonly List<Vector2> uv = new();
+        public readonly List<Vector2> uv = new(), selection = new();
         public readonly List<Vector4> tangents = new(), relief = new();
         public readonly List<int> indices = new();
         public readonly Dictionary<Vector2Int,int> lookup = new();
@@ -672,6 +672,7 @@ public class HexMapChunk : MonoBehaviour
         var normals = buffers.normals; normals.Clear();
         var tangents = buffers.tangents; tangents.Clear();
         var relief = buffers.relief; relief.Clear();
+        var selection = buffers.selection; selection.Clear();
         var triangles = buffers.indices; triangles.Clear();
         var topLookup = buffers.lookup;
         var edgeTop = buffers.edge;
@@ -684,6 +685,16 @@ public class HexMapChunk : MonoBehaviour
             if (!buffers.heights.TryGetValue(key,out float height))
                 buffers.heights[key] = height = manager.MeshY(tile,x,z);
             return height;
+        }
+        void FillSelection(int tile,Vector3 center)
+        {
+            while (selection.Count < vertices.Count)
+            {
+                var point = vertices[selection.Count] - center;
+                float x = Mathf.Abs(point.x), z = Mathf.Abs(point.z);
+                float radial = Mathf.Max(x,0.5f*x+0.8660254f*z) / Mathf.Max(0.001f,outerRadius*0.8660254f);
+                selection.Add(new Vector2(tile+1,radial));
+            }
         }
         void FillRelief(int tile)
         {
@@ -841,7 +852,9 @@ public class HexMapChunk : MonoBehaviour
                         float span = Mathf.Min(fullRadius * style.cliffRecessDepth, (top.y - foot.y) * 0.32f);
                         float fault = ForestDistribution.UnitValue(tileIndex,edge,column);
                         float ledge = Mathf.Sin(5f * Mathf.PI * t + tileIndex + fault * 0.6f);
-                        float rock = 0.38f * ledge - 0.48f * rough - 0.32f * fault + t * t;
+                        float fissure = Mathf.Pow(Mathf.Clamp01((0.58f-fault)*2.6f),2f);
+                        float terrace = Mathf.SmoothStep(0f,1f,(t-0.66f)*3.4f);
+                        float rock = 0.46f * ledge - 0.35f * rough - 0.63f * fissure + terrace;
                         return point + outward * (span * rock * Mathf.Sin(Mathf.PI * t));
                     }
                     for (int row = 0; row < rows; row++)
@@ -878,6 +891,7 @@ public class HexMapChunk : MonoBehaviour
                 }
             }
             FillRelief(tileIndex);
+            FillSelection(tileIndex,localCenter);
         }
 
         output.Clear();
@@ -885,6 +899,7 @@ public class HexMapChunk : MonoBehaviour
         output.SetVertices(vertices);
         output.SetUVs(0, uvs);
         output.SetUVs(1, relief);
+        output.SetUVs(2, selection);
         output.SetNormals(normals);
         output.SetTangents(tangents);
         output.SetTriangles(triangles, 0);

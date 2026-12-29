@@ -27,101 +27,14 @@ public sealed class RuntimeMemoryBreakdown : MonoBehaviour
 #if UNITY_EDITOR
     private const int TopN = 15;
 
-    // If true, the heavy object breakdown (textures, arrays) is only collected for the first planet (planetIndex==0).
-    // This reduces repeated heavy reports that can allocate or produce excessive logging in multi-planet runs.
-    private static bool _detailedOnlyFirstPlanet = true;
-    private static bool _detailedSnapshotTaken = false;
-
-    // Public toggle to allow enabling/disabling first-planet-only detailed reports at runtime
-    public static bool DetailedOnlyFirstPlanet
-    {
-        get => _detailedOnlyFirstPlanet;
-        set => _detailedOnlyFirstPlanet = value;
-    }
-
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-    private static void Install()
-    {
-        // If domain reload is disabled, static caches can persist across Play sessions and
-        // accumulate huge Texture2DArray allocations. Clear known caches on entering Play.
-        try
-        {
-            PlanetTextureBaker.ClearAllCaches();
-            BiomeVisualDatabase.ClearAllCachedSurfaceLibraries();
-        }
-        catch (Exception ex)
-        {
-            Debug.LogWarning($"[Memory] Cache clear on play start failed: {ex.Message}");
-        }
-
-        // Create an early, persistent reporter.
-        var go = new GameObject("__RuntimeMemoryBreakdown");
-        DontDestroyOnLoad(go);
-        go.hideFlags = HideFlags.DontSave;
-        go.AddComponent<RuntimeMemoryBreakdown>();
-
-        // Snapshot as early as Unity allows.
-        // Keep the very-first snapshot lightweight to avoid tipping over into OOM.
-        Snapshot("BeforeSceneLoad", includeObjectBreakdown: false);
-    }
-
-    private bool _subscribed;
-
-    private void Start()
-    {
-        Snapshot("AfterSceneLoad", includeObjectBreakdown: true);
-    }
-
-    private void Update()
-    {
-        // Subscribe once GameManager exists so we can record key lifecycle points.
-        if (_subscribed) return;
-        if (GameManager.Instance == null) return;
-
-        _subscribed = true;
-        GameManager.Instance.OnPlanetGridBuilt += HandlePlanetGridBuilt;
-        GameManager.Instance.OnPlanetSurfaceGenerated += HandlePlanetSurfaceGenerated;
-        GameManager.Instance.OnPlanetReady += HandlePlanetReady;
-    }
-
-    private void OnDestroy()
-    {
-        if (!_subscribed) return;
-        if (GameManager.Instance == null) return;
-        GameManager.Instance.OnPlanetGridBuilt -= HandlePlanetGridBuilt;
-        GameManager.Instance.OnPlanetSurfaceGenerated -= HandlePlanetSurfaceGenerated;
-        GameManager.Instance.OnPlanetReady -= HandlePlanetReady;
-    }
-
-    private void HandlePlanetGridBuilt(int planetIndex)
-    {
-        // Lightweight grid-built snapshot (always include breakdown for quick diagnostics)
-        Snapshot($"OnPlanetGridBuilt planet={planetIndex}", includeObjectBreakdown: true);
-    }
-
-    private void HandlePlanetSurfaceGenerated(int planetIndex)
-    {
-        // Optionally restrict heavy object breakdown to first planet only to reduce noise/overhead
-        bool include = !_detailedOnlyFirstPlanet || planetIndex == 0 || !_detailedSnapshotTaken;
-        Snapshot($"OnPlanetSurfaceGenerated planet={planetIndex}", includeObjectBreakdown: include);
-        if (planetIndex == 0) _detailedSnapshotTaken = true;
-    }
-
-    private void HandlePlanetReady(int planetIndex)
-    {
-        bool include = !_detailedOnlyFirstPlanet || planetIndex == 0 || !_detailedSnapshotTaken;
-        Snapshot($"OnPlanetReady planet={planetIndex}", includeObjectBreakdown: include);
-        if (planetIndex == 0) _detailedSnapshotTaken = true;
-    }
+    [MenuItem("Tools/Campaign/Report Runtime Memory", priority = 1650)]
+    private static void ReportRuntimeMemory() => Snapshot("Manual", true);
 
     private static void Snapshot(string label, bool includeObjectBreakdown)
     {
-        // Disabled — too noisy for console. Re-enable when profiling memory.
-        return;
-#pragma warning disable CS0162
         try
         {
-            var proc = Process.GetCurrentProcess();
+            using var proc = Process.GetCurrentProcess();
             long ws = proc.WorkingSet64;
             long priv = proc.PrivateMemorySize64;
 
@@ -140,19 +53,30 @@ public sealed class RuntimeMemoryBreakdown : MonoBehaviour
             if (!includeObjectBreakdown) return;
 
             // Major object type breakdown (log every Texture2DArray to identify what's loaded)
-            SummarizeType<Texture2DArray>("Texture2DArray", logEachItem: true);
+            SummarizeType<Texture2DArray>("Texture2DArray");
             SummarizeType<RenderTexture>("RenderTexture");
             SummarizeType<Texture2D>("Texture2D");
             SummarizeType<Mesh>("Mesh");
             SummarizeType<Material>("Material");
 
             LogTopNTextures();
+            var meshes = Resources.FindObjectsOfTypeAll<Mesh>();
+            long triangles = 0;
+            foreach (var mesh in meshes)
+                for (int sub=0; sub<mesh.subMeshCount; ++sub)
+                    if (mesh.GetTopology(sub) == MeshTopology.Triangles) triangles += mesh.GetIndexCount(sub)/3;
+            long instanceBytes = 0, instances = 0;
+            foreach (var renderer in FindObjectsByType<CampaignVegetationRenderer>(FindObjectsInactive.Include))
+                renderer.GpuRenderer?.AddMemoryStats(ref instances,ref instanceBytes);
+            Debug.Log($"[Memory] Graphics driver estimate={FormatBytes(Profiler.GetAllocatedMemoryForGraphicsDriver())} | " +
+                      $"Draw calls={UnityStats.drawCalls} | Loaded mesh triangles={triangles:N0} | " +
+                      $"Vegetation instances={instances:N0}, buffers={FormatBytes(instanceBytes)} | Wrapped skin cache entries={WrappedGhostVisual.CachedSkinCount}");
         }
         catch (Exception ex)
         {
             Debug.LogWarning($"[Memory][{label}] Snapshot failed: {ex.Message}");
         }
-#pragma warning restore CS0162
+
     }
 
     private static void SummarizeType<T>(string typeName, bool logEachItem = false) where T : UnityEngine.Object

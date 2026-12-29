@@ -443,7 +443,7 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
         RenderTexture rt;
         if (!_gpuResultCache.TryGetValue(key, out rt) || rt == null || rt.width != width || rt.height != height)
         {
-            if (rt != null) rt.Release();
+            if (rt != null) { rt.Release(); Destroy(rt); }
             rt = new RenderTexture(width, height, 0, RenderTextureFormat.ARGB32)
             {
                 enableRandomWrite = true,
