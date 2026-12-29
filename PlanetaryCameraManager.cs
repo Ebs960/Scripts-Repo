@@ -448,23 +448,20 @@ public class PlanetaryCameraManager : MonoBehaviour
         if (!isBuilt || mapWidth <= 0.0001f) return;
 
         // Horizontal wrapping (X axis - infinite scroll)
-        float halfW = mapWidth * 0.5f;
-        float minX = wrapCenterX - halfW;
-        float maxX = wrapCenterX + halfW;
-
-        if (_focusPoint.x > maxX) _focusPoint.x -= mapWidth;
-        else if (_focusPoint.x < minX) _focusPoint.x += mapWidth;
+        var local = chunkManager.transform.InverseTransformPoint(_focusPoint);
+        local.x = Mathf.Repeat(local.x + mapWidth * 0.5f, mapWidth) - mapWidth * 0.5f;
         
         // Vertical clamping (Z axis - no wrap, just clamp to map bounds)
         if (mapHeight > 0.0001f)
         {
             float halfH = mapHeight * 0.5f;
             // Add padding based on zoom level to prevent seeing past edges
-            float viewPadding = _cameraHeight * 0.3f; // Adjust based on camera angle
+            float viewPadding = Mathf.Min(halfH, _cameraHeight * 0.3f); // Adjust based on camera angle
             float minZ = -halfH + viewPadding;
             float maxZ = halfH - viewPadding;
-            _focusPoint.z = Mathf.Clamp(_focusPoint.z, minZ, maxZ);
+            local.z = Mathf.Clamp(local.z, minZ, maxZ);
         }
+        _focusPoint = chunkManager.transform.TransformPoint(local);
     }
 
     // Globe/skybox features removed

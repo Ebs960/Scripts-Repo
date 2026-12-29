@@ -107,6 +107,7 @@ public partial class HexMapChunkManager
             p.atmosphereStrength, p.distantDesaturation));
         material.SetColor("_HazeColor", p.atmosphereColor);
         material.SetColor("_LedgeColor", p.gameplayCliffColor);
+        material.SetFloat("_CloudShade", p.cloudShade);
         material.SetFloat("_GroundSeed", (planetGenerator.seed & 65535) * 0.0137f);
     }
 }

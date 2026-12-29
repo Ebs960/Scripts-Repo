@@ -10,7 +10,7 @@ float4 _EnvironmentArea, _GroundScales, _GroundMix, _GroundResponse, _GroundOpti
 float4 _ShoreMix, _PeakMix, _ReliefMix, _Haze, _HazeColor, _LedgeColor;
 float4 _GroundLayers[64];
 float4 _ShorePalette[7], _ShoreSlices[7];
-float _GroundSeed;
+float _GroundSeed, _CloudShade;
 float4 _RangeGrid;
 float _RangeRadius;
 
@@ -72,6 +72,27 @@ void ContinuousGround(float2 areaUV, float3 pos, float2 dx, float2 dy, int4 ids,
     }
     shares[max(0, (int)_GroundOptional.x)] += forest;
     shares[max(0, (int)_GroundOptional.y)] += rock;
+    // Keep the strongest layers and return discarded weight to the substrate.
+    int limit = fade > 0.75 ? 3 : 2;
+    [unroll] for (int rank = 0; rank < 3; rank++)
+    {
+        if (rank >= limit) continue;
+        float best = 0;
+        int index = -1;
+        [unroll] for (int candidate = 0; candidate < 9; candidate++)
+            if (shares[candidate] > best) { best = shares[candidate]; index = candidate; }
+        if (index >= 0)
+        {
+            float fraction = rank == 2 ? smoothstep(0.75, 0.96, fade) : 1;
+            shares[9] += best * (1.0 - fraction);
+            shares[index] = -best * fraction;
+        }
+    }
+    [unroll] for (int slot = 0; slot < 9; slot++)
+    {
+        if (shares[slot] < 0) { shares[slot] = -shares[slot]; }
+        else { shares[9] += shares[slot]; shares[slot] = 0; }
+    }
     float2 scale = PeriodicTiling(_GroundScales.w);
     float total = shares[9];
     float3 colorSum = rgb * total, normalSum = normal * total;
@@ -79,7 +100,18 @@ void ContinuousGround(float2 areaUV, float3 pos, float2 dx, float2 dy, int4 ids,
     [loop] for (int layer = 0; layer < 9; ++layer)
     {
         [branch] if (shares[layer] < 0.002) continue;
-        GroundSample s = ReadGround(layer, pos.xz * scale, dx * scale, dy * scale);
+        GroundSample s;
+        float2 st = pos.xz * scale;
+        s.rgb = SAMPLE_TEXTURE2D_ARRAY_GRAD(_GroundAlbedo, sampler_BiomeAlbedoArray, st, layer, dx * scale, dy * scale).rgb;
+        s.mask = mask;
+        s.bump = 0;
+        [branch] if (fade > 0.32)
+            s.mask = lerp(mask, SAMPLE_TEXTURE2D_ARRAY_GRAD(_GroundMask, sampler_BiomeAlbedoArray, st, layer, dx * scale, dy * scale), smoothstep(0.32, 0.54, fade));
+        [branch] if (fade > 0.08)
+        {
+            float2 xy = SAMPLE_TEXTURE2D_ARRAY_GRAD(_GroundNormal, sampler_BiomeAlbedoArray, st, layer, dx * scale, dy * scale).rg * 2 - 1;
+            s.bump = float3(xy.x,0,xy.y) * smoothstep(0.08,0.2,fade);
+        }
         float grain = dot(s.rgb, float3(0.3,0.59,0.11));
         float w = shares[layer] * exp2(clamp((s.mask.b - mask.b) * _GroundMix.z * 3, -4, 4));
         colorSum += w * lerp(s.rgb, palette * (0.52 + 1.75 * grain), _GroundOptional.w);
@@ -97,18 +129,21 @@ void ContinuousGround(float2 areaUV, float3 pos, float2 dx, float2 dy, int4 ids,
 void RockFace(float3 pos, float3 dx, float3 dy, float3 meshN, float3 weights, float amount,
     float fade, inout float3 rgb, inout float3 normal, inout float4 mask)
 {
+    float strata = sin(pos.y * 8 + 0.6 * sin(pos.z * 2 + pos.y) + 0.35 * sin(pos.x * _EnvironmentArea.z * 6.283185 * 31));
     float3 scale = PeriodicTiling(_ReliefMix.x).xyy;
     pos *= scale;
     dx *= scale;
     dy *= scale;
     float slice = _GroundOptional.z;
-    GroundSample x = ReadGround(slice, pos.zy, dx.zy, dy.zy);
-    GroundSample y = ReadGround(slice, pos.xz, dx.xz, dy.xz);
-    GroundSample z = ReadGround(slice, pos.xy, dx.xy, dy.xy);
+    GroundSample x = (GroundSample)0, y = (GroundSample)0, z = (GroundSample)0;
+    [branch] if (weights.x > 0.005) x = ReadGround(slice, pos.zy, dx.zy, dy.zy);
+    [branch] if (weights.y > 0.005) y = ReadGround(slice, pos.xz, dx.xz, dy.xz);
+    [branch] if (weights.z > 0.005) z = ReadGround(slice, pos.xy, dx.xy, dy.xy);
     GroundSample s;
     s.rgb = (x.rgb * weights.x + y.rgb * weights.y + z.rgb * weights.z) * lerp(1.0, _LedgeColor.rgb * 2.0, 0.35);
     s.mask = x.mask * weights.x + y.mask * weights.y + z.mask * weights.z;
     s.bump = x.bump.yzx * weights.x + y.bump * weights.y + z.bump.xzy * weights.z;
+    s.rgb *= 1 + strata * 0.065;
     ApplyGround(s, amount, fade, meshN, rgb, normal, mask);
 }
 
@@ -122,7 +157,7 @@ void PaintBank(float2 uv, float distanceToBank, float3 pos, float2 dx, float2 dy
     float grain = CampaignMacroNoise(uv, cells * 7.0, 37.0);
     float width = _LandBankWidth * shore.a * max(0.42, 1 + _ShoreMix.x * (drift + grain * 0.5));
     if (width < 0.001) return;
-    float submerged = max(0.002, _ShoreMix.y * _LandBankWidth);
+    float submerged = max(0.08, _ShoreMix.y * _LandBankWidth);
     float wet = 1.0 - smoothstep(0.0, width * 0.65, distanceToBank);
     float amount = smoothstep(-submerged, -submerged * 0.35, distanceToBank)
                  * (1.0 - smoothstep(width * 0.53, width, distanceToBank)) * _LandBankStrength;

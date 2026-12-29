@@ -69,6 +69,7 @@ public class UnitSelectionManager : MonoBehaviour
     private bool presentationVisible = true;
     private bool isPreviewing = false;
     private int previewTargetTile = -1;
+    private int previewRangeVersion;
     private GameObject previewParent;
     private TextMeshPro mergePreviewLabel;
     [Header("Debug & Safety")]
@@ -175,7 +176,13 @@ public class UnitSelectionManager : MonoBehaviour
         }
 
         HandleInput();
-        if (presentationVisible) movementRangeView.Show(eventTileSystem, selectedUnit, selectedBand, selectedHerd);
+        if (presentationVisible)
+        {
+            int previous = movementRangeView.Version;
+            movementRangeView.Show(eventTileSystem, selectedUnit, selectedBand, selectedHerd);
+            if (previous != movementRangeView.Version && !isPreviewing && (selectedUnit != null || selectedBand != null))
+                _queuedPreviewDirty = true;
+        }
         else movementRangeView.Clear();
     }
 
@@ -619,8 +626,9 @@ public class UnitSelectionManager : MonoBehaviour
 
         int target = ResolvePreviewTargetTile();
 
-        if (target != previewTargetTile)
+        if (target != previewTargetTile || previewRangeVersion != movementRangeView.Version)
         {
+            previewRangeVersion = movementRangeView.Version;
             previewTargetTile = target;
             UpdatePreviewVisuals();
         }
@@ -2083,7 +2091,9 @@ internal sealed class CampaignMovementRange : System.IDisposable
     byte[] pixels;
     TileSystem tiles;
     Object selection;
-    int origin, budget, turn, revision, world;
+    public int Version { get; private set; }
+    readonly List<CombatUnit> army = new List<CombatUnit>();
+    int origin, budget, turn, revision, world, groupSignature;
     bool dirty;
     void FogChanged(int civ, List<int> changed) => dirty = true;
     void Invalidate() => dirty = true;
@@ -2116,10 +2126,29 @@ internal sealed class CampaignMovementRange : System.IDisposable
         if (who == null || ts == null || points < 0 || start < 0 || HexEdgeTraversal.UnitIgnoresCliffs(unit) ||
             (band != null && band.State != BandState.Packed) || (herd != null && !herd.isPacked))
         {
-            if (target != null) Clear();
+            if (tiles != null || target != null) Clear();
             return;
         }
-        if (!dirty && revision == HexEdgeTraversal.Revision && world == SimulationCacheEpoch.World && ts == tiles && who == selection && origin == start && budget == points && turn == now && target != null) return;
+        int signature = 17;
+        if (unit is CombatUnit leader)
+        {
+            CampaignArmyService.GetMembers(leader, army);
+            foreach (var member in army)
+                if (member) signature = unchecked((signature * 397 ^ member.GetRuntimeId()) * 397 ^ member.currentMovePoints);
+        }
+        else if (unit != null)
+        {
+            var managerForStack = TileOccupancyManager.GetForPlanet(ts.planetIndex) ?? TileOccupancyManager.Instance;
+            if (managerForStack)
+                for (int slot=0; slot<TileOccupancyManager.MAX_STACK_SLOTS; ++slot)
+                {
+                    int id = managerForStack.GetOccupantIdAtSlot(start,unit.currentLayer,slot);
+                    var obj = id == 0 ? null : UnitRegistry.GetObject(id);
+                    if (obj && obj.TryGetComponent<BaseUnit>(out var member))
+                        signature = unchecked((signature * 397 ^ id) * 397 ^ member.currentMovePoints);
+                }
+        }
+        if (!dirty && groupSignature == signature && revision == HexEdgeTraversal.Revision && world == SimulationCacheEpoch.World && ts == tiles && who == selection && origin == start && budget == points && turn == now && target != null) return;
         Clear();
         var manager = ts.ResolveTerrainRenderer();
         if (manager == null || manager.SharedMaterial == null || manager.Grid == null) return;
@@ -2139,7 +2168,9 @@ internal sealed class CampaignMovementRange : System.IDisposable
         budget = points;
         revision = HexEdgeTraversal.Revision;
         world = SimulationCacheEpoch.World;
+        Version++;
         var group = unit?.GetStackedUnits();
+        groupSignature = signature;
         if (group != null)
             foreach (var member in group) points = Mathf.Min(points, member.currentMovePoints);
         selection = who;
@@ -2154,7 +2185,7 @@ internal sealed class CampaignMovementRange : System.IDisposable
         {
             int tile = open.Dequeue(out float spent);
             if (costs[tile] < spent || tile < 0 || tile >= pixels.Length) continue;
-            pixels[tile] |= 64;
+            pixels[tile] |= (byte)(tile == start ? 192 : 64);
             foreach (int n in ts.GetNeighbors(tile))
             {
                 if (!HexEdgeTraversal.KnownEdge(ts, tile, n)) continue;

@@ -53,6 +53,19 @@ public class HexMapChunk : MonoBehaviour
     public Vector2 UVMin => uvMin;
     public Vector2 UVMax => uvMax;
     internal Mesh GeneratedMesh => mesh;
+    Mesh distantMesh;
+    bool distant;
+    internal Mesh DisplayMesh => distant && distantMesh ? distantMesh : mesh;
+
+    internal void SelectDetail(Vector3 cameraPosition, float threshold)
+    {
+        if (!distantMesh || !meshRenderer) return;
+        float d = threshold * (distant ? 0.94f : 1.06f);
+        bool next = threshold > 0f && meshRenderer.bounds.SqrDistance(cameraPosition) > d*d;
+        if (next == distant) return;
+        distant = next;
+        meshFilter.sharedMesh = DisplayMesh;
+    }
     
     public void Initialize(HexMapChunkManager manager, int chunkX, int chunkZ, int columnIndex)
     {
@@ -453,13 +466,13 @@ public class HexMapChunk : MonoBehaviour
             int topStart = vertices.Count;
             var topLookup = new Dictionary<Vector2Int, int>();
             int subdivisions = manager.GetTopSubdivision(tileIndex);
+            var sectorVertices = new int[subdivisions + 1, subdivisions + 1];
             for (int sector = 0; sector < 6; sector++)
             {
                 float angleA = Mathf.Deg2Rad * (60f * sector - 30f);
                 float angleB = Mathf.Deg2Rad * (60f * ((sector + 1) % 6) - 30f);
                 Vector3 cornerA = new Vector3(innerRadius * Mathf.Cos(angleA), 0f, innerRadius * Mathf.Sin(angleA));
                 Vector3 cornerB = new Vector3(innerRadius * Mathf.Cos(angleB), 0f, innerRadius * Mathf.Sin(angleB));
-                int[,] sectorVertices = new int[subdivisions + 1, subdivisions + 1];
                 for (int a = 0; a <= subdivisions; a++)
                 for (int b = 0; b <= subdivisions - a; b++)
                 {
@@ -595,6 +608,62 @@ public class HexMapChunk : MonoBehaviour
     /// SampleRenderedTerrainSurfaceY, so same-tier neighbors share identical rim heights and
     /// walls join the real upper rim to the real lower rim instead of nominal tile heights.
     /// </summary>
+    // Chunk builds are synchronous. Share one scratch set per thread and cache sector connectivity.
+    sealed class TerrainBuffers
+    {
+        public readonly List<Vector3> positions = new(), normals = new();
+        public readonly List<Vector2> uv = new();
+        public readonly List<Vector4> tangents = new(), relief = new();
+        public readonly List<int> indices = new();
+        public readonly Dictionary<Vector2Int,int> lookup = new();
+        public readonly int[,] edge = new int[6,9];
+        public readonly int[] sector = new int[81];
+        public readonly List<int> collapses = new(), reduced = new(), remap = new();
+        public readonly List<Vector3> lowPos = new(), lowN = new();
+        public readonly List<Vector2> lowUV = new();
+        public readonly List<Vector4> lowT = new(), lowData = new();
+        public void Compact(Mesh output)
+        {
+            reduced.Clear(); remap.Clear(); lowPos.Clear(); lowN.Clear(); lowUV.Clear(); lowT.Clear(); lowData.Clear();
+            for (int i=0; i<positions.Count; ++i) remap.Add(-1);
+            int Add(int v)
+            {
+                if (remap[v] >= 0) return remap[v];
+                remap[v] = lowPos.Count;
+                lowPos.Add(positions[v]); lowN.Add(normals[v]); lowUV.Add(uv[v]); lowT.Add(tangents[v]); lowData.Add(relief[v]);
+                return remap[v];
+            }
+            for (int i=0; i<indices.Count; i+=3)
+            {
+                int a=collapses[indices[i]], b=collapses[indices[i+1]], c=collapses[indices[i+2]];
+                if (a==b || b==c || a==c) continue;
+                reduced.Add(Add(a)); reduced.Add(Add(b)); reduced.Add(Add(c));
+            }
+            output.Clear();
+            output.indexFormat = lowPos.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            output.SetVertices(lowPos); output.SetNormals(lowN); output.SetTangents(lowT);
+            output.SetUVs(0,lowUV); output.SetUVs(1,lowData); output.SetTriangles(reduced,0);
+        }
+        public readonly Vector3[] rim = new Vector3[9];
+        public readonly float[] lower = new float[9];
+        readonly int[][] topology = new int[9][];
+        public int[] Triangles(int n)
+        {
+            if (topology[n] != null) return topology[n];
+            int[] pattern = new int[3*n*n];
+            int k=0;
+            for (int a=0; a<n; a++)
+            for (int b=0; b<n-a; b++)
+            {
+                int v=a*9+b;
+                pattern[k++]=v; pattern[k++]=v+9; pattern[k++]=v+1;
+                if (a+b<n-1) { pattern[k++]=v+9; pattern[k++]=v+10; pattern[k++]=v+1; }
+            }
+            return topology[n]=pattern;
+        }
+    }
+    [System.ThreadStatic] static TerrainBuffers scratch;
+
     private void GenerateStyledTerrainMesh()
     {
         HexGrid grid = manager.Grid;
@@ -609,20 +678,21 @@ public class HexMapChunk : MonoBehaviour
         float chunkOriginX = -manager.MapWidth * 0.5f + chunkX * (manager.MapWidth / Mathf.Max(1, manager.GridChunkCountX));
         float chunkOriginZ = -manager.MapHeight * 0.5f + chunkZ * (manager.MapHeight / Mathf.Max(1, manager.GridChunkCountZ));
 
-        int maximumSubdivision = 1;
-        foreach (int tileIndex in tileIndices)
-            maximumSubdivision = Mathf.Max(maximumSubdivision, manager.GetTopSubdivision(tileIndex));
-        int vertexEstimate = tileIndices.Count * (1 + 3 * maximumSubdivision * (maximumSubdivision + 1) + 12 * (maximumSubdivision + 1) + 24);
-        var vertices = new List<Vector3>(vertexEstimate);
-        var uvs = new List<Vector2>(vertexEstimate);
-        var normals = new List<Vector3>(vertexEstimate);
-        var tangents = new List<Vector4>(vertexEstimate);
-        var triangles = new List<int>(tileIndices.Count * (18 * maximumSubdivision * maximumSubdivision + 72 * maximumSubdivision));
-        var topLookup = new Dictionary<Vector2Int, int>();
-        var edgeTop = new int[6, maximumSubdivision + 1];
-        var rim = new Vector3[7];
-        var lowerY = new float[7];
-        var relief = new List<Vector4>(vertexEstimate);
+        var buffers = scratch ??= new TerrainBuffers();
+        var vertices = buffers.positions; vertices.Clear();
+        var uvs = buffers.uv; uvs.Clear();
+        var normals = buffers.normals; normals.Clear();
+        var tangents = buffers.tangents; tangents.Clear();
+        var relief = buffers.relief; relief.Clear();
+        var triangles = buffers.indices; triangles.Clear();
+        var topLookup = buffers.lookup;
+        var edgeTop = buffers.edge;
+        var rim = buffers.rim;
+        var lowerY = buffers.lower;
+        var sectorVertices = buffers.sector;
+        var collapse = buffers.collapses; collapse.Clear();
+        bool simplify = manager.ActiveTerrainStyle.distantReliefDistance > 0;
+        int reductions = 0;
         void FillRelief(int tile)
         {
             while (relief.Count < vertices.Count)
@@ -638,6 +708,7 @@ public class HexMapChunk : MonoBehaviour
             Vector3 localCenter = new Vector3(mapCenter.x - chunkOriginX, 0f, mapCenter.z - chunkOriginZ);
             Vector2 centerUV = MapPositionToUV(mapCenter);
             int subdivisions = manager.GetTopSubdivision(tileIndex);
+            var pattern = buffers.Triangles(subdivisions);
 
             int topStart = vertices.Count;
             topLookup.Clear();
@@ -647,7 +718,6 @@ public class HexMapChunk : MonoBehaviour
                 float angleB = Mathf.Deg2Rad * (60f * ((sector + 1) % 6) - 30f);
                 Vector3 cornerA = new Vector3(innerRadius * Mathf.Cos(angleA), 0f, innerRadius * Mathf.Sin(angleA));
                 Vector3 cornerB = new Vector3(innerRadius * Mathf.Cos(angleB), 0f, innerRadius * Mathf.Sin(angleB));
-                int[,] sectorVertices = new int[subdivisions + 1, subdivisions + 1];
                 for (int a = 0; a <= subdivisions; a++)
                 for (int b = 0; b <= subdivisions - a; b++)
                 {
@@ -656,24 +726,32 @@ public class HexMapChunk : MonoBehaviour
                     if (!topLookup.TryGetValue(key, out int index))
                     {
                         Vector3 mapPosition = mapCenter + offset;
-                        float y = manager.SampleRenderedTerrainSurfaceY(tileIndex, mapPosition.x, mapPosition.z) - flatY;
+                        float y = manager.MeshY(tileIndex, mapPosition.x, mapPosition.z) - flatY;
+                        if (a+b > 0) offset += manager.EdgeDrift(tileIndex, sector, b/(float)(a+b), (a+b)/(float)subdivisions);
                         index = vertices.Count;
                         topLookup.Add(key, index);
                         AddVertex(new Vector3(localCenter.x + offset.x, y, localCenter.z + offset.z),
                             MapPositionToUV(mapPosition), Vector3.zero, Vector3.right, vertices, uvs, normals, tangents);
                     }
-                    sectorVertices[a, b] = index;
+                    sectorVertices[a*9+b] = index;
                     // a + b == subdivisions lies on the tile-top boundary, b steps from corner A to corner B.
                     if (a + b == subdivisions) edgeTop[sector, b] = index;
                 }
 
-                for (int a = 0; a < subdivisions; a++)
-                for (int b = 0; b < subdivisions - a; b++)
+                // Merge pairs strictly inside the sector. All outer knots, ridges along
+                // sector boundaries, bevels and contact vertices remain shared.
+                if (simplify && subdivisions >= 6)
                 {
-                    AddTopTriangle(sectorVertices[a, b], sectorVertices[a + 1, b], sectorVertices[a, b + 1], vertices, normals, triangles);
-                    if (a + b < subdivisions - 1)
-                        AddTopTriangle(sectorVertices[a + 1, b], sectorVertices[a + 1, b + 1], sectorVertices[a, b + 1], vertices, normals, triangles);
+                    while (collapse.Count < vertices.Count) collapse.Add(collapse.Count);
+                    for (int a=1; a<subdivisions-1; ++a)
+                    for (int b=2; b<subdivisions-a; b+=2)
+                    {
+                        collapse[sectorVertices[a*9+b]] = sectorVertices[a*9+b-1];
+                        ++reductions;
+                    }
                 }
+                for (int p=0; p<pattern.Length; p+=3)
+                    AddTopTriangle(sectorVertices[pattern[p]], sectorVertices[pattern[p+1]], sectorVertices[pattern[p+2]], vertices, normals, triangles);
             }
 
             if (smoothNormals)
@@ -707,11 +785,12 @@ public class HexMapChunk : MonoBehaviour
                     Vector3 offset = Vector3.Lerp(outerA, outerB, k / (float)cuts);
                     float worldX = mapCenter.x + offset.x;
                     float worldZ = mapCenter.z + offset.z;
+                    offset += manager.EdgeDrift(tileIndex,edge,k/(float)cuts,1f);
                     float rimY = hasBevel
-                        ? manager.SampleRenderedTerrainSurfaceY(tileIndex, worldX, worldZ) - flatY
+                        ? manager.MeshY(tileIndex, worldX, worldZ) - flatY
                         : vertices[edgeTop[edge, k]].y;
                     rim[k] = new Vector3(localCenter.x + offset.x, rimY, localCenter.z + offset.z);
-                    lowerY[k] = hasNeighbor ? manager.SampleRenderedTerrainSurfaceY(neighborIndex, worldX, worldZ) - flatY
+                    lowerY[k] = hasNeighbor ? manager.MeshY(neighborIndex, worldX, worldZ) - flatY
                         : rimY - Mathf.Max(10f, manager.SeamDepth);
                     if (separatedHexes) lowerY[k] = Mathf.Min(lowerY[k], rimY - manager.SeamDepth);
                 }
@@ -776,7 +855,10 @@ public class HexMapChunk : MonoBehaviour
                         // Shared sample at each knot. End columns stay on the exact vertical seam.
                         float rough = ForestDistribution.UnitValue(tileIndex * 31 + edge, column, row);
                         float span = Mathf.Min(fullRadius * style.cliffRecessDepth, (top.y - foot.y) * 0.32f);
-                        return point + outward * (span * (t * t - rough * 0.72f + 0.22f * Mathf.Sin(4f * Mathf.PI * t + tileIndex)) * Mathf.Sin(Mathf.PI * t));
+                        float fault = ForestDistribution.UnitValue(tileIndex,edge,column);
+                        float ledge = Mathf.Sin(5f * Mathf.PI * t + tileIndex + fault * 0.6f);
+                        float rock = 0.38f * ledge - 0.48f * rough - 0.32f * fault + t * t;
+                        return point + outward * (span * rock * Mathf.Sin(Mathf.PI * t));
                     }
                     for (int row = 0; row < rows; row++)
                     {
@@ -796,8 +878,8 @@ public class HexMapChunk : MonoBehaviour
                             for (int corner = 0; corner < 4; corner++)
                             {
                                 float t = (row + (corner >> 1)) / (float)rows;
-                                relief.Add(new Vector4(0.55f + 0.45f * Mathf.Sin(Mathf.PI * t),
-                                    t * t + 0.15f * (1f - Vector3.Dot(normal, outward)), 0, 0));
+                                relief.Add(new Vector4(0.84f + 0.16f * Mathf.Sin(Mathf.PI * t),
+                                    t * t + 0.15f * (1f - Vector3.Dot(normal, outward)), 0, manager.ReliefData(tileIndex, flatY + p.y).w));
                             }
                         }
                         if (dropA > epsilon)
@@ -819,6 +901,19 @@ public class HexMapChunk : MonoBehaviour
         mesh.SetVertices(vertices);
         mesh.SetUVs(0, uvs);
         mesh.SetUVs(1, relief);
+        if (reductions > vertices.Count / 20)
+        {
+            while (collapse.Count < vertices.Count) collapse.Add(collapse.Count);
+            if (!distantMesh) distantMesh = new Mesh { name = "Distant campaign relief" };
+            buffers.Compact(distantMesh);
+        }
+        else if (distantMesh)
+        {
+            if (Application.isPlaying) Destroy(distantMesh); else DestroyImmediate(distantMesh);
+            distantMesh = null;
+            distant = false;
+        }
+        meshFilter.sharedMesh = DisplayMesh;
         mesh.SetNormals(normals);
         mesh.SetTangents(tangents);
         mesh.SetTriangles(triangles, 0);
@@ -886,6 +981,7 @@ public class HexMapChunk : MonoBehaviour
     
     private void OnDestroy()
     {
+        if (distantMesh) { if (Application.isPlaying) Destroy(distantMesh); else DestroyImmediate(distantMesh); }
         if (mesh != null)
         {
             if (Application.isPlaying) Destroy(mesh);

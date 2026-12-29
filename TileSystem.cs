@@ -1507,7 +1507,7 @@ public class TileSystem : MonoBehaviour
         var c = GetTileCenterFlat(tile);
         HexMapChunkManager terrainRenderer = ResolveTerrainRenderer();
         if (terrainRenderer != null)
-            return terrainRenderer.GetRenderedSurfacePosition(tile, c, unitOffset);
+            return terrainRenderer.VisibleCenter(tile, terrainRenderer.GetRenderedSurfacePosition(tile, c, unitOffset));
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         if (Application.isPlaying && surfaceFallbackWarnings.Add(tile))

@@ -1171,6 +1171,24 @@ public sealed class Band : MonoBehaviour
         owner?.UnregisterBand(this);
     }
 
+    HexMapChunkManager wrapOwner;
+    int wrapTile = -1, wrapPlanet = -1;
+    void TrackWrappedTile()
+    {
+        if (currentTileIndex < 0 || !(true)) return;
+        if (wrapOwner && wrapOwner.IsBuilt && wrapTile == currentTileIndex && wrapPlanet == planetIndex &&
+            wrapOwner.PlanetGenerator && wrapOwner.PlanetGenerator.planetIndex == planetIndex && wrapOwner.RegisteredAt(gameObject, currentTileIndex)) return;
+        var map = TileSystem.GetForPlanet(planetIndex)?.ResolveTerrainRenderer();
+        if (wrapOwner && map != wrapOwner) wrapOwner.UnregisterObjectForWrap(gameObject);
+        wrapOwner = map;
+        if (!map || !map.IsBuilt) return;
+        wrapPlanet = planetIndex;
+        wrapTile = currentTileIndex;
+        map.RegisterObjectForWrapAtTile(currentTileIndex, gameObject);
+    }
+
+    void LateUpdate() => TrackWrappedTile();
+
     private void OnDestroy()
     {
         CleanupLifecycle();
@@ -1178,8 +1196,7 @@ public sealed class Band : MonoBehaviour
 
     private void NotifyChanged()
     {
-        EnsureWorldUI();
-        worldUi.Refresh();
+        if (Application.isPlaying) { EnsureWorldUI(); worldUi?.Refresh(); }
         BandChanged?.Invoke(this);
     }
 
@@ -1232,7 +1249,7 @@ public sealed class Band : MonoBehaviour
         if (prefab == null || prefab.GetComponent<CombatUnit>() == null) return "Recruitment requires a valid unit prefab.";
         return string.Empty;
     }
-    private void PositionVisual() { var ts = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance; if (ts != null && currentTileIndex >= 0) transform.position = ts.GetTileSurfacePosition(currentTileIndex); }
+    private void PositionVisual() { var ts = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance; if (ts != null && currentTileIndex >= 0) { transform.position = ts.GetTileSurfacePosition(currentTileIndex); ts.ResolveTerrainRenderer()?.RegisterObjectForWrapAtTile(currentTileIndex, gameObject); } }
     private static void RefreshOwnerVision(Civilization civilization)
     {
         if (civilization != null && UnitVisionManager.Instance != null)

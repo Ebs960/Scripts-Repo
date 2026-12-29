@@ -87,7 +87,7 @@ MonoBehaviour:
   surfaceEdgeFalloff: 0.186
   surfaceUndulationSeed: 1337
   topSubdivision: 2
-  mountainTopSubdivision: 4
+  mountainTopSubdivision: 8
   enableMountainShape: 1
   mountainPeakHeightShoulder: 0.85
   mountainPeakHeightSummit: 2.2

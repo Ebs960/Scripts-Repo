@@ -1066,7 +1066,8 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
             return;
         }
 
-        // Start visual animation coroutine
+        if (!herd.isPacked || herd.movementPoints <= 0) return;
+        if (fullPath.Count > herd.movementPoints) fullPath.RemoveRange(herd.movementPoints, fullPath.Count - herd.movementPoints);
         StartCoroutine(AnimateHerdAlongPath(herd, fullPath));
     }
 
@@ -1229,9 +1230,6 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         var ts = TileSystem.GetForPlanet(herd.planetIndex) ?? TileSystem.Instance;
         if (ts == null) yield break;
 
-        // Ensure occupancy manager updates
-        var occ = TileOccupancyManager.GetForPlanet(herd.planetIndex) ?? TileOccupancyManager.Instance;
-
         BuildSmoothedVisualPath(null, ts, path, herd.transform.position,
             out var points, out var distances, out var stepEnds);
         float total = distances.Count > 0 ? distances[distances.Count - 1] : 0f;
@@ -1253,20 +1251,19 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
             while (nextStep < path.Count && (travelled >= stepEnds[nextStep] - 0.0001f || travelled >= total - 0.0001f))
             {
                 int previous = herd.currentTileIndex;
-                if (!HexEdgeTraversal.CanCross(ts, previous, path[nextStep]))
+                var visual = herd.transform.position;
+                if (herd.movementPoints <= 0 || !herd.MoveToTile(path[nextStep]))
                 {
                     herd.transform.position = ts.GetTileSurfacePosition(previous);
                     yield break;
                 }
-                herd.currentTileIndex = path[nextStep];
-                try { if (occ != null && previous >= 0) occ.ClearOccupant(previous, TileLayer.Surface); } catch { }
-                try { if (occ != null) occ.SetOccupant(path[nextStep], herd.gameObject, TileLayer.Surface); } catch { }
+                herd.transform.position = visual;
                 nextStep++;
             }
             yield return null;
         }
 
-        if (herd != null) herd.transform.position = ts.GetTileSurfacePosition(path[path.Count - 1]) + Vector3.up * 0.02f;
+        if (herd != null) herd.transform.position = GetClosestWrappedWorldPosition(null, ts, herd.transform.position, herd.currentTileIndex) + Vector3.up * 0.02f;
     }
 
     /// <summary>
@@ -1340,22 +1337,15 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
     private Vector3 GetClosestWrappedWorldPosition(BaseUnit unit, TileSystem ts, Vector3 referencePosition, int tileIndex)
     {
         Vector3 targetPosition = GetMovementWorldPosition(unit, ts, tileIndex);
-        return NormalizeWrappedX(referencePosition, targetPosition, GetHorizontalWrapWidth(unit));
+        var map = ts?.ResolveTerrainRenderer();
+        return map ? map.NearestImage(targetPosition, referencePosition) : NormalizeWrappedX(referencePosition, targetPosition, ts?.HorizontalPeriod ?? 0f);
     }
 
     private void SyncUnitWrapRegistration(BaseUnit unit, int tileIndex)
     {
         if (unit == null || tileIndex < 0) return;
 
-        try
-        {
-            var planetGenerator = GameManager.Instance?.GetPlanetGenerator(unit.planetIndex) ?? unit.owner?.GetPlanetGeneratorForIndex(unit.planetIndex);
-            if (planetGenerator == null) return;
-
-            var wrapManager = FindObjectsByType<HexMapChunkManager>().FirstOrDefault(m => m.PlanetGenerator == planetGenerator);
-            wrapManager?.RegisterObjectForWrapAtTile(tileIndex, unit.gameObject);
-        }
-        catch { }
+        TileSystem.GetForPlanet(unit.planetIndex)?.ResolveTerrainRenderer()?.RegisterObjectForWrapAtTile(tileIndex, unit.gameObject);
     }
 
     private void BuildSmoothedVisualPath(BaseUnit unit, TileSystem ts, List<int> path, Vector3 startPosition,
@@ -1395,7 +1385,8 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         List<float> distances, float[] stepEndDistances)
     {
         if (ts == null || path == null || points == null || points.Count < 3) return;
-        float wrapWidth = GetHorizontalWrapWidth(unit);
+        var renderer = ts.ResolveTerrainRenderer();
+        float wrapWidth = ts.HorizontalPeriod;
         int step = 0;
         var heights = new float[points.Count];
         heights[0] = points[0].y;
@@ -1409,7 +1400,8 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
             for (int c = step - 1; c <= step + 1; c++)
             {
                 if (c < 0 || c >= path.Count) continue;
-                Vector3 center = NormalizeWrappedX(sample, ts.GetTileCenterFlat(path[c]), wrapWidth);
+                Vector3 center = renderer ? renderer.NearestImage(renderer.transform.TransformPoint(ts.GetTileCenterFlat(path[c])),sample)
+                    : NormalizeWrappedX(sample, ts.GetTileCenterFlat(path[c]), wrapWidth);
                 float d = (center.x - sample.x) * (center.x - sample.x) + (center.z - sample.z) * (center.z - sample.z);
                 if (d < best) { best = d; bestTile = path[c]; bestCenter = center; }
             }
@@ -1421,8 +1413,10 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
                 continue;
             }
             // Query in the tile's own (unwrapped) coordinates and keep only the height.
-            Vector3 unwrapped = ts.GetTileCenterFlat(bestTile) + (sample - bestCenter);
-            heights[p] = ts.GetTileSurfacePosition(bestTile, unwrapped).y;
+            Vector3 delta = renderer ? renderer.transform.InverseTransformVector(sample - bestCenter) : sample - bestCenter;
+            Vector3 unwrapped = ts.GetTileCenterFlat(bestTile) + delta;
+            var surface = ts.GetTileSurfacePosition(bestTile, unwrapped);
+            heights[p] = renderer ? renderer.transform.TransformPoint(surface).y : surface.y;
         }
         heights[points.Count - 1] = points[points.Count - 1].y;
 

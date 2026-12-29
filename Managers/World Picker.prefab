@@ -68,7 +68,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TileHighlighter
   worldPicker: {fileID: 9005955651265350190}
   enableHighlight: 1
-  highlightColor: {r: 1, g: 1, b: 1, a: 1}
+  highlightColor: {r: 0.82, g: 0.64, b: 0.29, a: 0.18}
   highlightWidth: 0.1
   pulseSpeed: 2
   pulseMin: 0.2

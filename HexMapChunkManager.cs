@@ -226,7 +226,7 @@ public partial class HexMapChunkManager : MonoBehaviour
     [SerializeField, Range(1, 4)]
     [Tooltip("Geometry density used only for curved tile tops. Hex Geometry group.")]
     private int topSubdivision = 2;
-    [SerializeField, Range(2, 4)]
+    [SerializeField, Range(2, 8)]
     [Tooltip("Geometry density used only for Mountain tile tops. Hex Geometry group.")]
     private int mountainTopSubdivision = 3;
 
@@ -255,7 +255,7 @@ public partial class HexMapChunkManager : MonoBehaviour
         surfaceUndulationWorldScale = Mathf.Max(0.1f, surfaceUndulationWorldScale);
         surfaceUndulationSecondaryWorldScale = Mathf.Max(0.1f, surfaceUndulationSecondaryWorldScale);
         topSubdivision = Mathf.Clamp(topSubdivision, 1, 4);
-        mountainTopSubdivision = Mathf.Clamp(mountainTopSubdivision, 2, 4);
+        mountainTopSubdivision = Mathf.Clamp(mountainTopSubdivision, 2, 8);
         if (!Application.isPlaying || chunks == null || grid == null || !grid.IsBuilt)
             return;
 
@@ -561,16 +561,14 @@ public partial class HexMapChunkManager : MonoBehaviour
     private Dictionary<GameObject, int> _objectToColumn = new Dictionary<GameObject, int>();
 
     // Ghost object system: lightweight renderer-only clones of registered objects at wrap edges
-    private struct GhostObjectEntry
-    {
-        public GameObject ghost;
-        public bool isRightGhost;
-    }
-    private readonly Dictionary<GameObject, List<GhostObjectEntry>> _ghostObjects = new Dictionary<GameObject, List<GhostObjectEntry>>();
+    private readonly Dictionary<GameObject, WrappedGhostVisual[]> _ghostObjects = new();
+    private readonly Plane[] wrapPlanes = new Plane[6];
+    private Camera wrapCamera;
+    private Matrix4x4 wrapView;
+    private readonly List<GameObject> expiredWrapObjects = new();
+    internal int WrapRevision { get; private set; }
     private readonly HashSet<GameObject> _dynamicGhostSources = new HashSet<GameObject>();
     private readonly HashSet<GameObject> _staticGhostSources = new HashSet<GameObject>();
-    private readonly Dictionary<GameObject, Vector3> _staticGhostPositions = new Dictionary<GameObject, Vector3>();
-    private readonly Dictionary<GameObject, Quaternion> _staticGhostRotations = new Dictionary<GameObject, Quaternion>();
     private readonly HashSet<GameObject> _dirtyStaticGhostSources = new HashSet<GameObject>();
     public static long GhostTransformWrites;
     public void NotifyWrapObjectMoved(GameObject source) { if (source != null && _staticGhostSources.Contains(source)) _dirtyStaticGhostSources.Add(source); }
@@ -622,17 +620,10 @@ public partial class HexMapChunkManager : MonoBehaviour
         if (!ghostColumnsCreated || chunkZ < 0 || chunkZ >= chunksZ)
             return;
 
-        if (ghostColumnsLeft != null && ghostColumnsLeftSourceIndices != null)
-            for (int i = 0; i < ghostColumnsLeft.Length; i++)
-                if (ghostColumnsLeftSourceIndices[i] == chunkX && ghostColumnsLeft[i] != null &&
-                    chunkZ < ghostColumnsLeft[i].childCount)
-                    transforms.Add(ghostColumnsLeft[i].GetChild(chunkZ));
-
-        if (ghostColumnsRight != null && ghostColumnsRightSourceIndices != null)
-            for (int i = 0; i < ghostColumnsRight.Length; i++)
-                if (ghostColumnsRightSourceIndices[i] == chunkX && ghostColumnsRight[i] != null &&
-                    chunkZ < ghostColumnsRight[i].childCount)
-                    transforms.Add(ghostColumnsRight[i].GetChild(chunkZ));
+        var left = ghostColumnsLeft[chunkX];
+        var right = ghostColumnsRight[chunkX];
+        if (left && left.gameObject.activeSelf && chunkZ < left.childCount) transforms.Add(left.GetChild(chunkZ));
+        if (right && right.gameObject.activeSelf && chunkZ < right.childCount) transforms.Add(right.GetChild(chunkZ));
     }
     internal float HexTopScale => Style.hexTopScale;
     internal float BevelWidth => Style.bevelWidth;
@@ -659,9 +650,12 @@ public partial class HexMapChunkManager : MonoBehaviour
         if (planetGenerator != null && planetGenerator.data != null &&
             planetGenerator.data.TryGetValue(tileIndex, out HexTileData tile))
         {
-            if (Style.profileActive && tile.cliffEdgeMask != 0) subdivision = Mathf.Max(4, subdivision);
+            if (Style.profileActive && tile.cliffEdgeMask != 0) subdivision = Mathf.Max(6, subdivision);
+            if (UsesGeographicalElevation && _geographicalCoastDistance != null &&
+                (_geographicalCoastDistance[tileIndex] == 1 || _geographicalLakeDistance[tileIndex] == 1))
+                subdivision = Mathf.Max(6, subdivision);
             if (tile.elevationTier == ElevationTier.Mountain)
-                subdivision = Mathf.Clamp(Style.mountainTopSubdivision, 2, 4);
+                subdivision = Mathf.Clamp(Style.mountainTopSubdivision, 2, 8);
             else if (UsesSoftTerraceForTile(tileIndex, tile))
                 subdivision = Mathf.Max(subdivision, 4);
         }
@@ -816,7 +810,7 @@ public partial class HexMapChunkManager : MonoBehaviour
             flatHeightAboveSea = heights ? p.flatHeightAboveSea : flatHeightAboveSea,
             hillHeightAboveSea = heights ? p.hillHeightAboveSea : hillHeightAboveSea,
             mountainHeightAboveSea = heights ? p.mountainHeightAboveSea : mountainHeightAboveSea,
-            modularMountains = modular ? p.enableAdjacencyBasedMountains : enableAdjacencyBasedMountains,
+            modularMountains = p == null && enableAdjacencyBasedMountains,
             mountainModelDatabase = modular ? p.mountainModelDatabase : mountainModelDatabase,
             modularMountainFoundationOffset = modular ? p.modularMountainFoundationOffset : modularMountainFoundationOffset,
             openEdgeBurialDepth = modular ? p.openEdgeBurialDepth : openEdgeBurialDepth,
@@ -1050,9 +1044,9 @@ public partial class HexMapChunkManager : MonoBehaviour
             {
                 float water = IsStillWater(tile) ? GetTileWaterSurfaceY(tileIndex, tile) : GetTileWaterSurfaceY(other, adjacent);
                 float signed = (IsStillWater(tile) ? -1f : 1f) * (0.8660254f - edgeDistance / _hexRadius);
-                float wave = WaterShoreField.CoastOffset(grid, worldX, worldZ);
+                float wave = WaterShoreField.CoastOffset(grid, worldX, worldZ, _activeStyle, IsStillWater(tile) ? adjacent : tile);
                 float slope = water + (signed + wave) * 1.5f;
-                float taper = SmoothStep(0f, 0.18f, Mathf.Min(edgeT, 1f - edgeT));
+                float taper = SmoothStep(0f, 0.1f, Mathf.Min(edgeT, 1f - edgeT));
                 landY = Mathf.Lerp(landY, slope, taper * (1f - SmoothStep(0.09f, 0.38f, Mathf.Abs(signed))));
             }
         }
@@ -1494,18 +1488,21 @@ public partial class HexMapChunkManager : MonoBehaviour
         }
 
         // Only update column wrapping when the camera has actually moved
-        if (enableWrap && cameraTransform != null && chunks != null)
+        if (enableWrap && cameraTransform == null && Camera.main) cameraTransform = Camera.main.transform;
+        if (enableWrap && cameraTransform != null && chunks != null && _buildCoroutine == null)
         {
-            float camX = cameraTransform.position.x;
-            if (Mathf.Abs(camX - _lastWrapCamX) > 0.05f)
+            if (!wrapCamera || wrapCamera.transform != cameraTransform) wrapCamera = cameraTransform.GetComponent<Camera>() ?? Camera.main;
+            var view = wrapCamera ? wrapCamera.nonJitteredProjectionMatrix * wrapCamera.worldToCameraMatrix * transform.localToWorldMatrix : Matrix4x4.identity;
+            if (!ghostColumnsCreated || view != wrapView || !wrapCamera)
             {
-                _lastWrapCamX = camX;
+                wrapView = view;
+                if (wrapCamera) GeometryUtility.CalculateFrustumPlanes(wrapCamera, wrapPlanes);
                 UpdateColumnWrapping();
             }
         }
 
         // Sync ghost object positions every frame (sources may move via teleport or gameplay)
-        if (enableWrap && ghostColumnsCreated && _ghostObjects.Count > 0)
+        if (enableWrap && ghostColumnsCreated && (_dynamicGhostSources.Count + _dirtyStaticGhostSources.Count > 0))
         {
             UpdateGhostObjects();
         }
@@ -1801,7 +1798,7 @@ public partial class HexMapChunkManager : MonoBehaviour
         // Get map dimensions — prefer the grid's own dimensions (authoritative source)
         // since the grid knows exactly how large it was built. GameManager preset values
         // can be stale/mismatched if the grid was built with different dimensions.
-        float gridW = grid.MapWidth;
+        float gridW = grid.HorizontalPeriod;
         float gridH = grid.MapHeight;
 
         if (gridW > 0.001f && gridH > 0.001f)
@@ -1989,37 +1986,56 @@ public partial class HexMapChunkManager : MonoBehaviour
 
         foreach (var band in FindObjectsByType<Band>(FindObjectsInactive.Include))
             if (band.PlanetIndex == planetIndex && band.CurrentTileIndex >= 0)
+            {
                 band.transform.position = ReconcileObjectPosition(tiles, band.CurrentTileIndex, band.transform.position);
+                RegisterObjectForWrapAtTile(band.CurrentTileIndex, band.gameObject);
+            }
 
         foreach (var unit in FindObjectsByType<BaseUnit>(FindObjectsInactive.Include))
             if (unit.planetIndex == planetIndex && unit.currentLayer == TileLayer.Surface && unit.currentTileIndex >= 0)
+            {
                 unit.transform.position = ReconcileObjectPosition(tiles, unit.currentTileIndex, unit.transform.position);
+                RegisterObjectForWrapAtTile(unit.currentTileIndex, unit.gameObject);
+            }
 
         foreach (var herd in FindObjectsByType<Herd>(FindObjectsInactive.Include))
             if (herd.planetIndex == planetIndex && herd.currentTileIndex >= 0)
+            {
                 herd.transform.position = ReconcileObjectPosition(tiles, herd.currentTileIndex, herd.transform.position);
+                RegisterObjectForWrapAtTile(herd.currentTileIndex, herd.gameObject);
+            }
 
         foreach (var resource in FindObjectsByType<ResourceInstance>(FindObjectsInactive.Include))
             if (resource.planetIndex == planetIndex && resource.tileIndex >= 0 && resource.data != null && !resource.data.isOrbitalResource)
-                resource.GroundToSurface(
-                    SampleRenderedTerrainSurfaceY(resource.tileIndex, resource.transform.position.x, resource.transform.position.z),
-                    resource.data.visualGroundOffset);
+            {
+                var local = transform.InverseTransformPoint(resource.transform.position);
+                local.y = SampleRenderedTerrainSurfaceY(resource.tileIndex, local.x, local.z);
+                resource.GroundToSurface(transform.TransformPoint(local).y, resource.data.visualGroundOffset);
+                RegisterObjectForWrapAtTile(resource.tileIndex,resource.gameObject);
+            }
 
         foreach (var improvement in FindObjectsByType<ImprovementInstance>(FindObjectsInactive.Include))
             if (improvement.PlanetIndex == planetIndex && improvement.tileIndex >= 0 && improvement.spaceTileIndex < 0)
+            {
                 improvement.transform.position = ReconcileObjectPosition(tiles, improvement.tileIndex, improvement.transform.position);
+                RegisterObjectForWrapAtTile(improvement.tileIndex, improvement.gameObject);
+            }
 
         foreach (var city in FindObjectsByType<City>(FindObjectsInactive.Include))
             if (city.planetIndex == planetIndex && city.centerTileIndex >= 0)
+            {
                 city.transform.position = ReconcileObjectPosition(tiles, city.centerTileIndex, city.transform.position);
+                RegisterObjectForWrapAtTile(city.centerTileIndex, city.gameObject);
+            }
 
         AncientRuinsManager.Instance?.ReconcileTerrainPositions(planetGenerator, tiles);
     }
 
     private Vector3 ReconcileObjectPosition(TileSystem tiles, int tile, Vector3 position)
     {
-        return grid != null && grid.GetTileAtPosition(position) == tile
-            ? tiles.GetTileSurfacePosition(tile, position)
+        var local = transform.InverseTransformPoint(position);
+        return grid != null && grid.GetTileAtPosition(local) == tile
+            ? transform.TransformPoint(tiles.GetTileSurfacePosition(tile, local))
             : tiles.GetTileSurfacePosition(tile);
     }
 
@@ -2517,6 +2533,7 @@ public partial class HexMapChunkManager : MonoBehaviour
 
         int count = grid.TileCount;
         var profile = _activeStyle;
+        var reliefHeights = BuildCampaignHeights(planetGenerator, grid);
         float sea = GetOceanWaterSurfaceY();
         float radius = grid.GetLookupData().s;
         int seed = unchecked(planetGenerator.Seed * 486187739 + surfaceUndulationSeed);
@@ -2593,23 +2610,11 @@ public partial class HexMapChunkManager : MonoBehaviour
             continentalLayer[i] = continental;
             regionalLayer[i] = regional;
             localLayer[i] = local;
-            float height = sea + Style.flatHeightAboveSea + continental * profile.continentalElevationStrength +
-                regional * profile.regionalElevationStrength + local * profile.localElevationStrength +
-                generated * profile.generatedElevationInfluence;
-            if (tile.elevationTier == ElevationTier.Hill)
-            {
-                float hillSignal = Mathf.Clamp01(Mathf.Lerp(0.5f + 0.5f * GetHillMacroSignal(i),
-                    tile.visualRelief01, Style.hillLocalReliefInfluence));
-                height += Mathf.Max(0f, Style.hillHeightAboveSea - Style.flatHeightAboveSea) +
-                    (enableHillHeightVariation ? (hillSignal - 0.5f) * 2f * Style.hillHeightVariation : 0f);
-            }
-            else if (tile.elevationTier == ElevationTier.Mountain)
-                height += Mathf.Max(0f, Style.mountainHeightAboveSea - Style.flatHeightAboveSea);
-
+            float height = sea + reliefHeights[i];
             float coastFactor = DistanceFalloff(coast[i], profile.coastalReliefFalloff);
             if (coast[i] <= 1 && local > 0.8f)
                 coastFactor = Mathf.Lerp(coastFactor, 1f, profile.rockyCoastStrength);
-            height = Mathf.Lerp(sea + 0.15f, height, coastFactor);
+            height = Mathf.Lerp(sea + profile.regionalLowlandHeight, height, tile.cliffHigherSideMask != 0 ? 1f : coastFactor);
             if (lakeSource[i] >= 0)
             {
                 float bank = water[lakeSource[i]] + profile.lakeBankHeight;
@@ -2621,6 +2626,19 @@ public partial class HexMapChunkManager : MonoBehaviour
                 height = Mathf.Lerp(bank, Mathf.Max(height, bank), DistanceFalloff(river[i], profile.riverReliefFalloff));
             }
             centers[i] = tile.isRiver ? water[i] + profile.riverBankHeight : Mathf.Max(sea + 0.05f, height);
+        }
+
+        // A blocked edge raises the upper land, including the crown, not just the lip.
+        for (int i = 0; i < count; ++i)
+        {
+            if (!TryGetTile(i, out var t) || t.cliffHigherSideMask == 0 || t.isRiver) continue;
+            foreach (var n in grid.neighbors[i])
+            {
+                int d = HexEdgeTraversal.GetDirection(grid.tileCenters[i], grid.tileCenters[n], grid.HorizontalPeriod);
+                if (!HexEdgeTraversal.IsHigherSide(t, d) || !TryGetTile(n, out var lower)) continue;
+                float bottom = IsStillWater(lower) ? water[n] : centers[n];
+                centers[i] = Mathf.Max(centers[i], bottom + profile.cliffMinimumVisualDrop);
+            }
         }
 
         // Interlocking mountain pieces share one base per connected range.
@@ -2659,6 +2677,13 @@ public partial class HexMapChunkManager : MonoBehaviour
         _geographicalCoastDistance = coast;
         _geographicalRiverDistance = river;
         _geographicalLakeDistance = lake;
+        _surfaceAO = new float[count];
+        for (int i = 0; i < count; ++i)
+        {
+            float basin = 0;
+            foreach (var n in grid.neighbors[i]) basin += Mathf.Clamp01((centers[n] - centers[i]) * 0.65f);
+            _surfaceAO[i] = profile.valleyShade * basin * 0.45f;
+        }
         _geographicalCenters = centers;
         _geographicalCorners = new float[count * 6];
         for (int i = 0; i < _geographicalCorners.Length; i++) _geographicalCorners[i] = float.NaN;
@@ -2836,7 +2861,25 @@ public partial class HexMapChunkManager : MonoBehaviour
         if (grid == null || tileIndex < 0 || tileIndex >= grid.TileCount)
             return baseY;
         if (Style.profileActive)
+        {
+            Vector3 c = grid.tileCenters[tileIndex];
+            float dx = WrapLocalX(worldX-c.x), dz = worldZ-c.z;
+            float best = 0;
+            int side = 0;
+            for (int d=0; d<6; ++d)
+            {
+                float v = dx * EdgeNormalX[d] + dz * EdgeNormalZ[d];
+                if (v > best) { best = v; side = d; }
+            }
+            if (best > _hexRadius * 0.38f)
+            {
+                float f = 0.5f + 0.8660254f * (-dx * EdgeNormalZ[side] + dz * EdgeNormalX[side]) / best;
+                var drift = EdgeDrift(tileIndex,side,f,best/(_hexRadius*0.8660254f));
+                worldX -= drift.x;
+                worldZ -= drift.z;
+            }
             return SampleStyledSurfaceY(tileIndex, worldX, worldZ, baseY);
+        }
 
         float radius = grid.GetLookupData().s * Style.hexTopScale;
         float innerRadius = Mathf.Max(0.0001f, radius - grid.GetLookupData().s * Style.bevelWidth);
@@ -2894,9 +2937,22 @@ public partial class HexMapChunkManager : MonoBehaviour
             ridgeWidth *= 0.83f + 0.34f * HashToUnitFloat(shapeSeed ^ 101);
             perpendicular += mountainShapeAsymmetry * Mathf.Sin(3.7f * along + phase) * radial01;
         }
-        float elliptical = along * along / (ridgeLength * ridgeLength) + perpendicular * perpendicular / (ridgeWidth * ridgeWidth);
+        float fault = 0f;
+        if (_activeStyle && radial01 < 1f)
+        {
+            var pos = grid.tileCenters[tileIndex];
+            float x = pos.x + local.x, z = pos.z + local.y;
+            int geology = planetGenerator.seed ^ 71631;
+            float warp = PeriodicRollingNoise(x,z, innerRadius * 0.46f, geology);
+            x += innerRadius * warp * _activeStyle.ridgeWarp;
+            perpendicular += warp * _activeStyle.ridgeWarp;
+            float coarse = 1f - Mathf.Abs(PeriodicRollingNoise(x,z,innerRadius * 0.32f,geology ^ 71));
+            float fine = 1f - Mathf.Abs(PeriodicRollingNoise(x,z,innerRadius * 0.12f,geology ^ 325));
+            fault = (coarse * coarse * (0.65f + 0.35f * fine) - 0.55f) * _activeStyle.fractureStrength;
+        }
         float sharpness = Mathf.Lerp(mountainPeakSharpnessShoulder, mountainPeakSharpnessSummit, prominence);
-        float ridgeCrest = Mathf.Pow(Mathf.Clamp01(1f - elliptical), sharpness);
+        float angular = Mathf.Abs(along) / Mathf.Max(0.1f, ridgeLength) * 0.55f + Mathf.Abs(perpendicular) / Mathf.Max(0.1f, ridgeWidth);
+        float ridgeCrest = Mathf.Pow(Mathf.Clamp01(1f - angular), Mathf.Max(0.6f, sharpness * 0.7f));
         float shoulder = Mathf.Pow(Mathf.Clamp01(1f - radial01 * radial01), 1.25f);
         float crest = shoulder * 0.55f + ridgeCrest * 0.45f;
         float asymmetry = 1f + mountainShapeAsymmetry * Mathf.Sin((along * 2.1f + perpendicular * 3.7f) + tileIndex * 0.618f);
@@ -2908,9 +2964,19 @@ public partial class HexMapChunkManager : MonoBehaviour
             float cross = perpendicular - 0.21f * Mathf.Sin(phase);
             float secondary = Mathf.Pow(Mathf.Clamp01(1f - spur * spur * 4f - cross * cross * 7f), 1.7f);
             crest = 0.32f * shoulder + 0.68f * ridgeCrest + secondary * _activeStyle.mountainSecondaryPeakStrength * 0.65f;
-            peakHeight *= 0.86f + 0.28f * HashToUnitFloat(shapeSeed ^ 869);
+            float summit = Mathf.Lerp(_activeStyle.summitLow, _activeStyle.summitHigh,
+                Mathf.Clamp01(prominence * 0.68f + HashToUnitFloat(shapeSeed ^ 869) * 0.32f));
+            peakHeight = Mathf.Max(0.5f, summit + GetOceanWaterSurfaceY() - GetRenderedTerrainWorldY(tileIndex));
+            float spurCrest = Mathf.Clamp01(1f - Mathf.Abs(spur + cross * 0.45f) * 1.9f - Mathf.Abs(cross) * 1.4f);
+            crest = Mathf.Max(crest, spurCrest * _activeStyle.mountainSecondaryPeakStrength);
+            if (tile.biome == Biome.Desert || tile.biome == Biome.MartianDunes)
+                crest = Mathf.Min(1f, crest * 1.5f) + 0.035f * Mathf.Sin(crest * 40f);
+            else if (tile.biome == Biome.Tropical || tile.biome == Biome.Volcanic)
+                crest *= 1f - 0.28f * SmoothStep(0.78f, 1f, crest);
+            crest = Mathf.Max(0, crest * (1f + fault) + fault * shoulder * 0.5f);
         }
-        float peak = crest * asymmetry * boundaryFalloff * peakHeight;
+        float fractures = Mathf.Abs(Mathf.Sin(along * 10.2f + Mathf.Sin(perpendicular * 6f + phase) * 1.3f));
+        float peak = crest * asymmetry * boundaryFalloff * peakHeight * (0.87f + 0.13f * fractures);
         if (radial01 <= 0.15f) return peak;
 
         int edge = 0;
@@ -3128,7 +3194,10 @@ public partial class HexMapChunkManager : MonoBehaviour
              + PeriodicRollingNoise(worldX, worldZ, surfaceUndulationSecondaryWorldScale, seed ^ 0x5bd1e995) * Style.surfaceUndulationSecondaryStrength;
     }
 
-    private float PeriodicRollingNoise(float x, float z, float scale, int seed)
+    private float PeriodicRollingNoise(float x, float z, float scale, int seed) =>
+        PeriodicRollingNoise(x,z,scale,seed,mapWidth);
+
+    private static float PeriodicRollingNoise(float x, float z, float scale, int seed, float mapWidth)
     {
         scale = Mathf.Max(0.1f, scale);
         float angle = (x / mapWidth) * Mathf.PI * 2f;
@@ -4303,7 +4372,11 @@ public partial class HexMapChunkManager : MonoBehaviour
     private void CreatePickingCollider()
     {
         if (pickingCollider != null)
+        {
+            var oldMesh = (pickingCollider as MeshCollider)?.sharedMesh;
             DestroyImmediate(pickingCollider.gameObject);
+            if (oldMesh) Destroy(oldMesh);
+        }
 
         GameObject colliderObj = new GameObject("ChunkMapCollider");
         colliderObj.transform.SetParent(transform, false);
@@ -4321,7 +4394,7 @@ public partial class HexMapChunkManager : MonoBehaviour
             combines.Add(new CombineInstance
             {
                 mesh = chunk.GeneratedMesh,
-                transform = transform.worldToLocalMatrix * chunk.transform.localToWorldMatrix
+                transform = Matrix4x4.Translate(new Vector3(-mapWidth * 0.5f + x * columnWidth, flatY, chunk.transform.localPosition.z))
             });
         }
         Mesh pickMesh = new Mesh { name = "PickingMesh_SteppedExact", indexFormat = IndexFormat.UInt32 };
@@ -4347,7 +4420,7 @@ public partial class HexMapChunkManager : MonoBehaviour
         LogTerrainHeightSync(pickingMode);
     }
 
-    private int GetTopSubdivisionForDiagnostics() => Mathf.Clamp(Style.mountainTopSubdivision, 2, 4);
+    private int GetTopSubdivisionForDiagnostics() => Mathf.Clamp(Style.mountainTopSubdivision, 2, 8);
 
 
 
@@ -5196,8 +5269,14 @@ public partial class HexMapChunkManager : MonoBehaviour
         if (stillTile < 0) return result;
 
         // Tuck the edge slightly under the surrounding land so no gap shows along the shore.
-        float overlap = grid.GetLookupData().s * 0.08f;
+        float overlap = grid.GetLookupData().s * 0.12f;
         float stillField = (ownType != TileWaterType.None ? -boundary : boundary) - overlap;
+        if (_activeStyle && boundary < apothem * 0.65f && TryGetTile(tileIndex, out var bank))
+        {
+            float shift = WaterShoreField.CoastOffset(grid, worldX, worldZ, _activeStyle, bank) * grid.GetLookupData().s;
+            stillField += Mathf.Min(0f, shift);
+            shore = Mathf.Max(0, shore - shift);
+        }
         if (stillField >= result.field)
         {
             // Where a river meets a lake, take on the lake's depth so no pale rim outlines the mouth.
@@ -5699,10 +5778,13 @@ public partial class HexMapChunkManager : MonoBehaviour
         int height = Mathf.Clamp(grid.Height * 7, 128, 2048);
         float seaRiverHalfWidth = GetRiverWaterlineRadius(GetOceanWaterSurfaceY());
         float[] distances = WaterShoreField.Build(grid, planetGenerator.data, RiverCourses, seaRiverHalfWidth, width, height);
-        _shoreDistanceTex = CreateField("WaterShoreDistance", distances, width, height);
+
         var shores = new byte[width * height];
-        _landBankDistanceTex = CreateField("LandBankDistance",
-            WaterShoreField.BuildLandBank(grid, planetGenerator.data, RiverCourses, GetRiverWaterlineRadius, width, height, shores), width, height);
+        var signed = WaterShoreField.BuildLandBank(grid, planetGenerator.data, RiverCourses, GetRiverWaterlineRadius, width, height, shores, _activeStyle);
+        for (int i = 0; i < signed.Length; i++)
+            if (Mathf.Abs(signed[i]) < 0.5f) distances[i] = Mathf.Max(0f, -signed[i]);
+        _shoreDistanceTex = CreateField("WaterShoreDistance", distances, width, height);
+        _landBankDistanceTex = CreateField("LandBankDistance", signed, width, height);
         _shoreKinds = new Texture2D(width, height, TextureFormat.R8, false, true)
         {
             name = "Bank environments", filterMode = FilterMode.Point,
@@ -6040,38 +6122,20 @@ public partial class HexMapChunkManager : MonoBehaviour
     {
         if (ghostColumnsCreated || chunks == null || columnParents == null) return;
 
-        // Calculate how many columns we need to duplicate based on camera view
-        // We'll duplicate enough columns to cover the maximum view distance
-        int columnsToMirror = Mathf.Max(2, Mathf.CeilToInt(chunksX * 0.25f)); // Mirror 25% of columns on each side
-
-        ghostColumnsLeft = new Transform[columnsToMirror];
-        ghostColumnsRight = new Transform[columnsToMirror];
-        ghostColumnsLeftSourceIndices = new int[columnsToMirror];
-        ghostColumnsRightSourceIndices = new int[columnsToMirror];
-
-        for (int i = 0; i < columnsToMirror; i++)
-        {
-            // Left ghost: mirror rightmost columns, place them to the left
-            int sourceColRight = chunksX - 1 - i;
-            ghostColumnsLeft[i] = CreateGhostColumn(sourceColRight, -mapWidth, $"GhostLeft_{i}");
-            ghostColumnsLeftSourceIndices[i] = sourceColRight;
-
-            // Right ghost: mirror leftmost columns, place them to the right
-            int sourceColLeft = i;
-            ghostColumnsRight[i] = CreateGhostColumn(sourceColLeft, mapWidth, $"GhostRight_{i}");
-            ghostColumnsRightSourceIndices[i] = sourceColLeft;
-        }
-
-        InitializeGhostSourceColumns();
+        ghostColumnsLeft = new Transform[chunksX];
+        ghostColumnsRight = new Transform[chunksX];
+        ghostColumnsLeftSourceIndices = new int[chunksX];
+        ghostColumnsRightSourceIndices = new int[chunksX];
+        for (int i = 0; i < chunksX; i++)
+            ghostColumnsLeftSourceIndices[i] = ghostColumnsRightSourceIndices[i] = i;
         ghostColumnsCreated = true;
-        CreateGhostObjectsForAllRegistered();
 
         UpdateGhostSeasonMasks();
         ApplyViewLayer(currentViewLayer);
 
         if (debugWrap)
         {
-            Debug.Log($"[HexMapChunkManager][WRAP] Created ghost columns: mirror={columnsToMirror}, mapWidth={mapWidth:F3}, chunksX={chunksX}, columnWidth={columnWidth:F3}, ghostObjects={_ghostObjects.Count}");
+            Debug.Log($"[HexMapChunkManager][WRAP] Created ghost columns: capacity={chunksX}, mapWidth={mapWidth:F3}, chunksX={chunksX}, columnWidth={columnWidth:F3}, ghostObjects={_ghostObjects.Count}");
         }
 }
 
@@ -6104,7 +6168,7 @@ public partial class HexMapChunkManager : MonoBehaviour
             if (sourceMF != null && sourceMF.sharedMesh != null)
             {
                 MeshFilter ghostMF = ghostChunk.AddComponent<MeshFilter>();
-                ghostMF.sharedMesh = sourceMF.sharedMesh;
+                ghostMF.sharedMesh = sourceChunk.GeneratedMesh;
             }
 
             // Copy mesh renderer with shared material
@@ -6113,6 +6177,7 @@ public partial class HexMapChunkManager : MonoBehaviour
             {
                 MeshRenderer ghostMR = ghostChunk.AddComponent<MeshRenderer>();
                 ghostMR.sharedMaterial = sharedMaterial;
+                ghostMR.allowOcclusionWhenDynamic = false;
                 ghostMR.shadowCastingMode = sourceMR.shadowCastingMode;
                 ghostMR.receiveShadows = sourceMR.receiveShadows;
                 ghostMR.enabled = currentViewLayer != GameManager.PlanetLayerType.Orbit;
@@ -6156,27 +6221,10 @@ public partial class HexMapChunkManager : MonoBehaviour
     {
         if (!ghostColumnsCreated || ghostColumnsLeft == null || ghostColumnsRight == null) return;
 
-        // Ghost columns track the main column positions
-        for (int i = 0; i < ghostColumnsLeft.Length; i++)
+        for (int i = 0; i < chunksX; ++i)
         {
-            int sourceColRight = chunksX - 1 - i;
-            if (sourceColRight >= 0 && sourceColRight < columnParents.Length)
-            {
-                // Position ghost left columns relative to their source
-                Vector3 sourceLocal = columnParents[sourceColRight].localPosition;
-                ghostColumnsLeft[i].localPosition = sourceLocal + new Vector3(-mapWidth, 0f, 0f);
-            }
-        }
-
-        for (int i = 0; i < ghostColumnsRight.Length; i++)
-        {
-            int sourceColLeft = i;
-            if (sourceColLeft >= 0 && sourceColLeft < columnParents.Length)
-            {
-                // Position ghost right columns relative to their source
-                Vector3 sourceLocal = columnParents[sourceColLeft].localPosition;
-                ghostColumnsRight[i].localPosition = sourceLocal + new Vector3(mapWidth, 0f, 0f);
-            }
+            UpdateMirror(i, -1, ghostColumnsLeft, _ghostLeftSourceCols);
+            UpdateMirror(i, 1, ghostColumnsRight, _ghostRightSourceCols);
         }
 
         if (debugWrapVerbose && Time.unscaledTime - _lastDebugLogTime >= debugLogCooldownSeconds)
@@ -6207,20 +6255,20 @@ public partial class HexMapChunkManager : MonoBehaviour
         float halfMap = mapWidth * 0.5f;
         float leftEdge = cameraX - halfMap;
         float rightEdge = cameraX + halfMap;
-        float buffer = columnWidth * wrapBuffer;
+        float buffer = 0f;
 
         int teleportsThisFrame = 0;
 
         for (int i = 0; i < columnParents.Length; i++)
         {
             Transform col = columnParents[i];
-            float colX = col.localPosition.x;
+            float colX = col.localPosition.x + columnWidth * 0.5f;
 
             // Column is too far left - teleport to right
             if (colX < leftEdge - buffer)
             {
-                float oldX = colX;
-                float newX = colX + mapWidth * Mathf.Ceil((leftEdge - buffer - colX) / mapWidth);
+                float oldX = col.localPosition.x;
+                float newX = oldX + mapWidth * Mathf.Ceil((leftEdge - buffer - colX) / mapWidth);
                 // compute world-space delta for registered objects
                 Vector3 oldLocal = new Vector3(oldX, col.localPosition.y, col.localPosition.z);
                 Vector3 newLocal = new Vector3(newX, col.localPosition.y, col.localPosition.z);
@@ -6241,8 +6289,8 @@ public partial class HexMapChunkManager : MonoBehaviour
             // Column is too far right - teleport to left
             else if (colX > rightEdge + buffer)
             {
-                float oldX = colX;
-                float newX = colX - mapWidth * Mathf.Ceil((colX - rightEdge - buffer) / mapWidth);
+                float oldX = col.localPosition.x;
+                float newX = oldX - mapWidth * Mathf.Ceil((colX - rightEdge - buffer) / mapWidth);
                 Vector3 oldLocal = new Vector3(oldX, col.localPosition.y, col.localPosition.z);
                 Vector3 newLocal = new Vector3(newX, col.localPosition.y, col.localPosition.z);
                 Vector3 oldWorld = transform.TransformPoint(oldLocal);
@@ -6271,6 +6319,13 @@ public partial class HexMapChunkManager : MonoBehaviour
             Debug.Log($"[HexMapChunkManager][WRAP] Teleports this frame={teleportsThisFrame} camX={cameraX:F3} mapW={mapWidth:F3}");
         }
 
+        if (teleportsThisFrame > 0) WrapRevision++;
+        if (_activeStyle && _activeStyle.distantReliefDistance > 0)
+        {
+            float threshold = _activeStyle.distantReliefDistance * _hexRadius * Mathf.Abs(transform.lossyScale.x);
+            foreach (var chunk in chunks)
+                if (chunk) chunk.SelectDetail(cameraTransform.position, threshold);
+        }
         // Update ghost columns to match
         UpdateGhostColumns();
 
@@ -6327,7 +6382,7 @@ public partial class HexMapChunkManager : MonoBehaviour
             {
                 if (_wrapRegistryByColumn.TryGetValue(previousColumn, out var previousSet))
                     previousSet.Remove(go);
-                DestroyGhostObjectsFor(go);
+                NotifyWrapObjectMoved(go);
             }
         }
 
@@ -6337,12 +6392,26 @@ public partial class HexMapChunkManager : MonoBehaviour
             _wrapRegistryByColumn[columnIndex] = set;
         }
 
+        if (_objectToColumn.ContainsKey(go) && previousColumn == columnIndex) { AlignRegistered(go, columnIndex); NotifyWrapObjectMoved(go); return; }
         bool addedToSet = set.Add(go);
         _objectToColumn[go] = columnIndex;
 
         if (addedToSet || previousColumn != columnIndex)
         {
-            if (ghostColumnsCreated) CreateGhostObjectsFor(go, columnIndex);
+            if (!_dynamicGhostSources.Contains(go) && !_staticGhostSources.Contains(go))
+            {
+                if (go.TryGetComponent<BaseUnit>(out _) || go.TryGetComponent<Band>(out _) || go.TryGetComponent<Herd>(out _) ||
+                    go.GetComponentInChildren<Animator>(true)) _dynamicGhostSources.Add(go);
+                else
+                {
+                    _staticGhostSources.Add(go);
+                    _dirtyStaticGhostSources.Add(go);
+                    var observer = go.GetComponent<WrapSourceEvents>() ?? go.AddComponent<WrapSourceEvents>();
+                    observer.owner = this;
+                }
+            }
+            AlignRegistered(go, columnIndex);
+            if (previousColumn != columnIndex && _ghostObjects.ContainsKey(go)) return;
             // Prevent dynamic occlusion culling from hiding registered objects near wrap seams.
             // Many decoration/instance prefabs are dynamic and can be incorrectly occlusion-culled
             // when columns teleport. Force their renderers to stay visible when dynamic.
@@ -6364,7 +6433,7 @@ public partial class HexMapChunkManager : MonoBehaviour
     /// </summary>
     public void UnregisterObjectForWrap(GameObject go)
     {
-        if (go == null) return;
+        if (ReferenceEquals(go, null)) return;
         if (_objectToColumn.TryGetValue(go, out var col))
         {
             if (_wrapRegistryByColumn.TryGetValue(col, out var set)) set.Remove(go);
@@ -6378,51 +6447,12 @@ public partial class HexMapChunkManager : MonoBehaviour
         if (deltaWorld == Vector3.zero) return;
         if (!_wrapRegistryByColumn.TryGetValue(columnIndex, out var set) || set == null) return;
 
-        var toRemove = new List<GameObject>();
+        set.RemoveWhere(item => !item);
         foreach (var go in set)
         {
-            if (go == null) { toRemove.Add(go); continue; }
-
-            try
-            {
-                if (debugWrapVerbose)
-                {
-                    try { LogObjectDiagnostics(go, "BeforeTeleport"); } catch { }
-                }
-                // NavMeshAgent: use Warp to preserve agent state
-                if (go.TryGetComponent<UnityEngine.AI.NavMeshAgent>(out var agent))
-                {
-                    Vector3 target = go.transform.position + deltaWorld;
-                    agent.Warp(target);
-                    if (debugWrapVerbose) try { LogObjectDiagnostics(go, "AfterTeleport"); } catch { }
-                    continue;
-                }
-
-                // Rigidbody: move with physics-aware positioning
-                if (go.TryGetComponent<Rigidbody>(out var rb))
-                {
-                    // Use MovePosition for kinematic Rigidbodies, otherwise set position directly
-                    if (rb.isKinematic)
-                        rb.MovePosition(rb.position + deltaWorld);
-                    else
-                        rb.position = rb.position + deltaWorld;
-                    continue;
-                }
-
-                // Default: adjust transform position
-                go.transform.position = go.transform.position + deltaWorld;
-                // Refresh renderer/animator state to avoid disappearing due to occlusion/animation culling.
-                try { SanitizeRenderers(go); } catch { }
-                if (debugWrapVerbose)
-                {
-                    try { LogObjectDiagnostics(go, "AfterTeleport"); } catch { }
-                }
-            }
-            catch { }
+            NotifyWrapObjectMoved(go);
+            AlignRegistered(go, columnIndex);
         }
-
-        // Clean up any collected null entries
-        foreach (var r in toRemove) set.Remove(r);
     }
 
     // -------------------- Ghost object system --------------------
@@ -6438,199 +6468,98 @@ public partial class HexMapChunkManager : MonoBehaviour
         return _ghostObjectContainer;
     }
 
-    private void InitializeGhostSourceColumns()
+    internal Vector3 NearestImage(Vector3 position, Vector3 reference)
     {
-        _ghostLeftSourceCols.Clear();
-        _ghostRightSourceCols.Clear();
-
-        int columnsToMirror = Mathf.Max(2, Mathf.CeilToInt(chunksX * 0.25f));
-        for (int i = 0; i < columnsToMirror; i++)
-        {
-            _ghostRightSourceCols.Add(i);
-            _ghostLeftSourceCols.Add(chunksX - 1 - i);
-        }
+        if (!enableWrap || mapWidth <= 0.001f) return position;
+        float dx = transform.InverseTransformVector(reference - position).x;
+        return position + transform.TransformVector(Vector3.right * (mapWidth * Mathf.Round(dx / mapWidth)));
     }
 
-    private void CreateGhostObjectsForAllRegistered()
+    private void AlignRegistered(GameObject go, int column)
     {
-        foreach (var kvp in _wrapRegistryByColumn)
-        {
-            int col = kvp.Key;
-            if (!_ghostLeftSourceCols.Contains(col) && !_ghostRightSourceCols.Contains(col)) continue;
+        if (!enableWrap || columnParents == null || column >= columnParents.Length || !columnParents[column]) return;
+        Transform root = go.transform;
+        if (root.IsChildOf(columnParents[column])) return;
+        if (root.parent && _objectToColumn.ContainsKey(root.parent.gameObject)) return;
+        if (root.parent && root.parent.parent == transform && System.Array.IndexOf(columnParents, root.parent) >= 0)
+            root.SetParent(columnParents[column], true);
+        var anchor = _dynamicGhostSources.Contains(go) && cameraTransform ? cameraTransform.position : columnParents[column].TransformPoint(Vector3.right * (columnWidth * 0.5f));
+        var position = NearestImage(root.position, anchor);
+        if ((root.position - position).sqrMagnitude < 0.0001f) return;
+        if (go.TryGetComponent<UnityEngine.AI.NavMeshAgent>(out var agent) && agent.isOnNavMesh && agent.Warp(position)) return;
+        if (go.TryGetComponent<Rigidbody>(out var body)) body.position = position;
+        else root.position = position;
+    }
 
-            foreach (var go in kvp.Value)
+    void UpdateMirror(int column, int side, Transform[] pool, HashSet<int> active)
+    {
+        var local = columnParents[column].localPosition + Vector3.right * (side * mapWidth);
+        var center = transform.TransformPoint(local + Vector3.right * (columnWidth * 0.5f));
+        var extent = new Vector3(columnWidth * 0.5f + _hexRadius * 2, Mathf.Max(20, _hexRadius * 4), mapHeight * 0.5f + _hexRadius);
+        var x = transform.TransformVector(Vector3.right * extent.x);
+        var y = transform.TransformVector(Vector3.up * extent.y);
+        var z = transform.TransformVector(Vector3.forward * extent.z);
+        bool visible = wrapCamera != null;
+        foreach (var plane in wrapPlanes)
+        {
+            var n = plane.normal;
+            if (plane.GetDistanceToPoint(center) < -Mathf.Abs(Vector3.Dot(x,n)) - Mathf.Abs(Vector3.Dot(y,n)) - Mathf.Abs(Vector3.Dot(z,n)))
+            { visible = false; break; }
+        }
+        if (visible && !pool[column])
+        {
+            pool[column] = CreateGhostColumn(column, side * mapWidth, $"Mirror_{column}_{side}");
+            CopySeasonMaskToGhostColumn(pool[column], column);
+        }
+        if (pool[column])
+        {
+            pool[column].localPosition = local;
+            if (pool[column].gameObject.activeSelf != visible) pool[column].gameObject.SetActive(visible);
+        }
+        if (!(visible ? active.Add(column) : active.Remove(column))) return;
+        WrapRevision++;
+        if (_wrapRegistryByColumn.TryGetValue(column, out var sources))
+            foreach (var source in sources) NotifyWrapObjectMoved(source);
+    }
+
+    void UpdateGhostObjects()
+    {
+        foreach (var go in _dynamicGhostSources) SyncMirrors(go, true);
+        foreach (var go in _dirtyStaticGhostSources) SyncMirrors(go, false);
+        _dirtyStaticGhostSources.Clear();
+        foreach (var go in expiredWrapObjects) UnregisterObjectForWrap(go);
+        expiredWrapObjects.Clear();
+    }
+
+    void SyncMirrors(GameObject go, bool mobile)
+    {
+        if (!go) { expiredWrapObjects.Add(go); return; }
+        if (!_objectToColumn.TryGetValue(go, out int column)) return;
+        if (mobile) AlignRegistered(go, column);
+        var colCenter = columnParents[column].TransformPoint(Vector3.right * (columnWidth * 0.5f));
+        var sourcePosition = go.transform.position;
+        var toColumn = NearestImage(sourcePosition, colCenter) - sourcePosition;
+        _ghostObjects.TryGetValue(go, out var copies);
+        for (int i = 0; i < 2; ++i)
+        {
+            bool shifted = toColumn.sqrMagnitude > 0.0001f;
+            var shift = shifted ? toColumn : transform.TransformVector(Vector3.right * (i == 0 ? -mapWidth : mapWidth));
+            bool visible = (shifted ? i == 0 : (i == 0 ? _ghostLeftSourceCols : _ghostRightSourceCols).Contains(column)) && go.activeInHierarchy;
+            if (!visible)
             {
-                if (go == null) continue;
-                CreateGhostObjectsFor(go, col);
-            }
-        }
-    }
-
-    private void CreateGhostObjectsFor(GameObject source, int columnIndex)
-    {
-        if (source == null || !ghostColumnsCreated) return;
-        if (_ghostObjects.ContainsKey(source)) return;
-
-        bool needsLeft = _ghostLeftSourceCols.Contains(columnIndex);
-        bool needsRight = _ghostRightSourceCols.Contains(columnIndex);
-        if (!needsLeft && !needsRight) return;
-
-        var entries = new List<GhostObjectEntry>();
-
-        if (needsRight)
-        {
-            var ghost = CreateGhostClone(source);
-            if (ghost != null)
-                entries.Add(new GhostObjectEntry { ghost = ghost, isRightGhost = true });
-        }
-        if (needsLeft)
-        {
-            var ghost = CreateGhostClone(source);
-            if (ghost != null)
-                entries.Add(new GhostObjectEntry { ghost = ghost, isRightGhost = false });
-        }
-
-        if (entries.Count > 0)
-            _ghostObjects[source] = entries;
-    }
-
-    /// <summary>
-    /// Create a lightweight renderer-only clone of a source GameObject.
-    /// Copies only MeshFilter+MeshRenderer pairs, preserving the transform hierarchy.
-    /// </summary>
-    private GameObject CreateGhostClone(GameObject source)
-    {
-        if (source == null) return null;
-
-        var ghost = new GameObject(source.name + "_WrapGhost");
-        ghost.transform.SetParent(GetGhostObjectContainer(), false);
-        ghost.transform.position = source.transform.position;
-        ghost.transform.rotation = source.transform.rotation;
-        // Match layer so camera culling masks remain consistent with the source object.
-        try { ghost.layer = source.layer; } catch { }
-
-        BuildGhostHierarchy(source.transform, ghost.transform);
-
-        return ghost;
-    }
-
-    private void BuildGhostHierarchy(Transform sourceNode, Transform ghostNode)
-    {
-        var sourceMF = sourceNode.GetComponent<MeshFilter>();
-        var sourceMR = sourceNode.GetComponent<MeshRenderer>();
-        if (sourceMF != null && sourceMR != null && sourceMF.sharedMesh != null)
-        {
-            var mf = ghostNode.gameObject.AddComponent<MeshFilter>();
-            mf.sharedMesh = sourceMF.sharedMesh;
-
-            var mr = ghostNode.gameObject.AddComponent<MeshRenderer>();
-            mr.sharedMaterials = sourceMR.sharedMaterials;
-            mr.shadowCastingMode = sourceMR.shadowCastingMode;
-            mr.receiveShadows = sourceMR.receiveShadows;
-
-            // Ensure ghosts are not occlusion-culled. Also copy any property block so appearance matches.
-            try { mr.allowOcclusionWhenDynamic = false; } catch { }
-            var block = new MaterialPropertyBlock();
-            sourceMR.GetPropertyBlock(block);
-            if (!block.isEmpty) mr.SetPropertyBlock(block);
-            // Match the layer so the ghost appears under the same camera culling rules as the source.
-            try { ghostNode.gameObject.layer = sourceNode.gameObject.layer; } catch { }
-        }
-
-        for (int i = 0; i < sourceNode.childCount; i++)
-        {
-            var sourceChild = sourceNode.GetChild(i);
-            var ghostChild = new GameObject(sourceChild.name);
-            ghostChild.transform.SetParent(ghostNode, false);
-            ghostChild.transform.localPosition = sourceChild.localPosition;
-            ghostChild.transform.localRotation = sourceChild.localRotation;
-            ghostChild.transform.localScale = sourceChild.localScale;
-            try { ghostChild.layer = sourceChild.gameObject.layer; } catch { }
-            BuildGhostHierarchy(sourceChild, ghostChild.transform);
-        }
-    }
-
-    private void UpdateGhostObjects()
-    {
-        if (_ghostObjects.Count == 0) return;
-
-        Vector3 rightOffset = transform.TransformDirection(new Vector3(mapWidth, 0f, 0f));
-        Vector3 leftOffset = -rightOffset;
-
-        List<GameObject> toRemove = null;
-
-        foreach (var kvp in _ghostObjects)
-        {
-            var source = kvp.Key;
-            if (source == null)
-            {
-                if (toRemove == null) toRemove = new List<GameObject>();
-                toRemove.Add(source);
+                if (copies != null && copies[i] && copies[i].gameObject.activeSelf) copies[i].gameObject.SetActive(false);
                 continue;
             }
-
-            foreach (var entry in kvp.Value)
+            if (copies == null) _ghostObjects[go] = copies = new WrappedGhostVisual[2];
+            if (!copies[i])
             {
-                if (entry.ghost == null) continue;
-                Vector3 offset = entry.isRightGhost ? rightOffset : leftOffset;
-                Transform ghost = entry.ghost.transform;
-                Vector3 position = source.transform.position + offset;
-                Quaternion rotation = source.transform.rotation;
-                if (!ghost.position.Equals(position) || !ghost.rotation.Equals(rotation))
-                    ghost.SetPositionAndRotation(position, rotation);
+                var root = new GameObject(go.name + "_WrapGhost");
+                root.transform.SetParent(GetGhostObjectContainer(), false);
+                copies[i] = root.AddComponent<WrappedGhostVisual>();
+                copies[i].Bind(go.transform);
             }
-        }
-
-        if (toRemove != null)
-        {
-            foreach (var key in toRemove)
-            {
-                if (_ghostObjects.TryGetValue(key, out var entries))
-                {
-                    foreach (var e in entries)
-                    {
-                        if (e.ghost != null) Destroy(e.ghost);
-                    }
-                }
-                _ghostObjects.Remove(key);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Ensure renderers and animators on a teleported object won't be culled or stopped
-    /// by offscreen/occlusion heuristics. This sets conservative flags for runtime
-    /// objects that move with wrap teleports.
-    /// </summary>
-    private void SanitizeRenderers(GameObject go)
-    {
-        if (go == null) return;
-
-        // Disable occlusion-based culling on all renderers and ensure they are enabled
-        var rends = go.GetComponentsInChildren<Renderer>(true);
-        foreach (var r in rends)
-        {
-            if (r == null) continue;
-            try
-            {
-                r.allowOcclusionWhenDynamic = false;
-                if (!r.enabled) r.enabled = true;
-            }
-            catch { }
-
-            // Special-case skinned meshes: make sure they update even offscreen
-            if (r is SkinnedMeshRenderer smr)
-            {
-                try { smr.updateWhenOffscreen = true; } catch { }
-            }
-        }
-
-        // Ensure animators keep animating so skinned meshes don't collapse
-        var animators = go.GetComponentsInChildren<Animator>(true);
-        foreach (var a in animators)
-        {
-            if (a == null) continue;
-            try { a.cullingMode = AnimatorCullingMode.AlwaysAnimate; } catch { }
+            if (!copies[i].gameObject.activeSelf) copies[i].gameObject.SetActive(true);
+            copies[i].Sync(shift, wrapPlanes);
         }
     }
 
@@ -6686,25 +6615,20 @@ public partial class HexMapChunkManager : MonoBehaviour
 
     private void DestroyGhostObjectsFor(GameObject source)
     {
+        _staticGhostSources.Remove(source);
+        _dynamicGhostSources.Remove(source);
+        _dirtyStaticGhostSources.Remove(source);
         if (_ghostObjects.TryGetValue(source, out var entries))
-        {
-            foreach (var e in entries)
-            {
-                if (e.ghost != null) Destroy(e.ghost);
-            }
-            _ghostObjects.Remove(source);
-        }
+            foreach (var entry in entries) if (entry) Destroy(entry.gameObject);
+        _ghostObjects.Remove(source);
     }
 
     private void DestroyAllGhostObjects()
     {
-        foreach (var kvp in _ghostObjects)
-        {
-            foreach (var e in kvp.Value)
-            {
-                if (e.ghost != null) DestroyImmediate(e.ghost);
-            }
-        }
+        _staticGhostSources.Clear();
+        _dynamicGhostSources.Clear();
+        _globalWaterWrapOffset = int.MinValue;
+        _dirtyStaticGhostSources.Clear();
         _ghostObjects.Clear();
 
         if (_ghostObjectContainer != null)
@@ -6716,7 +6640,14 @@ public partial class HexMapChunkManager : MonoBehaviour
 
     // -------------------- End ghost object system --------------------
 
-    private float _lastWrapCamX = float.NegativeInfinity;
+    public bool RegisteredAt(GameObject source, int tile) =>
+        _objectToColumn.TryGetValue(source, out var col) && tileToChunk.TryGetValue(tile, out var chunk) && chunk && chunk.ColumnIndex == col;
+    internal Vector3 VisibleCenter(int index, Vector3 canonical)
+    {
+        var world = transform.TransformPoint(canonical);
+        if (!enableWrap || !cameraTransform) return world;
+        return NearestImage(world, cameraTransform.position);
+    }
     private void UpdateGlobalWaterWrap(float cameraXLocal)
     {
         if (!enableWrap) return;
@@ -7318,8 +7249,19 @@ public partial class HexMapChunkManager : MonoBehaviour
             }
             catch { /* ignore */ }
         }
-        // NOTE: Ghost columns copy Water/Foam at creation time; if you dynamically change coast/water at runtime
-        // near map edges, we may also need to refresh ghost meshes.
+        if (ghostColumnsCreated)
+        {
+            RefreshWaterCopy(ghostColumnsLeft[chunk.ColumnIndex]);
+            RefreshWaterCopy(ghostColumnsRight[chunk.ColumnIndex]);
+        }
+        void RefreshWaterCopy(Transform column)
+        {
+            if (!column || chunk.ChunkZ >= column.childCount) return;
+            var copy = column.GetChild(chunk.ChunkZ);
+            var water = copy.Find("Water");
+            if (water) { water.gameObject.SetActive(false); water.name = "Retired water"; Destroy(water.gameObject); }
+            CopyChildMeshToGhost(chunk.transform,copy,"Water",waterMaterial);
+        }
     }
 
     /// <summary>
@@ -7404,7 +7346,7 @@ public partial class HexMapChunkManager : MonoBehaviour
         {
             var current = queue.Dequeue();
             if (tileToChunk.TryGetValue(current.tile, out var chunk) && chunk != null) chunk.MarkDirty();
-            if (TryGetTile(current.tile, out var tile) && tile.isLand &&
+            if (TryGetTile(current.tile, out var tile) && Style.modularMountains && tile.isLand &&
                 tile.elevationTier == ElevationTier.Mountain && mountains.Add(current.tile))
                 mountainQueue.Enqueue(current.tile);
             if (current.distance >= 5) continue;

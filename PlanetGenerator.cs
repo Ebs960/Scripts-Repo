@@ -190,7 +190,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
         [Range(0f, 1f)] public float frequency = 0.30f;
         [Min(0f)] public float minimumDrop = 0.30f;
         [Range(0f, 1f)] public float continuity = 0.65f;
-        [Range(1, 6)] public int maxEdges = 2;
+        [Range(1, 6)] public int maxEdges = 4;
         [Range(0f, 1f)] public float plateau = 0.20f;
         [Range(0f, 1f)] public float coastal = 0.08f;
     }
@@ -199,7 +199,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
     [Range(0f, 1f)] public float cliffFrequency = 0.30f;
     [Min(0f)] public float cliffMinimumHeightDifference = 0.30f;
     [Range(0f, 1f)] public float cliffFormationContinuity = 0.65f;
-    [Range(1, 6)] public int cliffMaximumEdgesPerTile = 2;
+    [Range(1, 6)] public int cliffMaximumEdgesPerTile = 4;
     [Range(0f, 1f)] public float cliffPlateauFrequency = 0.20f;
     [Range(0f, 1f)] public float coastalCliffFrequency = 0.08f;
 
@@ -3512,7 +3512,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
             CampaignCliffGenerator.Generate(grid, data, seed, settings?.frequency ?? cliffFrequency,
                 settings?.minimumDrop ?? cliffMinimumHeightDifference, settings?.continuity ?? cliffFormationContinuity,
                 settings?.maxEdges ?? cliffMaximumEdgesPerTile, settings?.plateau ?? cliffPlateauFrequency,
-                settings?.coastal ?? coastalCliffFrequency);
+                settings?.coastal ?? coastalCliffFrequency, rendererForCliffs.BuildCampaignHeights(this, grid));
         }
         UnitMovementController.Instance?.ClearPathCache();
 

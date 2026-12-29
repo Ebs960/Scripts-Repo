@@ -23,6 +23,7 @@ public sealed class VegetationCategoryQuality
     [Min(0f)] public float lod2Distance;
     [Tooltip("Switch to the optional billboard at this distance. 0 disables billboards.")]
     [Min(0f)] public float billboardDistance;
+    [Min(0f)] public float shadowDistance = 20f;
     public bool castShadows;
     [Tooltip("Highest mesh LOD that still casts shadows. Billboards never cast shadows.")]
     [Range(0, 3)] public int maxShadowLod;

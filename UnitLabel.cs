@@ -103,19 +103,30 @@ public class UnitLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         return $"{armyName}\n{unitInfo}";
     }
 
+    Vector3 authoredScale;
+    internal static void FaceCamera(Transform label, Camera cam, ref Vector3 basis)
+    {
+        if (basis == Vector3.zero) basis = label.localScale;
+        label.rotation = cam.transform.rotation;
+        float depth = Mathf.Max(0.1f, Vector3.Dot(label.position - cam.transform.position, cam.transform.forward));
+        float height = 2f * (cam.orthographic ? cam.orthographicSize : depth * Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad * 0.5f));
+        float pixels = cam.pixelHeight / Mathf.Max(height, 0.001f);
+        float scale = Mathf.Abs(basis.y * (label.parent ? label.parent.lossyScale.y : 1f));
+        float px = Mathf.Max(0.0001f, pixels * scale);
+        label.localScale = basis * (Mathf.Clamp(px, 0.42f, 1.25f) / px);
+    }
+
     void LateUpdate()
     {
         if (labelCanvas == null) labelCanvas = GetComponent<Canvas>();
         UIManager.ApplyCampaignLabelVisibility(labelCanvas, ref presentationSuppressed, ref restoreCanvas);
         if (target == null || presentationSuppressed || (labelCanvas != null && !labelCanvas.enabled)) return;
-        // Throttle to every 3rd frame, staggered per instance
-        if ((Time.frameCount + (this.GetRuntimeId() & 0x7FFFFFFF)) % 3 != 0) return;
 
         if (mainCam == null) mainCam = Camera.main;
         if (mainCam == null) return;
 
         transform.position = target.position + offset;
-        transform.rotation = mainCam.transform.rotation;
+        FaceCamera(transform, mainCam, ref authoredScale);
         if (alwaysShowText && combatUnit != null
             && (displayedFormationName != combatUnit.MilitaryFormationName || displayedFormationType != combatUnit.MilitaryFormationType))
             RefreshText();

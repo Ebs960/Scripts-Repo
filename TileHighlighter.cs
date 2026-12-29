@@ -16,7 +16,7 @@ public class TileHighlighter : MonoBehaviour
 
     [Header("Highlight Settings")]
     [SerializeField] private bool enableHighlight = true;
-    [SerializeField] private Color highlightColor = new Color(1f, 1f, 1f, 0.3f);
+    [SerializeField] private Color highlightColor = new Color(0.78f, 0.59f, 0.25f, 0.18f);
     [SerializeField] private float highlightWidth = 0.08f;
     [SerializeField] private float pulseSpeed = 2f;
     [SerializeField] private float pulseMin = 0.2f;

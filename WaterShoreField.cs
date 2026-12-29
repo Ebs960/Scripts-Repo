@@ -104,7 +104,7 @@ public static class WaterShoreField
 
     /// <summary>Signed distance to the rendered waterline in hex radii: positive on land, negative underwater.</summary>
     public static float[] BuildLandBank(HexGrid grid, IReadOnlyDictionary<int, HexTileData> tiles,
-        RiverCourseMap courses, Func<float, float> riverWaterlineRadius, int width, int height, byte[] environments = null)
+        RiverCourseMap courses, Func<float, float> riverWaterlineRadius, int width, int height, byte[] environments = null, CampaignTerrainStyleProfile profile = null)
     {
         HexGridLookupData lookup = grid.GetLookupData();
         float radius = lookup.s;
@@ -127,6 +127,7 @@ public static class WaterShoreField
 
                 bool water = tile.waterType == TileWaterType.Ocean || tile.waterType == TileWaterType.Lake;
                 CampaignShoreEnvironment environment = CampaignShoreEnvironment.Temperate;
+                HexTileData nearestBank = tile;
                 foreach (int n in grid.neighbors[index])
                 {
                     if (!tiles.TryGetValue(n, out var adjacent)) continue;
@@ -139,13 +140,14 @@ public static class WaterShoreField
                     distance = d;
                     int direction = HexEdgeTraversal.GetDirection(center, grid.tileCenters[n], grid.HorizontalPeriod);
                     var bank = water ? adjacent : tile;
+                    nearestBank = bank;
                     environment = HexEdgeTraversal.HasCliff(tile, direction)
                         ? CampaignShoreEnvironment.CoastalCliff
                         : CampaignTerrainStyleProfile.ShoreEnvironmentFor(bank.isRiver ? bank.riverBankBiome : bank.biome);
                 }
                 if (water) distance = -distance;
                 if (Mathf.Abs(distance) < 0.45f && environment != CampaignShoreEnvironment.CoastalCliff)
-                    distance += CoastOffset(grid, world.x, world.z);
+                    distance += CoastOffset(grid, world.x, world.z, profile, nearestBank);
                 if (courses != null && courses.TrySample(index, local, out var river))
                 {
                     float channel = (river.distance - riverWaterlineRadius(river.waterY)) / radius;
@@ -190,12 +192,13 @@ public static class WaterShoreField
     }
 
     // In hex radii. The same periodic displacement drives the terrain/water intersection.
-    public static float CoastOffset(HexGrid grid, float x, float z)
+    public static float CoastOffset(HexGrid grid, float x, float z, CampaignTerrainStyleProfile profile = null, HexTileData bank = null)
     {
         float phase = x * (2f * Mathf.PI / grid.HorizontalPeriod);
         float row = z / grid.GetLookupData().s;
-        return 0.032f * Mathf.Sin(phase * grid.Width + row * 2.7f)
-             + 0.012f * Mathf.Cos(phase * (grid.Width * 2 + 1) - row * 4.5f);
+        float amplitude = profile == null ? 0.044f : bank != null && (bank.isHill || bank.isMountain) ? profile.rockyBeachDrift : profile.beachDrift;
+        return amplitude / 0.044f * (0.032f * Mathf.Sin(phase * grid.Width + row * 2.7f)
+             + 0.012f * Mathf.Cos(phase * (grid.Width * 2 + 1) - row * 4.5f));
     }
 
     /// <summary>For every water tile, the offsets of all land tiles within two steps.</summary>

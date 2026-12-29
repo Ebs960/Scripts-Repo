@@ -144,6 +144,24 @@ MonoBehaviour:
   localElevationStrength: 0.35
   surfaceScaleHexes: 0.8
   surfaceElevationStrength: 0.055
+  distantReliefDistance: 36
+  foothillHeight: 4.1
+  summitLow: 5.5
+  summitHigh: 8
+  fractureStrength: 0.32
+  ridgeWarp: 0.23
+  edgeDrift: 0.016
+  cliffDrift: 0.058
+  beachDrift: 0.085
+  rockyBeachDrift: 0.125
+  cloudShade: 0.06
+  valleyShade: 0.18
+  regionalLowlandHeight: 0.25
+  regionalPlainsHeight: 0.65
+  regionalUplandHeight: 1.25
+  regionalHighlandHeight: 2.1
+  regionalPlateauHeight: 3.1
+  regionalGeographyStrength: 0.65
   generatedElevationInfluence: 1.2
   inlandWaterElevationRange: 2.5
   coastalReliefFalloff: {x: 0.15, y: 0.4, z: 0.7, w: 0.9}
@@ -396,12 +414,12 @@ MonoBehaviour:
   moistureDarkening: 0.08
   exposedEarthStrength: 0.5
   rockExposureStrength: 0.55
-  cliffMinimumVisualDrop: 0.55
-  cliffEndRampFraction: 0.3
+  cliffMinimumVisualDrop: 1.3
+  cliffEndRampFraction: 0.23
   cliffLipHeight: 0.07
   cliffRecessDepth: 0.09
   cliffTalusFraction: 0.12
-  cliffFaceRows: 4
+  cliffFaceRows: 6
   cliffTextureSizeHexes: 0.45
   gameplayCliffColor: {r: 0.47, g: 0.43, b: 0.38, a: 1}
   cliffBaseOcclusion: 0.4
@@ -427,7 +445,7 @@ MonoBehaviour:
   bevelDrop: 0.025
   softTerraceTransitionStart: 0.45
   topSubdivision: 2
-  mountainTopSubdivision: 4
+  mountainTopSubdivision: 8
   smoothTopNormals: 1
   enableAdjacencyBasedMountains: 0
   mountainModelDatabase: {fileID: 0}

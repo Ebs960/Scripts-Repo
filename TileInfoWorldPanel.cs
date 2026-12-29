@@ -211,9 +211,9 @@ public class TileInfoWorldPanel : MonoBehaviour
                 resourceText.text = "Resource: None";
         }
 
-        var tiles = TileSystem.Instance;
+        var tiles = TileSystem.GetForPlanet(GameManager.Instance ? GameManager.Instance.currentPlanetIndex : 0) ?? TileSystem.Instance;
         var selected = UnitSelectionManager.Instance?.GetSelectedUnit();
-        bool blocked = selected != null && HexEdgeTraversal.KnownEdge(tiles, selected.currentTileIndex, tileIndex) &&
+        bool blocked = selected != null && tiles != null && selected.planetIndex == tiles.planetIndex && HexEdgeTraversal.KnownEdge(tiles, selected.currentTileIndex, tileIndex) &&
             HexEdgeTraversal.TryGetDirection(tiles, selected.currentTileIndex, tileIndex, out _) &&
             !HexEdgeTraversal.CanCross(tiles, selected.currentTileIndex, tileIndex, selected);
         string cliffEdges = string.Empty;

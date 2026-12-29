@@ -1135,8 +1135,11 @@ Shader "Custom/BiomeTerrainHDRP"
                 float microNormalScale = campaignStyle ? styleDetail.y : 1.0;
                 float3 substrateAlbedo = baseAlbedo;
 
-                BiomeSample owningSurface = SampleFullBiome(
-                    centerSlice, centerBiome, worldPos, meshNormal, triWeights, camDist, uv);
+                BiomeSample owningSurface = (BiomeSample)0;
+                owningSurface.normalWS = meshNormal;
+                owningSurface.mask = float4(0, 1, 0.5, _CampaignGroundDetail.z);
+                [branch] if (!campaignStyle || styleFade > 0.001 || biomeParams.w > 0.5)
+                    owningSurface = SampleFullBiome(centerSlice, centerBiome, worldPos, meshNormal, triWeights, camDist, uv);
                 float3 normalWS = owningSurface.normalWS;
                 if (campaignStyle)
                     normalWS = normalize(lerp(meshNormal, normalWS, styleDetail.y));
@@ -1158,11 +1161,11 @@ Shader "Custom/BiomeTerrainHDRP"
                 float4 env = 0;
                 float face = campaignStyle ? saturate(input.relief.x) : 0.0;
                 float lod = 1.0 - smoothstep(_DetailFadeStart, max(_DetailFadeStart + 0.01, _DetailFadeEnd), camDist);
-                if (campaignStyle && _EnvironmentArea.z > 0 && biomeParams.w < 0.5 && face < 0.01)
+                if (campaignStyle && _EnvironmentArea.z > 0 && (biomeParams.w < 0.5 || face > 0.01))
                 {
                     float2 controlUV = (worldPos.xz - _EnvironmentArea.xy) * _EnvironmentArea.zw;
                     env = SAMPLE_TEXTURE2D_LOD(_EnvironmentMap, sampler_LandBankDistanceTex, controlUV, 0);
-                    float mixAmount = _GroundMix.x * lod * (1.0 - saturate(centerSample.b) * smoothstep(0, 0.38, input.relief.z));
+                    float mixAmount = (face < 0.01 ? _GroundMix.x : 0.0) * lod * (1.0 - saturate(centerSample.b) * smoothstep(0, 0.38, input.relief.z));
                     [branch] if (mixAmount > 0.001)
                         ContinuousGround(controlUV, worldPos, groundDx, groundDy, groundIds, groundWeights, env, lod, meshNormal, baseAlbedo,
                             mixAmount, materialAlbedo, normalWS, mask);
@@ -1188,7 +1191,7 @@ Shader "Custom/BiomeTerrainHDRP"
                     float rise = smoothstep(0, max(0.01, _PeakMix.x), input.relief.z);
                     mountainRockBlend = rise * saturate(mountainRockBlend + _PeakMix.y * input.relief.z + mountainSlope * 0.42);
                 }
-                if (mountainRockBlend > 0.001 && _CliffSliceCount > 0.5)
+                if (mountainRockBlend > 0.001 && _CliffSliceCount > 0.5 && (!campaignStyle || styleFade > 0.001))
                 {
                     float mountainHash = frac(sin(dot(worldPos.xz, float2(12.9898, 78.233))) * 43758.5453);
                     float mountainRockSlice = min(floor(mountainHash * _CliffSliceCount), _CliffSliceCount - 1.0);
@@ -1229,9 +1232,13 @@ Shader "Custom/BiomeTerrainHDRP"
                     mask.a = lerp(mask.a, max(0.05, mask.a * 0.3), mountainRockBlend);
                 }
 
+                float3 stoneTint = lerp(float3(0.94,0.98,1.04),float3(1.22,0.84,0.60),smoothstep(0.55,0.84,input.relief.w)*(1-smoothstep(0.18,0.48,env.r)));
+                stoneTint = lerp(stoneTint, float3(0.74,0.82,0.74), smoothstep(0.48,0.84,env.r) * input.relief.w);
                 [branch] if (face > 0.01 && _GroundOptional.z >= 0)
                 {
-                    RockFace(worldPos, groundDDX, groundDDY, meshNormal, triWeights, face, styleFade, materialAlbedo, normalWS, mask);
+                    materialAlbedo = lerp(materialAlbedo, _LedgeColor.rgb, face * (1-styleFade));
+                    [branch] if (styleFade > 0.001)
+                        RockFace(worldPos, groundDDX, groundDDY, meshNormal, triWeights, face * styleFade, styleFade, materialAlbedo, normalWS, mask);
                 }
                 else if (sideBlend > 0.001 && _CliffStrength > 0.001 && _CliffSliceCount > 0.5)
                 {
@@ -1318,11 +1325,13 @@ Shader "Custom/BiomeTerrainHDRP"
                     }
                 }
 
+                if (campaignStyle)
+                    materialAlbedo *= lerp(1.0,stoneTint,max(face,mountainRockBlend));
                 if (_LandBankWidth > 0.001 && _LandBankArea.z > 0.0 && face < 0.01)
                 {
                     float2 bankUV = (worldPos.xz - _LandBankArea.xy) * _LandBankArea.zw;
                     float bankDistance = SAMPLE_TEXTURE2D_LOD(_LandBankDistanceTex, sampler_LandBankDistanceTex, bankUV, 0).r;
-                    [branch] if (bankDistance < _LandBankWidth * 2.5 && bankDistance >= -_LandBankWidth * _ShoreMix.y)
+                    [branch] if (bankDistance < _LandBankWidth * 2.5 && bankDistance >= -max(0.08, _LandBankWidth * _ShoreMix.y))
                         PaintBank(bankUV, bankDistance, worldPos, groundDx, groundDy, meshNormal, styleFade, materialAlbedo, normalWS, mask);
                 }
 
@@ -1589,6 +1598,11 @@ Shader "Custom/BiomeTerrainHDRP"
                         shadowSun.shadowIndex, -shadowSun.forward);
                     campaignShadow = lerp(1.0, sunShadow, saturate(_CampaignShadowStrength));
                 }
+                [branch] if (campaignStyle && _CloudShade > 0.001)
+                {
+                    float cloud = CampaignWrappedValueNoise(float2(uv.x * 9.0 + _Time.y * 0.014,uv.y * 6.0 + _Time.y * 0.005),9);
+                    campaignShadow *= 1 - _CloudShade * smoothstep(0.32,0.76,cloud);
+                }
                 float3 campaignDirect = campaignNdotL * campaignShadow * saturate(_CampaignDirectionalStrength)
                     * saturate(_CampaignLightColor.rgb);
                 float3 campaignShade = min(campaignAmbient + campaignDirect, 1.0);
@@ -1645,10 +1659,15 @@ Shader "Custom/BiomeTerrainHDRP"
                     if ((bits & 64) != 0)
                     {
                         float2 center = _RangeGrid.xy + float2((cell.x + 0.5 * (cell.y & 1)) * 1.7320508, cell.y * 1.5) * _RangeRadius;
-                        float2 offset = (worldPos.xz - center) / _RangeRadius;
+                        float2 offset = ((uv - 0.5) * float2(_MapWidth, _MapHeight) - center) / _RangeRadius;
                         float period = width * 1.7320508;
                         offset.x -= round(offset.x / period) * period;
                         float edgeDist = max(abs(offset.x), 0.5 * abs(offset.x) + 0.8660254 * abs(offset.y));
+                        if ((bits & 128) != 0)
+                        {
+                            float border = smoothstep(0.795,0.842,edgeDist);
+                            finalColor = lerp(finalColor,float3(0.84,0.57,0.19),0.055+0.72*border);
+                        }
                         finalColor = lerp(finalColor, float3(0.12, 0.65, 0.8), 0.08 * smoothstep(0.56, 0.83, edgeDist));
                         if ((bits & 63) != 0)
                         {
@@ -1679,7 +1698,15 @@ Shader "Custom/BiomeTerrainHDRP"
                 {
                     int currentTile = DecodeTileIndex(uv);
                     if (currentTile == (int)_HighlightTileIndex)
-                        finalColor += _HighlightColor.rgb * (_HighlightColor.a * 0.35);
+                    {
+                        float2 stepUV = max(_BiomeIndexMap_TexelSize.xy, fwidth(uv) * 1.35);
+                        bool rim = DecodeTileIndex(uv + float2(stepUV.x,0)) != currentTile ||
+                                   DecodeTileIndex(uv - float2(stepUV.x,0)) != currentTile ||
+                                   DecodeTileIndex(uv + float2(0,stepUV.y)) != currentTile ||
+                                   DecodeTileIndex(uv - float2(0,stepUV.y)) != currentTile;
+                        finalColor = lerp(finalColor, rim ? float3(0.86,0.58,0.19) : _HighlightColor.rgb,
+                            rim ? 0.8 : min(0.12, _HighlightColor.a * 0.55));
+                    }
                 }
 
                 // ==========================================================

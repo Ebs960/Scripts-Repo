@@ -60,6 +60,13 @@ public static class ArmyTransferService
             || proposedWorkers.Count != proposedWorkers.Distinct().Count() || !SameSet(originalWorkers, proposedWorkers))
         { reason = "The worker roster contains a missing, duplicate, stored, dead, or unrelated unit."; return false; }
         if (plan.LeftCombat.Count == 0 && plan.RightCombat.Count == 0) { reason = "At least one army must survive."; return false; }
+        var ts = TileSystem.GetForPlanet(plan.LeftArmy.planetIndex) ?? TileSystem.Instance;
+        bool Cross(BaseUnit member, CombatUnit destination) => member.currentTileIndex == destination.currentTileIndex ||
+            HexEdgeTraversal.CanCross(ts, member.currentTileIndex, destination.currentTileIndex, member);
+        if (plan.LeftCombat.Any(m => !Cross(m, plan.LeftArmy)) || plan.RightCombat.Any(m => !Cross(m, plan.RightArmy)) ||
+            plan.LeftWorkers.Any(m => !Cross(m, plan.LeftCombat.Count > 0 ? plan.LeftArmy : plan.RightArmy)) ||
+            plan.RightWorkers.Any(m => !Cross(m, plan.RightCombat.Count > 0 ? plan.RightArmy : plan.LeftArmy)))
+        { reason = "Impassable cliff."; return false; }
         int capacity = plan.LeftArmy.owner.GetMaxArmySize();
         if (plan.LeftCombat.Count > capacity || plan.RightCombat.Count > capacity)
         { reason = $"Combat-unit capacity exceeded (maximum {capacity})."; return false; }

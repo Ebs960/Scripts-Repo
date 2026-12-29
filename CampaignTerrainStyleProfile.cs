@@ -187,6 +187,26 @@ public class CampaignTerrainStyleProfile : ScriptableObject
     [Min(0f)] public float localElevationStrength = 0.35f;
     [Min(0.1f)] public float surfaceScaleHexes = 0.8f;
     [Min(0f)] public float surfaceElevationStrength = 0.055f;
+    [Header("Geology and relief")]
+    [Min(0f), Tooltip("Distance in hex radii to simplify interior mountain and cliff geometry. Zero disables this LOD.")]
+    public float distantReliefDistance = 36f;
+    [Min(0f)] public float foothillHeight = 4.1f;
+    [Min(0f)] public float summitLow = 5.5f, summitHigh = 8f;
+    [Range(0f, 1f)] public float fractureStrength = 0.32f;
+    [Range(0f, 1f)] public float ridgeWarp = 0.23f;
+    [Range(0f, 0.03f)] public float edgeDrift = 0.016f;
+    [Range(0f, 0.09f)] public float cliffDrift = 0.058f;
+    [Range(0f, 0.12f)] public float beachDrift = 0.085f;
+    [Range(0f, 0.15f)] public float rockyBeachDrift = 0.125f;
+    [Range(0f, 0.3f)] public float cloudShade = 0.06f;
+    [Range(0f, 1f)] public float valleyShade = 0.18f;
+    [Header("Regional elevation")]
+    [Min(0f)] public float regionalLowlandHeight = 0.25f;
+    [Min(0f)] public float regionalPlainsHeight = 0.65f;
+    [Min(0f)] public float regionalUplandHeight = 1.25f;
+    [Min(0f)] public float regionalHighlandHeight = 2.1f;
+    [Min(0f)] public float regionalPlateauHeight = 3.1f;
+    [Range(0f, 1f)] public float regionalGeographyStrength = 0.65f;
     [Min(0f)] public float generatedElevationInfluence = 1.2f;
     [Min(0f)] public float inlandWaterElevationRange = 2.5f;
     [Tooltip("Relief retained one, two, three and four tiles from coastal water.")]
@@ -286,7 +306,7 @@ public class CampaignTerrainStyleProfile : ScriptableObject
 
     [Header("Gameplay Cliffs")]
     [Min(0f), Tooltip("Smallest rendered height of a gameplay cliff, in world units.")]
-    public float cliffMinimumVisualDrop = 0.55f;
+    public float cliffMinimumVisualDrop = 1.3f;
     [Range(0f, 0.5f), Tooltip("Fraction of an edge over which an isolated cliff ramps down into an accessible slope.")]
     public float cliffEndRampFraction = 0.3f;
     [Range(0f, 0.3f), Tooltip("Height of the irregular rocky lip along the top of a cliff.")]
@@ -341,7 +361,7 @@ public class CampaignTerrainStyleProfile : ScriptableObject
     [Tooltip("For inland land tiles, the fraction of the top radius that stays level before a smooth edge transition begins.")]
     public float softTerraceTransitionStart = 0.45f;
     [Range(1, 4)] public int topSubdivision = 2;
-    [Range(2, 4)] public int mountainTopSubdivision = 3;
+    [Range(2, 8)] public int mountainTopSubdivision = 6;
     [Tooltip("Shade tile tops continuously across same-tier neighbors. Bevels and elevation walls keep their own hard normals.")]
     public bool smoothTopNormals = true;
 
@@ -517,7 +537,7 @@ public class CampaignTerrainStyleProfile : ScriptableObject
         detailFadeEndHexes = Mathf.Max(detailFadeEndHexes, detailFadeStartHexes + 0.01f);
         riverMaximumDepthBelowBank = Mathf.Max(riverMaximumDepthBelowBank, riverMinimumDepthBelowBank);
         topSubdivision = Mathf.Clamp(topSubdivision, 1, 4);
-        mountainTopSubdivision = Mathf.Clamp(mountainTopSubdivision, 2, 4);
+        mountainTopSubdivision = Mathf.Clamp(mountainTopSubdivision, 2, 8);
         modularMountainFoundationOffset = Mathf.Max(0f, modularMountainFoundationOffset);
         openEdgeBurialDepth = Mathf.Max(0f, openEdgeBurialDepth);
         interiorSummitVariationStrength = Mathf.Max(0f, interiorSummitVariationStrength);

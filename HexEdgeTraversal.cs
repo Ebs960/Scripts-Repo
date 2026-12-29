@@ -129,7 +129,7 @@ public static class HexEdgeTraversal
     }
 
     public static bool SetCliffBetween(HexGrid grid, IDictionary<int, HexTileData> tiles,
-        int firstIndex, int secondIndex)
+        int firstIndex, int secondIndex, bool? firstHigher = null, bool invalidate = true)
     {
         if (grid == null || tiles == null || firstIndex < 0 || secondIndex < 0
             || firstIndex >= grid.TileCount || secondIndex >= grid.TileCount
@@ -145,7 +145,7 @@ public static class HexEdgeTraversal
         first.cliffEdgeMask = (byte)((first.cliffEdgeMask | (1 << direction)) & AllEdgeBits);
         second.cliffEdgeMask = (byte)((second.cliffEdgeMask | (1 << opposite)) & AllEdgeBits);
 
-        if (first.elevation >= second.elevation)
+        if (firstHigher ?? (first.elevation >= second.elevation))
         {
             first.cliffHigherSideMask |= (byte)(1 << direction);
             second.cliffHigherSideMask &= (byte)~(1 << opposite);
@@ -157,7 +157,7 @@ public static class HexEdgeTraversal
         }
         first.cliffHigherSideMask &= first.cliffEdgeMask;
         second.cliffHigherSideMask &= second.cliffEdgeMask;
-        InvalidateAccessibility();
+        if (invalidate) InvalidateAccessibility();
         return true;
     }
 

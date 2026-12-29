@@ -3536,8 +3536,32 @@ public abstract class BaseUnit : MonoBehaviour
     private int _walkingStuckFrames = 0;
     private Vector3 _lastFailsafePos;
 
+    HexMapChunkManager wrapOwner;
+    internal HexMapChunkManager WrapOwner => wrapOwner;
+    int wrapTile = -1, wrapPlanet = -1;
+    void TrackWrappedTile()
+    {
+        if (currentTileIndex < 0 || currentLayer != TileLayer.Surface)
+        {
+            if (wrapOwner) wrapOwner.UnregisterObjectForWrap(gameObject);
+            wrapOwner = null;
+            return;
+        }
+        if (isMoving) return;
+        if (wrapOwner && wrapOwner.IsBuilt && wrapTile == currentTileIndex && wrapPlanet == planetIndex &&
+            wrapOwner.PlanetGenerator && wrapOwner.PlanetGenerator.planetIndex == planetIndex && wrapOwner.RegisteredAt(gameObject, currentTileIndex)) return;
+        var map = TileSystem.GetForPlanet(planetIndex)?.ResolveTerrainRenderer();
+        if (wrapOwner && map != wrapOwner) wrapOwner.UnregisterObjectForWrap(gameObject);
+        wrapOwner = map;
+        if (!map || !map.IsBuilt) return;
+        wrapPlanet = planetIndex;
+        wrapTile = currentTileIndex;
+        map.RegisterObjectForWrapAtTile(currentTileIndex, gameObject);
+    }
+
     protected virtual void LateUpdate()
     {
+        TrackWrappedTile();
         animationDriver?.Tick();
         // If the unit says it's moving but hasn't actually changed position for 30+ frames,
         // force-clear the walking state. This catches coroutine interruption edge cases.

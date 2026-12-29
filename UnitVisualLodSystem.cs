@@ -252,10 +252,14 @@ public sealed class UnitVisualLodSystem : MonoBehaviour
                 float radius = unit.VisualLodBoundsRadius;
                 Vector3 center = unit.transform.position;
                 center.y += radius * 0.5f;
+                var map = unit.WrapOwner;
+                if (map) center = map.NearestImage(center,cameraPosition);
 
                 if (shownPlanet >= 0 && unit.planetIndex >= 0 && unit.planetIndex != shownPlanet)
                     level = UnitVisualLodLevel.Suspended;
-                else if (!SphereTouchesFrustum(center, radius * offscreenMargin))
+                else if (!SphereTouchesFrustum(center, radius * offscreenMargin) &&
+                    (!map || !map.WrapEnabled || (!SphereTouchesFrustum(center + map.transform.TransformVector(Vector3.right * map.MapWidth),radius * offscreenMargin) &&
+                    !SphereTouchesFrustum(center - map.transform.TransformVector(Vector3.right * map.MapWidth),radius * offscreenMargin))))
                     level = UnitVisualLodLevel.Suspended;
                 else
                 {

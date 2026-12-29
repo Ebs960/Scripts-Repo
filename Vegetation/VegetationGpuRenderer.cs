@@ -7,6 +7,8 @@ using UnityEngine.Rendering;
 public struct VegetationRenderContext
 {
     public Camera camera;
+    public int wrapRevision;
+    public Matrix4x4 mapTransform;
     public VegetationQualityPreset preset;
     /// <summary>World size of one hex radius; profile distances are multiplied by it.</summary>
     public float distanceUnit;
@@ -58,6 +60,8 @@ public sealed class VegetationGpuRenderer : IDisposable
         public bool dirty;
         public GraphicsBuffer instances;
         public GraphicsBuffer[] ranges;
+        public readonly Dictionary<int, RangeData[]> previous = new();
+        public readonly Dictionary<int, int> lengths = new();
         public RangeData[] staging = new RangeData[16];
     }
 
@@ -120,6 +124,7 @@ public sealed class VegetationGpuRenderer : IDisposable
     /// <summary>Clears every instance and resizes the chunk table.</summary>
     public void Reset(int chunkCount)
     {
+        visibilityDirty = true;
         chunkCount = Mathf.Max(1, chunkCount);
         _chunkBounds = new Bounds[chunkCount];
         _chunkHasBounds = new bool[chunkCount];
@@ -134,6 +139,7 @@ public sealed class VegetationGpuRenderer : IDisposable
 
     public void ClearChunk(int chunk)
     {
+        visibilityDirty = true;
         if ((uint)chunk >= (uint)_chunkBounds.Length) return;
         _chunkHasBounds[chunk] = false;
         foreach (ModelBatch batch in _batches)
@@ -148,6 +154,7 @@ public sealed class VegetationGpuRenderer : IDisposable
     /// <summary>Adds an instance whose position is in the space of the chunk's root matrices.</summary>
     public void Add(int chunk, VegetationModel model, in VegetationInstance instance)
     {
+        visibilityDirty = true;
         if (model == null || (uint)chunk >= (uint)_chunkBounds.Length) return;
         ModelBatch batch = GetBatch(model);
         List<VegetationInstance> list = batch.chunks[chunk] ??= new List<VegetationInstance>(32);
@@ -222,6 +229,11 @@ public sealed class VegetationGpuRenderer : IDisposable
         Shader.SetGlobalVector(FogColorId, lighting.fogColor);
     }
 
+    Matrix4x4 lastView, lastMap;
+    int lastRevision;
+    float lastDistance;
+    VegetationQualityPreset lastPreset;
+    bool visibilityDirty = true;
     public void Render(in VegetationRenderContext context)
     {
         if (_disposed || !IsValid || context.camera == null || context.preset == null || !context.preset.enabled)
@@ -233,7 +245,22 @@ public sealed class VegetationGpuRenderer : IDisposable
         foreach (ModelBatch batch in _batches)
             if (batch.dirty) Upload(batch);
 
-        CollectVisibleCopies(context);
+        var view = context.camera.nonJitteredProjectionMatrix * context.camera.worldToCameraMatrix;
+        float distance = 0;
+        foreach (var quality in context.preset.categories)
+            if (quality != null) distance = Mathf.Max(distance, quality.maxDistance);
+        distance = (distance + context.preset.crossfadeBand) * unit;
+        if (visibilityDirty || context.wrapRevision != lastRevision || lastView != view ||
+            context.mapTransform != lastMap || context.preset != lastPreset || lastDistance != distance || context.mapTransform == default(Matrix4x4))
+        {
+            CollectVisibleCopies(context);
+            visibilityDirty = false;
+            lastDistance = distance;
+            lastView = view;
+            lastRevision = context.wrapRevision;
+            lastMap = context.mapTransform;
+            lastPreset = context.preset;
+        }
         if (_visible.Count == 0) return;
 
         float band = Mathf.Max(0.001f, context.preset.crossfadeBand * unit);
@@ -263,11 +290,27 @@ public sealed class VegetationGpuRenderer : IDisposable
 
                 int lodIndex = _lodIndices[l];
                 GraphicsBuffer ranges = GetRangeBuffer(batch, lodIndex, rangeCount);
-                ranges.SetData(batch.staging, 0, 0, rangeCount);
+                bool changed = !batch.lengths.TryGetValue(lodIndex, out int length) || length != rangeCount;
+                if (!batch.previous.TryGetValue(lodIndex,out var previous) || previous.Length < rangeCount)
+                {
+                    previous = batch.previous[lodIndex] = new RangeData[ranges.count];
+                    changed = true;
+                }
+                for (int j=0; !changed && j<rangeCount; j++)
+                {
+                    var a = previous[j]; var b = batch.staging[j];
+                    changed = a.start != b.start || a.count != b.count || a.end != b.end || a.copy != b.copy || a.root != b.root;
+                }
+                if (changed)
+                {
+                    ranges.SetData(batch.staging, 0, 0, rangeCount);
+                    Array.Copy(batch.staging, previous, rangeCount);
+                    batch.lengths[lodIndex] = rangeCount;
+                }
 
                 VegetationLod lod = model.lods[lodIndex];
                 int meshLod = lod.isBillboard ? int.MaxValue : CountMeshLodsBefore(model, lodIndex);
-                bool shadows = quality.castShadows && !lod.isBillboard && meshLod <= quality.maxShadowLod;
+                bool shadows = quality.castShadows && near < quality.shadowDistance * unit && bounds.SqrDistance(context.camera.transform.position) < Mathf.Pow(quality.shadowDistance * unit, 2f) && !lod.isBillboard && meshLod <= quality.maxShadowLod;
 
                 _block.Clear();
                 _block.SetBuffer(InstancesId, batch.instances);
@@ -425,6 +468,7 @@ public sealed class VegetationGpuRenderer : IDisposable
         if (buffer == null || buffer.count < count)
         {
             buffer?.Release();
+            batch.lengths.Remove(lodIndex);
             buffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, Mathf.NextPowerOfTwo(Mathf.Max(8, count)), RangeData.Stride);
             batch.ranges[lodIndex] = buffer;
         }

@@ -34,6 +34,7 @@ public sealed class BandWorldUI : MonoBehaviour
         Refresh();
     }
 
+    Vector3 authoredScale;
     private void LateUpdate()
     {
         if (labelCanvas == null) labelCanvas = GetComponent<Canvas>();
@@ -42,7 +43,7 @@ public sealed class BandWorldUI : MonoBehaviour
         Camera mainCamera = Camera.main;
         if (worldCamera != mainCamera) worldCamera = mainCamera;
         if (worldCamera != null)
-            transform.rotation = Quaternion.LookRotation(transform.position - worldCamera.transform.position);
+            UnitLabel.FaceCamera(transform, worldCamera, ref authoredScale);
     }
 
     public void Refresh()
@@ -64,7 +65,7 @@ public sealed class BandWorldUI : MonoBehaviour
             string status = $"{(band.State == BandState.Packed ? "PACKED" : "CAMP")}  •  {band.Garrison.Count}";
             Color statusColor = band.IsStarving ? starvingColor :
                 (band.State == BandState.Packed ? packedColor : encampedColor);
-            label.color = Color.white;
+            label.color = new Color(1f, 0.91f, 0.70f);
             label.text = $"<b>{title}</b>\n<size=80%><color=#{ColorUtility.ToHtmlStringRGB(statusColor)}>{status}</color></size>";
         }
         DisableRaycasts();
@@ -99,6 +100,16 @@ public sealed class BandWorldUI : MonoBehaviour
         iconRect.sizeDelta = new Vector2(130f, 130f);
         iconObject.GetComponent<Image>().preserveAspect = true;
 
+        var backing = new GameObject("Navy banner", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        backing.transform.SetParent(markerObject.transform, false);
+        var panel = backing.GetComponent<RectTransform>();
+        panel.anchorMin = Vector2.zero;
+        panel.anchorMax = Vector2.right;
+        panel.pivot = new Vector2(0.5f,0);
+        panel.sizeDelta = new Vector2(0,106);
+        panel.anchoredPosition = Vector2.zero;
+        backing.GetComponent<Image>().color = new Color(0.028f,0.078f,0.146f,0.88f);
+
         var labelObject = new GameObject("State", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
         labelObject.transform.SetParent(markerObject.transform, false);
         var labelRect = labelObject.GetComponent<RectTransform>();
@@ -118,7 +129,7 @@ public sealed class BandWorldUI : MonoBehaviour
         marker.label.fontSizeMax = 42f;
         marker.label.textWrappingMode = TextWrappingModes.NoWrap;
         // Dark outline keeps the label legible over bright terrain.
-        marker.label.outlineWidth = 0.22f;
+        if (marker.label.fontSharedMaterial) marker.label.outlineWidth = 0.22f;
         marker.label.outlineColor = new Color32(0, 0, 0, 220);
         marker.Initialize(owner);
         return marker;

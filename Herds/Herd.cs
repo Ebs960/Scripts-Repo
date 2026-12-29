@@ -148,6 +148,24 @@ public class Herd : MonoBehaviour
     [Tooltip("Immunity cooldowns: disease → remaining immune turns after recovery.")]
     public Dictionary<DiseaseData, int> diseaseImmunities = new Dictionary<DiseaseData, int>();
 
+    HexMapChunkManager wrapOwner;
+    int wrapTile = -1, wrapPlanet = -1;
+    void TrackWrappedTile()
+    {
+        if (currentTileIndex < 0 || !(true)) return;
+        if (wrapOwner && wrapOwner.IsBuilt && wrapTile == currentTileIndex && wrapPlanet == planetIndex &&
+            wrapOwner.PlanetGenerator && wrapOwner.PlanetGenerator.planetIndex == planetIndex && wrapOwner.RegisteredAt(gameObject, currentTileIndex)) return;
+        var map = TileSystem.GetForPlanet(planetIndex)?.ResolveTerrainRenderer();
+        if (wrapOwner && map != wrapOwner) wrapOwner.UnregisterObjectForWrap(gameObject);
+        wrapOwner = map;
+        if (!map || !map.IsBuilt) return;
+        wrapPlanet = planetIndex;
+        wrapTile = currentTileIndex;
+        map.RegisterObjectForWrapAtTile(currentTileIndex, gameObject);
+    }
+
+    void LateUpdate() => TrackWrappedTile();
+
     void OnEnable()
     {
         MigrateLegacyStoredUnits();

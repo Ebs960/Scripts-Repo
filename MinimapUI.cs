@@ -1432,8 +1432,8 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
             eventData.Use();
 
             // If it was a short click (not much dragging), treat as click-to-move even when zoomed
-            float dragDistance = Vector2.Distance(eventData.position, _lastDragPosition);
-            if (dragDistance < 10f) // 10 pixels threshold
+            float dragDistance = Vector2.Distance(eventData.position, eventData.pressPosition);
+            if (dragDistance < 10f && _currentZoom > 1.1f) // 10 pixels threshold
             {
                 if (RectTransformUtility.ScreenPointToLocalPointInRectangle(
                         minimapImage.rectTransform, eventData.position, eventData.pressEventCamera, out var local))
@@ -1452,7 +1452,11 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
         eventData.Use();
 
         // Calculate drag delta in screen space
-        Vector2 dragDelta = eventData.position - _lastDragPosition;
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(minimapImage.rectTransform, eventData.position, eventData.pressEventCamera, out var now);
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(minimapImage.rectTransform, _lastDragPosition, eventData.pressEventCamera, out var before);
+        Vector2 dragDelta = now - before;
+        if (_isHorizontallyMirrored) dragDelta.x *= -1;
+        if (_isVerticallyMirrored) dragDelta.y *= -1;
         _lastDragPosition = eventData.position;
 
         // Convert drag delta to UV space
@@ -1464,10 +1468,10 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
 
         // Apply drag to pan offset
         _panOffset += uvDelta;
-        _panOffset.x = Mathf.Clamp01(_panOffset.x);
+        _panOffset.x = Mathf.Repeat(_panOffset.x, 1f);
         _panOffset.y = Mathf.Clamp01(_panOffset.y);
 
-        // Update the view
+        Navigate(_panOffset.x, _panOffset.y);
         SetZoom(_currentZoom);
     }
 
@@ -1493,28 +1497,38 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
         float worldU = uvRect.x + normX * uvRect.width;
         float worldV = uvRect.y + normY * uvRect.height;
 
-        // Moons are separate planets now; always target the current planet's transform.
+        Navigate(worldU, worldV);
+    }
+
+    Transform MapFrame(PlanetGenerator planet)
+    {
+        if (!_cachedChunkManager || _cachedChunkManager.PlanetGenerator != planet)
+            _cachedChunkManager = TileSystem.GetForPlanet(planet.planetIndex)?.ResolveTerrainRenderer();
+        return _cachedChunkManager ? _cachedChunkManager.transform : planet.transform;
+    }
+
+    void Navigate(float worldU, float worldV)
+    {
         var currentPlanetGen = _gameManager?.GetCurrentPlanetGenerator();
         var grid = currentPlanetGen != null ? currentPlanetGen.Grid : null;
         if (grid == null) return;
 
-        float worldX = (worldU - 0.5f) * grid.MapWidth;
+        float worldX = (worldU - 0.5f) * grid.HorizontalPeriod;
         float worldZ = (worldV - 0.5f) * grid.MapHeight;
-        float yPlane = currentPlanetGen != null ? currentPlanetGen.transform.position.y : 0f;
-        
-        // Use HexMapChunkManager Y position (cached)
-        if (_cachedChunkManager == null)
-            _cachedChunkManager = FindAnyObjectByType<HexMapChunkManager>();
-        if (_cachedChunkManager != null && _cachedChunkManager.IsBuilt)
-            yPlane = _cachedChunkManager.transform.position.y;
-        
-        Vector3 worldTarget = new Vector3(worldX, yPlane, worldZ);
+        var frame = MapFrame(currentPlanetGen);
+        Vector3 worldTarget = frame.TransformPoint(new Vector3(worldX, 0f, worldZ));
 
         // Use cached reference to avoid expensive FindAnyObjectByType call
         if (_cachedCameraManager == null)
             _cachedCameraManager = FindAnyObjectByType<PlanetaryCameraManager>();
         if (_cachedCameraManager != null)
+        {
+            Vector3 localFocus = frame.InverseTransformPoint(_cachedCameraManager.FocusPoint);
+            Vector3 localTarget = frame.InverseTransformPoint(worldTarget);
+            localTarget.x += Mathf.Round((localFocus.x - localTarget.x) / grid.HorizontalPeriod) * grid.HorizontalPeriod;
+            worldTarget = frame.TransformPoint(localTarget);
             _cachedCameraManager.JumpToWorldPoint(worldTarget);
+        }
     }
 
     public void OnScroll(PointerEventData eventData)
@@ -1585,7 +1599,7 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
             float uvSize = 1f / _currentZoom;
             
             // Center the UV rect around the pan offset, clamped to valid bounds
-            float uvX = Mathf.Clamp(_panOffset.x - uvSize * 0.5f, 0f, 1f - uvSize);
+            float uvX = _panOffset.x - uvSize * 0.5f;
             float uvY = Mathf.Clamp(_panOffset.y - uvSize * 0.5f, 0f, 1f - uvSize);
             
             minimapImage.uvRect = new Rect(uvX, uvY, uvSize, uvSize); // Fixed typo: was uvY instead of uvSize
@@ -1660,6 +1674,11 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
     private void UpdatePositionIndicator()
     {
         if (positionIndicator == null || minimapImage == null) return;
+        if (minimapImage.texture != null && (minimapImage.texture.wrapModeU != TextureWrapMode.Repeat || minimapImage.texture.wrapModeV != TextureWrapMode.Clamp))
+        {
+            minimapImage.texture.wrapModeU = TextureWrapMode.Repeat;
+            minimapImage.texture.wrapModeV = TextureWrapMode.Clamp;
+        }
 
         var camera = Camera.main;
         if (camera == null) return;
@@ -1667,13 +1686,14 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
         // Moons are separate planets now; indicator always tracks the current planet.
         var currentPlanetGen = _gameManager?.GetCurrentPlanetGenerator();
         if (currentPlanetGen == null) return;
-        Vector3 bodyPosition = currentPlanetGen.transform.position;
+        var frame = MapFrame(currentPlanetGen);
         var grid = currentPlanetGen.Grid;
         if (grid == null) return;
 
         // Camera UV position in 0-1 minimap space
-        Vector3 relativePos = camera.transform.position - bodyPosition;
-        float u = Mathf.Repeat((relativePos.x / grid.MapWidth) + 0.5f, 1f);
+        if (_cachedCameraManager == null) _cachedCameraManager = FindAnyObjectByType<PlanetaryCameraManager>();
+        Vector3 relativePos = frame.InverseTransformPoint(_cachedCameraManager != null ? _cachedCameraManager.FocusPoint : camera.transform.position);
+        float u = Mathf.Repeat((relativePos.x / grid.HorizontalPeriod) + 0.5f, 1f);
         float v = Mathf.Clamp01((relativePos.z / grid.MapHeight) + 0.5f);
 
         // Auto-scroll the viewport so the camera stays centred (skip when the player is manually dragging)
@@ -1681,15 +1701,16 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
         {
             _panOffset = new Vector2(u, v);
             float uvSize = 1f / _currentZoom;
-            float uvX = Mathf.Clamp(_panOffset.x - uvSize * 0.5f, 0f, 1f - uvSize);
+            float uvX = _panOffset.x - uvSize * 0.5f;
             float uvY = Mathf.Clamp(_panOffset.y - uvSize * 0.5f, 0f, 1f - uvSize);
             minimapImage.uvRect = new Rect(uvX, uvY, uvSize, uvSize);
         }
 
         // Place the dot relative to the currently visible UV window (respects zoom & pan)
         var uvRect = minimapImage.uvRect;
-        float localU = (u - uvRect.x) / Mathf.Max(uvRect.width,  0.001f);
+        float localU = 0.5f;
         float localV = (v - uvRect.y) / Mathf.Max(uvRect.height, 0.001f);
+        if (_isVerticallyMirrored) localV = 1f - localV;
 
         var rect = minimapImage.rectTransform.rect;
         Vector2 localPos = new Vector2(
