@@ -58,6 +58,7 @@ public sealed class VegetationGpuRenderer : IDisposable
         public int[] chunkStart = Array.Empty<int>();
         public int total;
         public bool dirty;
+        public readonly HashSet<int> dirtyChunks = new();
         public GraphicsBuffer instances;
         public GraphicsBuffer[] ranges;
         public readonly Dictionary<int, RangeData[]> previous = new();
@@ -71,6 +72,7 @@ public sealed class VegetationGpuRenderer : IDisposable
     private static readonly int TileStatesId = Shader.PropertyToID("_VegTileStates");
     private static readonly int TileStateCountId = Shader.PropertyToID("_VegTileStateCount");
     private static readonly int PartMatrixId = Shader.PropertyToID("_VegPartMatrix");
+    private static readonly int ShadowDistanceId = Shader.PropertyToID("_VegShadowDistance");
     private static readonly int LodRangeId = Shader.PropertyToID("_VegLodRange");
     private static readonly int ThinningId = Shader.PropertyToID("_VegThinning");
     private static readonly int ModelId = Shader.PropertyToID("_VegModel");
@@ -133,6 +135,7 @@ public sealed class VegetationGpuRenderer : IDisposable
             batch.chunks = new List<VegetationInstance>[chunkCount];
             batch.chunkStart = new int[chunkCount + 1];
             batch.total = 0;
+            batch.dirtyChunks.Clear();
             batch.dirty = true;
         }
     }
@@ -147,6 +150,7 @@ public sealed class VegetationGpuRenderer : IDisposable
             List<VegetationInstance> list = batch.chunks[chunk];
             if (list == null || list.Count == 0) continue;
             list.Clear();
+            batch.dirtyChunks.Add(chunk);
             batch.dirty = true;
         }
     }
@@ -159,6 +163,7 @@ public sealed class VegetationGpuRenderer : IDisposable
         ModelBatch batch = GetBatch(model);
         List<VegetationInstance> list = batch.chunks[chunk] ??= new List<VegetationInstance>(32);
         list.Add(instance);
+        batch.dirtyChunks.Add(chunk);
         batch.dirty = true;
 
         float height = Mathf.Max(0.001f, model.nativeHeight * instance.scale);
@@ -318,6 +323,7 @@ public sealed class VegetationGpuRenderer : IDisposable
                 _block.SetInteger(RangeCountId, rangeCount);
                 _block.SetBuffer(TileStatesId, _tileStates);
                 _block.SetInteger(TileStateCountId, _tileStateCount);
+                _block.SetFloat(ShadowDistanceId,quality.shadowDistance*unit);
                 _block.SetVector(LodRangeId, new Vector4(l == 0 ? -1e9f : near, far, band, farBand));
                 _block.SetVector(ThinningId, thinning);
                 _block.SetVector(ModelId, modelParams);
@@ -372,26 +378,30 @@ public sealed class VegetationGpuRenderer : IDisposable
     {
         batch.dirty = false;
         int total = 0;
+        int changedOffset = batch.chunks.Length;
         for (int c = 0; c < batch.chunks.Length; c++)
         {
+            if (batch.chunkStart[c] != total) changedOffset = Mathf.Min(changedOffset,c);
             batch.chunkStart[c] = total;
             total += batch.chunks[c]?.Count ?? 0;
         }
         batch.chunkStart[batch.chunks.Length] = total;
         batch.total = total;
-        if (total == 0) return;
+        if (total == 0) { batch.dirtyChunks.Clear(); return; }
 
         if (batch.instances == null || batch.instances.count < total)
         {
+            changedOffset = 0;
             batch.instances?.Release();
             batch.instances = new GraphicsBuffer(GraphicsBuffer.Target.Structured, Mathf.NextPowerOfTwo(total), VegetationInstance.Stride);
         }
         for (int c = 0; c < batch.chunks.Length; c++)
         {
             List<VegetationInstance> list = batch.chunks[c];
-            if (list != null && list.Count > 0)
+            if (list != null && list.Count > 0 && (c >= changedOffset || batch.dirtyChunks.Contains(c)))
                 batch.instances.SetData(list, 0, batch.chunkStart[c], list.Count);
         }
+        batch.dirtyChunks.Clear();
     }
 
     private void CollectVisibleCopies(in VegetationRenderContext context)

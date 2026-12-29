@@ -1596,7 +1596,7 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
         // Use UV rect to zoom into specific areas instead of scaling the whole image
         if (minimapImage != null)
         {
-            float uvSize = 1f / _currentZoom;
+            float uvSize = 1f / Mathf.Max(1f,_currentZoom);
             
             // Center the UV rect around the pan offset, clamped to valid bounds
             float uvX = _panOffset.x - uvSize * 0.5f;
@@ -1673,7 +1673,7 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
     /// </summary>
     private void UpdatePositionIndicator()
     {
-        if (positionIndicator == null || minimapImage == null) return;
+        if (minimapImage == null) return;
         if (minimapImage.texture != null && (minimapImage.texture.wrapModeU != TextureWrapMode.Repeat || minimapImage.texture.wrapModeV != TextureWrapMode.Clamp))
         {
             minimapImage.texture.wrapModeU = TextureWrapMode.Repeat;
@@ -1700,12 +1700,13 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
         if (!_isDragging)
         {
             _panOffset = new Vector2(u, v);
-            float uvSize = 1f / _currentZoom;
+            float uvSize = 1f / Mathf.Max(1f,_currentZoom);
             float uvX = _panOffset.x - uvSize * 0.5f;
             float uvY = Mathf.Clamp(_panOffset.y - uvSize * 0.5f, 0f, 1f - uvSize);
             minimapImage.uvRect = new Rect(uvX, uvY, uvSize, uvSize);
         }
 
+        if (!positionIndicator) return;
         // Place the dot relative to the currently visible UV window (respects zoom & pan)
         var uvRect = minimapImage.uvRect;
         float localU = 0.5f;

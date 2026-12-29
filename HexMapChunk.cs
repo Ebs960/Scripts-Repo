@@ -53,20 +53,26 @@ public class HexMapChunk : MonoBehaviour
     public Vector2 UVMin => uvMin;
     public Vector2 UVMax => uvMax;
     internal Mesh GeneratedMesh => mesh;
-    Mesh distantMesh;
-    bool distant;
-    internal Mesh DisplayMesh => distant && distantMesh ? distantMesh : mesh;
+    readonly Mesh[] lodMeshes = new Mesh[3];
+    int activeLod;
+    internal Mesh DisplayMesh => lodMeshes[activeLod] ? lodMeshes[activeLod] : mesh;
+    internal Mesh CollisionMesh => lodMeshes[1] ? lodMeshes[1] : mesh;
 
-    internal void SelectDetail(Vector3 cameraPosition, float threshold)
+    internal Mesh MeshAtDistance(float distance, float medium, float low, int baseline, ref int previous)
     {
-        if (!distantMesh || !meshRenderer) return;
-        float d = threshold * (distant ? 0.94f : 1.06f);
-        bool next = threshold > 0f && meshRenderer.bounds.SqrDistance(cameraPosition) > d*d;
-        if (next == distant) return;
-        distant = next;
-        meshFilter.sharedMesh = DisplayMesh;
+        int level = distance > low * (previous == 2 ? 0.93f : 1.07f) ? 2 :
+            distance > medium * (previous >= 1 ? 0.93f : 1.07f) ? 1 : 0;
+        previous = Mathf.Max(baseline,level);
+        return lodMeshes[previous] ? lodMeshes[previous] : mesh;
     }
-    
+
+    internal void SelectDetail(Vector3 cameraPosition, float medium, float low, int baseline, float zoom)
+    {
+        if (!lodMeshes[1] || !meshRenderer) return;
+        var selected = MeshAtDistance(Mathf.Max(zoom,Mathf.Sqrt(meshRenderer.bounds.SqrDistance(cameraPosition))),medium,low,baseline,ref activeLod);
+        if (meshFilter.sharedMesh != selected) meshFilter.sharedMesh = selected;
+    }
+
     public void Initialize(HexMapChunkManager manager, int chunkX, int chunkZ, int columnIndex)
     {
         this.manager = manager;
@@ -85,13 +91,8 @@ public class HexMapChunk : MonoBehaviour
             meshRenderer.allowOcclusionWhenDynamic = false;
         }
         
-        // Add collider for raycasting
         meshCollider = GetComponent<MeshCollider>();
-        if (meshCollider == null)
-        {
-            meshCollider = gameObject.AddComponent<MeshCollider>();
-        }
-        
+        if (meshCollider) meshCollider.enabled = false;
         mesh = new Mesh();
         mesh.name = $"Chunk_{chunkX}_{chunkZ}";
         meshFilter.mesh = mesh;
@@ -403,6 +404,8 @@ public class HexMapChunk : MonoBehaviour
         if (!isDirty) return;
 
         GenerateTerrainMesh();
+        geometryVersion++;
+        UpdatePickingMesh(manager.CurrentTerrainLayer != GameManager.PlanetLayerType.Orbit);
         isDirty = false;
     }
     
@@ -425,7 +428,17 @@ public class HexMapChunk : MonoBehaviour
             return;
         if (manager.UsesCampaignTerrainStyle)
         {
-            GenerateStyledTerrainMesh();
+            scratch ??= new TerrainBuffers();
+            scratch.heights.Clear();
+            lodMeshes[0] = mesh;
+            GenerateStyledTerrainMesh(mesh,0);
+            if (manager.BevelWidth > 0.0001f)
+                for (int level=1; level<=2; ++level)
+                {
+                    if (!lodMeshes[level]) lodMeshes[level] = new Mesh { name = $"Terrain LOD {level}" };
+                    GenerateStyledTerrainMesh(lodMeshes[level],level);
+                }
+            meshFilter.sharedMesh = DisplayMesh;
             return;
         }
 
@@ -611,42 +624,17 @@ public class HexMapChunk : MonoBehaviour
     // Chunk builds are synchronous. Share one scratch set per thread and cache sector connectivity.
     sealed class TerrainBuffers
     {
+        public readonly Dictionary<(int,int,int),float> heights = new();
         public readonly List<Vector3> positions = new(), normals = new();
         public readonly List<Vector2> uv = new();
         public readonly List<Vector4> tangents = new(), relief = new();
         public readonly List<int> indices = new();
         public readonly Dictionary<Vector2Int,int> lookup = new();
-        public readonly int[,] edge = new int[6,9];
-        public readonly int[] sector = new int[81];
-        public readonly List<int> collapses = new(), reduced = new(), remap = new();
-        public readonly List<Vector3> lowPos = new(), lowN = new();
-        public readonly List<Vector2> lowUV = new();
-        public readonly List<Vector4> lowT = new(), lowData = new();
-        public void Compact(Mesh output)
-        {
-            reduced.Clear(); remap.Clear(); lowPos.Clear(); lowN.Clear(); lowUV.Clear(); lowT.Clear(); lowData.Clear();
-            for (int i=0; i<positions.Count; ++i) remap.Add(-1);
-            int Add(int v)
-            {
-                if (remap[v] >= 0) return remap[v];
-                remap[v] = lowPos.Count;
-                lowPos.Add(positions[v]); lowN.Add(normals[v]); lowUV.Add(uv[v]); lowT.Add(tangents[v]); lowData.Add(relief[v]);
-                return remap[v];
-            }
-            for (int i=0; i<indices.Count; i+=3)
-            {
-                int a=collapses[indices[i]], b=collapses[indices[i+1]], c=collapses[indices[i+2]];
-                if (a==b || b==c || a==c) continue;
-                reduced.Add(Add(a)); reduced.Add(Add(b)); reduced.Add(Add(c));
-            }
-            output.Clear();
-            output.indexFormat = lowPos.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
-            output.SetVertices(lowPos); output.SetNormals(lowN); output.SetTangents(lowT);
-            output.SetUVs(0,lowUV); output.SetUVs(1,lowData); output.SetTriangles(reduced,0);
-        }
-        public readonly Vector3[] rim = new Vector3[9];
-        public readonly float[] lower = new float[9];
-        readonly int[][] topology = new int[9][];
+        public readonly int[,] edge = new int[6,13];
+        public readonly int[] sector = new int[169];
+        public readonly Vector3[] rim = new Vector3[13];
+        public readonly float[] lower = new float[13];
+        readonly int[][] topology = new int[13][];
         public int[] Triangles(int n)
         {
             if (topology[n] != null) return topology[n];
@@ -655,16 +643,16 @@ public class HexMapChunk : MonoBehaviour
             for (int a=0; a<n; a++)
             for (int b=0; b<n-a; b++)
             {
-                int v=a*9+b;
-                pattern[k++]=v; pattern[k++]=v+9; pattern[k++]=v+1;
-                if (a+b<n-1) { pattern[k++]=v+9; pattern[k++]=v+10; pattern[k++]=v+1; }
+                int v=a*13+b;
+                pattern[k++]=v; pattern[k++]=v+13; pattern[k++]=v+1;
+                if (a+b<n-1) { pattern[k++]=v+13; pattern[k++]=v+14; pattern[k++]=v+1; }
             }
             return topology[n]=pattern;
         }
     }
     [System.ThreadStatic] static TerrainBuffers scratch;
 
-    private void GenerateStyledTerrainMesh()
+    private void GenerateStyledTerrainMesh(Mesh output,int lod)
     {
         HexGrid grid = manager.Grid;
         float fullRadius = grid.GetLookupData().s;
@@ -690,9 +678,13 @@ public class HexMapChunk : MonoBehaviour
         var rim = buffers.rim;
         var lowerY = buffers.lower;
         var sectorVertices = buffers.sector;
-        var collapse = buffers.collapses; collapse.Clear();
-        bool simplify = manager.ActiveTerrainStyle.distantReliefDistance > 0;
-        int reductions = 0;
+        float Sample(int tile,float x,float z)
+        {
+            var key = (tile,Mathf.RoundToInt(x*10000f),Mathf.RoundToInt(z*10000f));
+            if (!buffers.heights.TryGetValue(key,out float height))
+                buffers.heights[key] = height = manager.MeshY(tile,x,z);
+            return height;
+        }
         void FillRelief(int tile)
         {
             while (relief.Count < vertices.Count)
@@ -707,7 +699,7 @@ public class HexMapChunk : MonoBehaviour
             Vector3 mapCenter = grid.tileCenters[tileIndex];
             Vector3 localCenter = new Vector3(mapCenter.x - chunkOriginX, 0f, mapCenter.z - chunkOriginZ);
             Vector2 centerUV = MapPositionToUV(mapCenter);
-            int subdivisions = manager.GetTopSubdivision(tileIndex);
+            int subdivisions = manager.GetTopSubdivision(tileIndex,lod);
             var pattern = buffers.Triangles(subdivisions);
 
             int topStart = vertices.Count;
@@ -726,30 +718,18 @@ public class HexMapChunk : MonoBehaviour
                     if (!topLookup.TryGetValue(key, out int index))
                     {
                         Vector3 mapPosition = mapCenter + offset;
-                        float y = manager.MeshY(tileIndex, mapPosition.x, mapPosition.z) - flatY;
+                        float y = Sample(tileIndex, mapPosition.x, mapPosition.z) - flatY;
                         if (a+b > 0) offset += manager.EdgeDrift(tileIndex, sector, b/(float)(a+b), (a+b)/(float)subdivisions);
                         index = vertices.Count;
                         topLookup.Add(key, index);
                         AddVertex(new Vector3(localCenter.x + offset.x, y, localCenter.z + offset.z),
                             MapPositionToUV(mapPosition), Vector3.zero, Vector3.right, vertices, uvs, normals, tangents);
                     }
-                    sectorVertices[a*9+b] = index;
+                    sectorVertices[a*13+b] = index;
                     // a + b == subdivisions lies on the tile-top boundary, b steps from corner A to corner B.
                     if (a + b == subdivisions) edgeTop[sector, b] = index;
                 }
 
-                // Merge pairs strictly inside the sector. All outer knots, ridges along
-                // sector boundaries, bevels and contact vertices remain shared.
-                if (simplify && subdivisions >= 6)
-                {
-                    while (collapse.Count < vertices.Count) collapse.Add(collapse.Count);
-                    for (int a=1; a<subdivisions-1; ++a)
-                    for (int b=2; b<subdivisions-a; b+=2)
-                    {
-                        collapse[sectorVertices[a*9+b]] = sectorVertices[a*9+b-1];
-                        ++reductions;
-                    }
-                }
                 for (int p=0; p<pattern.Length; p+=3)
                     AddTopTriangle(sectorVertices[pattern[p]], sectorVertices[pattern[p+1]], sectorVertices[pattern[p+2]], vertices, normals, triangles);
             }
@@ -779,7 +759,8 @@ public class HexMapChunk : MonoBehaviour
 
                 bool cliff = manager.IsCliff(tileIndex, edge);
                 // Use the same knot sequence on both rims even across different chunk LODs.
-                int cuts = hasNeighbor && hasBevel ? Mathf.Max(subdivisions, manager.GetTopSubdivision(neighborIndex)) : subdivisions;
+                int cuts = hasBevel ? Mathf.Max(manager.GetTopSubdivision(tileIndex), hasNeighbor ? manager.GetTopSubdivision(neighborIndex) : 1) : subdivisions;
+                int cliffDetail = CampaignTerrainStyleProfile.Subdivision(manager.ActiveTerrainStyle.cliffHorizontalDetail,lod);
                 for (int k = 0; k <= cuts; k++)
                 {
                     Vector3 offset = Vector3.Lerp(outerA, outerB, k / (float)cuts);
@@ -787,10 +768,10 @@ public class HexMapChunk : MonoBehaviour
                     float worldZ = mapCenter.z + offset.z;
                     offset += manager.EdgeDrift(tileIndex,edge,k/(float)cuts,1f);
                     float rimY = hasBevel
-                        ? manager.MeshY(tileIndex, worldX, worldZ) - flatY
+                        ? Sample(tileIndex, worldX, worldZ) - flatY
                         : vertices[edgeTop[edge, k]].y;
                     rim[k] = new Vector3(localCenter.x + offset.x, rimY, localCenter.z + offset.z);
-                    lowerY[k] = hasNeighbor ? manager.MeshY(neighborIndex, worldX, worldZ) - flatY
+                    lowerY[k] = hasNeighbor ? Sample(neighborIndex, worldX, worldZ) - flatY
                         : rimY - Mathf.Max(10f, manager.SeamDepth);
                     if (separatedHexes) lowerY[k] = Mathf.Min(lowerY[k], rimY - manager.SeamDepth);
                 }
@@ -845,7 +826,7 @@ public class HexMapChunk : MonoBehaviour
                         upperB = lowerB = Vector3.Lerp(upperA, upperB, Mathf.Clamp01(dropA / (dropA - dropB)));
 
                     var style = manager.ActiveTerrainStyle;
-                    int rows = cliff ? Mathf.Clamp(style.cliffFaceRows, 2, 8) : 1;
+                    int rows = cliff ? CampaignTerrainStyleProfile.Subdivision(style.cliffVerticalDetail,lod) : 1;
                     if (cliff) FillRelief(tileIndex);
                     Vector3 FacePoint(Vector3 top, Vector3 foot, int column, int row)
                     {
@@ -853,7 +834,10 @@ public class HexMapChunk : MonoBehaviour
                         Vector3 point = Vector3.Lerp(top, foot, t);
                         if (!cliff || column == 0 || column == cuts || row == 0 || row == rows) return point;
                         // Shared sample at each knot. End columns stay on the exact vertical seam.
-                        float rough = ForestDistribution.UnitValue(tileIndex * 31 + edge, column, row);
+                        float along = column * cliffDetail / (float)cuts;
+                        int segment = Mathf.FloorToInt(along);
+                        float rough = Mathf.Lerp(ForestDistribution.UnitValue(tileIndex*31+edge,segment,row),
+                            ForestDistribution.UnitValue(tileIndex*31+edge,segment+1,row),along-segment);
                         float span = Mathf.Min(fullRadius * style.cliffRecessDepth, (top.y - foot.y) * 0.32f);
                         float fault = ForestDistribution.UnitValue(tileIndex,edge,column);
                         float ledge = Mathf.Sin(5f * Mathf.PI * t + tileIndex + fault * 0.6f);
@@ -896,34 +880,15 @@ public class HexMapChunk : MonoBehaviour
             FillRelief(tileIndex);
         }
 
-        mesh.Clear();
-        mesh.indexFormat = IndexFormat.UInt32;
-        mesh.SetVertices(vertices);
-        mesh.SetUVs(0, uvs);
-        mesh.SetUVs(1, relief);
-        if (reductions > vertices.Count / 20)
-        {
-            while (collapse.Count < vertices.Count) collapse.Add(collapse.Count);
-            if (!distantMesh) distantMesh = new Mesh { name = "Distant campaign relief" };
-            buffers.Compact(distantMesh);
-        }
-        else if (distantMesh)
-        {
-            if (Application.isPlaying) Destroy(distantMesh); else DestroyImmediate(distantMesh);
-            distantMesh = null;
-            distant = false;
-        }
-        meshFilter.sharedMesh = DisplayMesh;
-        mesh.SetNormals(normals);
-        mesh.SetTangents(tangents);
-        mesh.SetTriangles(triangles, 0);
-        mesh.RecalculateBounds();
-
-        if (meshCollider != null)
-        {
-            meshCollider.sharedMesh = null;
-            meshCollider.sharedMesh = mesh;
-        }
+        output.Clear();
+        output.indexFormat = vertices.Count <= 65535 ? IndexFormat.UInt16 : IndexFormat.UInt32;
+        output.SetVertices(vertices);
+        output.SetUVs(0, uvs);
+        output.SetUVs(1, relief);
+        output.SetNormals(normals);
+        output.SetTangents(tangents);
+        output.SetTriangles(triangles, 0);
+        output.RecalculateBounds();
     }
 
     private Vector2 MapPositionToUV(Vector3 mapPosition)
@@ -979,9 +944,48 @@ public class HexMapChunk : MonoBehaviour
         return new Bounds(center, size);
     }
     
+    MeshCollider pick;
+    int geometryVersion, cookedVersion = -1;
+
+    internal void UpdatePickingMesh(bool enabled)
+    {
+        if (!CollisionMesh || CollisionMesh.vertexCount == 0 || !manager) return;
+        if (!pick)
+        {
+            var node = new GameObject($"Terrain picking {chunkX},{chunkZ}");
+            node.transform.SetParent(manager.transform,false);
+            node.transform.localPosition = new Vector3(-manager.MapWidth*0.5f + chunkX*manager.ColumnWidth,
+                manager.FlatY, transform.localPosition.z);
+            int layer = LayerMask.NameToLayer("Terrain");
+            if (layer >= 0) node.layer = layer;
+            pick = node.AddComponent<MeshCollider>();
+        }
+        if (geometryVersion != cookedVersion)
+        {
+            pick.sharedMesh = null;
+            pick.sharedMesh = CollisionMesh;
+            cookedVersion = geometryVersion;
+        }
+        SetPickingEnabled(enabled);
+    }
+
+    internal void SetPickingEnabled(bool value)
+    {
+        if (pick) pick.enabled = value;
+    }
+
+    internal bool TryPick(Ray ray, float range, out RaycastHit hit)
+    {
+        hit = default;
+        return pick && pick.enabled && pick.bounds.IntersectRay(ray,out float near) &&
+            near <= range && pick.Raycast(ray,out hit,range);
+    }
+
     private void OnDestroy()
     {
-        if (distantMesh) { if (Application.isPlaying) Destroy(distantMesh); else DestroyImmediate(distantMesh); }
+        if (pick) { if (Application.isPlaying) Destroy(pick.gameObject); else DestroyImmediate(pick.gameObject); }
+        for (int i=1;i<lodMeshes.Length;++i)
+            if (lodMeshes[i]) { if (Application.isPlaying) Destroy(lodMeshes[i]); else DestroyImmediate(lodMeshes[i]); }
         if (mesh != null)
         {
             if (Application.isPlaying) Destroy(mesh);

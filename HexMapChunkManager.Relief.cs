@@ -1,9 +1,138 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public partial class HexMapChunkManager
 {
     // Used before chunk construction and again when a planet becomes visible.
-    internal float[] BuildCampaignHeights(PlanetGenerator planet, HexGrid map)
+    internal float[] BuildCampaignHeights(PlanetGenerator planet, HexGrid map) =>
+        BuildCampaignHeights(planet,map,0f,out _,out _,out _,out _);
+
+    float[] BuildCampaignHeights(PlanetGenerator planet, HexGrid map,float sea,
+        out float[] water, out int[] coast, out int[] river, out int[] lake)
+    {
+        var profile = campaignTerrainStyle;
+        float radius = map.GetLookupData().s;
+        int seed = unchecked(planet.Seed * 486187739 + surfaceUndulationSeed);
+        int count = map.TileCount;
+        var centers = BuildRegionalHeights(planet,map);
+        bool HasSeaCliff(int i,HexTileData tile)
+        {
+            if (tile.cliffHigherSideMask == 0) return false;
+            foreach (int n in map.neighbors[i])
+                if (planet.data.TryGetValue(n,out var adjacent) && IsStillWater(adjacent) &&
+                    HexEdgeTraversal.IsHigherSide(tile,HexEdgeTraversal.GetDirection(map.tileCenters[i],map.tileCenters[n],map.HorizontalPeriod)))
+                    return true;
+            return false;
+        }
+
+        water = new float[count];
+        coast = new int[count];
+        river = new int[count];
+        lake = new int[count];
+        var coastSource = new int[count];
+        var riverSource = new int[count];
+        var lakeSource = new int[count];
+
+        for (int i = 0; i < count; i++)
+        {
+            water[i] = sea;
+            if (!planet.data.TryGetValue(i, out var tile)) continue;
+            if (tile.isLake || tile.isRiver)
+            {
+                float generatedWater = planet.NormalizeGeneratedLandElevation(tile.waterElevation);
+                float level = generatedWater * profile.inlandWaterElevationRange;
+                if (tile.isRiver) level *= Mathf.Clamp01(tile.renderedRiverSurface01);
+                water[i] = sea + level;
+            }
+        }
+        var upstreamHead = new int[count];
+        var upstreamNext = new int[count];
+        var waterQueue = new Queue<int>();
+        for (int i = 0; i < count; i++) upstreamHead[i] = upstreamNext[i] = -1;
+        for (int i = 0; i < count; i++)
+        {
+            if (!planet.data.TryGetValue(i, out var tile) || !tile.isRiver) continue;
+            int downstream = tile.riverDownstreamTile;
+            if (downstream < 0 || downstream >= count || !map.neighbors[i].Contains(downstream))
+            {
+                waterQueue.Enqueue(i);
+                continue;
+            }
+            upstreamNext[i] = upstreamHead[downstream];
+            upstreamHead[downstream] = i;
+        }
+        for (int i = 0; i < count; i++)
+            if (upstreamHead[i] >= 0 && (!planet.data.TryGetValue(i, out var tile) || !tile.isRiver))
+                waterQueue.Enqueue(i);
+        while (waterQueue.Count > 0)
+        {
+            int downstream = waterQueue.Dequeue();
+            for (int upstream = upstreamHead[downstream]; upstream >= 0; upstream = upstreamNext[upstream])
+            {
+                water[upstream] = Mathf.Max(water[upstream], water[downstream]);
+                waterQueue.Enqueue(upstream);
+            }
+        }
+
+        DistanceToWater(coast, coastSource, tile => tile.waterType == TileWaterType.Ocean || (!tile.isLand && !tile.isLake));
+        DistanceToWater(river, riverSource, tile => tile.isRiver);
+        DistanceToWater(lake, lakeSource, tile => tile.isLake && !tile.isRiver);
+
+        for (int i = 0; i < count; i++)
+        {
+            if (!planet.data.TryGetValue(i, out var tile) || !tile.isLand) continue;
+            Vector3 center = map.tileCenters[i];
+            float hexWavelengthToScale = radius * 1.7320508f / (2f * Mathf.PI);
+            float local = (PeriodicRollingNoise(center.x, center.z, hexWavelengthToScale * profile.localScaleHexes, seed ^ 0x6d2b79f5,map.HorizontalPeriod) + 1f) * 0.5f;
+            float height = sea + centers[i];
+            float coastFactor = DistanceFalloff(coast[i], profile.coastalReliefFalloff);
+            if (coast[i] <= 1 && (tile.isHill || local > 0.7f))
+                coastFactor = Mathf.Lerp(coastFactor, 1f, profile.rockyCoastStrength * Mathf.Lerp(0.6f,1f,local));
+            height = Mathf.Lerp(sea + profile.regionalLowlandHeight, height, HasSeaCliff(i,tile) ? 1f : coastFactor);
+            if (lakeSource[i] >= 0)
+            {
+                float bank = water[lakeSource[i]] + profile.lakeBankHeight;
+                height = Mathf.Lerp(bank, Mathf.Max(height, bank), DistanceFalloff(lake[i], profile.lakeReliefFalloff));
+            }
+            if (riverSource[i] >= 0)
+            {
+                float bank = water[riverSource[i]] + profile.riverBankHeight;
+                height = Mathf.Lerp(bank, Mathf.Max(height, bank), DistanceFalloff(river[i], profile.riverReliefFalloff));
+            }
+            centers[i] = tile.isRiver ? water[i] + profile.riverBankHeight : Mathf.Max(sea + 0.05f, height);
+        }
+
+
+        return centers;
+
+        void DistanceToWater(int[] distances, int[] sources, System.Func<HexTileData,bool> isSource)
+        {
+            var queue = new Queue<int>();
+            for (int i = 0; i < distances.Length; i++)
+            {
+                distances[i] = int.MaxValue;
+                sources[i] = -1;
+                if (!planet.data.TryGetValue(i, out var tile) || !isSource(tile)) continue;
+                distances[i] = 0;
+                sources[i] = i;
+                queue.Enqueue(i);
+            }
+            while (queue.Count > 0)
+            {
+                int current = queue.Dequeue();
+                if (distances[current] >= 5) continue;
+                foreach (int neighbor in map.neighbors[current])
+                {
+                    if (neighbor < 0 || neighbor >= distances.Length || distances[neighbor] <= distances[current] + 1) continue;
+                    distances[neighbor] = distances[current] + 1;
+                    sources[neighbor] = sources[current];
+                    queue.Enqueue(neighbor);
+                }
+            }
+        }
+    }
+
+    float[] BuildRegionalHeights(PlanetGenerator planet, HexGrid map)
     {
         var p = campaignTerrainStyle;
         var heights = new float[map.TileCount];

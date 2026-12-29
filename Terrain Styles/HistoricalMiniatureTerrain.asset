@@ -144,6 +144,21 @@ MonoBehaviour:
   localElevationStrength: 0.35
   surfaceScaleHexes: 0.8
   surfaceElevationStrength: 0.055
+  terrainQuality: 2
+  flatlandDetail: {x: 4, y: 2, z: 1}
+  plainsDetail: {x: 4, y: 2, z: 1}
+  hillDetail: {x: 6, y: 4, z: 2}
+  highlandDetail: {x: 6, y: 4, z: 2}
+  foothillDetail: {x: 6, y: 4, z: 2}
+  mountainDetail: {x: 10, y: 6, z: 3}
+  coastDetail: {x: 8, y: 4, z: 2}
+  riverDetail: {x: 8, y: 4, z: 2}
+  oceanDetail: {x: 2, y: 1, z: 1}
+  cliffHorizontalDetail: {x: 8, y: 4, z: 2}
+  cliffVerticalDetail: {x: 6, y: 4, z: 2}
+  mediumReliefDistance: 18
+  qualityLodDistances: {x: 0.55, y: 0.8, z: 1, w: 1.45}
+  qualityMaterialDistances: {x: 0.6, y: 0.8, z: 1, w: 1.35}
   distantReliefDistance: 36
   foothillHeight: 4.1
   summitLow: 5.5

@@ -19,7 +19,16 @@ public static class CampaignCliffGenerator
         bool Land(int i) => tiles.TryGetValue(i, out var t) && t != null && t.isPassable &&
             t.isLand && !t.isMountain && !t.isLake && !t.isRiver && t.biome != Biome.Lava;
         bool Protected(HexTileData t) => t.HasCity || t.HasImprovement || t.HasResource || t.district != null;
-        bool Open(int a, int b) => !HexEdgeTraversal.HasCliffBetween(grid, tiles, a, b);
+        var passable = new bool[grid.TileCount];
+        var directions = new byte[grid.TileCount * 6];
+        var blocked = new byte[grid.TileCount];
+        for (int i=0;i<grid.TileCount;i++)
+        {
+            passable[i] = Land(i);
+            for (int edge=0;edge<grid.neighbors[i].Count;edge++)
+                directions[i*6+edge] = (byte)HexEdgeTraversal.GetDirection(grid.tileCenters[i],grid.tileCenters[grid.neighbors[i][edge]],grid.HorizontalPeriod);
+        }
+        bool Open(int a, int b) => (blocked[a] & (1 << HexEdgeTraversal.GetDirection(grid.tileCenters[a],grid.tileCenters[b],grid.HorizontalPeriod))) == 0;
 
         // Test against every earlier removal. A surviving detour between the two endpoints
         // preserves each original component, without requiring rivers or mountain passes.
@@ -28,6 +37,10 @@ public static class CampaignCliffGenerator
         int searchId = 0;
         bool HasRamp(int a, int b, bool shore)
         {
+            foreach (int via in grid.neighbors[a])
+                if (via != b && passable[via] && Open(a,via) && grid.neighbors[via].Contains(b) && Open(via,b))
+                    return true;
+            if (shore) return false;
             searchId++;
             searchQueue.Clear();
             searchQueue.Enqueue(a);
@@ -35,11 +48,14 @@ public static class CampaignCliffGenerator
             while (searchQueue.Count > 0)
             {
                 int current = searchQueue.Dequeue();
-                foreach (int next in grid.neighbors[current])
+                var neighbors = grid.neighbors[current];
+                for (int edge=0;edge<neighbors.Count;edge++)
                 {
-                    if ((current == a && next == b) || searchMarks[next] == searchId || !Open(current, next)) continue;
+                    int next = neighbors[edge];
+                    if ((current == a && next == b) || searchMarks[next] == searchId ||
+                        (blocked[current] & (1 << directions[current*6+edge])) != 0) continue;
                     if (next == b) return true;
-                    if (!Land(next) || (shore && current != a)) continue;
+                    if (!passable[next]) continue;
                     searchMarks[next] = searchId;
                     searchQueue.Enqueue(next);
                 }
@@ -74,6 +90,9 @@ public static class CampaignCliffGenerator
         bool Add(int a, int b)
         {
             if (!HexEdgeTraversal.SetCliffBetween(grid, tiles, a, b, true, false)) return false;
+            int d = HexEdgeTraversal.GetDirection(grid.tileCenters[a],grid.tileCenters[b],grid.HorizontalPeriod);
+            blocked[a] |= (byte)(1<<d);
+            blocked[b] |= (byte)(1<<((d+3)%6));
             if (counts[a]++ == 0) placed++;
             counts[b]++;
             return true;

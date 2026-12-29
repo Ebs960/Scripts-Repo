@@ -63,6 +63,7 @@ Shader "Custom/VegetationInstancedHDRP"
     int _VegRangeCount;
     int _VegTileStateCount;
     float4x4 _VegPartMatrix;
+    float _VegShadowDistance;
     float4 _VegLodRange;   // x near switch, y far switch, z near band, w far band (world units)
     float4 _VegThinning;   // x thinning start, y max distance, z minimum density
     float4 _VegModel;      // x model height (model units), y wind response, z unused, w foliage (snow) flag
@@ -93,6 +94,7 @@ Shader "Custom/VegetationInstancedHDRP"
         float3 normalWS : TEXCOORD0;
         float2 uv : TEXCOORD1;
         float4 color : TEXCOORD2;
+        float shadowFade : TEXCOORD4;
         float4 fade : TEXCOORD3; // x fade in, y fade out, z fog state, w snow
     };
 
@@ -192,6 +194,7 @@ Shader "Custom/VegetationInstancedHDRP"
         float3 vertexColor = _UseVertexColor > 0.5 ? input.color.rgb : float3(1.0, 1.0, 1.0);
         vertexColor *= 1.0 - _VegWindParams.z * (1.0 - smoothstep(0.0, 0.26, positionMS.y / max(0.0001, _VegModel.x)));
         o.color = float4(vertexColor * UnpackTint(instance.tint).rgb, 1.0);
+        o.shadowFade = saturate((_VegShadowDistance-dist)/max(0.01,_VegShadowDistance*0.17));
         o.fade = float4(fadeIn, fadeOut, (float)fog, (state & 4u) != 0u ? 1.0 : 0.0);
         return o;
     }
@@ -293,6 +296,7 @@ Shader "Custom/VegetationInstancedHDRP"
 
             float4 frag(Varyings input) : SV_Target
             {
+                clip(input.shadowFade - max(0.001,VegDither(input.positionCS)));
                 VegClip(input, SampleAlpha(input));
                 return 0;
             }

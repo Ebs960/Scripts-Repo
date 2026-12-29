@@ -187,6 +187,19 @@ public class CampaignTerrainStyleProfile : ScriptableObject
     [Min(0f)] public float localElevationStrength = 0.35f;
     [Min(0.1f)] public float surfaceScaleHexes = 0.8f;
     [Min(0f)] public float surfaceElevationStrength = 0.055f;
+    [Header("Terrain quality")]
+    public VegetationQualityLevel terrainQuality = VegetationQualityLevel.High;
+    public VegetationQualityLevel ActiveTerrainQuality => VegetationQualitySettings.GetLevel(terrainQuality);
+    [Tooltip("Subdivision counts in High, Medium, Low order.")]
+    public Vector3Int flatlandDetail = new(4,2,1), plainsDetail = new(4,2,1), hillDetail = new(6,4,2),
+        highlandDetail = new(6,4,2), foothillDetail = new(6,4,2), mountainDetail = new(10,6,3),
+        coastDetail = new(8,4,2), riverDetail = new(8,4,2), oceanDetail = new(2,1,1),
+        cliffHorizontalDetail = new(8,4,2), cliffVerticalDetail = new(6,4,2);
+    [Min(1)] public float mediumReliefDistance = 18f;
+    [Tooltip("Distance multipliers for Low, Medium, High and Ultra.")]
+    public Vector4 qualityLodDistances = new(0.55f,0.8f,1f,1.45f);
+    public Vector4 qualityMaterialDistances = new(0.6f,0.8f,1f,1.35f);
+    public static int Subdivision(Vector3Int settings,int lod) => Mathf.Clamp(settings[Mathf.Clamp(lod,0,2)],1,12);
     [Header("Geology and relief")]
     [Min(0f), Tooltip("Distance in hex radii to simplify interior mountain and cliff geometry. Zero disables this LOD.")]
     public float distantReliefDistance = 36f;
@@ -194,6 +207,11 @@ public class CampaignTerrainStyleProfile : ScriptableObject
     [Min(0f)] public float summitLow = 5.5f, summitHigh = 8f;
     [Range(0f, 1f)] public float fractureStrength = 0.32f;
     [Range(0f, 1f)] public float ridgeWarp = 0.23f;
+    [Range(0f, 1f)] public float summitProminenceInfluence = 0.68f;
+    [Range(0f, 1f)] public float sandstoneTerracing = 0.5f;
+    [Range(0f, 1f)] public float tropicalShoulder = 0.28f;
+    [Range(0f, 1f)] public float volcanicConicity = 0.48f;
+    [Range(0f, 1f)] public float alpineRidgeStrength = 0.45f;
     [Range(0f, 0.03f)] public float edgeDrift = 0.016f;
     [Range(0f, 0.09f)] public float cliffDrift = 0.058f;
     [Range(0f, 0.12f)] public float beachDrift = 0.085f;

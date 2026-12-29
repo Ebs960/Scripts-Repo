@@ -274,20 +274,18 @@ public class WorldPicker : MonoBehaviour
         // The (hidden) liquid surface must never intercept the ray.
         if (layer == GameManager.PlanetLayerType.Underwater)
         {
-            Collider seafloor = cachedChunkManager.PickingCollider;
-            return seafloor != null && seafloor.Raycast(ray, out hit, maxRaycastDistance);
+            return cachedChunkManager.RaycastTerrain(ray,out hit,maxRaycastDistance);
         }
 
         // Surface: try BOTH terrain and water colliders, keep nearest.
         // Land tiles: terrain collider is above water → closer hit wins.
         // Water tiles: water collider is above seafloor → closer hit wins.
-        Collider terrainCol = cachedChunkManager.PickingCollider;
         Collider waterCol = cachedChunkManager.WaterPickingCollider;
 
         RaycastHit terrainHit = default;
         RaycastHit waterHit = default;
 
-        bool hitTerrain = terrainCol != null && terrainCol.Raycast(ray, out terrainHit, maxRaycastDistance);
+        bool hitTerrain = cachedChunkManager.RaycastTerrain(ray,out terrainHit,maxRaycastDistance);
         bool hitWater = waterCol != null && waterCol.Raycast(ray, out waterHit, maxRaycastDistance);
 
         if (hitTerrain && hitWater)

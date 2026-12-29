@@ -928,8 +928,7 @@ public class TileSystem : MonoBehaviour
         HexMapChunkManager terrainRenderer = ResolveTerrainRenderer();
         if (terrainRenderer != null && terrainRenderer.IsBuilt)
         {
-            var chunkCollider = terrainRenderer.PickingCollider;
-            if (chunkCollider != null && chunkCollider.Raycast(ray, out RaycastHit hitInfo, maxRaycastDistance))
+            if (terrainRenderer.RaycastTerrain(ray,out RaycastHit hitInfo,maxRaycastDistance))
             {
                 Vector2 uv = terrainRenderer.GetUVFromWorldPosition(hitInfo.point);
                 int tileIndex = terrainRenderer.GetTileIndexAtUV(uv.x, uv.y);

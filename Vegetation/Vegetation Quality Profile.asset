@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d4ebef3e13bc4f04abaafd4e36b3554d, type: 3}
   m_Name: Vegetation Quality Profile
   m_EditorClassIdentifier: Assembly-CSharp::VegetationQualityProfile
-  defaultLevel: 1
+  defaultLevel: 2
   battleDistanceScale: 1.5
   presets:
   - level: 0

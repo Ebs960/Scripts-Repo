@@ -1000,7 +1000,8 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
                 {
                     float dt = Mathf.Min(Time.deltaTime, 0.05f);
                     UnitVisualMotion.Advance(moveSpeed, acceleration, totalVisualDistance, dt, ref speed, ref travelled);
-                    unitTransform.position = UnitVisualMotion.Sample(visualPoints, visualDistances, travelled);
+                    var sample = UnitVisualMotion.Sample(visualPoints, visualDistances, travelled);
+                    unitTransform.position = ts.ResolveTerrainRenderer()?.VisibleImage(sample) ?? sample;
                     UnitVisualMotion.Turn(unitTransform, visualPoints, visualDistances, travelled, rotationLookaheadDistance, rotationSpeed, dt);
                     while (reachedSteps < stepEndDistances.Length && travelled >= stepEndDistances[reachedSteps] - 0.0001f)
                     {
@@ -1244,7 +1245,8 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
             float remaining = total - travelled;
             speed = Mathf.MoveTowards(speed, Mathf.Min(moveSpeed, Mathf.Sqrt(2f * acceleration * Mathf.Max(0f, remaining))), acceleration * dt);
             travelled = Mathf.Min(total, travelled + Mathf.Max(speed, moveSpeed * 0.15f) * dt);
-            herd.transform.position = UnitVisualMotion.Sample(points, distances, travelled) + Vector3.up * 0.02f;
+            var visualSample = UnitVisualMotion.Sample(points, distances, travelled);
+            herd.transform.position = (ts.ResolveTerrainRenderer()?.VisibleImage(visualSample) ?? visualSample) + Vector3.up * 0.02f;
             UnitVisualMotion.Turn(herd.transform, points, distances, travelled, rotationLookaheadDistance, rotationSpeed, dt);
 
             // Hand occupancy over as the herd passes each tile on the continuous route.
