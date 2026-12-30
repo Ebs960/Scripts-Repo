@@ -176,7 +176,7 @@ Shader "Custom/BiomeTerrainHDRP"
         _CampaignLightDirectionWS ("Campaign Light Direction WS", Vector) = (0,1,0,0)
         _CampaignLightColor ("Campaign Light Color", Color) = (1,1,1,1)
         _CampaignAmbientFloor ("Campaign Ambient Floor", Range(0,1)) = 0.64
-        _CampaignDirectionalStrength ("Campaign Directional Strength", Range(0,1)) = 0.36
+        _CampaignDirectionalStrength ("Campaign Directional Strength", Range(0,2.5)) = 0.36
         _CampaignAOStrength ("Campaign AO Strength", Range(0,1)) = 0.30
         _CampaignSkyAmbientColor ("Campaign Sky Ambient", Color) = (1,1,1,1)
         _CampaignGroundAmbientColor ("Campaign Ground Bounce Ambient", Color) = (1,1,1,1)
@@ -1024,8 +1024,11 @@ Shader "Custom/BiomeTerrainHDRP"
                                      CampaignMacroNoise(uv, noiseCells, 37.0));
                 float2 p = uv * cells - 0.5 + 0.65 * warp;
                 float2 cell = floor(p);
-                float2 t = smoothstep(0.0, 1.0, frac(p));
-                float3 result = baseAlbedo;
+                float2 t = smoothstep(0.12, 0.88, frac(p));
+                float3 colors[4];
+                float shares[4];
+                const float3 luma = float3(0.2126, 0.7152, 0.0722);
+                float ownGrain = dot(baseAlbedo, luma);
                 [unroll]
                 for (int i = 0; i < 4; i++)
                 {
@@ -1039,6 +1042,8 @@ Shader "Custom/BiomeTerrainHDRP"
                     float slice = round(neighbor.r);
                     float2 w = lerp(1.0 - t, t, corner);
                     weights[i] = w.x * w.y;
+                    colors[i] = baseAlbedo;
+                    float grain = ownGrain;
                     [branch]
                     if (biome != centerBiome && neighbor.b < 0.5 && _BiomeParams[biome].w < 0.5 &&
                         slice >= 0.0 && slice < _TotalSlices && w.x * w.y > 0.001)
@@ -1052,10 +1057,26 @@ Shader "Custom/BiomeTerrainHDRP"
                         float3 albedo = average.a > 0.5
                             ? CampaignStylizeAlbedo(sampled, color, average, CampaignDetailStrength(biome, 0.0, camDist).x)
                             : sampled;
-                        result += (albedo - baseAlbedo) * (w.x * w.y);
+                        colors[i] = albedo;
+                        grain = dot(albedo, luma);
                     }
+                    shares[i] = grain;
                 }
-                return saturate(result);
+                // The texture grain decides who wins where two grounds meet: sand settles between stones and
+                // grass breaks up over dirt. Distant mips have no grain left, so far borders stay smooth.
+                float mean = max(0.02, dot(weights, float4(shares[0], shares[1], shares[2], shares[3])));
+                float total = 0.0;
+                float3 result = 0.0;
+                [unroll]
+                for (int j = 0; j < 4; j++)
+                {
+                    float relative = shares[j] / mean - 1.0;
+                    weights[j] = pow(max(weights[j], 0.0), 1.35) * exp2(clamp(relative * 5.0, -2.5, 2.5));
+                    total += weights[j];
+                    result += colors[j] * weights[j];
+                }
+                weights /= max(total, 1e-5);
+                return saturate(result / max(total, 1e-5));
             }
 
             // ===================== Fragment Shader =====================
@@ -1632,9 +1653,10 @@ Shader "Custom/BiomeTerrainHDRP"
                     float cloud = CampaignWrappedValueNoise(float2(uv.x * 9.0 + _Time.y * 0.014,uv.y * 6.0 + _Time.y * 0.005),9);
                     campaignShadow *= 1 - _CloudShade * smoothstep(0.32,0.76,cloud);
                 }
-                float3 campaignDirect = campaignNdotL * campaignShadow * saturate(_CampaignDirectionalStrength)
+                float3 campaignDirect = campaignNdotL * campaignShadow * max(_CampaignDirectionalStrength, 0.0)
                     * saturate(_CampaignLightColor.rgb);
-                float3 campaignShade = min(campaignAmbient + campaignDirect, 1.0);
+                // Slopes that face the sun may exceed the texture brightness; the tonemapper rolls them off.
+                float3 campaignShade = min(campaignAmbient + campaignDirect, campaignStyle ? 2.5 : 1.0);
                 // Add restrained geometry occlusion to the authored AO. This makes stepped
                 // bevels and walls readable even when a surface family's AO map is white.
                 float geometryAO = lerp(0.62, 1.0, saturate(meshNormal.y));
@@ -1672,7 +1694,10 @@ Shader "Custom/BiomeTerrainHDRP"
                 float3 finalColor = simpleCampaignLit;
                 if (campaignStyle)
                 {
-                    float haze = smoothstep(_Haze.x, max(_Haze.x + 0.01, _Haze.y), camDist);
+                    // Only the distance beyond the ground below the camera counts, so zooming out stays clear
+                    // and the land pales toward the horizon.
+                    float hazeDistance = max(0.0, camDist - 1.15 * abs(_WorldSpaceCameraPos.y - worldPos.y));
+                    float haze = smoothstep(_Haze.x, max(_Haze.x + 0.01, _Haze.y), hazeDistance);
                     float luma = dot(finalColor, float3(0.2126, 0.7152, 0.0722));
                     finalColor = lerp(lerp(finalColor, luma.xxx, haze * _Haze.w), _HazeColor.rgb, haze * _Haze.z);
                 }

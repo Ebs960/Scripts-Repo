@@ -20,6 +20,7 @@ public class TreeNodeVisual : MonoBehaviour
     public Sprite completedSprite;
     private const int UnlockSlots = 5;
     private const float CardPadding = 16f;
+    private const float NameSizeMin = 22f, NameSizeMax = 24f;
     private bool detailed;
     private TextMeshProUGUI costText, unlockText;
     private readonly List<Image> unlockIcons = new List<Image>();
@@ -59,7 +60,7 @@ public class TreeNodeVisual : MonoBehaviour
         unlockText.text = rest;
         float used = shown * (slot + gap);
         Place(unlockText.rectTransform, left + used, size.y - CardPadding - slot, Mathf.Max(1f, width - used), slot);
-        Place(costText.rectTransform, left, size.y * 0.39f, width, size.y * 0.19f);
+        Place(costText.rectTransform, left, size.y * 0.42f, width, size.y * 0.16f);
     }
 
     private static float PortraitSize(Vector2 size) => Mathf.Min(size.y - CardPadding * 2f, size.x * 0.31f);
@@ -78,8 +79,8 @@ public class TreeNodeVisual : MonoBehaviour
         text.font = source.font;
         text.raycastTarget = false;
         text.enableAutoSizing = true;
-        text.fontSizeMin = 13;
-        text.fontSizeMax = 21;
+        text.fontSizeMin = 17;
+        text.fontSizeMax = 19;
         text.alignment = TextAlignmentOptions.MidlineLeft;
         text.overflowMode = TextOverflowModes.Ellipsis;
         return text;
@@ -120,9 +121,10 @@ public class TreeNodeVisual : MonoBehaviour
                 {
                     Vector2 card = background.rectTransform.rect.size;
                     float left = CardPadding * 1.6f + PortraitSize(card);
-                    Place(label.rectTransform, left, CardPadding * 0.7f, card.x - left - CardPadding, card.y * 0.32f);
-                    label.fontSizeMin = 16;
-                    label.fontSizeMax = 32;
+                    Place(label.rectTransform, left, CardPadding * 0.6f, card.x - left - CardPadding * 0.7f, card.y * 0.365f);
+                    // One narrow range, so every title reads as the same size; long names wrap to a second line.
+                    label.fontSizeMin = NameSizeMin;
+                    label.fontSizeMax = NameSizeMax;
                 }
             }
         }

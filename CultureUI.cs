@@ -606,7 +606,10 @@ public class CultureUI : MonoBehaviour
         info.buildings = ResearchPopupInfo.JoinRelevant(buildingUnlocks);
         info.improvements = ResearchPopupInfo.JoinRelevant(improvementUnlocks);
         info.units = ResearchPopupInfo.JoinRelevant(unitUnlocks);
-        info.otherUnlocks = ResearchPopupInfo.JoinRelevant(unlockItems.Except(buildingUnlocks).Except(improvementUnlocks).ToList());
+        var remainingUnlocks = unlockItems.Except(buildingUnlocks).Except(improvementUnlocks).ToList();
+        info.otherUnlocks = ResearchPopupInfo.JoinRelevant(remainingUnlocks);
+        if (unlockIndex == null) unlockIndex = new ResearchUnlockIndex();
+        info.SetIndexedUnlocks(unlockIndex, culture, remainingUnlocks);
         info.yields = FormatYieldInfo(culture);
         info.bonuses = ResearchPopupInfo.FormatBonuses(culture.attackBonus, culture.defenseBonus, culture.movementBonus);
         string targeted = ResearchBonusText.Describe(culture);

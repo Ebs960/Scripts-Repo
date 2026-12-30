@@ -427,11 +427,11 @@ MonoBehaviour:
   groundMediumScaleHexes: 0.9
   groundSmallScaleHexes: 0.06
   groundBlendStrength: 0.7
-  groundTransitionSoftness: 0.25
-  groundHeightBlendContrast: 0.5
+  groundTransitionSoftness: 0.13
+  groundHeightBlendContrast: 0.9
   groundMaterialColorInfluence: 0.45
   groundTextureSizeHexes: 0.55
-  groundNormalStrength: 0.6
+  groundNormalStrength: 1.05
   environmentTexelsPerHex: 4
   forestFloorDarkening: 0.2
   moistureDarkening: 0.08
@@ -440,6 +440,9 @@ MonoBehaviour:
   cliffMinimumVisualDrop: 2.2
   cliffEndRampFraction: 0.23
   cliffLipHeight: 0.12
+  cliffOutcropHeight: 0.7
+  cliffOutcropWidth: 0.3
+  cliffBoulders: 1.3
   cliffRecessDepth: 0.16
   cliffTalusFraction: 0.2
   cliffFaceRows: 6
@@ -469,12 +472,12 @@ MonoBehaviour:
   mountainSnowSoftness: 0.08
   leafTintVariation: 0.09
   vegetationContactStrength: 0.17
-  atmosphereColor: {r: 0.72, g: 0.79, b: 0.88, a: 1}
-  atmosphereStartHexes: 30
-  atmosphereEndHexes: 140
-  atmosphereStrength: 0.18
-  distantDesaturation: 0.2
-  reliefShadingStrength: 0.3
+  atmosphereColor: {r: 0.7, g: 0.8, b: 0.92, a: 1}
+  atmosphereStartHexes: 5
+  atmosphereEndHexes: 65
+  atmosphereStrength: 0.34
+  distantDesaturation: 0.15
+  reliefShadingStrength: 0.2
   hexTopScale: 1
   bevelWidth: 0.035
   bevelDrop: 0.025
@@ -492,17 +495,17 @@ MonoBehaviour:
   mountainBiomeMaterialBlending: 0.3
   dynamicMountainSnow: 1
   campaignAmbientFloor: 0.29
-  campaignDirectionalStrength: 0.72
-  campaignAOStrength: 0.55
-  skyAmbientColor: {r: 0.8, g: 0.88, b: 1, a: 1}
-  groundAmbientColor: {r: 0.62, g: 0.54, b: 0.46, a: 1}
-  wrapLighting: 0.25
+  campaignDirectionalStrength: 1.2
+  campaignAOStrength: 0.7
+  skyAmbientColor: {r: 0.72, g: 0.84, b: 1, a: 1}
+  groundAmbientColor: {r: 0.56, g: 0.47, b: 0.4, a: 1}
+  wrapLighting: 0.12
   specularStrength: 0.15
   heightShadingStrength: 0.12
   macroBrightnessVariation: 0.17
   macroSaturationVariation: 0.18
   macroVariationScaleHexes: 5
   overrideSunColor: 1
-  sunColor: {r: 1, g: 0.91, b: 0.78, a: 1}
-  sunShadowStrength: 0.65
+  sunColor: {r: 1, g: 0.93, b: 0.81, a: 1}
+  sunShadowStrength: 0.85
   minimumSunElevation: 25

@@ -187,6 +187,8 @@ public partial class HexMapChunkManager
     }
 
     internal CampaignTerrainStyleProfile ActiveTerrainStyle => _activeStyle;
+    internal int TileAcross(int tile, int edge) => NeighborAtEdge(tile, edge);
+    internal bool IsCliffTop(int tile, int edge) => TryGetTile(tile, out var t) && HexEdgeTraversal.HasCliff(t, edge) && HexEdgeTraversal.IsHigherSide(t, edge);
     internal bool IsCliff(int tile, int edge) => TryGetTile(tile, out var t) && HexEdgeTraversal.HasCliff(t, edge);
 
     ShorelineMap _shoreline;
@@ -333,6 +335,30 @@ public partial class HexMapChunkManager
             0.35f * Mathf.Cos(12.56637f * f + HashAngle(seed ^ 331)));
         return new Vector3(EdgeNormalX[edge],0,EdgeNormalZ[edge]) *
             ((tile < other ? 1f : -1f) * _hexRadius * amp * wave * SmoothStep(0.44f,0.93f,radial));
+    }
+
+    /// <summary>
+    /// How the outcrops of a cliff meet a corner: their relative height there and the direction they lean back in.
+    /// Zero where the line ends. Neighboring stretches, also those of other tiles, resolve the same values.
+    /// </summary>
+    internal float OutcropAtCorner(int tile, int edge, bool end, out Vector3 inward)
+    {
+        inward = new Vector3(-EdgeNormalX[edge], 0f, -EdgeNormalZ[edge]);
+        int side = (edge + (end ? 1 : 5)) % 6;
+        int lower = NeighborAtEdge(tile, edge), beside = NeighborAtEdge(tile, side);
+        if (!TryGetTile(tile, out var own) || !TryGetTile(beside, out var third) || lower < 0 || beside == tile || lower == tile) return 0f;
+        float angle = Mathf.Deg2Rad * (60f * (end ? edge + 1 : edge) - 30f);
+        var corner = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+        if (HexEdgeTraversal.HasCliff(own, side) && HexEdgeTraversal.IsHigherSide(own, side))
+            inward = -corner;
+        else
+        {
+            int toLower = HexEdgeTraversal.GetDirection(grid.tileCenters[beside], grid.tileCenters[lower], grid.HorizontalPeriod);
+            if (!HexEdgeTraversal.HasCliff(third, toLower) || !HexEdgeTraversal.IsHigherSide(third, toLower)) return 0f;
+            inward = (corner - new Vector3(EdgeNormalX[edge], 0f, EdgeNormalZ[edge]) * 1.7320508f).normalized;
+        }
+        int low = Mathf.Min(tile, Mathf.Min(lower, beside)), high = Mathf.Max(tile, Mathf.Max(lower, beside));
+        return 0.2f + 0.65f * ForestDistribution.UnitValue(low, tile + lower + beside - low - high, high);
     }
 
     internal float MeshY(int index, float x, float z) =>

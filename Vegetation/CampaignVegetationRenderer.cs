@@ -15,6 +15,8 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
 {
     private const int PlacementSalt = 0x5EED7E61;
     private const float BuildBudgetMilliseconds = 4f;
+    // Radius of a grass clump, in hex radii of the original map.
+    private const float GrassClumpReach = 0.13f;
 
     /// <summary>Raised for tile changes without a dedicated manager event (city founding).</summary>
     private static event Action<int, int> TilesChanged;
@@ -444,6 +446,16 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
                 }
                 float groundY = _manager.SampleRenderedTerrainSurfaceY(context.index, world.x, world.z);
                 if (groundY < seaLevel - 0.0005f) continue;
+                Vector2 slope = Vector2.zero;
+                if (category == VegetationCategory.Grass)
+                {
+                    // A clump follows the hillside it stands on, and stays off ground too steep or wet for its edges.
+                    float reach = GrassClumpReach * authoredRadius;
+                    slope = new Vector2(_manager.SampleRenderedTerrainSurfaceY(context.index, world.x + reach, world.z) - groundY,
+                        _manager.SampleRenderedTerrainSurfaceY(context.index, world.x, world.z + reach) - groundY) / reach;
+                    float steepness = slope.magnitude;
+                    if (steepness > 0.95f || groundY - steepness * reach < seaLevel + 0.03f) continue;
+                }
                 if (context.tile.isMountain && category != VegetationCategory.Rock)
                 {
                     var terrain = _manager.ActiveTerrainStyle;
@@ -488,6 +500,7 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
                     random = random,
                     tile = (uint)context.index,
                     tint = VegetationInstance.PackTint(tint),
+                    slope = slope,
                 });
                 context.placed++;
                 break;
@@ -513,6 +526,15 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
             Vector2 point = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius + new Vector2(a - 0.5f, b - 0.5f) * jitter;
             return point.sqrMagnitude > spread * spread ? point.normalized * spread : point;
         }
+
+        if (category == VegetationCategory.Grass && c >= 0.45f)
+        {
+            // Most grass covers the whole hexagon, corners included, so meadows run on across tile borders.
+            int corner = Mathf.Min(2, (int)((c - 0.45f) / 0.55f * 3f)) * 2;
+            float first = Mathf.Deg2Rad * (60f * corner - 30f), second = first + Mathf.Deg2Rad * 120f;
+            return (new Vector2(Mathf.Cos(first), Mathf.Sin(first)) * a + new Vector2(Mathf.Cos(second), Mathf.Sin(second)) * b) * (0.97f * context.hexRadius);
+        }
+        if (category == VegetationCategory.Grass) c *= 0.75f / 0.45f;
 
         if (category == VegetationCategory.Reed && context.waterEdgeCount > 0)
         {

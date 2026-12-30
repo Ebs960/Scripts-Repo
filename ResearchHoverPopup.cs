@@ -53,6 +53,10 @@ public class ResearchHoverPopup : MonoBehaviour
     private Image progressFill;
     private Image heroDivider;
     private TMP_Text progressText;
+    private Image scrollTrack;
+    private Image scrollHandle;
+    private const float ScrollBarWidth = 6f;
+    private const float MinimumIconSize = 110f;
     private bool pinned;
     private bool visible;
     private float showAt;
@@ -200,6 +204,7 @@ public class ResearchHoverPopup : MonoBehaviour
         }
         if (!visible || CanvasRect == null) return;
         if (previousAvailableSize != AvailableRect().size) Resize();
+        UpdateScrollBar();
         Position();
         if (popupGroup != null)
             popupGroup.blocksRaycasts = pointer == null ||
@@ -286,7 +291,7 @@ public class ResearchHoverPopup : MonoBehaviour
         {
             nameText = CreateText("Name", popupRect, 28, headingColor);
             nameText.enableAutoSizing = true;
-            nameText.fontSizeMin = 16;
+            nameText.fontSizeMin = 24;
             nameText.fontSizeMax = 28;
             nameText.textWrappingMode = TextWrappingModes.NoWrap;
             nameText.overflowMode = TextOverflowModes.Ellipsis;
@@ -296,7 +301,7 @@ public class ResearchHoverPopup : MonoBehaviour
         {
             summaryText = CreateText("Age and Status", popupRect, 16, secondaryColor);
             summaryText.enableAutoSizing = true;
-            summaryText.fontSizeMin = 11;
+            summaryText.fontSizeMin = 15;
             summaryText.fontSizeMax = 16;
             summaryText.textWrappingMode = TextWrappingModes.NoWrap;
             summaryText.overflowMode = TextOverflowModes.Ellipsis;
@@ -310,7 +315,7 @@ public class ResearchHoverPopup : MonoBehaviour
             progressFill.rectTransform.offsetMin = progressFill.rectTransform.offsetMax = Vector2.zero;
             progressText = CreateText("Label", progressTrack.transform, 14, headingColor);
             progressText.enableAutoSizing = true;
-            progressText.fontSizeMin = 10;
+            progressText.fontSizeMin = 13;
             progressText.fontSizeMax = 14;
             progressText.textWrappingMode = TextWrappingModes.NoWrap;
             progressText.alignment = TextAlignmentOptions.Center;
@@ -339,6 +344,12 @@ public class ResearchHoverPopup : MonoBehaviour
             bodyText.rectTransform.anchorMax = Vector2.one;
             bodyText.rectTransform.pivot = new Vector2(0, 1);
             bodyText.rectTransform.anchoredPosition = Vector2.zero;
+        }
+        if (scrollTrack == null)
+        {
+            scrollTrack = CreateImage("Scroll Track", popupRect, progressTrackColor);
+            scrollHandle = CreateImage("Scroll Handle", scrollTrack.transform, progressFillColor);
+            scrollHandle.rectTransform.offsetMin = scrollHandle.rectTransform.offsetMax = Vector2.zero;
         }
         detailsScroll.content = bodyText.rectTransform;
         bodyText.enableAutoSizing = false;
@@ -413,19 +424,29 @@ public class ResearchHoverPopup : MonoBehaviour
         float titleBottom = titleHeight - 6;
         float height;
         float iconSize;
-        if (backgroundSprite != null && backgroundSprite.border == Vector4.zero)
+        if (backgroundSprite != null)
         {
-            // Unsliced artwork keeps its aspect ratio, and every text region is inset to the painted frame.
+            // The painted frame is scaled to the popup width and every text region is inset to it. Artwork with
+            // slice borders then stretches between title and foot, so the panel grows with its text.
             float aspect = backgroundSprite.rect.width / backgroundSprite.rect.height;
-            height = Mathf.Min(width / aspect, maximumHeight);
-            width = Mathf.Min(width, height * aspect);
+            float natural = Mathf.Min(width / aspect, maximumHeight);
+            width = Mathf.Min(width, natural * aspect);
             left = width * Mathf.Clamp(unslicedContentInsets.x, 0, 0.4f);
-            bottom = height * Mathf.Clamp(unslicedContentInsets.y, 0, 0.4f);
+            bottom = natural * Mathf.Clamp(unslicedContentInsets.y, 0, 0.4f);
             right = width * Mathf.Clamp(unslicedContentInsets.z, 0, 0.4f);
-            titleTop = height * Mathf.Clamp(unslicedContentInsets.w, 0, 0.4f);
-            titleHeight = Mathf.Max(titleTop + 40, height * unslicedTitleFraction) + 6;
-            titleBottom = titleHeight - 6 - Mathf.Max(6, height * 0.015f);
-            iconSize = FitIconSize(Mathf.Max(1, width - left - right), height - titleHeight - bottom);
+            titleTop = natural * Mathf.Clamp(unslicedContentInsets.w, 0, 0.4f);
+            titleHeight = Mathf.Max(titleTop + 40, natural * unslicedTitleFraction) + 6;
+            titleBottom = titleHeight - 6 - Mathf.Max(6, natural * 0.015f);
+            float inner = Mathf.Max(1, width - left - right);
+            float text = bodyText.GetPreferredValues(bodyText.text, inner, Mathf.Infinity).y;
+            bool grows = backgroundSprite.border != Vector4.zero;
+            float limit = grows ? maximumHeight : natural;
+            float room = limit - titleHeight - bottom;
+            iconSize = !iconImage.gameObject.activeSelf ? 0 : Mathf.Min(heroIconSize, inner,
+                Mathf.Max(Mathf.Min(MinimumIconSize, room * 0.4f), room - HeaderRowsHeight - text));
+            height = grows ? Mathf.Min(limit, titleHeight + iconSize + HeaderRowsHeight + text + bottom) : natural;
+            if (grows) backgroundImage.pixelsPerUnitMultiplier = backgroundSprite.rect.width / Mathf.Max(1, width) *
+                backgroundImage.canvas.referencePixelsPerUnit / backgroundSprite.pixelsPerUnit;
         }
         else
         {
@@ -441,6 +462,21 @@ public class ResearchHoverPopup : MonoBehaviour
         bodyText.rectTransform.sizeDelta = new Vector2(0, bodyHeight);
         ArrangeHeader(left, right, titleTop, titleBottom, titleHeight, iconSize, innerWidth);
         previousAvailableSize = available.size;
+        SetTopRect(scrollTrack.rectTransform, new Vector2(width - right + 4, -(titleHeight + iconSize + HeaderRowsHeight)),
+            new Vector2(ScrollBarWidth, Mathf.Max(1, height - titleHeight - iconSize - HeaderRowsHeight - bottom)));
+        UpdateScrollBar();
+    }
+
+    private void UpdateScrollBar()
+    {
+        if (scrollTrack == null || detailsScroll == null) return;
+        float view = scrollTrack.rectTransform.rect.height, content = bodyText.rectTransform.rect.height;
+        bool overflows = content > view + 2;
+        if (scrollTrack.gameObject.activeSelf != overflows) scrollTrack.gameObject.SetActive(overflows);
+        if (!overflows) return;
+        float share = Mathf.Clamp(view / content, 0.08f, 1f), start = (1 - share) * Mathf.Clamp01(detailsScroll.verticalNormalizedPosition);
+        scrollHandle.rectTransform.anchorMin = new Vector2(0, start);
+        scrollHandle.rectTransform.anchorMax = new Vector2(1, start + share);
     }
 
     private void ArrangeHeader(float left, float right, float titleTop, float titleBottom, float heroTop, float iconSize, float innerWidth)

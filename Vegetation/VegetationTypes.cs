@@ -36,11 +36,11 @@ public static class VegetationCategories
         category != VegetationCategory.Rock && category != VegetationCategory.DeadTree;
 }
 
-/// <summary>GPU layout shared with VegetationInstancedHDRP.shader (32 bytes).</summary>
+/// <summary>GPU layout shared with VegetationInstancedHDRP.shader (40 bytes).</summary>
 [StructLayout(LayoutKind.Sequential)]
 public struct VegetationInstance
 {
-    public const int Stride = 32;
+    public const int Stride = 40;
 
     /// <summary>Base position in the space of the chunk root the instance is drawn with.</summary>
     public Vector3 position;
@@ -54,6 +54,8 @@ public struct VegetationInstance
     public uint tile;
     /// <summary>RGBA8 tint multiplier stored at half range (0..2).</summary>
     public uint tint;
+    /// <summary>Rise of the ground per unit along x and z. Lets a wide clump follow a hillside; zero for single plants.</summary>
+    public Vector2 slope;
 
     public static uint PackTint(Color color)
     {
@@ -82,6 +84,7 @@ public static class VegetationTileState
 public struct VegetationLighting
 {
     public float contactStrength;
+    public float shadowStrength;
     public Vector3 lightDirection;
     public Color lightColor;
     public float directionalStrength;

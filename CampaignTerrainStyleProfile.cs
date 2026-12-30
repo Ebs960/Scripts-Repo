@@ -317,7 +317,7 @@ public class CampaignTerrainStyleProfile : ScriptableObject
     public float groundMaterialColorInfluence = 0.45f;
     [Min(0.05f), Tooltip("World size of one ground texture repeat, in hexes.")]
     public float groundTextureSizeHexes = 0.55f;
-    [Range(0f, 1f)] public float groundNormalStrength = 0.6f;
+    [Range(0f, 2f)] public float groundNormalStrength = 0.6f;
 
     [Header("Environmental Control Map")]
     [Range(2, 8), Tooltip("Control texels per hex. R moisture, G forest, B exposed earth, A rock.")]
@@ -335,6 +335,12 @@ public class CampaignTerrainStyleProfile : ScriptableObject
     public float cliffEndRampFraction = 0.3f;
     [Range(0f, 0.3f), Tooltip("Height of the irregular rocky lip along the top of a cliff.")]
     public float cliffLipHeight = 0.07f;
+    [Range(0f, 2f), Tooltip("Average height of the rock outcrops along the top of a cliff, in world units. They mark the edge when it is seen from behind. Zero disables them.")]
+    public float cliffOutcropHeight = 0.7f;
+    [Range(0.05f, 0.45f), Tooltip("Depth of the outcrops behind the cliff edge, as a fraction of the hex radius.")]
+    public float cliffOutcropWidth = 0.3f;
+    [Range(0f, 3f), Tooltip("Average number of loose boulders along one cliff edge, on top and again at its foot. Skipped in the far distance.")]
+    public float cliffBoulders = 1.3f;
     [Range(0f, 0.3f), Tooltip("Depth of recesses in a cliff face, as a fraction of the hex radius.")]
     public float cliffRecessDepth = 0.09f;
     [Range(0f, 0.4f), Tooltip("Scree slope at the cliff base, as a fraction of the drop.")]
@@ -381,7 +387,8 @@ public class CampaignTerrainStyleProfile : ScriptableObject
 
     [Header("Atmosphere")]
     public Color atmosphereColor = new Color(0.72f, 0.79f, 0.88f, 1f);
-    [Min(0f)] public float atmosphereStartHexes = 30f;
+    [Min(0f), Tooltip("Haze distances count from the ground below the camera toward the horizon, so zooming out does not add haze.")]
+    public float atmosphereStartHexes = 30f;
     [Min(0f)] public float atmosphereEndHexes = 140f;
     [Range(0f, 0.6f)] public float atmosphereStrength = 0.18f;
     [Range(0f, 1f)] public float distantDesaturation = 0.2f;
@@ -415,7 +422,8 @@ public class CampaignTerrainStyleProfile : ScriptableObject
 
     [Header("Campaign Lighting")]
     [Range(0f, 1f)] public float campaignAmbientFloor = 0.29f;
-    [Range(0f, 1f)] public float campaignDirectionalStrength = 0.60f;
+    [Range(0f, 2.5f), Tooltip("Sunlight on the ground. Above 1, slopes facing the sun shine brighter than their texture.")]
+    public float campaignDirectionalStrength = 0.60f;
     [Range(0f, 1f)]
     [Tooltip("Terrain AO strength.")]
     public float campaignAOStrength = 0.55f;

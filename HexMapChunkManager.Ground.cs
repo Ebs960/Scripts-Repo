@@ -105,9 +105,13 @@ public partial class HexMapChunkManager
         material.SetVector("_ReliefMix", new Vector4(p.cliffTextureSizeHexes * textureHex, p.cliffBaseOcclusion, p.reliefShadingStrength, p.vegetationContactStrength));
         material.SetVector("_PeakMix", new Vector4(p.mountainFoundationFraction, p.mountainElevationRockExposure,
             p.dynamicMountainSnow ? p.mountainSnowLine : 2f, p.mountainSnowSoftness));
-        material.SetVector("_Haze", new Vector4(p.atmosphereStartHexes * hex, p.atmosphereEndHexes * hex,
-            p.atmosphereStrength, p.distantDesaturation));
+        var haze = new Vector4(p.atmosphereStartHexes * hex, p.atmosphereEndHexes * hex,
+            p.atmosphereStrength, p.distantDesaturation);
+        material.SetVector("_Haze", haze);
         material.SetColor("_HazeColor", p.atmosphereColor);
+        // Plants and water fade with the ground they stand on.
+        Shader.SetGlobalVector("_LandHaze", haze);
+        Shader.SetGlobalVector("_LandHazeColor", p.atmosphereColor.linear);
         material.SetColor("_LedgeColor", p.gameplayCliffColor);
         material.SetFloat("_CloudShade", p.cloudShade);
         material.SetFloat("_GroundSeed", (planetGenerator.seed & 65535) * 0.0137f);

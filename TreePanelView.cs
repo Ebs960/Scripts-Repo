@@ -211,10 +211,12 @@ public class TreePanelView : MonoBehaviour
         {
             label.color = new Color(0.94f, 0.94f, 0.91f);
             label.enableAutoSizing = true;
-            label.fontSizeMin = 14;
             label.fontSizeMax = label == titleText ? 32 : label == focusText ? 26
                 : label == progressText || label == turnsRemainingText ? 18
                 : Mathf.Min(24, Mathf.Max(14, label.fontSize));
+            // Close to the full size, so both trees and every title look alike.
+            label.fontSizeMin = label.fontSizeMax * 0.85f;
+            label.overflowMode = TextOverflowModes.Ellipsis;
             label.textWrappingMode = TextWrappingModes.NoWrap;
         }
         if (hidePermanentDetails) HideLegacyDetails();

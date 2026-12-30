@@ -10,6 +10,14 @@ public sealed class ResearchUnlockIndex
         public Sprite icon;
     }
 
+    public enum Kind { Other, Equipment, Government, Policy, Resource }
+
+    private readonly Dictionary<(Object research, Kind kind), List<string>> names = new Dictionary<(Object, Kind), List<string>>();
+
+    /// <summary>Every unlock of one kind by name. Unlike the node's icons, variants that share artwork are all listed.</summary>
+    public IReadOnlyList<string> Names(Object research, Kind kind) =>
+        research != null && names.TryGetValue((research, kind), out var list) ? list : System.Array.Empty<string>();
+
     private static readonly List<Entry> Nothing = new List<Entry>();
     private readonly Dictionary<Object, List<Entry>> entries = new Dictionary<Object, List<Entry>>();
 
@@ -43,13 +51,13 @@ public sealed class ResearchUnlockIndex
         foreach (var item in ResourceCache.GetAllImprovements() ?? new ImprovementData[0])
             if (item != null && !item.retiredFromConstruction) Add(item.improvementName, item.icon, item.requiredTechs, item.requiredCultures);
         foreach (var item in ResourceCache.GetAllEquipment() ?? new EquipmentData[0])
-            if (item != null) Add(item.equipmentName, item.icon, item.requiredTechs, item.requiredCultures);
+            if (item != null) Add(item.equipmentName, item.icon, item.requiredTechs, item.requiredCultures, Kind.Equipment);
         foreach (var item in ResourceCache.GetAllGovernmentData() ?? new GovernmentData[0])
-            if (item != null) Add(item.governmentName, item.icon, item.requiredTechs, item.requiredCultures);
+            if (item != null) Add(item.governmentName, item.icon, item.requiredTechs, item.requiredCultures, Kind.Government);
         foreach (var item in ResourceCache.GetAllPolicyData() ?? new PolicyData[0])
-            if (item != null) Add(item.policyName, item.icon, item.requiredTechs, item.requiredCultures);
+            if (item != null) Add(item.policyName, item.icon, item.requiredTechs, item.requiredCultures, Kind.Policy);
         foreach (var item in ResourceCache.GetAllResourceData() ?? new ResourceData[0])
-            if (item != null) Add(item.resourceName, item.icon, item.requiredTechsToReveal, item.requiredCulturesToReveal);
+            if (item != null) Add(item.resourceName, item.icon, item.requiredTechsToReveal, item.requiredCulturesToReveal, Kind.Resource);
         foreach (var item in ResourceCache.GetAllImprovements() ?? new ImprovementData[0])
             if (item != null && !item.retiredFromConstruction && item.availableUpgrades != null)
                 foreach (var upgrade in item.availableUpgrades)
@@ -84,16 +92,18 @@ public sealed class ResearchUnlockIndex
         list.AddRange(pictured);
     }
 
-    private void Add(string name, Sprite icon, TechData[] techs, CultureData[] cultures)
+    private void Add(string name, Sprite icon, TechData[] techs, CultureData[] cultures, Kind kind = Kind.Other)
     {
         if (string.IsNullOrWhiteSpace(name)) return;
-        if (techs != null) foreach (var tech in techs) Add(tech, name, icon);
-        if (cultures != null) foreach (var culture in cultures) Add(culture, name, icon);
+        if (techs != null) foreach (var tech in techs) Add(tech, name, icon, kind);
+        if (cultures != null) foreach (var culture in cultures) Add(culture, name, icon, kind);
     }
 
-    private void Add(Object research, string name, Sprite icon)
+    private void Add(Object research, string name, Sprite icon, Kind kind = Kind.Other)
     {
         if (research == null) return;
+        if (!names.TryGetValue((research, kind), out var known)) names[(research, kind)] = known = new List<string>();
+        if (!known.Contains(name)) known.Add(name);
         if (!entries.TryGetValue(research, out var list)) entries[research] = list = new List<Entry>();
         // Regional variants share a name or artwork; one of them is enough.
         foreach (var entry in list) if (entry.name == name || icon != null && entry.icon == icon) return;

@@ -72,6 +72,7 @@ public sealed class VegetationGpuRenderer : IDisposable
     private static readonly int TileStatesId = Shader.PropertyToID("_VegTileStates");
     private static readonly int TileStateCountId = Shader.PropertyToID("_VegTileStateCount");
     private static readonly int PartMatrixId = Shader.PropertyToID("_VegPartMatrix");
+    private static readonly int ShadowStrengthId = Shader.PropertyToID("_VegShadowStrength");
     private static readonly int ShadowDistanceId = Shader.PropertyToID("_VegShadowDistance");
     private static readonly int LodRangeId = Shader.PropertyToID("_VegLodRange");
     private static readonly int ThinningId = Shader.PropertyToID("_VegThinning");
@@ -232,6 +233,7 @@ public sealed class VegetationGpuRenderer : IDisposable
         Shader.SetGlobalVector(SkyAmbientId, new Vector4(lighting.skyAmbient.r, lighting.skyAmbient.g, lighting.skyAmbient.b, lighting.ambientFloor));
         Shader.SetGlobalVector(GroundAmbientId, new Vector4(lighting.groundAmbient.r, lighting.groundAmbient.g, lighting.groundAmbient.b, lighting.wrap));
         Shader.SetGlobalVector(FogColorId, lighting.fogColor);
+        Shader.SetGlobalFloat(ShadowStrengthId, lighting.shadowStrength);
     }
 
     Matrix4x4 lastView, lastMap;
@@ -280,7 +282,7 @@ public sealed class VegetationGpuRenderer : IDisposable
             bool campaignGrass = grass && context.mapTransform != default(Matrix4x4);
             float zoom = context.camera.orthographic ? context.camera.orthographicSize :
                 Mathf.Abs(context.camera.transform.position.y - context.mapTransform.GetColumn(3).y);
-            float grassFade = campaignGrass ? 1f - Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(7f,25f,zoom / unit)) : 1f;
+            float grassFade = campaignGrass ? 1f - Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(10f,32f,zoom / unit)) : 1f;
             if (grassFade <= 0.005f) continue;
             float maxDistance = quality.maxDistance * unit * Mathf.Lerp(0.45f,1f,grassFade);
             float fade = Mathf.Max(0.001f, quality.fadeLength * unit);

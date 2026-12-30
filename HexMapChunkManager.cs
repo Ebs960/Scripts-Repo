@@ -3894,7 +3894,8 @@ public partial class HexMapChunkManager : MonoBehaviour
         material.SetColor("_CampaignGroundAmbientColor", s.groundAmbientColor);
         material.SetFloat("_CampaignWrapLighting", s.wrapLighting);
         material.SetFloat("_CampaignSpecularStrength", s.specularStrength);
-        material.SetFloat("_CampaignShadowStrength", sun != null && sun.shadows != LightShadows.None ? s.sunShadowStrength : 0f);
+        float shadowStrength = sun != null && sun.shadows != LightShadows.None ? s.sunShadowStrength : 0f;
+        material.SetFloat("_CampaignShadowStrength", shadowStrength);
 
         VegetationLighting vegetationLighting = VegetationLighting.Default;
         vegetationLighting.lightDirection = direction;
@@ -3904,6 +3905,7 @@ public partial class HexMapChunkManager : MonoBehaviour
         vegetationLighting.skyAmbient = s.skyAmbientColor;
         vegetationLighting.groundAmbient = s.groundAmbientColor;
         vegetationLighting.wrap = s.wrapLighting;
+        vegetationLighting.shadowStrength = shadowStrength;
         vegetationLighting.contactStrength = _activeStyle != null ? _activeStyle.vegetationContactStrength : 0f;
         _vegetationLighting = vegetationLighting;
         if (vegetationRenderer != null)

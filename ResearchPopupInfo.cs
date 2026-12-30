@@ -24,6 +24,10 @@ public class ResearchPopupInfo
     public string buildings;
     public string improvements;
     public string units;
+    public string equipment;
+    public string governments;
+    public string policies;
+    public string reveals;
     public string otherUnlocks;
     public string yields;
     public string bonuses;
@@ -64,6 +68,10 @@ public class ResearchPopupInfo
         Append(body, "Buildings", buildings);
         Append(body, "Improvements", improvements);
         Append(body, "Units", units);
+        Append(body, "Equipment", equipment);
+        Append(body, "Governments", governments);
+        Append(body, "Policies", policies);
+        Append(body, "Reveals", reveals);
         Append(body, "Other Unlocks", otherUnlocks);
         Append(body, null, yields);
         Append(body, "Bonuses", bonuses);
@@ -71,6 +79,23 @@ public class ResearchPopupInfo
         Append(body, "Upgrade", upgrades);
         Append(body, "Leads To", leadsTo);
         return body.ToString();
+    }
+
+    /// <summary>Lists the unlocks the node shows as icons, each under its own heading.</summary>
+    public void SetIndexedUnlocks(ResearchUnlockIndex index, UnityEngine.Object research, List<string> remaining)
+    {
+        if (index == null) return;
+        string Take(ResearchUnlockIndex.Kind kind)
+        {
+            var found = new List<string>(index.Names(research, kind));
+            remaining.RemoveAll(found.Contains);
+            return JoinRelevant(found);
+        }
+        equipment = Take(ResearchUnlockIndex.Kind.Equipment);
+        governments = Take(ResearchUnlockIndex.Kind.Government);
+        policies = Take(ResearchUnlockIndex.Kind.Policy);
+        reveals = Take(ResearchUnlockIndex.Kind.Resource);
+        otherUnlocks = JoinRelevant(remaining);
     }
 
     private static void Append(StringBuilder body, string label, string value)

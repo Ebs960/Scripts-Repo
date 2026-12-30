@@ -160,6 +160,8 @@ Shader "Custom/SG_WaterTile"
             float _RiverIceTiling;
             float _IceNormalStrength;
             float4 _ShoreDistanceArea;
+            float4 _LandHaze;
+            float4 _LandHazeColor;
 
             // Camera-relative positions would make every pattern slide along with the camera.
             // Tactical boards are offset far from the campaign, so they subtract a local origin.
@@ -315,6 +317,15 @@ Shader "Custom/SG_WaterTile"
                     color = lerp(color, ice, freezeAmount);
                     // Frozen water turns opaque as it solidifies.
                     alpha = lerp(alpha, 1.0, saturate((freezeAmount - _FreezeOpaqueThreshold) / max(1.0 - _FreezeOpaqueThreshold, 0.001)));
+                }
+
+                // Same distance haze as the land, so coast and sea fade into the horizon together.
+                if (_LandHaze.z > 0.0)
+                {
+                    float3 hazePosition = GetAbsolutePositionWS(input.positionWS);
+                    float hazeDistance = max(0.0, distance(_WorldSpaceCameraPos, hazePosition) - 1.15 * abs(_WorldSpaceCameraPos.y - hazePosition.y));
+                    float haze = smoothstep(_LandHaze.x, max(_LandHaze.x + 0.01, _LandHaze.y), hazeDistance);
+                    color = lerp(color, _LandHazeColor.rgb, haze * _LandHaze.z);
                 }
 
                 return float4(color, alpha * (1.0 - saturate(input.mouthFade)));

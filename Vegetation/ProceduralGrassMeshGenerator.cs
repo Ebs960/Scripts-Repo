@@ -22,6 +22,10 @@ public struct ProceduralGrassSettings
     public Color tipColor;
     [Range(0f, 0.5f)] public float colorVariation;
     public int seed;
+    [Tooltip("Tufts in one clump. Zero or one is a single tuft.")]
+    [Min(0)] public int tufts;
+    [Tooltip("Radius over which the tufts of a clump are scattered, in mesh units.")]
+    [Min(0f)] public float clumpRadius;
 
     public static ProceduralGrassSettings Default(ProceduralGrassType type)
     {
@@ -119,6 +123,8 @@ public static class ProceduralGrassMeshGenerator
         var random = new System.Random(settings.seed);
         int minBlades = Mathf.Max(1, settings.bladeCount.x);
         int maxBlades = Mathf.Max(minBlades, settings.bladeCount.y);
+        int tufts = Mathf.Max(1, settings.tufts);
+        if (reduced && tufts > 1) tufts = Mathf.Max(2, Mathf.CeilToInt(tufts * 0.6f));
         int blades = random.Next(minBlades, maxBlades + 1);
         if (reduced) blades = Mathf.Max(2, Mathf.CeilToInt(blades * 0.5f));
 
@@ -128,6 +134,19 @@ public static class ProceduralGrassMeshGenerator
         var colors = new List<Color>(blades * 8);
         var triangles = new List<int>(blades * 15);
 
+        float clumpTurn = settings.tufts > 1 ? (float)random.NextDouble() * Mathf.PI * 2f : 0f;
+        for (int tuft = 0; tuft < tufts; tuft++)
+        {
+        // A golden-angle spiral with jitter spreads the tufts evenly without a visible pattern.
+        Vector3 tuftCenter = Vector3.zero;
+        float tuftSize = 1f;
+        if (tufts > 1)
+        {
+            float reach = settings.clumpRadius * Mathf.Sqrt((tuft + Range(random, 0.2f, 0.8f)) / tufts);
+            float direction = clumpTurn + tuft * 2.39996323f + Range(random, -0.5f, 0.5f);
+            tuftCenter = new Vector3(Mathf.Cos(direction) * reach, 0f, Mathf.Sin(direction) * reach);
+            tuftSize = Range(random, 0.65f, 1f);
+        }
         float startAngle = (float)random.NextDouble() * Mathf.PI * 2f;
         for (int b = 0; b < blades; b++)
         {
@@ -135,8 +154,8 @@ public static class ProceduralGrassMeshGenerator
             float angle = startAngle + (b + Range(random, -0.3f, 0.3f)) * Mathf.PI * 2f / blades;
             var outward = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
             float baseRadius = settings.spread * Mathf.Sqrt((float)random.NextDouble());
-            Vector3 basePosition = outward * baseRadius;
-            float height = Range(random, settings.height.x, settings.height.y);
+            Vector3 basePosition = tuftCenter + outward * baseRadius;
+            float height = tuftSize * Range(random, settings.height.x, settings.height.y);
             float width = Range(random, settings.width.x, settings.width.y);
             float curvature = Mathf.Clamp01(Range(random, settings.curvature.x, settings.curvature.y));
             int segments = Mathf.Clamp(random.Next(settings.segments.x, Mathf.Max(settings.segments.x, settings.segments.y) + 1), 1, 6);
@@ -147,6 +166,7 @@ public static class ProceduralGrassMeshGenerator
             Color root = Vary(random, settings.baseColor, settings.colorVariation * 0.5f);
             AddBlade(vertices, normals, uvs, colors, triangles, basePosition, outward, height, width,
                 curvature, leanRadians, twist, segments, root, tint);
+        }
         }
 
         var mesh = new Mesh { name = name ?? "Procedural Grass" };

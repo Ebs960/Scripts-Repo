@@ -430,7 +430,10 @@ public sealed class VegetationModelLibrary : IDisposable
             : ProceduralGrassSettings.Default(entry.type);
         if (campaignOnly)
         {
-            settings.bladeCount = new Vector2Int(2,4);
+            // The campaign plants clumps: one instance covers a patch of ground, which keeps thick grass affordable.
+            settings.bladeCount = new Vector2Int(3,4);
+            settings.tufts = 8;
+            settings.clumpRadius = 2.4f * settings.height.y;
             mesh = null;
             lodMesh = null;
         }

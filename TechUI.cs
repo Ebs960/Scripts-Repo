@@ -617,13 +617,19 @@ public class TechUI : MonoBehaviour
         if (tech.unlockedReligions != null)
             foreach (var r in tech.unlockedReligions)
                 if (r != null) AddUniqueUnlock(unlockItems, r.religionName);
+        if (tech.unlockedLeaders != null)
+            foreach (var leader in tech.unlockedLeaders)
+                if (leader != null) AddUniqueUnlock(unlockItems, leader.leaderName);
         if (tech.unlocksReligion)
             AddUniqueUnlock(unlockItems, "Religion Mechanics");
 
         info.buildings = ResearchPopupInfo.JoinRelevant(buildingUnlocks);
         info.improvements = ResearchPopupInfo.JoinRelevant(improvementUnlocks);
         info.units = ResearchPopupInfo.JoinRelevant(unitUnlocks);
-        info.otherUnlocks = ResearchPopupInfo.JoinRelevant(unlockItems.Except(buildingUnlocks).Except(improvementUnlocks).ToList());
+        var remainingUnlocks = unlockItems.Except(buildingUnlocks).Except(improvementUnlocks).ToList();
+        info.otherUnlocks = ResearchPopupInfo.JoinRelevant(remainingUnlocks);
+        if (unlockIndex == null) unlockIndex = new ResearchUnlockIndex();
+        info.SetIndexedUnlocks(unlockIndex, tech, remainingUnlocks);
         info.yields = FormatYieldInfo(tech);
         info.bonuses = ResearchPopupInfo.FormatBonuses(tech.attackBonus, tech.defenseBonus, tech.movementBonus);
         string targeted = ResearchBonusText.Describe(tech);

@@ -720,6 +720,108 @@ public class HexMapChunk : MonoBehaviour
             }
         }
 
+        // Broken rock standing along the top of a cliff, so the edge is visible from the high side too. Each knot
+        // of the rim carries a front lip, a crest and a foot buried behind it.
+        void AddRock(int tile, Vector3 a, Vector3 b, Vector3 c, Vector3 facing, Vector3 tangent, float shadeA, float shadeB, float shadeC, float warmth)
+        {
+            Vector3 face = Vector3.Cross(b - a, c - a);
+            if (face.sqrMagnitude < 1e-9f) return;
+            bool flip = Vector3.Dot(face, facing) < 0f;
+            if (flip) { face = -face; (b, c) = (c, b); (shadeB, shadeC) = (shadeC, shadeB); }
+            face.Normalize();
+            int first = vertices.Count;
+            void Corner(Vector3 v, float shade)
+            {
+                AddVertex(v, MapPositionToUV(new Vector3(v.x + chunkOriginX, 0f, v.z + chunkOriginZ)), face, tangent, vertices, uvs, normals, tangents);
+                relief.Add(new Vector4(0.92f, shade, 0f, warmth));
+            }
+            Corner(a, shadeA); Corner(b, shadeB); Corner(c, shadeC);
+            triangles.Add(first); triangles.Add(first + 1); triangles.Add(first + 2);
+        }
+
+        void AddOutcropRow(int tile, int edge, int cuts, Vector3 outward, Vector3 tangent)
+        {
+            var style = manager.ActiveTerrainStyle;
+            FillRelief(tile);
+            float warmth = manager.ReliefData(tile, grid.tileCenters[tile].x, grid.tileCenters[tile].z).w;
+            float start = manager.OutcropAtCorner(tile, edge, false, out Vector3 startIn);
+            float finish = manager.OutcropAtCorner(tile, edge, true, out Vector3 finishIn);
+            Vector3 lip0 = default, crest0 = default, foot0 = default;
+            float rise0 = 0f;
+            for (int k = 0; k <= cuts; k++)
+            {
+                float t = k / (float)cuts, middle = Mathf.Sin(Mathf.PI * t), joined = Mathf.Lerp(start, finish, t);
+                // Neighboring knots share a block, so rocks read as chunks instead of teeth.
+                float block = ForestDistribution.UnitValue(tile * 31 + edge, (k + 1) / 2, 211), grain = ForestDistribution.UnitValue(tile * 31 + edge, k, 223);
+                float tall = joined * (1f - 0.7f * middle) + middle * (0.12f + 1.45f * block * block + 0.3f * grain);
+                float rise = rim[k].y - lowerY[k] < 0.05f ? 0f : style.cliffOutcropHeight * Mathf.Max(0f, tall);
+                Vector3 lean = Vector3.Lerp(t < 0.5f ? startIn : finishIn, -outward, Mathf.SmoothStep(0f, 1f, 2f * Mathf.Min(t, 1f - t))).normalized;
+                float depth = fullRadius * style.cliffOutcropWidth * Mathf.Clamp(0.4f + 0.55f * tall + middle * (0.7f * grain - 0.3f), 0.3f, 1.25f);
+                Vector3 lip = rim[k] + lean * (depth * (0.16f - 0.3f * middle * (block - 0.4f))) + Vector3.up * (rise * (0.82f - 0.25f * middle * grain));
+                Vector3 crest = rim[k] + lean * (depth * (0.5f + 0.3f * middle * (grain - 0.5f))) + Vector3.up * (rise * (1f - 0.3f * middle * (1f - grain)));
+                Vector3 foot = rim[k] + lean * depth;
+                foot.y = Mathf.Min(rim[k].y + rise, Sample(tile, foot.x + chunkOriginX, foot.z + chunkOriginZ) - flatY) - 0.08f;
+                if (k > 0 && (rise > 0.02f || rise0 > 0.02f))
+                {
+                    Vector3 front = outward + Vector3.up * 0.25f, back = Vector3.up * 0.4f - outward;
+                    AddRock(tile, rim[k - 1], rim[k], lip0, front, tangent, 0.35f, 0.35f, 0.05f, warmth);
+                    AddRock(tile, rim[k], lip, lip0, front, tangent, 0.35f, 0.05f, 0.05f, warmth);
+                    AddRock(tile, lip0, lip, crest0, Vector3.up, tangent, 0.05f, 0.05f, 0f, warmth);
+                    AddRock(tile, lip, crest, crest0, Vector3.up, tangent, 0.05f, 0f, 0f, warmth);
+                    AddRock(tile, crest0, crest, foot0, back, tangent, 0f, 0f, 0.6f, warmth);
+                    AddRock(tile, crest, foot, foot0, back, tangent, 0f, 0.6f, 0.6f, warmth);
+                }
+                (lip0, crest0, foot0, rise0) = (lip, crest, foot, rise);
+            }
+            if (lod > 1 || style.cliffBoulders <= 0f) return;
+            int seed = tile * 31 + edge, lower = manager.TileAcross(tile, edge);
+            for (int side = 0; side < 2; side++)
+            {
+                int count = Mathf.FloorToInt(style.cliffBoulders * 2f * ForestDistribution.UnitValue(seed, side, 241) + 0.5f);
+                for (int n = 0; n < count; n++)
+                {
+                    float Pick(int salt) => ForestDistribution.UnitValue(seed, n * 7 + side, salt);
+                    int knot = Mathf.Clamp(Mathf.RoundToInt(cuts * Mathf.Lerp(0.12f, 0.88f, Pick(251))), 1, cuts - 1);
+                    if (rim[knot].y - lowerY[knot] < 1f || side == 1 && lower < 0) continue;
+                    float size = Mathf.Lerp(0.05f, 0.13f, Pick(257) * Pick(263)) * fullRadius;
+                    Vector3 at = rim[knot] + outward * (side == 0 ? -fullRadius * Mathf.Lerp(0.2f, 0.62f, Pick(269)) : fullRadius * Mathf.Lerp(0.07f, 0.34f, Pick(269)));
+                    AddBoulder(side == 0 ? tile : lower, at, size, seed * 5 + n * 2 + side, tangent, warmth);
+                }
+            }
+        }
+
+        void AddBoulder(int tile, Vector3 at, float size, int seed, Vector3 tangent, float warmth)
+        {
+            const int Sides = 5;
+            Vector3 heart = at;
+            heart.y = Sample(tile, at.x + chunkOriginX, at.z + chunkOriginZ) - flatY;
+            float turn = 6.283185f * ForestDistribution.UnitValue(seed, 1, 271), squash = Mathf.Lerp(0.55f, 0.95f, ForestDistribution.UnitValue(seed, 2, 271));
+            // Three uneven rings: buried base, widest shoulder and a tilted top.
+            Vector3 Ring(int ring, int side)
+            {
+                side %= Sides;
+                float wild = ForestDistribution.UnitValue(seed, ring * 11 + side, 277);
+                float angle = turn + (side + 0.5f * (wild - 0.5f) + ring * 0.35f) * 6.283185f / Sides;
+                float radius = size * (ring == 0 ? 0.95f : ring == 1 ? 1f : 0.55f) * Mathf.Lerp(0.75f, 1.2f, wild);
+                float up = size * squash * (ring == 0 ? -0.45f : ring == 1 ? 0.3f + 0.4f * wild : 0.85f + 0.4f * wild);
+                return heart + new Vector3(Mathf.Cos(angle) * radius, up, Mathf.Sin(angle) * radius);
+            }
+            Vector3 top = heart + Vector3.up * (size * squash * 1.05f);
+            for (int side = 0; side < Sides; side++)
+            {
+                for (int ring = 0; ring < 2; ring++)
+                {
+                    Vector3 a = Ring(ring, side), b = Ring(ring, side + 1), c = Ring(ring + 1, side), d = Ring(ring + 1, side + 1);
+                    Vector3 away = (a + b) * 0.5f - heart;
+                    away.y = 0.2f * size;
+                    float low = ring == 0 ? 0.7f : 0.15f, high = ring == 0 ? 0.15f : 0f;
+                    AddRock(tile, a, b, c, away, tangent, low, low, high, warmth);
+                    AddRock(tile, b, d, c, away, tangent, low, high, high, warmth);
+                }
+                AddRock(tile, Ring(2, side), Ring(2, side + 1), top, Vector3.up, tangent, 0f, 0f, 0f, warmth);
+            }
+        }
+
         foreach (int tileIndex in tileIndices)
         {
             if (tileIndex < 0 || tileIndex >= grid.TileCount)
@@ -836,6 +938,9 @@ public class HexMapChunk : MonoBehaviour
                         normals[i] = face;
                     }
                 }
+
+                if (cliff && manager.ActiveTerrainStyle.cliffOutcropHeight > 0.001f && manager.IsCliffTop(tileIndex, edge))
+                    AddOutcropRow(tileIndex, edge, cuts, outward, edgeTangent);
 
                 // Wall: only where this tile's rim is above the neighbor's surface. The lower tile
                 // adds nothing, and a crossing is split exactly where both rims meet.

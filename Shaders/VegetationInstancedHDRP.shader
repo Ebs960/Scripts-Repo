@@ -44,6 +44,7 @@ Shader "Custom/VegetationInstancedHDRP"
         float random;
         uint tile;
         uint tint;
+        float2 slope; // ground rise per world unit along x and z, for clumps wider than a single plant
     };
 
     struct VegRange
@@ -78,6 +79,9 @@ Shader "Custom/VegetationInstancedHDRP"
     float4 _VegSkyAmbient;     // rgb sky, a ambient floor
     float4 _VegGroundAmbient;  // rgb ground bounce, a wrap
     float4 _VegFogColor;       // rgb, a opacity on explored-but-not-visible tiles
+    float4 _LandHaze;          // x start, y end, z strength, w desaturation (shared with the campaign ground)
+    float4 _LandHazeColor;
+    float _VegShadowStrength;  // how strongly the sun shadow darkens plants, matching the ground
 
     struct Attributes
     {
@@ -95,6 +99,8 @@ Shader "Custom/VegetationInstancedHDRP"
         float2 uv : TEXCOORD1;
         float4 color : TEXCOORD2;
         float shadowFade : TEXCOORD4;
+        float haze : TEXCOORD5;
+        float3 positionRWS : TEXCOORD6;
         float4 fade : TEXCOORD3; // x fade in, y fade out, z fog state, w snow
     };
 
@@ -167,6 +173,7 @@ Shader "Custom/VegetationInstancedHDRP"
         sincos(instance.yaw, s, c);
         float scale = instance.scale * shrink;
         float3 local = instance.position + RotateYaw(positionMS, s, c) * scale;
+        local.y += dot(instance.slope, local.xz - instance.position.xz);
         float3 positionWS = mul(root, float4(local, 1.0)).xyz;
         float3 normalWS = normalize(mul((float3x3)root, RotateYaw(normalMS, s, c)));
 
@@ -188,12 +195,15 @@ Shader "Custom/VegetationInstancedHDRP"
         }
 
         Varyings o;
-        o.positionCS = TransformWorldToHClip(GetCameraRelativePositionWS(positionWS));
+        o.positionRWS = GetCameraRelativePositionWS(positionWS);
+        o.positionCS = TransformWorldToHClip(o.positionRWS);
         o.normalWS = normalWS;
         o.uv = input.uv * _BaseColorMap_ST.xy + _BaseColorMap_ST.zw;
         float3 vertexColor = _UseVertexColor > 0.5 ? input.color.rgb : float3(1.0, 1.0, 1.0);
         vertexColor *= 1.0 - _VegWindParams.z * (1.0 - smoothstep(0.0, 0.26, positionMS.y / max(0.0001, _VegModel.x)));
         o.color = float4(vertexColor * UnpackTint(instance.tint).rgb, 1.0);
+        float hazeDistance = max(0.0, distance(positionWS, _VegCameraPositionWS.xyz) - 1.15 * abs(_VegCameraPositionWS.y - positionWS.y));
+        o.haze = _LandHaze.z > 0.0 ? smoothstep(_LandHaze.x, max(_LandHaze.x + 0.01, _LandHaze.y), hazeDistance) : 0.0;
         o.shadowFade = saturate((_VegShadowDistance-dist)/max(0.01,_VegShadowDistance*0.17));
         o.fade = float4(fadeIn, fadeOut, (float)fog, (state & 4u) != 0u ? 1.0 : 0.0);
         return o;
@@ -244,6 +254,29 @@ Shader "Custom/VegetationInstancedHDRP"
             #pragma vertex VegVert
             #pragma fragment frag
 
+            // Same sun shadow lookup as the campaign terrain.
+            #define SHADERPASS SHADERPASS_FORWARD
+            #define SHADEROPTIONS_SHADOW_ALGORITHM SHADOW_ALGORITHM_CLASSIC
+            #define PUNCTUAL_SHADOW_MEDIUM
+            #define DIRECTIONAL_SHADOW_MEDIUM
+            #define AREA_SHADOW_MEDIUM
+            #include "Packages/com.unity.render-pipelines.high-definition-config/Runtime/ShaderConfig.cs.hlsl"
+            #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Material.hlsl"
+            #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Lighting/Lighting.hlsl"
+            #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Lighting/LightLoop/LightLoopDef.hlsl"
+            #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/Lit.hlsl"
+
+            float VegSunShadow(float4 positionCS, float3 positionRWS)
+            {
+                if (_VegShadowStrength <= 0.0001 || _DirectionalShadowIndex < 0) return 1.0;
+                DirectionalLightData sun = _DirectionalLightDatas[_DirectionalShadowIndex];
+                HDShadowContext shadowContext = InitShadowContext();
+                // Biasing along up instead of the leaf normal keeps thin blades from shadowing themselves.
+                float shadow = GetDirectionalShadowAttenuation(shadowContext, positionCS.xy, positionRWS, float3(0.0, 1.0, 0.0),
+                    sun.shadowIndex, -sun.forward);
+                return lerp(1.0, shadow, saturate(_VegShadowStrength));
+            }
+
             float4 frag(Varyings input, bool isFrontFace : SV_IsFrontFace) : SV_Target
             {
                 float4 texel = SAMPLE_TEXTURE2D(_BaseColorMap, sampler_BaseColorMap, input.uv);
@@ -259,10 +292,10 @@ Shader "Custom/VegetationInstancedHDRP"
                 float hemi = saturate(n.y * 0.5 + 0.5);
                 float3 ambient = saturate(_VegSkyAmbient.a)
                     * lerp(saturate(_VegGroundAmbient.rgb), saturate(_VegSkyAmbient.rgb), hemi);
-                float3 lightColor = saturate(_VegLightColor.rgb) * saturate(_VegLightColor.a);
+                float3 lightColor = saturate(_VegLightColor.rgb) * max(_VegLightColor.a, 0.0) * VegSunShadow(input.positionCS, input.positionRWS);
                 float3 direct = ndotl * lightColor;
                 float3 transmitted = saturate(dot(-n, lightDir)) * _Translucency * lightColor;
-                float3 shade = min(ambient + direct + transmitted, 1.1);
+                float3 shade = min(ambient + direct + transmitted, max(1.1, 2.0 * _VegLightColor.a));
                 float3 color = albedo * shade;
 
                 if (input.fade.w > 0.5 && _VegModel.w > 0.5)
@@ -270,6 +303,9 @@ Shader "Custom/VegetationInstancedHDRP"
                     float snow = saturate(n.y * 1.4 - 0.2) * _SnowStrength;
                     color = lerp(color, float3(0.9, 0.92, 0.95) * shade, snow);
                 }
+
+                float luma = dot(color, float3(0.2126, 0.7152, 0.0722));
+                color = lerp(lerp(color, luma.xxx, input.haze * _LandHaze.w), _LandHazeColor.rgb, input.haze * _LandHaze.z);
 
                 // Explored but not currently visible: match the terrain's fog tint.
                 if (input.fade.z < 1.5)
