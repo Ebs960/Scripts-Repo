@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Telepathy
   cultureAge: 19
-  description: 
+  description: "Conversation is now silent, instant, and a good deal more honest than anyone was used to."
   cultureIcon: {fileID: 21300000, guid: b295471fb76a0404baea1b2d754661ef, type: 3}
   positionHint: 0
   category: 4

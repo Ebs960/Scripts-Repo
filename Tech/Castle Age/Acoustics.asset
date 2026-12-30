@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Acoustics
   techAge: 8
-  description: 
+  description: "Why does a whisper carry in one hall and vanish in another? Builders study the question, and begin to shape vaults and domes for the sake of music."
   techIcon: {fileID: 0}
   positionHint: 0
   category: 3

@@ -205,8 +205,14 @@ public class CampaignTerrainStyleProfile : ScriptableObject
     public float distantReliefDistance = 36f;
     [Min(0f)] public float foothillHeight = 2.5f;
     [Min(0f)] public float summitLow = 3.3f, summitHigh = 4.5f;
-    [Range(0f, 1f)] public float fractureStrength = 0.10f;
-    [Range(0f, 1f)] public float ridgeWarp = 0.12f;
+    [Range(0.5f, 3f), Tooltip("Rendered height of mountains above the surrounding ground, relative to their original design.")]
+    public float mountainProminence = 1.485f;
+    [Tooltip("Smallest and largest ordinary summit relief before Mountain Prominence, in world units. 1.6 renders as 2.38 at 1.485.")]
+    public Vector2 summitReliefRange = new Vector2(0.7f, 1.6f);
+    [Range(0f, 1f), Tooltip("Extra relief of cold alpine summits before Mountain Prominence.")]
+    public float alpineSummitBonus = 0.32f;
+    [Range(0f, 1f)] public float fractureStrength = 0.14f;
+    [Range(0f, 1f)] public float ridgeWarp = 0.16f;
     [Range(0f, 1f)] public float summitProminenceInfluence = 0.68f;
     [Range(0f, 1f)] public float sandstoneTerracing = 0.5f;
     [Range(0f, 1f)] public float tropicalShoulder = 0.28f;
@@ -341,6 +347,18 @@ public class CampaignTerrainStyleProfile : ScriptableObject
     public float cliffBaseOcclusion = 0.4f;
 
     [Header("Mountain Formation")]
+    [Tooltip("Starting weights before the surrounding geography adjusts them: primary summit, secondary summit, twin summit, connecting ridge, broad massif, shoulder, exceptional peak.")]
+    public float[] mountainRoleWeights = { 0.15f, 0.15f, 0.10f, 0.25f, 0.10f, 0.20f, 0.05f };
+    [Range(0f, 1f), Tooltip("0 = straight faces, 1 = concave faces that sharpen toward pointed crests.")]
+    public float mountainFaceSharpness = 0.45f;
+    [Range(0f, 1f), Tooltip("How differently the two faces of a ridge fall away.")]
+    public float mountainFaceAsymmetry = 0.7f;
+    [Range(0f, 1.5f), Tooltip("Width of the rocky spurs that run down open faces. 0 removes them.")]
+    public float mountainSpurStrength = 1f;
+    [Range(0f, 0.4f), Tooltip("Depth of erosion channels, as a share of the local ridge height.")]
+    public float mountainErosionStrength = 0.13f;
+    [Range(0.1f, 0.8f), Tooltip("Distance over which a range eases into the surrounding ground, in hex radii.")]
+    public float mountainFoothillBlend = 0.46f;
     [Range(0f, 0.6f), Tooltip("Offset of the main summit from the tile center, as a fraction of the hex radius.")]
     public float mountainSummitOffset = 0.12f;
     [Range(0f, 1f), Tooltip("Height of the irregular secondary peak relative to the summit.")]
@@ -348,7 +366,7 @@ public class CampaignTerrainStyleProfile : ScriptableObject
     [Range(0f, 1f), Tooltip("Ridge arm strength toward connected mountain neighbors.")]
     public float mountainRidgeContinuity = 0.8f;
     [Min(0f), Tooltip("Height of foothills rising from adjacent lowland and hill tiles, in world units.")]
-    public float mountainFoothillHeight = 0.28f;
+    public float mountainFoothillHeight = 0.38f;
     [Range(0.25f, 0.35f), Tooltip("Lower share of mountain surfaces that blends into surrounding ground.")]
     public float mountainFoundationFraction = 0.3f;
     [Range(0f, 1f), Tooltip("Additional exposed rock with elevation on mountains.")]
@@ -358,7 +376,6 @@ public class CampaignTerrainStyleProfile : ScriptableObject
     [Range(0.01f, 0.3f)] public float mountainSnowSoftness = 0.08f;
 
     [Header("Forest and contact shading")]
-    [Range(0f, 0.4f)] public float treeHeightVariation = 0.20f;
     [Range(0f, 0.3f)] public float leafTintVariation = 0.09f;
     [Range(0f, 0.5f)] public float vegetationContactStrength = 0.17f;
 
@@ -439,6 +456,19 @@ public class CampaignTerrainStyleProfile : ScriptableObject
     /// <summary>Raised after an inspector edit so a running terrain can re-read the profile.</summary>
     public static event Action<CampaignTerrainStyleProfile> EditedInInspector;
 #endif
+
+    /// <summary>Tallest ordinary summit above its base, after prominence.</summary>
+    public float MaximumSummitRelief => Mathf.Max(0.1f, summitReliefRange.y * mountainProminence);
+
+    public MountainShapeSettings MountainShape() => new MountainShapeSettings
+    {
+        fractureStrength = fractureStrength, ridgeWarp = ridgeWarp, ridgeContinuity = mountainRidgeContinuity,
+        secondaryPeakStrength = mountainSecondaryPeakStrength, summitOffset = mountainSummitOffset,
+        faceSharpness = mountainFaceSharpness, faceAsymmetry = mountainFaceAsymmetry, spurStrength = mountainSpurStrength,
+        erosionStrength = mountainErosionStrength, foothillBlend = mountainFoothillBlend,
+        sandstoneTerracing = sandstoneTerracing, tropicalShoulder = tropicalShoulder,
+        volcanicConicity = volcanicConicity, alpineRidgeStrength = alpineRidgeStrength, roleWeights = mountainRoleWeights
+    };
 
     public bool AppliesTo(PlanetType planetType)
     {

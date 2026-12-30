@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Telegraph
   techAge: 12
-  description: 
+  description: "\"What hath God wrought.\"\n- the first public telegraph message, 1844"
   techIcon: {fileID: 21300000, guid: c744dce3fd59b044dae0b8413ac63b06, type: 3}
   positionHint: 0
   category: 3

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Chrono Art
   cultureAge: 19
-  description: 
+  description: "The painting is best seen over four hundred years, though most visitors only stay for one or two."
   cultureIcon: {fileID: 21300000, guid: 4ae23aa502dba2941ab7fd2025708dd5, type: 3}
   positionHint: 0
   category: 3

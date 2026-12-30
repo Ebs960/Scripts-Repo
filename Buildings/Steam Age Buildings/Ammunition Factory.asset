@@ -17,7 +17,7 @@ MonoBehaviour:
   description: Cartridges, shells, and careful measurements leave the line by the crate, making every volley more frightening. Provides +15 Production and +5 Ranged Attack for Units.
   buildingPrefab: {fileID: 0}
   civVisualOverrides: []
-  replacesBuilding: {fileID: 11400000, guid: 79e2ed72edbd4bdd967565f39a61a66d, type: 2}
+  replacesBuilding: {fileID: 0}
   productionCost: 1800
   goldCost: 2700
   buildGoldCost: 0
@@ -77,7 +77,7 @@ MonoBehaviour:
   cityOrderModifier: 0
   unitBonuses:
   - unit: {fileID: 0}
-    useUnitCategoryFilter: 0
+    useUnitCategoryFilter: 1
     unitCategory: 14
     targetUnit: {fileID: 0}
     targetWorker: {fileID: 0}

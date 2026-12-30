@@ -1,0 +1,71 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c281ecb74ce25a4ba6f8fc8dc7f76f0, type: 3}
+  m_Name: Stone Fort
+  m_EditorClassIdentifier: Assembly-CSharp::ImprovementData
+  grantsFortifications: 1
+  tacticalFortificationProfile: {fileID: 11400000, guid: 09bb1bb28b7b25b6ede8588f24536cbf, type: 2}
+  improvementName: Stone Fort
+  icon: {fileID: 21300000, guid: d098aaf008b43bd4394efe2a0d78222f, type: 3}
+  description: "Thick stone walls around a well and a barracks. Holds 2 units and controls the land around it."
+  workCost: 30
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    icon: {fileID: 21300000, guid: d098aaf008b43bd4394efe2a0d78222f, type: 3}
+  - cultureGroup: 1
+    icon: {fileID: 21300000, guid: d098aaf008b43bd4394efe2a0d78222f, type: 3}
+  - cultureGroup: 2
+    icon: {fileID: 21300000, guid: f5c922fd4bd366646ac9f2b9a6295238, type: 3}
+  - cultureGroup: 3
+    icon: {fileID: 21300000, guid: 218bc5fe1c31340479c7e65edb5b6f80, type: 3}
+  - cultureGroup: 4
+    icon: {fileID: 21300000, guid: 01be81c4a3f444843ae0246841e97b76, type: 3}
+  - cultureGroup: 9
+    icon: {fileID: 21300000, guid: 943b992f77f4e204e83dc1c4f9f0e1f9, type: 3}
+  - cultureGroup: 10
+    icon: {fileID: 21300000, guid: aab9ef8721745fc40be17cc6a50a2b3d, type: 3}
+  - cultureGroup: 12
+    icon: {fileID: 21300000, guid: 5dfc9cbd66acc0c47987cc681ed8bdba, type: 3}
+  - cultureGroup: 13
+    icon: {fileID: 21300000, guid: f91ad687149557f4297fb9451f78478f, type: 3}
+  allowedBiomes: 
+  requiredTechs:
+  - {fileID: 11400000, guid: 9a3ebdafed991fc438c4b542eef81d34, type: 2}
+  isFort: 1
+  fortDefense: 8
+  fortHitPoints: 110
+  isShelter: 1
+  shelterCapacity: 2
+  storageTypes: 9
+  grantsZoneOfControl: 1
+  usesLaborTypes: 0
+  canBuildInNeutralTerritory: 1
+  foodPerTurn: 0
+  productionPerTurn: 0
+  goldPerTurn: 0
+  replacesImprovements:
+  - {fileID: 11400000, guid: f031aad4eba7410cbdb444b28ed3c9c9, type: 2}
+  availableUpgrades:
+  - upgradeName: Arrow Slits
+    upgradeId: 
+    icon: {fileID: 21300000, guid: a32da6d155ab9714bbcfdae8314c36c5, type: 3}
+    requiredTech: {fileID: 11400000, guid: 2163442045cc28047bc4793bfe76c04c, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 50
+    fortDefenseAdd: 3
+  - upgradeName: Reinforced Gate
+    upgradeId: 
+    icon: {fileID: 21300000, guid: d9e45194eeeddd846a9b584573c1fe67, type: 3}
+    requiredTech: {fileID: 11400000, guid: 2023476bbb8e50e419dff323215dacb2, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 60
+    additionalFortHitPoints: 30

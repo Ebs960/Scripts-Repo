@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Video Games
   techAge: 15
-  description: 
+  description: "Insert coin to continue."
   techIcon: {fileID: 21300000, guid: ad723f016be3ee94b90c875b09a69b62, type: 3}
   positionHint: 0
   category: 3

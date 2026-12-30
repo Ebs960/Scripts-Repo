@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   techName: Wood Cutting
   techAge: 0
-  description: Cut tree down. Ooga Booga.
+  description: "With a good stone axe, a tree becomes many things: fuel, shelter, spears. The forest begins to serve the people who live in it."
   techIcon: {fileID: 21300000, guid: c3eeb6be0cecdee419e192948240109c, type: 3}
   positionHint: 0
   category: 0

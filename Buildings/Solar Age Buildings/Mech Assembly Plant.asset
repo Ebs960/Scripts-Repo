@@ -101,7 +101,7 @@ MonoBehaviour:
   cityOrderModifier: 0
   unitBonuses:
   - unit: {fileID: 0}
-    useUnitCategoryFilter: 0
+    useUnitCategoryFilter: 1
     unitCategory: 17
     buildingScope: 0
     targetUnit: {fileID: 0}
@@ -151,7 +151,7 @@ MonoBehaviour:
     startingExperienceAdd: 0
     startingLevelsAdd: 1
   - unit: {fileID: 0}
-    useUnitCategoryFilter: 0
+    useUnitCategoryFilter: 1
     unitCategory: 15
     buildingScope: 0
     targetUnit: {fileID: 0}

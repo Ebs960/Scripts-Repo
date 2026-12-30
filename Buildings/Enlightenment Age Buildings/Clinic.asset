@@ -17,7 +17,7 @@ MonoBehaviour:
   description: Clean linens, trained hands, and better remedies make sickness feel less like a sentence. Provides +5 Food and +5 Happiness.
   buildingPrefab: {fileID: 0}
   civVisualOverrides: []
-  replacesBuilding: {fileID: 11400000, guid: 89f3f317f6b84abb49970f48967e159c, type: 2}
+  replacesBuilding: {fileID: 0}
   productionCost: 1100
   goldCost: 1650
   buildGoldCost: 0

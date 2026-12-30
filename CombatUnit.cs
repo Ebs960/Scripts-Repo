@@ -1816,6 +1816,7 @@ public class CombatUnit : BaseUnit
         {
             var e = AggregateAllEquippedBonusesLocal(owner);
             valF = (valF + e.defenseAdd) * (1f + e.defensePct);
+            valF = CombatModifierUtility.ApplyFractionalModifier(valF, owner.defenseBonus);
         }
         var aura = AggregateIncomingAuraBonuses();
         valF = (valF + aura.defenseAdd) * (1f + aura.defensePct);

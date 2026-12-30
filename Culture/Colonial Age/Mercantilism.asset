@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Mercantilism
   cultureAge: 10
-  description: 
+  description: "Sell more than you buy, and keep the gold at home. Every nation is trying to do the same thing to every other."
   cultureIcon: {fileID: 21300000, guid: d61e0f918baecd1448fc0e168188a387, type: 3}
   positionHint: 0
   category: 2

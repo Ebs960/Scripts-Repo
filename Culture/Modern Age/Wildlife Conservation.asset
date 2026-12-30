@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Wildlife Conservation
   cultureAge: 14
-  description: 
+  description: "\"In the end we will conserve only what we love, we will love only what we understand, and we will understand only what we are taught.\"\n- Baba Dioum"
   cultureIcon: {fileID: 0}
   positionHint: 0
   category: 3
@@ -64,7 +64,8 @@ MonoBehaviour:
   tileYieldBonuses: []
   improvementBonuses: []
   buildingBonuses: []
-  cityBonuses: []
+  cityBonuses:
+  - happinessAdd: 3
   diseaseBonuses: []
   attritionBonuses: []
   genericYieldBonuses: []

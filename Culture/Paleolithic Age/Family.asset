@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   cultureName: Family
   cultureAge: 0
-  description: The building block of all society.
+  description: "\"Happy families are all alike; every unhappy family is unhappy in its own way.\"\n- Leo Tolstoy, Anna Karenina"
   cultureIcon: {fileID: 21300000, guid: 929d35876d0a67f428d5bdb682572c4e, type: 3}
   positionHint: 0
   category: 3

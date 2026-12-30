@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Secularism
   cultureAge: 15
-  description: 
+  description: "\"It does me no injury for my neighbour to say there are twenty gods, or no god. It neither picks my pocket nor breaks my leg.\"\n- Thomas Jefferson, Notes on the State of Virginia"
   cultureIcon: {fileID: 21300000, guid: 020671168d4fbad4c88126b86c3765a1, type: 3}
   positionHint: 0
   category: 4

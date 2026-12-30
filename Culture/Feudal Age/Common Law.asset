@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Common Law
   cultureAge: 7
-  description: 
+  description: "\"Reason is the life of the law; nay, the common law itself is nothing else but reason.\"\n- Sir Edward Coke"
   cultureIcon: {fileID: 21300000, guid: 6795706b5dd569948a059eb380d0e4db, type: 3}
   positionHint: 0
   category: 3

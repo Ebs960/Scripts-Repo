@@ -30,12 +30,23 @@ MonoBehaviour:
   requiresControlledTerritory: 1
   canBuildInNeutralTerritory: 0
   canBuildInEnemyTerritory: 0
-  allowedBiomes: 04000000030000000a0000000f000000090000000c000000
+  allowedBiomes: 
   allowedUnderwaterBiomes: 
   requiredResources:
   - {fileID: 11400000, guid: 02bfde88801f77b40b6214f047fddf07, type: 2}
   - {fileID: 11400000, guid: d3346ac9070e4f84ea0d051fc3c21f2b, type: 2}
-  requiredTechs: []
+  requiredTileResourceDeposits:
+  - {fileID: 11400000, guid: 02bfde88801f77b40b6214f047fddf07, type: 2}
+  - {fileID: 11400000, guid: d3346ac9070e4f84ea0d051fc3c21f2b, type: 2}
+  - {fileID: 11400000, guid: 980a19a704a95b0408c5edbf114792e1, type: 2}
+  - {fileID: 11400000, guid: 26f265159513e85479817433a214549b, type: 2}
+  - {fileID: 11400000, guid: 64d096aa7a252614ca00e329e869b7f2, type: 2}
+  - {fileID: 11400000, guid: 04251ac9a589f1143a87eccd7e266783, type: 2}
+  - {fileID: 11400000, guid: 71e8833b84729c248b55a943262b40f8, type: 2}
+  - {fileID: 11400000, guid: 9c591838b14df494cb831e79f16c469f, type: 2}
+  - {fileID: 11400000, guid: e875daf932af5574198add194e5efb54, type: 2}
+  requiredTechs:
+  - {fileID: 11400000, guid: 4133759f8be0e4a468356d9e51a2fe8a, type: 2}
   requiredCultures: []
   isUnderwaterImprovement: 0
   isOrbitalImprovement: 0
@@ -75,5 +86,6 @@ MonoBehaviour:
   fortAttacksPerTurn: 1
   grantsZoneOfControl: 0
   blocksZoneOfControl: 0
-  replacesImprovements: []
+  replacesImprovements:
+  - {fileID: 11400000, guid: ba161174a0275514896f2bae18c137eb, type: 2}
   availableUpgrades: []

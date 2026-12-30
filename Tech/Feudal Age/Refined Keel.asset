@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Cog
   techAge: 7
-  description: 
+  description: "A deep, solid keel keeps a ship upright under sail in rough water. Crews can now leave the coast behind."
   techIcon: {fileID: 21300000, guid: 4d93707d5daed4e4b85fdbe5528a8a17, type: 3}
   positionHint: 0
   category: 2

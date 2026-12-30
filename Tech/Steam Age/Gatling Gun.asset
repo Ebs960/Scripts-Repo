@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Gatling Gun
   techAge: 12
-  description: 
+  description: "Six barrels turn around a central shaft, each one loading, firing, and cooling in its turn. At the crank, one man does the work of a hundred."
   techIcon: {fileID: 21300000, guid: 22dd225e43528314bb5f5e0a2d95085f, type: 3}
   positionHint: 0
   category: 1

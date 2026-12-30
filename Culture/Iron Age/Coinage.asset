@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Coinage
   cultureAge: 4
-  description: 
+  description: "The king's face is stamped into every coin as a promise that the weight is true. The promise is honored in markets he will never see."
   cultureIcon: {fileID: 0}
   positionHint: 0
   category: 2

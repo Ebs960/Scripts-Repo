@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Manifest Destiny
   cultureAge: 12
-  description: 
+  description: "\"Sell a country! Why not sell the air, the clouds and the great sea, as well as the earth?\"\n- attributed to Tecumseh, 1810"
   cultureIcon: {fileID: 21300000, guid: 29e576e1c162d3740bc525f556a8acfe, type: 3}
   positionHint: 0
   category: 6

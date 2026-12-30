@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Heavy Plow
   techAge: 5
-  description: 
+  description: "Northern soil is rich, but it is wet and heavy, and the old plows barely scratched it. The iron plowshare cuts deep and turns it over, opening vast new farmland."
   techIcon: {fileID: 21300000, guid: 36ecf1d6f579efe43bd5e2f76d7fbcc1, type: 3}
   positionHint: 0
   category: 0

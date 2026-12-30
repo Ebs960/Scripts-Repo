@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Cathedrals
   cultureAge: 8
-  description: 
+  description: "\"The hand that rounded Peter's dome,\nAnd groined the aisles of Christian Rome,\nWrought in a sad sincerity.\"\n- Ralph Waldo Emerson, The Problem"
   cultureIcon: {fileID: 21300000, guid: 24afe601b23941f44a1f58598db21e6f, type: 3}
   positionHint: 0
   category: 4

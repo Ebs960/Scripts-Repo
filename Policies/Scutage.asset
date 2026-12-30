@@ -28,7 +28,7 @@ MonoBehaviour:
   policyArea: 2
   additionalVetoDomains: 4
   attackBonus: 0
-  meleeAttackBonus: -1
+  meleeAttackBonus: -0.05
   rangedAttackBonus: 0
   cityAttackBonus: 0
   defenseBonus: 0

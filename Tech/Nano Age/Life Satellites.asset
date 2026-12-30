@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Life Satellites
   techAge: 16
-  description: 
+  description: "In the right orbit the sun never sets, so a greenhouse there can grow food all year without a pause."
   techIcon: {fileID: 21300000, guid: f1830fe9264ee364dbc8a31658e9f964, type: 3}
   positionHint: 0
   category: 2

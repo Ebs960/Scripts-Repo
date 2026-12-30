@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Dream Sales
   cultureAge: 17
-  description: 
+  description: "Flying is still the best seller, followed closely by conversations with the dead."
   cultureIcon: {fileID: 21300000, guid: 63e98d2726838074692de5d702c4682d, type: 3}
   positionHint: 0
   category: 3

@@ -298,3 +298,4 @@ MonoBehaviour:
     supersedesLowerTiersInPath: 0
     blockedByUpgradeIds: []
     blocksUpgradeIds: []
+  builtOnWater: 1

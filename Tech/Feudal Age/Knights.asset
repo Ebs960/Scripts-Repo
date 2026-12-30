@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Knights
   techAge: 7
-  description: 
+  description: "Training begins at seven. By twenty-one he has a horse, a suit of armor, a sworn lord, and no other trade."
   techIcon: {fileID: 21300000, guid: 7646b043fbcc30a449c3cefeecbdc4e7, type: 3}
   positionHint: 0
   category: 1

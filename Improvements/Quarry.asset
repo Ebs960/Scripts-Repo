@@ -1,0 +1,59 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c281ecb74ce25a4ba6f8fc8dc7f76f0, type: 3}
+  m_Name: Quarry
+  m_EditorClassIdentifier: Assembly-CSharp::ImprovementData
+  improvementName: Quarry
+  icon: {fileID: 21300000, guid: bdb3086ae402b9e46a650bb3951c475f, type: 3}
+  description: "Workers cut and split stone from an exposed face for walls, roads, and monuments. Provides +2 Production."
+  workCost: 20
+  allowedBiomes: 
+  requiredTileResourceDeposits:
+  - {fileID: 11400000, guid: e427caeeba215d640a24944aa420566b, type: 2}
+  - {fileID: 11400000, guid: 84c17d75924c1714ca9f0e4fee3c630d, type: 2}
+  - {fileID: 11400000, guid: 546b87d91acec8d4390a121f1288d6e5, type: 2}
+  - {fileID: 11400000, guid: 62301542829c683449810f765cf5f2c8, type: 2}
+  - {fileID: 11400000, guid: a4a57ff626ad6734bac5db97d162f0bc, type: 2}
+  requiredTechs:
+  - {fileID: 11400000, guid: 067b44c6b02ab3d40ba1c35070fca8f1, type: 2}
+  foodPerTurn: 0
+  productionPerTurn: 2
+  goldPerTurn: 0
+  availableUpgrades:
+  - upgradeName: Stone Quarry Tools
+    upgradeId: 
+    icon: {fileID: 21300000, guid: af160d26a9e5b5e4eb0dca0b4920c73e, type: 3}
+    requiredTech: {fileID: 11400000, guid: 067b44c6b02ab3d40ba1c35070fca8f1, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 20
+    additionalProduction: 1
+  - upgradeName: Block Dressing Table
+    upgradeId: 
+    icon: {fileID: 21300000, guid: 520500a41b8d46d4f84a6fd7eec1d96c, type: 3}
+    requiredTech: {fileID: 11400000, guid: 5f3e0d72a1f67af4c8915a7a5f4ceebd, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 30
+    additionalGold: 1
+  - upgradeName: Iron Quarry Tools
+    upgradeId: 
+    icon: {fileID: 21300000, guid: fb09794f5ece16940baf97b47144e3b9, type: 3}
+    requiredTech: {fileID: 11400000, guid: 2023476bbb8e50e419dff323215dacb2, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 50
+    additionalProduction: 1
+  - upgradeName: Steel Quarry Tools
+    upgradeId: 
+    icon: {fileID: 21300000, guid: 8aa6f70e6a8d93b439f4d7be0be14ced, type: 3}
+    requiredTech: {fileID: 11400000, guid: aa2a1819cf87a2c4bae774495eec0d98, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 90
+    additionalProduction: 2

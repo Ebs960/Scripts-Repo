@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Exploration
   cultureAge: 9
-  description: 
+  description: "\"To strive, to seek, to find, and not to yield.\"\n- Alfred, Lord Tennyson, Ulysses"
   cultureIcon: {fileID: 21300000, guid: 7155a4a5fb8ce314f8a1c6d02e741c51, type: 3}
   positionHint: 0
   category: 2
@@ -54,7 +54,19 @@ MonoBehaviour:
   additionalGovernorSlots: 0
   unlockedGovernorTraits: []
   enablesGovernors: 0
-  unitBonuses: []
+  unitBonuses:
+  - unit: {fileID: 0}
+    useUnitCategoryFilter: 1
+    unitCategory: 12
+    sightRangeAdd: 1
+  - unit: {fileID: 0}
+    useUnitCategoryFilter: 1
+    unitCategory: 26
+    sightRangeAdd: 1
+  - unit: {fileID: 0}
+    useUnitCategoryFilter: 1
+    unitCategory: 11
+    sightRangeAdd: 1
   unitYieldBonuses: []
   workerBonuses: []
   workerYieldBonuses: []

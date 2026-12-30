@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Faster Than Light Travel
   techAge: 19
-  description: 
+  description: "The ship never moves faster than light, but the space in front of it becomes much shorter."
   techIcon: {fileID: 21300000, guid: f96636151e66ad847b8efa6477124f33, type: 3}
   positionHint: 0
   category: 6

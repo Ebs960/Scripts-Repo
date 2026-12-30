@@ -90,6 +90,21 @@ public class PlanetaryCameraManager : MonoBehaviour
     // serialized panSpeed/zoomSpeed stay untouched and scripted transitions are unaffected.
     private float _optionsPanMultiplier = 1f;
     private float _optionsZoomMultiplier = 1f;
+    private float _appliedMapScale = 1f;
+
+    // Serialized speeds and zoom-out limits are authored for the original tile radius.
+    private void ApplyMapScale()
+    {
+        float scale = GameManager.MapPhysicalScale;
+        if (scale <= 0f || Mathf.Approximately(scale, _appliedMapScale)) return;
+        float ratio = scale / _appliedMapScale;
+        _appliedMapScale = scale;
+        panSpeed *= ratio;
+        maxHeight *= ratio;
+        _savedSurfaceMaxHeight *= ratio;
+        underwaterMaxHeight *= ratio;
+        orbitMaxHeight *= ratio;
+    }
 
     private void RefreshOptionsMultipliers()
     {
@@ -423,6 +438,7 @@ public class PlanetaryCameraManager : MonoBehaviour
         var mode = GameInteractionStateService.GetOrCreate().Mode;
         if (mode != GameInteractionMode.Campaign && mode != GameInteractionMode.MatchConcluded)
             return;
+        ApplyMapScale();
         HandleInput();
         ApplyWrap();
         UpdateCameraPosition();

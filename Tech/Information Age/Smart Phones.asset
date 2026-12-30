@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Smart Phones
   techAge: 15
-  description: 
+  description: "A pocket-sized computer that knows the way home, takes the family photographs, and occasionally makes a phone call."
   techIcon: {fileID: 21300000, guid: 3561975f0a02a894994f157e70e07712, type: 3}
   positionHint: 0
   category: 6

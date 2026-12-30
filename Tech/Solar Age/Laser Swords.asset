@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Laser Swords
   techAge: 17
-  description: 
+  description: "There is no need to sharpen it, and no safe way to test the edge."
   techIcon: {fileID: 21300000, guid: ee1d91e448cb7f7409317228dd31fa72, type: 3}
   positionHint: 0
   category: 1

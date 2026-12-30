@@ -1,0 +1,81 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c281ecb74ce25a4ba6f8fc8dc7f76f0, type: 3}
+  m_Name: Large Trade Post
+  m_EditorClassIdentifier: Assembly-CSharp::ImprovementData
+  improvementName: Large Trade Post
+  icon: {fileID: 21300000, guid: 3f93bc9974d08dd48951719535be75a3, type: 3}
+  description: "Inns, stables, and storerooms for merchants who have come a long way. Extends land trade routes and supports one more. Provides +4 Gold."
+  tradeNodeCapability:
+    providesTradeNode: 1
+    nodeType: 1
+    supportedDomains: 1
+    tradeRange: 0
+    surfaceTradeRange: 9
+    civilizationRouteCapacityBonus: 1
+    canOriginateRoutes: 0
+    canReceiveRoutes: 1
+    canRelayRoutes: 1
+    routeGoldModifier: 0.03
+  workCost: 30
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    icon: {fileID: 21300000, guid: 3f93bc9974d08dd48951719535be75a3, type: 3}
+  - cultureGroup: 1
+    icon: {fileID: 21300000, guid: 3f93bc9974d08dd48951719535be75a3, type: 3}
+  - cultureGroup: 2
+    icon: {fileID: 21300000, guid: 5927f6416af287b488695f635969cdc2, type: 3}
+  - cultureGroup: 3
+    icon: {fileID: 21300000, guid: 73624dc985f3dfa44af84326b84d24d7, type: 3}
+  - cultureGroup: 4
+    icon: {fileID: 21300000, guid: 322bd6cacea3ce2488f422c4f2b84ce6, type: 3}
+  - cultureGroup: 9
+    icon: {fileID: 21300000, guid: 022024ba26d32044bafa1208269ab16a, type: 3}
+  - cultureGroup: 10
+    icon: {fileID: 21300000, guid: 3022a6418054c9f45bc75a5e0c6658d2, type: 3}
+  - cultureGroup: 12
+    icon: {fileID: 21300000, guid: 2fa24efc21642c24695697bd7d0e9aa4, type: 3}
+  - cultureGroup: 13
+    icon: {fileID: 21300000, guid: 306c05d1f651f154185ada0a8f75080b, type: 3}
+  allowedBiomes: 
+  requiredTechs:
+  - {fileID: 11400000, guid: 5911eda046b282d42b36d1d947aa1327, type: 2}
+  canBuildInNeutralTerritory: 0
+  foodPerTurn: 0
+  productionPerTurn: 0
+  goldPerTurn: 4
+  replacesImprovements:
+  - {fileID: 11400000, guid: eed1032020c44bd49b32c8e49295f81d, type: 2}
+  availableUpgrades:
+  - upgradeName: Merchant Ledger
+    upgradeId: 
+    icon: {fileID: 21300000, guid: d54a9e509728d234bae898ac8a9474c9, type: 3}
+    requiredTech: {fileID: 11400000, guid: 360fc4062730d6d48a13e3bd2885df2b, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 70
+    additionalGold: 1
+    additionalScience: 1
+  - upgradeName: Guarded Storehouse
+    upgradeId: 
+    icon: {fileID: 21300000, guid: bfb82adbfd782924cb75221d57c1129d, type: 3}
+    requiredTech: {fileID: 11400000, guid: 2638b4c2a1254864d925703bdec35cd1, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 90
+    additionalGold: 1
+    tradeRaidChanceReduction: 0.1
+  - upgradeName: Luxury Exchange
+    upgradeId: 
+    icon: {fileID: 21300000, guid: a6aad3ca51c1871449e95fe00c51c460, type: 3}
+    requiredTech: {fileID: 0}
+    requiredCulture: {fileID: 11400000, guid: a249fdc6fa06db44ebb0b5d45ab24714, type: 2}
+    goldCost: 90
+    additionalGold: 2

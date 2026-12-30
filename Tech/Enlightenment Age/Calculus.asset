@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Calculus
   techAge: 11
-  description: 
+  description: "\"If I have seen further it is by standing on the shoulders of Giants.\"\n- Isaac Newton"
   techIcon: {fileID: 21300000, guid: 32403c9a6224c3f44b88e637a7f149bb, type: 3}
   positionHint: 0
   category: 5

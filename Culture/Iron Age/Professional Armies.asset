@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Professional Armies
   cultureAge: 4
-  description: 
+  description: "\"The art of war is of vital importance to the State. It is a matter of life and death, a road either to safety or to ruin.\"\n- Sun Tzu, The Art of War"
   cultureIcon: {fileID: 0}
   positionHint: 0
   category: 1

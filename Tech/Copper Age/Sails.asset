@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Sails
   techAge: 2
-  description: Now we can get places!
+  description: "Until now, crossing the water meant rowing. A square of cloth lets the wind do the work, and distant shores begin to feel near."
   techIcon: {fileID: 21300000, guid: 2474d0dd30e7e4f4bb7147fa5024ed54, type: 3}
   positionHint: 0
   category: 0

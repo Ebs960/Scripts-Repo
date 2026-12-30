@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Solar Fascism
   cultureAge: 18
-  description: 
+  description: "Every citizen receives a uniform, a number, and a place to stand when the anthem plays."
   cultureIcon: {fileID: 21300000, guid: 4796a23706a72ba4cbb2436e3012c56f, type: 3}
   positionHint: 0
   category: 7

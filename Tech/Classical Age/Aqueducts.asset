@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Aqueducts
   techAge: 5
-  description: 
+  description: "\"With such an array of indispensable structures carrying so many waters, compare, if you will, the idle Pyramids or the useless, though famous, works of the Greeks!\"\n- Frontinus, water commissioner of Rome"
   techIcon: {fileID: 21300000, guid: ea66b127c8549c2468a9329aa673cc14, type: 3}
   positionHint: 0
   category: 6

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Anti-Diamonds
   techAge: 19
-  description: 
+  description: "It shines exactly like the ordinary kind, and must never be worn."
   techIcon: {fileID: 21300000, guid: 1293e1ff26b04514ea698f11688e1f0e, type: 3}
   positionHint: 0
   category: 2

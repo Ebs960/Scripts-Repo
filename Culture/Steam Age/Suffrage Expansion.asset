@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Suffrage Expansion
   cultureAge: 12
-  description: 
+  description: "The vote once belonged only to men with property. One group after another has marched, petitioned, and gone to prison for it since."
   cultureIcon: {fileID: 0}
   positionHint: 0
   category: 3

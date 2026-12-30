@@ -27,7 +27,7 @@ MonoBehaviour:
     unlockedCombatUnits: []
     unlockedWorkerUnits: []
     unlockedBuildings: []
-    attackBonus: 1
+    attackBonus: 0.05
     defenseBonus: 0
     movementBonus: 0
     foodModifier: 0

@@ -30,6 +30,13 @@ public class TreePanelView : MonoBehaviour
     public bool fullScreen = true;
     public bool hidePermanentDetails = true;
     [Min(0)] public float frameInset = 3;
+    [Header("Horizontal Scrollbar")]
+    [Tooltip("Scrollbar Icon: horizontal navy and gold track. Transparent padding around the artwork is cropped at runtime.")]
+    public Sprite scrollbarTrackSprite;
+    [Tooltip("Scroll Bar Button Thing Icon: gold medallion used as the handle.")]
+    public Sprite scrollbarHandleSprite;
+    [Range(12, 48)] public float scrollbarHeight = 24;
+    [Min(0)] public float scrollbarGap = 5;
     public GameObject[] legacyInformationPanels;
     public RectTransform navigationGroup;
     public Button closeButton;
@@ -56,6 +63,12 @@ public class TreePanelView : MonoBehaviour
     private RectTransform progressChannel;
     private bool arranging;
     private float normalizedProgress;
+    private ScrollRect treeScroll;
+    private RectTransform scrollbarRect;
+    private Sprite croppedTrack, croppedHandle, croppedTrackSource, croppedHandleSource;
+    // Opaque artwork inside the source textures: left, bottom, width, height as fractions.
+    private static readonly Rect TrackArtwork = new Rect(0.0115f, 0.4157f, 0.9774f, 0.1906f);
+    private static readonly Rect HandleArtwork = new Rect(0.0375f, 0.0407f, 0.9235f, 0.9322f);
 
     public static TreePanelView GetOrCreateShell(MonoBehaviour owner, GameObject panel, ScrollRect scroll, Button existingClose)
     {
@@ -185,6 +198,7 @@ public class TreePanelView : MonoBehaviour
                 viewport.anchorMin = Vector2.zero;
                 viewport.anchorMax = Vector2.one;
                 viewport.offsetMin = viewport.offsetMax = Vector2.zero;
+                ConfigureScrollbar(scroll);
                 scroll.horizontal = true;
                 scroll.vertical = !fullScreen;
             }
@@ -223,8 +237,12 @@ public class TreePanelView : MonoBehaviour
         Vector2 size = panelShell.rect.size;
         Vector2 artworkSize = mainShellSprite != null ? FitArtworkSize(size, mainShellSprite.rect.width / mainShellSprite.rect.height,
             mainShellSprite.border != Vector4.zero) : size;
-        Vector2 letterbox = fullScreen ? Vector2.zero : (size - artworkSize) * 0.5f;
+        // A sliced frame fills the panel; an unsliced one is centered at its own aspect ratio.
+        Vector2 letterbox = (size - artworkSize) * 0.5f;
         Vector4 border = mainShellSprite != null && shellSurface != null ? mainShellSprite.border / Mathf.Max(0.001f, shellSurface.pixelsPerUnit) : Vector4.zero;
+        // Image shrinks sliced borders on panels smaller than the borders themselves.
+        float shrinkX = Mathf.Min(1f, size.x / Mathf.Max(1f, border.x + border.z)), shrinkY = Mathf.Min(1f, size.y / Mathf.Max(1f, border.y + border.w));
+        border = new Vector4(border.x * shrinkX, border.y * shrinkY, border.z * shrinkX, border.w * shrinkY);
         float left = letterbox.x + Mathf.Max(frameInset, border.x);
         float right = letterbox.x + Mathf.Max(frameInset, border.z);
         float width = Mathf.Max(1, size.x - left - right);
@@ -235,8 +253,10 @@ public class TreePanelView : MonoBehaviour
         float bottomInset = letterbox.y + Mathf.Max(frameInset, border.y);
         Place(header, new Vector2(0, 1), Vector2.one, new Vector2(left, -top - topInset), new Vector2(-right, -topInset));
         if (!hidePermanentDetails) Place(selectedNodeArea, Vector2.zero, new Vector2(1, 0), Vector2.zero, new Vector2(0, bottom));
-        Place(treeViewport, Vector2.zero, Vector2.one, fullScreen ? Vector2.zero : new Vector2(left, bottom + bottomInset),
-            fullScreen ? new Vector2(0,-top) : new Vector2(-right,-top-topInset));
+        // The tree fills exactly the opening of the gold frame; the scrollbar takes its bottom strip.
+        float treeTop = letterbox.y + Mathf.Max(top, border.w);
+        Place(treeViewport, Vector2.zero, Vector2.one, new Vector2(left, bottom + bottomInset), new Vector2(-right, -treeTop));
+        ArrangeScrollbar();
         if (fullScreen && header && header.parent == panelShell) header.SetAsLastSibling();
         ArrangeHeader(width, top);
         if (progressChannel != null)
@@ -270,6 +290,109 @@ public class TreePanelView : MonoBehaviour
         }
         }
         finally { arranging = false; }
+    }
+
+    private void ConfigureScrollbar(ScrollRect scroll)
+    {
+        treeScroll = scroll;
+        var bar = scroll.horizontalScrollbar;
+        if (bar == null)
+        {
+            var host = CreateRect("Scrollbar Horizontal", scroll.transform);
+            host.gameObject.AddComponent<Image>();
+            bar = host.gameObject.AddComponent<Scrollbar>();
+        }
+        if (bar.transform.parent != scroll.transform) bar.transform.SetParent(scroll.transform, false);
+        bar.direction = Scrollbar.Direction.LeftToRight;
+        if (bar.handleRect == null)
+        {
+            var area = CreateRect("Sliding Area", bar.transform);
+            var handle = CreateRect("Handle", area);
+            handle.gameObject.AddComponent<Image>();
+            bar.handleRect = handle;
+        }
+        scrollbarRect = bar.transform as RectTransform;
+        scrollbarRect.localScale = Vector3.one;
+
+        croppedTrack = Crop(scrollbarTrackSprite, TrackArtwork, 0.062f, ref croppedTrackSource, croppedTrack);
+        croppedHandle = Crop(scrollbarHandleSprite, HandleArtwork, 0f, ref croppedHandleSource, croppedHandle);
+        var track = bar.GetComponent<Image>();
+        if (track == null) track = bar.gameObject.AddComponent<Image>();
+        track.material = null;
+        track.sprite = croppedTrack;
+        track.type = croppedTrack != null ? Image.Type.Sliced : Image.Type.Simple;
+        track.color = croppedTrack != null ? Color.white : regionColor;
+        track.raycastTarget = true;
+        var grip = bar.handleRect.GetComponent<Image>();
+        if (grip == null) grip = bar.handleRect.gameObject.AddComponent<Image>();
+        grip.material = null;
+        grip.sprite = croppedHandle;
+        grip.type = Image.Type.Simple;
+        grip.preserveAspect = true;
+        grip.color = croppedHandle != null ? Color.white : new Color(0.76f, 0.63f, 0.35f);
+        grip.raycastTarget = true;
+        bar.targetGraphic = grip;
+        var colors = bar.colors;
+        colors.normalColor = colors.selectedColor = Color.white;
+        colors.highlightedColor = new Color(1f, 0.97f, 0.88f);
+        colors.pressedColor = new Color(0.85f, 0.8f, 0.68f);
+        bar.colors = colors;
+
+        scroll.horizontalScrollbar = bar;
+        // Permanent keeps ScrollRect from resizing the viewport that Arrange fits to the frame.
+        scroll.horizontalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
+        scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
+        bar.gameObject.SetActive(true);
+        if (fullScreen && scroll.verticalScrollbar != null)
+        {
+            scroll.verticalScrollbar.gameObject.SetActive(false);
+            scroll.verticalScrollbar = null;
+        }
+    }
+
+    private void ArrangeScrollbar()
+    {
+        if (treeScroll == null || scrollbarRect == null || treeScroll.viewport == null) return;
+        var viewport = treeScroll.viewport;
+        if (viewport != treeScroll.transform)
+        {
+            viewport.anchorMin = Vector2.zero;
+            viewport.anchorMax = Vector2.one;
+            viewport.offsetMin = new Vector2(0, scrollbarHeight + scrollbarGap);
+            viewport.offsetMax = Vector2.zero;
+        }
+        scrollbarRect.anchorMin = Vector2.zero;
+        scrollbarRect.anchorMax = new Vector2(1, 0);
+        scrollbarRect.pivot = new Vector2(0.5f, 0);
+        scrollbarRect.sizeDelta = new Vector2(-12, scrollbarHeight);
+        scrollbarRect.anchoredPosition = Vector2.zero;
+        var bar = treeScroll.horizontalScrollbar;
+        var area = bar != null && bar.handleRect != null ? bar.handleRect.parent as RectTransform : null;
+        if (area == null) return;
+        area.anchorMin = Vector2.zero;
+        area.anchorMax = Vector2.one;
+        area.offsetMin = new Vector2(scrollbarHeight, 0);
+        area.offsetMax = new Vector2(-scrollbarHeight, 0);
+        // The medallion stands slightly proud of its track and keeps its shape at any handle width.
+        bar.handleRect.sizeDelta = new Vector2(scrollbarHeight, scrollbarGap);
+        var track = scrollbarRect.GetComponent<Image>();
+        if (track != null && track.sprite != null)
+            track.pixelsPerUnitMultiplier = Mathf.Max(0.01f, track.sprite.rect.height / track.pixelsPerUnit / Mathf.Max(1f, scrollbarHeight));
+    }
+
+    // The supplied textures are mostly transparent padding, so only the drawn part becomes the UI sprite.
+    private static Sprite Crop(Sprite source, Rect artwork, float cap, ref Sprite cachedSource, Sprite cached)
+    {
+        if (source == null || source.texture == null) return null;
+        if (cachedSource == source && cached != null) return cached;
+        if (cached != null) Destroy(cached);
+        Rect full = source.rect;
+        var rect = new Rect(full.x + artwork.x * full.width, full.y + artwork.y * full.height, artwork.width * full.width, artwork.height * full.height);
+        var sprite = Sprite.Create(source.texture, rect, new Vector2(0.5f, 0.5f), source.pixelsPerUnit, 0, SpriteMeshType.FullRect,
+            new Vector4(cap * rect.width, 0, cap * rect.width, 0));
+        sprite.name = source.name + " (Cropped)";
+        cachedSource = source;
+        return sprite;
     }
 
     public static Vector2 FitArtworkSize(Vector2 available, float aspect, bool sliced)
@@ -488,7 +611,12 @@ public class TreePanelView : MonoBehaviour
         slider.SetValueWithoutNotify(NormalizeProgress(progress, cost));
     }
 
-    private void OnDestroy() { Unbind(); }
+    private void OnDestroy()
+    {
+        Unbind();
+        if (croppedTrack != null) Destroy(croppedTrack);
+        if (croppedHandle != null) Destroy(croppedHandle);
+    }
     private void Unbind()
     {
         if (generatedClose && closeButton != null && closeAction != null) closeButton.onClick.RemoveListener(closeAction);

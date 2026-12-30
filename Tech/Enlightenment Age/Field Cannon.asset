@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Field Cannon
   techAge: 11
-  description: 
+  description: "Lighter barrels and better carriages allow the guns to move with the infantry. A battery can set up, fire, and be gone again before the enemy has found its range."
   techIcon: {fileID: 21300000, guid: a73af57aaa04b024f99390ff0f682d2a, type: 3}
   positionHint: 0
   category: 1

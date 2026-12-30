@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Railroad
   techAge: 12
-  description: 
+  description: "Towns that were days apart are now only hours apart. For the first time, their clocks have to agree."
   techIcon: {fileID: 21300000, guid: 3211eb006d59e0e48b7a92d9c62df204, type: 3}
   positionHint: 0
   category: 6

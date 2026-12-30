@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Hive Mind
   cultureAge: 19
-  description: 
+  description: "It says \"we\" when it means \"I,\" and it has not lost an argument in a thousand years."
   cultureIcon: {fileID: 21300000, guid: efc7a69d262cdc847aa6dca606dc0d72, type: 3}
   positionHint: 0
   category: 3

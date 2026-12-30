@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Gas Giant Colonization
   techAge: 18
-  description: 
+  description: "There is no ground to stand on, so the cities float among the upper clouds, held up by hot hydrogen."
   techIcon: {fileID: 21300000, guid: c31a6e82a4edf0546989b0aa3b7085e1, type: 3}
   positionHint: 0
   category: 6

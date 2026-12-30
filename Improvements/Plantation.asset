@@ -1,0 +1,76 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c281ecb74ce25a4ba6f8fc8dc7f76f0, type: 3}
+  m_Name: Plantation
+  m_EditorClassIdentifier: Assembly-CSharp::ImprovementData
+  improvementName: Plantation
+  icon: {fileID: 21300000, guid: 9cc1de985f6ea7a409b99b47c45ed774, type: 3}
+  description: "A large estate that grows a single crop for sale. Must be built on cotton, sugar, tobacco, spices, dyes, or rubber. Provides +4 Gold and +1 Production."
+  workCost: 30
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    icon: {fileID: 21300000, guid: 9cc1de985f6ea7a409b99b47c45ed774, type: 3}
+  - cultureGroup: 1
+    icon: {fileID: 21300000, guid: 9cc1de985f6ea7a409b99b47c45ed774, type: 3}
+  - cultureGroup: 2
+    icon: {fileID: 21300000, guid: d2a7be230503de549a872ccd4931dbc9, type: 3}
+  - cultureGroup: 3
+    icon: {fileID: 21300000, guid: f868ba4a74efc3244ad5f03d9b19f1ff, type: 3}
+  - cultureGroup: 4
+    icon: {fileID: 21300000, guid: 828db8f4b6a05614a84dc559c715a776, type: 3}
+  - cultureGroup: 9
+    icon: {fileID: 21300000, guid: 517cb32ea0d160e4793f798b77f36ed7, type: 3}
+  - cultureGroup: 10
+    icon: {fileID: 21300000, guid: 1d096f493d5cc904f8419f396846b3c5, type: 3}
+  - cultureGroup: 12
+    icon: {fileID: 21300000, guid: a8b85389455251644b9f46e5fb8c0728, type: 3}
+  - cultureGroup: 13
+    icon: {fileID: 21300000, guid: defe0f20c47c33f4ebc0a1648319c5c7, type: 3}
+  allowedBiomes: 
+  requiredTileResourceDeposits:
+  - {fileID: 11400000, guid: 28b4cb9dab5e15b40a40b88f808b6762, type: 2}
+  - {fileID: 11400000, guid: cb613ca8fbe11584b8112ab52a6e947d, type: 2}
+  - {fileID: 11400000, guid: e1f7d2ad5f7d7244281f650a49fa7ba5, type: 2}
+  - {fileID: 11400000, guid: e29e96954cddbff4daed549c875adb5b, type: 2}
+  - {fileID: 11400000, guid: 5cff0e864f9678b4eac46fd310518568, type: 2}
+  - {fileID: 11400000, guid: 1bf46e7843b108e40a10469765265adc, type: 2}
+  requiredCultures:
+  - {fileID: 11400000, guid: 0bf7e065899f3d24aa58a089d02f6d7d, type: 2}
+  requiresControlledTerritory: 1
+  foodPerTurn: 0
+  productionPerTurn: 1
+  goldPerTurn: 4
+  availableUpgrades:
+  - upgradeName: Pressing Mill
+    upgradeId: 
+    icon: {fileID: 21300000, guid: d190b7ead974a4348bfc4bef0b3e9f8a, type: 3}
+    requiredTech: {fileID: 11400000, guid: 0c36251bb372eb0459043c7bc4811de7, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 90
+    additionalProduction: 1
+    additionalGold: 2
+  - upgradeName: Overseer's Office
+    upgradeId: 
+    icon: {fileID: 21300000, guid: d2856d30b9426ee48bc727a8a8be4ad7, type: 3}
+    requiredTech: {fileID: 11400000, guid: 7063998773f6f7e4a867f3c612904944, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 110
+    additionalProduction: 2
+    additionalGold: 1
+  - upgradeName: Cotton Gin
+    upgradeId: 
+    icon: {fileID: 21300000, guid: 20626c2310d5a9147b84a3b4a41006cc, type: 3}
+    requiredTech: {fileID: 11400000, guid: f7f0d79007aa5dc41883bd2bc3fd586e, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 140
+    additionalProduction: 1
+    additionalGold: 3

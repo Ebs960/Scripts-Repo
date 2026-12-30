@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Early Terraforming
   techAge: 17
-  description: 
+  description: "The first step is to melt the ice caps, and the second is to wait."
   techIcon: {fileID: 21300000, guid: e9a7fabd93b66f84fa8456aad9db6e3a, type: 3}
   positionHint: 0
   category: 6

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Saddle
   techAge: 5
-  description: 
+  description: "With a proper saddle, a rider can stay mounted all day and still have the strength to fight at the end of it."
   techIcon: {fileID: 21300000, guid: 3f66a71c1cb82a74eaf64a72c0ebb3bd, type: 3}
   positionHint: 0
   category: 0

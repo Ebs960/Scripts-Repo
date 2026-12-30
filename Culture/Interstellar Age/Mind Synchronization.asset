@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Mind Synchronization
   cultureAge: 18
-  description: 
+  description: "A hundred minds can work on a single problem together, and none of them can say afterward who solved it."
   cultureIcon: {fileID: 21300000, guid: 04197320c543cdb479730463ae3e6a37, type: 3}
   positionHint: 0
   category: 3

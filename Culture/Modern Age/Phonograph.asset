@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Phonograph
   cultureAge: 14
-  description: 
+  description: "A needle follows a groove cut in wax, and the room fills with the voice of a singer who is not there. Some of the voices will outlive their owners."
   cultureIcon: {fileID: 21300000, guid: 031f1aa5234cfd64681f7287c6a74146, type: 3}
   positionHint: 0
   category: 3
@@ -39,7 +39,7 @@ MonoBehaviour:
   productionModifier: 0
   goldModifier: 0
   scienceModifier: 0
-  cultureModifier: 0
+  cultureModifier: 0.05
   faithModifier: 0
   policyPointsModifier: 0
   unlocksPantheon: 0
@@ -64,7 +64,8 @@ MonoBehaviour:
   tileYieldBonuses: []
   improvementBonuses: []
   buildingBonuses: []
-  cityBonuses: []
+  cityBonuses:
+  - happinessAdd: 2
   diseaseBonuses: []
   attritionBonuses: []
   genericYieldBonuses: []

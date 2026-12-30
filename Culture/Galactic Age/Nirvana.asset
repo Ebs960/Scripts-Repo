@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Nirvana
   cultureAge: 19
-  description: 
+  description: "\"Health is the greatest of gifts, contentedness the best riches; trust is the best of relationships, Nirvana the highest happiness.\"\n- The Dhammapada"
   cultureIcon: {fileID: 21300000, guid: 82ec7d34e24ee364db93f3a4bc0ca7a2, type: 3}
   positionHint: 0
   category: 4

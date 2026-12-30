@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Guilds
   cultureAge: 8
-  description: 
+  description: "To become a master, a craftsman must make a single piece good enough to satisfy the others in his trade. This is where the word \"masterpiece\" comes from."
   cultureIcon: {fileID: 0}
   positionHint: 0
   category: 2

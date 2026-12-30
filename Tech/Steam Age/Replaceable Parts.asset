@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Replaceable Parts
   techAge: 12
-  description: 
+  description: "Every lock, stock, and barrel is cut to the same gauge, so any one of them will fit any rifle. A broken weapon can be repaired in the field from a box of spares."
   techIcon: {fileID: 21300000, guid: 115828e4c6a638543b2aa36ff4337b8c, type: 3}
   positionHint: 0
   category: 6

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   cultureName: Singing
   cultureAge: 0
-  description: Music to your ears.
+  description: "Songs carry what speech forgets. A mother sings to her child, and the child will one day sing the same words to her own."
   cultureIcon: {fileID: 21300000, guid: d2c227d81f742fb42820b0c3d9fcb1d1, type: 3}
   positionHint: 0
   category: 3

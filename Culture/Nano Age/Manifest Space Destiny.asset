@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Manifest Space Destiny
   cultureAge: 16
-  description: 
+  description: "The posters and the schoolbooks agree that the planets were always meant to be ours."
   cultureIcon: {fileID: 21300000, guid: 1a9e81adc3c3f04438e52b59a4455f2a, type: 3}
   positionHint: 0
   category: 7

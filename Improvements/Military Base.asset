@@ -1,0 +1,78 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c281ecb74ce25a4ba6f8fc8dc7f76f0, type: 3}
+  m_Name: Military Base
+  m_EditorClassIdentifier: Assembly-CSharp::ImprovementData
+  grantsFortifications: 1
+  tacticalFortificationProfile: {fileID: 11400000, guid: c13437dcbe629af775e8988d5e765c52, type: 2}
+  improvementName: Military Base
+  icon: {fileID: 21300000, guid: edf0f5ad0c919e645a39e1632b2fc85d, type: 3}
+  description: "Barracks, depots, and training grounds behind a guarded perimeter. Holds 6 units and controls the land around it. Provides +2 Production."
+  workCost: 90
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    icon: {fileID: 21300000, guid: edf0f5ad0c919e645a39e1632b2fc85d, type: 3}
+  - cultureGroup: 1
+    icon: {fileID: 21300000, guid: edf0f5ad0c919e645a39e1632b2fc85d, type: 3}
+  - cultureGroup: 2
+    icon: {fileID: 21300000, guid: 889dc0d232afe574ea227bcf66e2e6a7, type: 3}
+  - cultureGroup: 3
+    icon: {fileID: 21300000, guid: 187fe7ed707ffe944a1b3706664baa54, type: 3}
+  - cultureGroup: 4
+    icon: {fileID: 21300000, guid: f2acdda26c21c1f45945ac8df2e6f381, type: 3}
+  - cultureGroup: 9
+    icon: {fileID: 21300000, guid: bd30c2d25a3730a4886f4b0a04a3155f, type: 3}
+  - cultureGroup: 10
+    icon: {fileID: 21300000, guid: ddcb9a8342c825a49a50057040bb80d8, type: 3}
+  - cultureGroup: 12
+    icon: {fileID: 21300000, guid: eb5f4b0a04f658345998f81f5c15c30f, type: 3}
+  - cultureGroup: 13
+    icon: {fileID: 21300000, guid: 91744e1e420ed7a418711f85debcc215, type: 3}
+  allowedBiomes: 
+  requiredTechs:
+  - {fileID: 11400000, guid: 9535f89c8c04b1143847742c73f4efec, type: 2}
+  isFort: 1
+  fortDefense: 38
+  fortHitPoints: 480
+  isShelter: 1
+  shelterCapacity: 6
+  storageTypes: 9
+  grantsZoneOfControl: 1
+  usesLaborTypes: 0
+  canBuildInNeutralTerritory: 1
+  foodPerTurn: 0
+  productionPerTurn: 2
+  goldPerTurn: 0
+  replacesImprovements:
+  - {fileID: 11400000, guid: 88c0018f9174410e95097c430bdf591a, type: 2}
+  availableUpgrades:
+  - upgradeName: Ammunition Depot
+    upgradeId: 
+    icon: {fileID: 21300000, guid: 637f8c78053eed546b74043c6c879b00, type: 3}
+    requiredTech: {fileID: 11400000, guid: 9535f89c8c04b1143847742c73f4efec, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 260
+    fortDefenseAdd: 5
+  - upgradeName: Radio Tower
+    upgradeId: 
+    icon: {fileID: 21300000, guid: 587d86ada7184364b9af7ea4e43992af, type: 3}
+    requiredTech: {fileID: 11400000, guid: d262cc121f225a04c810849f0ecb056d, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 240
+    fortDefenseAdd: 4
+  - upgradeName: Radar Dome
+    upgradeId: 
+    icon: {fileID: 21300000, guid: 90f510ebc6d0ef64893829a2e5b29a8c, type: 3}
+    requiredTech: {fileID: 11400000, guid: d65c0a88fb25c714aafe57dc9688cefd, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 300
+    fortDefenseAdd: 6

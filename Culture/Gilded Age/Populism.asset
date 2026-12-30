@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Populism
   cultureAge: 13
-  description: 
+  description: "He tells the crowd that they are the nation, and that a few people at the top have stolen it from them. Some of what he says is true, and that is why they came."
   cultureIcon: {fileID: 0}
   positionHint: 0
   category: 2

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Labor Unions
   cultureAge: 13
-  description: 
+  description: "One worker who asks for better pay can be dismissed by noon. When every worker in the mill asks on the same morning, the owner has to listen."
   cultureIcon: {fileID: 21300000, guid: 6803f0cae7614b1409155564feface7d, type: 3}
   positionHint: 0
   category: 2

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Cotton Gin
   techAge: 11
-  description: 
+  description: "Wire teeth pull the fiber through a grate too narrow for the seeds to follow. One machine cleans as much cotton as fifty pairs of hands, and the demand for fields, and for slaves to work them, grows with it."
   techIcon: {fileID: 21300000, guid: e8fc680a6c3518242b46af7cdf6be4a1, type: 3}
   positionHint: 0
   category: 2

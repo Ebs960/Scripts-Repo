@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Supreme Court
   cultureAge: 11
-  description: 
+  description: "The judges command no army and collect no taxes. Their only power is their judgment, and even the head of state is expected to obey it."
   cultureIcon: {fileID: 21300000, guid: 8387b50ce26080f4d839e57bd75419f5, type: 3}
   positionHint: 0
   category: 0

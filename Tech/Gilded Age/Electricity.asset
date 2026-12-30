@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Electricity
   techAge: 13
-  description: 
+  description: "Turn a coil of wire inside a magnetic field, and a current flows. On that one principle, whole cities can be lit after dark."
   techIcon: {fileID: 21300000, guid: fbfa2ba6c6be5ed47bdfe4336a1d66c3, type: 3}
   positionHint: 0
   category: 5

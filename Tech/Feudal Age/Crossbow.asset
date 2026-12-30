@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Crossbow
   techAge: 7
-  description: 
+  description: "A bolt from a crossbow can pierce fine armor at a hundred paces. No lord, however great, can ride into battle certain of his safety."
   techIcon: {fileID: 21300000, guid: 52c2c5b4c840c894e91293b520e25353, type: 3}
   positionHint: 0
   category: 1
@@ -33,7 +33,7 @@ MonoBehaviour:
   unlocksReligion: 0
   attackBonus: 0
   meleeAttackBonus: 0
-  rangedAttackBonus: 1
+  rangedAttackBonus: 0.05
   cityAttackBonus: 0
   defenseBonus: 0
   movementBonus: 0

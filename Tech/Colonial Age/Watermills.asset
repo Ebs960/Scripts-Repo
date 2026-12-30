@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Watermills
   techAge: 10
-  description: 
+  description: "The river turns the wheel, and the wheel grinds grain, saws timber, and hammers iron. It works all night and asks for nothing but grease."
   techIcon: {fileID: 21300000, guid: 5667657564e1c6444a3153e9e4a6ac5f, type: 3}
   positionHint: 0
   category: 6

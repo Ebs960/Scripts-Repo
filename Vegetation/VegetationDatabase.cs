@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>One authored environmental model. Sizes are in hex radii of the map it is placed on.</summary>
+/// <summary>One authored environmental model. Trees and dead trees keep their prefab dimensions.</summary>
 [Serializable]
 public sealed class VegetationModelEntry
 {
@@ -17,9 +17,9 @@ public sealed class VegetationModelEntry
     [Tooltip("Biomes this model may appear in.")]
     public Biome[] biomes = Array.Empty<Biome>();
     [Min(0f)] public float weight = 1f;
-    [Tooltip("Rendered height range in hex radii (models are normalized to this height).")]
+    [Tooltip("Height range in hex radii of the original map scale. Not used by trees and dead trees, which keep their authored prefab size.")]
     public Vector2 heightRange = new Vector2(0.25f, 0.35f);
-    [Tooltip("Vertical offset in hex radii (negative sinks the base into the ground).")]
+    [Tooltip("Vertical offset in hex radii of the original map scale (negative sinks the base into the ground).")]
     public float groundOffset = -0.004f;
     [Tooltip("How strongly the model bends in the wind (0 = rigid, 1 = grass-like).")]
     [Range(0f, 1f)] public float windResponse = 0.25f;
@@ -48,7 +48,7 @@ public sealed class ProceduralGrassEntry
     public Material material;
     public Biome[] biomes = Array.Empty<Biome>();
     [Min(0f)] public float weight = 1f;
-    [Tooltip("Rendered height range in hex radii.")]
+    [Tooltip("Rendered height range in hex radii of the original map scale.")]
     public Vector2 heightRange = new Vector2(0.05f, 0.08f);
     public ProceduralGrassSettings generator;
 
@@ -99,6 +99,8 @@ public sealed class VegetationDatabase : ScriptableObject
     public Vector2Int treesPerWoodTile = new Vector2Int(7, 9);
     public Vector2Int savannaTreesPerWoodTile =     new Vector2Int(1, 2);
         public Vector2Int swampTreesPerWoodTile = new Vector2Int(1, 2);
+    [Min(0.0001f), Tooltip("World scale of every tree and dead tree relative to its prefab. 1 renders the authored size.")]
+    public float authoredTreeScale = 1f;
     [Tooltip("Placement radius inside the tile, as a fraction of the hex radius.")]
     [Range(0.2f, 0.85f)] public float tileSpread = 0.78f;
     [Tooltip("Number of clumps trees and plants gather into on one tile.")]

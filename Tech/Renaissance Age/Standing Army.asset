@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Standing Army
   techAge: 9
-  description: 
+  description: "Soldiers who are paid in peacetime as well as in war. They drill every day, live in barracks, and cost a fortune."
   techIcon: {fileID: 21300000, guid: d4810db386e127b488c7fbe5bf4582e6, type: 3}
   positionHint: 0
   category: 1

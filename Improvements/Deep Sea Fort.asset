@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c281ecb74ce25a4ba6f8fc8dc7f76f0, type: 3}
+  m_Name: Deep Sea Fort
+  m_EditorClassIdentifier: Assembly-CSharp::ImprovementData
+  grantsFortifications: 1
+  tacticalFortificationProfile: {fileID: 11400000, guid: c13437dcbe629af775e8988d5e765c52, type: 2}
+  improvementName: Deep Sea Fort
+  icon: {fileID: 21300000, guid: 3073311a0d46ef540a90d76af2f7b64f, type: 3}
+  description: "A pressure-sealed stronghold on the ocean floor. Holds 4 units and controls the depths around it. Provides +2 Production."
+  workCost: 160
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    icon: {fileID: 21300000, guid: 3073311a0d46ef540a90d76af2f7b64f, type: 3}
+  - cultureGroup: 1
+    icon: {fileID: 21300000, guid: 3073311a0d46ef540a90d76af2f7b64f, type: 3}
+  - cultureGroup: 2
+    icon: {fileID: 21300000, guid: 1c62730f994451942827cacdbf35f69d, type: 3}
+  - cultureGroup: 3
+    icon: {fileID: 21300000, guid: 8d4c981f5b4392c4887a64ff60d4b689, type: 3}
+  - cultureGroup: 4
+    icon: {fileID: 21300000, guid: dd8d835fe992d09428fd5a54c3d39204, type: 3}
+  - cultureGroup: 9
+    icon: {fileID: 21300000, guid: 6d14b8b718c077a4ea6e9f83877c6af4, type: 3}
+  - cultureGroup: 10
+    icon: {fileID: 21300000, guid: ae6a0404d1a57bd4899d489f35049664, type: 3}
+  - cultureGroup: 12
+    icon: {fileID: 21300000, guid: d33479459f6c794449c6626b6aeda446, type: 3}
+  - cultureGroup: 13
+    icon: {fileID: 21300000, guid: 411d0174821743d4ea0939db28d9737a, type: 3}
+  allowedUnderwaterBiomes: 2700000028000000
+  requiredTechs:
+  - {fileID: 11400000, guid: bfe432d3d493d464e90cbf63415b712d, type: 2}
+  isFort: 1
+  fortDefense: 50
+  fortHitPoints: 650
+  isShelter: 1
+  shelterCapacity: 4
+  storageTypes: 9
+  grantsZoneOfControl: 1
+  usesLaborTypes: 0
+  canBuildInNeutralTerritory: 1
+  isUnderwaterImprovement: 1
+  foodPerTurn: 0
+  productionPerTurn: 2
+  goldPerTurn: 0

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Dark Energy Manipulation
   techAge: 19
-  description: 
+  description: "The force that drives the galaxies apart can now be told to hold two of them together."
   techIcon: {fileID: 21300000, guid: b13267392eb303949b89b74a478dd239, type: 3}
   positionHint: 0
   category: 5

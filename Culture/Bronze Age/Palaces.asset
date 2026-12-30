@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Palaces
   cultureAge: 3
-  description: 
+  description: "The hall is long, and the throne stands at the far end. Every visitor must make the walk in silence, under the eyes of the whole court."
   cultureIcon: {fileID: 21300000, guid: 2a8fb24d87f520d4c95dc403332180dd, type: 3}
   positionHint: 0
   category: 3

@@ -87,5 +87,6 @@ MonoBehaviour:
   fortAttacksPerTurn: 1
   grantsZoneOfControl: 0
   blocksZoneOfControl: 0
-  replacesImprovements: []
+  replacesImprovements:
+  - {fileID: 11400000, guid: b8f8139149635ca478200b900d79fb4d, type: 2}
   availableUpgrades: []

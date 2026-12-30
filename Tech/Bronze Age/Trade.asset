@@ -14,8 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Trade
   techAge: 3
-  description: We can go further now. Lets go talk to some new people. Maybe make
-    some money.
+  description: "Tin comes from beyond the mountains, and cedar from across the sea. Merchants spend their lives on the road, and carry home news as well as goods."
   techIcon: {fileID: 21300000, guid: 4b58bb63a9905f647a914b168d70c4dc, type: 3}
   positionHint: 0
   category: 0

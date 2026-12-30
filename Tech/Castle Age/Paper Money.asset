@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Paper Money
   techAge: 8
-  description: 
+  description: "\"You might say he hath the Secret of Alchemy in perfection.\"\n- Marco Polo, on the paper money of Kublai Khan"
   techIcon: {fileID: 21300000, guid: 66bed483af0853e4ca9cdd0b89e2c424, type: 3}
   positionHint: 0
   category: 2

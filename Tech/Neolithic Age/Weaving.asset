@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   techName: Weaver
   techAge: 1
-  description: Time to put that farming stuff to good use
+  description: "Wool and flax, spun into thread and crossed on a loom, become cloth. It is slow work, and a whole winter may go into a single blanket."
   techIcon: {fileID: 21300000, guid: 430c83d105ab71d45be52812d1b77a39, type: 3}
   positionHint: 0
   category: 0

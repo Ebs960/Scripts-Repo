@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Flight
   techAge: 13
-  description: 
+  description: "The first powered flight lasted twelve seconds, and covered less ground than the wingspan of the airliners that followed it."
   techIcon: {fileID: 21300000, guid: e576edfea3602e04db5180e405ccf85d, type: 3}
   positionHint: 0
   category: 5

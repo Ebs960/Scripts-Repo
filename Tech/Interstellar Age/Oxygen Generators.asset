@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Oxygen Generators
   techAge: 18
-  description: 
+  description: "A small machine draws oxygen straight out of seawater, and a crew can stay below for as long as the food lasts."
   techIcon: {fileID: 21300000, guid: 487c1a288a80ebc4f87d12e204c9c06d, type: 3}
   positionHint: 0
   category: 6

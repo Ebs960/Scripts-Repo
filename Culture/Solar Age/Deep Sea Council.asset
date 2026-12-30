@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Deep Sea Council
   cultureAge: 17
-  description: 
+  description: "The cities of the ocean floor now elect their own leaders, and have asked the surface to stop calling them colonies."
   cultureIcon: {fileID: 21300000, guid: 4435a43bd4307d34fbe8aec6087f824c, type: 3}
   positionHint: 0
   category: 7

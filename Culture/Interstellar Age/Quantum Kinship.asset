@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Quantum Kinship
   cultureAge: 18
-  description: 
+  description: "Siblings are linked at birth, so that each can feel when the other is frightened or glad, however many light-years lie between them."
   cultureIcon: {fileID: 21300000, guid: 623d01e12ffabb34f99e9c7172517f51, type: 3}
   positionHint: 0
   category: 3
@@ -39,7 +39,7 @@ MonoBehaviour:
   productionModifier: 0
   goldModifier: 0
   scienceModifier: 0
-  cultureModifier: 0
+  cultureModifier: 0.1
   faithModifier: 0
   policyPointsModifier: 0
   unlocksPantheon: 0
@@ -64,7 +64,8 @@ MonoBehaviour:
   tileYieldBonuses: []
   improvementBonuses: []
   buildingBonuses: []
-  cityBonuses: []
+  cityBonuses:
+  - happinessAdd: 5
   nonStateReligionUnhappinessModifiers: []
   diseaseBonuses: []
   attritionBonuses: []

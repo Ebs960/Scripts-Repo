@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Civil Rights
   cultureAge: 14
-  description: 
+  description: "\"Injustice anywhere is a threat to justice everywhere.\"\n- Martin Luther King Jr., Letter from Birmingham Jail"
   cultureIcon: {fileID: 21300000, guid: 2f14fc682682cf946ab66f3d6018de56, type: 3}
   positionHint: 0
   category: 7

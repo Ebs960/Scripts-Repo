@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Poetry
   cultureAge: 4
-  description: 
+  description: "\"Sing, O goddess, the anger of Achilles son of Peleus, that brought countless ills upon the Achaeans.\"\n- Homer, The Iliad"
   cultureIcon: {fileID: 0}
   positionHint: 0
   category: 3

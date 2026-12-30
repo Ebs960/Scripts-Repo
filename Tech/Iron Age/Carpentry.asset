@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Carpentry
   techAge: 4
-  description: 
+  description: "Saw, chisel, and plane turn rough timber into beams, doors, and ships. A good joint needs no nails, and may outlive the man who cut it."
   techIcon: {fileID: 21300000, guid: e316a7783148b7b44824730cf487a92d, type: 3}
   positionHint: 0
   category: 6

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Modern Medicine
   techAge: 13
-  description: 
+  description: "Illness is traced to living things too small to see, and each can be identified under a microscope. A doctor who washes his hands saves more patients than any cure his teachers knew."
   techIcon: {fileID: 21300000, guid: 4feb7205d1d028046bfb186f5a5be872, type: 3}
   positionHint: 0
   category: 5

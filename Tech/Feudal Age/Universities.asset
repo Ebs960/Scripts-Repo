@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Universities
   techAge: 7
-  description: 
+  description: "\"And gladly wolde he lerne, and gladly teche.\"\n- Geoffrey Chaucer, The Canterbury Tales"
   techIcon: {fileID: 21300000, guid: 8e8fdf95a679db646a071e165d637f68, type: 3}
   positionHint: 0
   category: 5

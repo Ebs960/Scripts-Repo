@@ -49,9 +49,9 @@ MonoBehaviour:
   IsHappinessBuilding: 0
   IsOrderBuilding: 0
   isPerimeterWall: 0
-  requiredTechs:
-  - {fileID: 11400000, guid: 5fcaa861b60a7ec4ebf57c550ce1238a, type: 2}
-  requiredCultures: []
+  requiredTechs: []
+  requiredCultures:
+  - {fileID: 11400000, guid: 26c0872f881f2ed49a5db65bdccb4922, type: 2}
   requiredPopulation: 0
   requiredGovernments: []
   requiredPolicies: []

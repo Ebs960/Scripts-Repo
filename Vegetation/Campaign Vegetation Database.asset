@@ -207,14 +207,15 @@ MonoBehaviour:
   treesPerWoodTile: {x: 7, y: 9}
   savannaTreesPerWoodTile: {x: 1, y: 2}
   swampTreesPerWoodTile: {x: 1, y: 2}
+  authoredTreeScale: 2.4
   tileSpread: 0.78
   clustersPerTile: {x: 2, y: 4}
   clusterRadius: 0.3
   clusterContrast: 0.6
-  treeDensity: 0.5
-  deadTreeDensity: 0.5
+  treeDensity: 0.7
+  deadTreeDensity: 0.6
   bushDensity: 1
-  grassDensity: 1
+  grassDensity: 1.6
   reedDensity: 1
   rockDensity: 1
   fernDensity: 1

@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c281ecb74ce25a4ba6f8fc8dc7f76f0, type: 3}
+  m_Name: Oil Derrick
+  m_EditorClassIdentifier: Assembly-CSharp::ImprovementData
+  improvementName: Oil Derrick
+  icon: {fileID: 21300000, guid: 3c65ba7e4d4ee7b4587cc31b1c3f9233, type: 3}
+  description: "A drilling tower over an oil well. Must be built on an oil deposit. Provides +5 Production, +4 Gold, and 2 Oil each turn."
+  workCost: 35
+  allowedBiomes: 
+  requiredTileResourceDeposits:
+  - {fileID: 11400000, guid: cc31934ca1fc07c42bf71e65958758ea, type: 2}
+  requiredTechs:
+  - {fileID: 11400000, guid: 38d3d41e8468d514db0b83b631d58c0f, type: 2}
+  requiresControlledTerritory: 1
+  foodPerTurn: 0
+  productionPerTurn: 5
+  goldPerTurn: 4
+  resourceProductionPerTurn:
+  - resource: {fileID: 11400000, guid: cc31934ca1fc07c42bf71e65958758ea, type: 2}
+    amount: 2

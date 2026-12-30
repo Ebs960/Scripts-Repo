@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Civil Law
   cultureAge: 5
-  description: 
+  description: "Contracts, marriages, debts, inheritances. The state now settles the everyday quarrels of its citizens, and keeps a record of how."
   cultureIcon: {fileID: 21300000, guid: 9bf5a5fc4f006af4699ea15f98a1f31d, type: 3}
   positionHint: 0
   category: 6

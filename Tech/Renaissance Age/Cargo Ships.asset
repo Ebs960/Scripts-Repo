@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Cargo Ships
   techAge: 9
-  description: 
+  description: "Wide, slow, and very profitable."
   techIcon: {fileID: 21300000, guid: d449f84fc80e29d499f45dc252a2a0c4, type: 3}
   positionHint: 0
   category: 2

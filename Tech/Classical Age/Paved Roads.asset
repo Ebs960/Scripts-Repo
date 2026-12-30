@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Paved Roads
   techAge: 5
-  description: 
+  description: "\"All roads lead to Rome.\"\n- Proverb"
   techIcon: {fileID: 21300000, guid: 406c3973e1e185e4aac667d30972eaa6, type: 3}
   positionHint: 0
   category: 0

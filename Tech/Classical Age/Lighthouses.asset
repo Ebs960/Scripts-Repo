@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Lighthouses
   techAge: 5
-  description: 
+  description: "\"Steadfast, serene, immovable, the same\nYear after year, through all the silent night.\"\n- Henry Wadsworth Longfellow, The Lighthouse"
   techIcon: {fileID: 21300000, guid: a0a621c1cf0b7a847aa226aa19199f6b, type: 3}
   positionHint: 0
   category: 0

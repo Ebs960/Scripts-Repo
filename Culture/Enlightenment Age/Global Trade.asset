@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Global Trade
   cultureAge: 11
-  description: 
+  description: "Tea grown on one continent is sweetened with sugar from another and drunk from porcelain made on a third. Most people at the table have never seen any of those places."
   cultureIcon: {fileID: 21300000, guid: 6281fe57e8af1904b94e5dc1109d67ae, type: 3}
   positionHint: 0
   category: 2

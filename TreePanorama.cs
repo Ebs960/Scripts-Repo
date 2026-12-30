@@ -49,6 +49,8 @@ public static class TreePanorama
     {
         public string file;
         public int x, width, height;
+        /// <summary>Encoded image size when it differs from the displayed width and height; zero means the same.</summary>
+        public int textureWidth, textureHeight;
     }
 
     private static List<TreePanoramaPlacement> ResolveTiled(IEnumerable<TreePanoramaSegment> segments, TextAsset json)
@@ -64,9 +66,11 @@ public static class TreePanorama
         float scale = LogicalHeight / layout.layoutHeight;
         foreach (var tile in layout.tiles.Where(item => item != null).OrderBy(item => item.x))
         {
+            int pixelWidth = tile.textureWidth > 0 ? tile.textureWidth : tile.width;
+            int pixelHeight = tile.textureHeight > 0 ? tile.textureHeight : tile.height;
             if (tile.x != nextX || tile.width < 1 || tile.height != layout.layoutHeight ||
                 !sprites.TryGetValue(System.IO.Path.GetFileNameWithoutExtension(tile.file ?? ""), out var sprite) ||
-                Mathf.RoundToInt(sprite.rect.width) != tile.width || Mathf.RoundToInt(sprite.rect.height) != tile.height)
+                Mathf.RoundToInt(sprite.rect.width) != pixelWidth || Mathf.RoundToInt(sprite.rect.height) != pixelHeight)
             {
                 Debug.LogError($"[TreePanorama] Invalid or missing tile {tile.file} in {json.name}.",json);
                 return new List<TreePanoramaPlacement>();
@@ -110,6 +114,9 @@ public static class TreePanorama
         }
         return result;
     }
+
+    // Murals taller than the tree are cropped equally at the top and bottom instead of being stretched.
+    private static float CropOffset(TreePanoramaPlacement placement) => Mathf.Max(0f, (placement.rect.height - LogicalHeight) * 0.5f);
 
     public static Vector2 Size(IList<TreePanoramaPlacement> placements)
     {
@@ -178,7 +185,7 @@ public static class TreePanorama
                 rect.SetAsFirstSibling();
                 rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 1);
                 rect.localScale = Vector3.one;
-                rect.anchoredPosition = new Vector2(placement.rect.x, 0);
+                rect.anchoredPosition = new Vector2(placement.rect.x, CropOffset(placement));
                 rect.sizeDelta = placement.rect.size;
                 savedImage.sprite = placement.sprite;
                 savedImage.material = null;
@@ -207,11 +214,14 @@ public static class TreePanorama
             var rect = image.rectTransform;
             rect.SetParent(container, false);
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 1);
-            rect.anchoredPosition = new Vector2(placement.rect.x, 0);
+            rect.anchoredPosition = new Vector2(placement.rect.x, CropOffset(placement));
             rect.sizeDelta = placement.rect.size;
             image.sprite = placement.sprite;
             image.type = Image.Type.Simple;
-            image.preserveAspect = true;
+            // Tiles may be encoded at another aspect ratio than they are displayed at; those must fill their rect.
+            Rect source = placement.sprite.rect;
+            image.preserveAspect = Mathf.Abs(source.width * placement.rect.height - source.height * placement.rect.width)
+                <= 0.01f * source.height * placement.rect.width;
             image.raycastTarget = false;
         }
         return container;

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Universal Empathy
   cultureAge: 18
-  description: 
+  description: "\"I do not ask the wounded person how he feels, I myself become the wounded person.\"\n- Walt Whitman, Song of Myself"
   cultureIcon: {fileID: 21300000, guid: 5fe706d30587e864f8a5ec416fa22137, type: 3}
   positionHint: 0
   category: 3

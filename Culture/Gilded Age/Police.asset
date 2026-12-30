@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Police
   cultureAge: 13
-  description: 
+  description: "Officers in uniform walk the same streets every night, and people learn their names. Keeping the peace becomes a profession, with training, rank, and rules of its own."
   cultureIcon: {fileID: 21300000, guid: c9ca73e2500370940a6a2f155a77769d, type: 3}
   positionHint: 0
   category: 1

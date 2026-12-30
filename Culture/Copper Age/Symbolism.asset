@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Symbolism
   cultureAge: 2
-  description: The use of symbols is symbolic
+  description: "A circle for the sun, a wavy line for water. With a few marks scratched in clay, a thought can outlast the person who had it."
   cultureIcon: {fileID: 21300000, guid: ccac9847b462ad4459cf889ea661f0f7, type: 3}
   positionHint: 0
   category: 3
@@ -63,7 +63,7 @@ MonoBehaviour:
   equipmentYieldBonuses: []
   improvementBonuses: []
   buildingBonuses:
-  - building: {fileID: 11400000, guid: 6f03ece84a0c57a44aec36cc85cd6082, type: 2}
+  - building: {fileID: 11400000, guid: 730d6d981b029a8458c8e7d32a697ffa, type: 2}
     useSeasonFilter: 0
     seasons: 
     foodAdd: 0
@@ -80,7 +80,7 @@ MonoBehaviour:
     culturePct: 0
     faithPct: 0
     policyPointsPct: 0
-  - building: {fileID: 11400000, guid: e0d635fb32e29cf44a36f8466086629c, type: 2}
+  - building: {fileID: 11400000, guid: 01f51ff10952c684abfa66568fd0633a, type: 2}
     useSeasonFilter: 0
     seasons: 
     foodAdd: 0

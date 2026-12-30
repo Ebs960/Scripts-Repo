@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cf21f189e1c54fab909cc8ff485c6126, type: 3}
+  m_Name: Research Stat Icons
+  m_EditorClassIdentifier: Assembly-CSharp::ResearchStatIcons
+  icons:
+  - stat: Food
+    sprite: {fileID: 21300000, guid: f023171d946718b4d8cda1f583e09c3c, type: 3}
+  - stat: Production
+    sprite: {fileID: 21300000, guid: 6c77914a2e12a1f4fa7d1c0bfaa5df29, type: 3}
+  - stat: Gold
+    sprite: {fileID: 21300000, guid: aefaede44ff66f14589dc2453f543195, type: 3}
+  - stat: Science
+    sprite: {fileID: 21300000, guid: 3b137b4e8c48a324e850e171a12bd379, type: 3}
+  - stat: Culture
+    sprite: {fileID: 21300000, guid: 6e9bb07c532b92241b1ef4474f59e494, type: 3}
+  - stat: Faith
+    sprite: {fileID: 21300000, guid: 90a79dde71414f44fb22465522961a34, type: 3}
+  - stat: Policy
+    sprite: {fileID: 21300000, guid: fe719c10a0c37d340a1136200cb5bdc8, type: 3}
+  - stat: Attack
+    sprite: {fileID: 21300000, guid: 96e6463f45feede4f8d932286ea17250, type: 3}
+  - stat: Defense
+    sprite: {fileID: 21300000, guid: df9c0063371ea33459e12d62fd3ceda5, type: 3}
+  - stat: Health
+    sprite: {fileID: 21300000, guid: 1b02e35c59156f84f97aafec72363f82, type: 3}
+  - stat: Resilience
+    sprite: {fileID: 21300000, guid: 1b02e35c59156f84f97aafec72363f82, type: 3}
+  - stat: Movement
+    sprite: {fileID: 21300000, guid: e76970a19143b2246b642f28f2c3879a, type: 3}
+  - stat: Labor
+    sprite: {fileID: 21300000, guid: d13643adadb6e584b942148020d76b84, type: 3}
+  - stat: Herds
+    sprite: {fileID: 21300000, guid: f052871f3a3b0a544a648793dccd6fc2, type: 3}
+  - stat: Governors
+    sprite: {fileID: 21300000, guid: 98bfe0d5b005adb45a66e01292e1edd0, type: 3}
+  - stat: Experience
+    sprite: {fileID: 21300000, guid: 49d036b387d980547b2e6789e2094493, type: 3}
+  - stat: Cities
+    sprite: {fileID: 21300000, guid: 3fe562a7ea3924b4db08c880a470386b, type: 3}
+  - stat: Range
+    sprite: {fileID: 21300000, guid: a9d95b92f1149354c91e2ea82c7433a4, type: 3}
+  - stat: Bands
+    sprite: {fileID: 21300000, guid: 7f1b56cf8f4ad9a47bf8ab55e99f1aaa, type: 3}
+  - stat: Population
+    sprite: {fileID: 21300000, guid: 7f1b56cf8f4ad9a47bf8ab55e99f1aaa, type: 3}

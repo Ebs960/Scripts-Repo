@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Cell Phones
   techAge: 15
-  description: 
+  description: "For the first time, a phone number belongs to a person instead of a place."
   techIcon: {fileID: 21300000, guid: d1defc8335d15d947a4c12c8d67772ba, type: 3}
   positionHint: 0
   category: 6

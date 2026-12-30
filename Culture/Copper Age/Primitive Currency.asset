@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Primitive Currency
   cultureAge: 2
-  description: Just better than barter
+  description: "Shells, cattle, and rings of copper are accepted by people who have no use for them, because everyone agrees they have worth. On that agreement, trade begins to grow."
   cultureIcon: {fileID: 21300000, guid: afa5dc105aea2924f9e6a1371d67cbb0, type: 3}
   positionHint: 0
   category: 3
@@ -61,7 +61,7 @@ MonoBehaviour:
   equipmentYieldBonuses: []
   improvementBonuses: []
   buildingBonuses:
-  - building: {fileID: 11400000, guid: e05d460681e1bfe458f0d6cbf12756cf, type: 2}
+  - building: {fileID: 11400000, guid: 40212208c4b98474ca24f784b458a5e0, type: 2}
     useSeasonFilter: 0
     seasons: 
     foodAdd: 0

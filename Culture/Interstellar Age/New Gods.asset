@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: New Gods
   cultureAge: 18
-  description: 
+  description: "Some were built, some were discovered, and a few insist they were here all along."
   cultureIcon: {fileID: 21300000, guid: a0870253ea65f8f4fb9085c859dadc3d, type: 3}
   positionHint: 0
   category: 4

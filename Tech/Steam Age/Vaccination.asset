@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Vaccination
   techAge: 12
-  description: 
+  description: "Milkmaids who caught the mild cowpox never seemed to catch smallpox. From that one observation comes a way to protect entire nations."
   techIcon: {fileID: 21300000, guid: eaf3e8e587d0e254d9316dc4117d8aed, type: 3}
   positionHint: 0
   category: 5

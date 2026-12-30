@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Universal Healthcare
   cultureAge: 15
-  description: 
+  description: "\"No society can legitimately call itself civilised if a sick person is denied medical aid because of lack of means.\"\n- Aneurin Bevan, In Place of Fear"
   cultureIcon: {fileID: 21300000, guid: 33f89ae5c7c243e419e6ba87454d2795, type: 3}
   positionHint: 0
   category: 7

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Fine Jewellery
   cultureAge: 4
-  description: 
+  description: "Gold does not rust or fade, and it is buried with queens. In the hands of a master it becomes leaves, lions, and stars small enough to wear."
   cultureIcon: {fileID: 0}
   positionHint: 0
   category: 2
@@ -37,9 +37,9 @@ MonoBehaviour:
   movementBonus: 0
   foodModifier: 0
   productionModifier: 0
-  goldModifier: 0
+  goldModifier: 0.05
   scienceModifier: 0
-  cultureModifier: 0
+  cultureModifier: 0.05
   faithModifier: 0
   unlocksPantheon: 0
   unlocksReligion: 0

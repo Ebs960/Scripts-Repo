@@ -36,7 +36,7 @@ MonoBehaviour:
   additionalVetoDomains: 128
   attackBonus: 0
   meleeAttackBonus: 0
-  rangedAttackBonus: 9
+  rangedAttackBonus: 0.45
   cityAttackBonus: 0
   defenseBonus: 0
   movementBonus: 0

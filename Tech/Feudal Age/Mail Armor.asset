@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Mail Armor
   techAge: 7
-  description: 
+  description: "A shirt of linked iron rings turns aside a blade and still lets a man move freely. A good one is passed from father to son."
   techIcon: {fileID: 0}
   positionHint: 0
   category: 0

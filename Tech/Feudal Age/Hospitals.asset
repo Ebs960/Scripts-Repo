@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Hospitals
   techAge: 7
-  description: 
+  description: "The first hospitals were run by monks and nuns. They offered clean beds, hot meals, herbs, and prayer to anyone who came to the door."
   techIcon: {fileID: 21300000, guid: c4628deabf9116e4dbbc064a01348f30, type: 3}
   positionHint: 0
   category: 0

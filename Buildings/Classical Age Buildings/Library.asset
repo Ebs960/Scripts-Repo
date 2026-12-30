@@ -46,7 +46,7 @@ MonoBehaviour:
   isPerimeterWall: 0
   requiredTechs: []
   requiredCultures:
-  - {fileID: 11400000, guid: cedd8f32fa04c304d9ac8bf978d20593, type: 2}
+  - {fileID: 11400000, guid: db993aed6282d834ca97499fa995369f, type: 2}
   requiredPopulation: 0
   requiredGovernments: []
   requiredPolicies: []

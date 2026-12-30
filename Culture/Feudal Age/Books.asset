@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Books
   cultureAge: 7
-  description: 
+  description: "\"A good book is the precious life-blood of a master spirit.\"\n- John Milton, Areopagitica"
   cultureIcon: {fileID: 21300000, guid: 5c872958706fab14491858324d3492b5, type: 3}
   positionHint: 0
   category: 5

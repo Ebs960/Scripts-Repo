@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Constitution
   cultureAge: 11
-  description: 
+  description: "\"If men were angels, no government would be necessary.\"\n- James Madison, The Federalist No. 51"
   cultureIcon: {fileID: 0}
   positionHint: 0
   category: 3

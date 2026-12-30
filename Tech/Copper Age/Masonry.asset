@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Masonry
   techAge: 2
-  description: Lets make our cities a bit safer
+  description: "Mud walls wash away, and timber burns. Stone, cut and fitted with care, will still be standing when the names of its builders are forgotten."
   techIcon: {fileID: 21300000, guid: 924b78f4af94c5f46bfc8a5292262e9d, type: 3}
   positionHint: 0
   category: 0
@@ -55,7 +55,7 @@ MonoBehaviour:
   equipmentBonuses: []
   equipmentYieldBonuses: []
   improvementBonuses:
-  - improvement: {fileID: 0}
+  - improvement: {fileID: 11400000, guid: bf51f11273e44c99bdf8031000a24105, type: 2}
     foodAdd: 0
     productionAdd: 2
     goldAdd: 0

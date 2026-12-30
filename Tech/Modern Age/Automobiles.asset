@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Automobiles
   techAge: 14
-  description: 
+  description: "A family can leave after breakfast and be in another city by noon, on no one's schedule but their own. Whole towns will be rebuilt around the space the car needs."
   techIcon: {fileID: 21300000, guid: ab93b408cb0ee444684ac657e794255d, type: 3}
   positionHint: 0
   category: 6

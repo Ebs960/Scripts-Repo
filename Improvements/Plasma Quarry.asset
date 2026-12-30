@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c281ecb74ce25a4ba6f8fc8dc7f76f0, type: 3}
+  m_Name: Plasma Quarry
+  m_EditorClassIdentifier: Assembly-CSharp::ImprovementData
+  improvementName: Plasma Quarry
+  icon: {fileID: 21300000, guid: 07b891a76b641904e94d2a98290a0710, type: 3}
+  description: "Plasma cutters slice bedrock into finished blocks. Provides +8 Production and +2 Gold."
+  workCost: 40
+  allowedBiomes: 
+  requiredTileResourceDeposits:
+  - {fileID: 11400000, guid: e427caeeba215d640a24944aa420566b, type: 2}
+  - {fileID: 11400000, guid: 84c17d75924c1714ca9f0e4fee3c630d, type: 2}
+  - {fileID: 11400000, guid: 546b87d91acec8d4390a121f1288d6e5, type: 2}
+  - {fileID: 11400000, guid: 62301542829c683449810f765cf5f2c8, type: 2}
+  - {fileID: 11400000, guid: a4a57ff626ad6734bac5db97d162f0bc, type: 2}
+  requiredTechs:
+  - {fileID: 11400000, guid: dd6c4a0dac33f9c499e5025c0ff70717, type: 2}
+  foodPerTurn: 0
+  productionPerTurn: 8
+  goldPerTurn: 2
+  replacesImprovements:
+  - {fileID: 11400000, guid: 2fd14efee68b4e5db3117059d547655e, type: 2}
+  availableUpgrades:
+  - upgradeName: Laser Stonecutter
+    upgradeId: 
+    icon: {fileID: 21300000, guid: e7b32cd6bf601094380b3ec117552b3c, type: 3}
+    requiredTech: {fileID: 11400000, guid: 68aff7fe3e3ad4f48a031ef364f8e297, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 500
+    additionalProduction: 4
+  - upgradeName: Neutronium Sieve
+    upgradeId: 
+    icon: {fileID: 21300000, guid: d340cb34189e71a4d82391a86824fe18, type: 3}
+    requiredTech: {fileID: 11400000, guid: a65e05906ca262246a0dbd60d89c2643, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 700
+    additionalProduction: 5
+    additionalGold: 2

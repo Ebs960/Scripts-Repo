@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Philosophy
   cultureAge: 5
-  description: 
+  description: "\"The life which is unexamined is not worth living.\"\n- Socrates, from Plato's Apology"
   cultureIcon: {fileID: 21300000, guid: c02dd7a64621d1a4b9cfbabe16b8ccd0, type: 3}
   positionHint: 0
   category: 4

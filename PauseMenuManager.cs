@@ -145,6 +145,9 @@ public class PauseMenuManager : MonoBehaviour
     {
         public List<ImprovementManager.JobAssignmentSaveData> jobAssignments = new List<ImprovementManager.JobAssignmentSaveData>();
         public List<TrapSaveData> trapStates = new List<TrapSaveData>();
+        // hasRuinState distinguishes "no ruins left" from saves that predate ruin persistence.
+        public bool hasRuinState;
+        public List<AncientRuinsManager.RuinSaveData> ruins = new List<AncientRuinsManager.RuinSaveData>();
         public List<BandGatheringSupplySaveData> bandGatheringSupplies = new List<BandGatheringSupplySaveData>();
         public List<CombatUnitSaveData> combatUnits = new List<CombatUnitSaveData>();
         public List<WorkerUnitSaveData> workerUnits = new List<WorkerUnitSaveData>();

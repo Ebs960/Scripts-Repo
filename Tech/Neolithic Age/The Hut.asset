@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   techName: The Hut
   techAge: 1
-  description: Tents really suck, lets try something sturdier.
+  description: "Posts, reeds, and packed mud make a house that stays where it is built. The people stop wandering, and begin to call one place home."
   techIcon: {fileID: 21300000, guid: 632081b3788d67c4cacfe9ad37f64c18, type: 3}
   positionHint: 0
   category: 0

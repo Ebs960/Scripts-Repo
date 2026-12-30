@@ -34,7 +34,7 @@ MonoBehaviour:
   allowedUnderwaterBiomes: 
   requiredResources: []
   requiredTechs:
-  - {fileID: 11400000, guid: 90afd5701f1e98f48b83b1222d80f73f, type: 2}
+  - {fileID: 11400000, guid: f91851b5c709cc149b1edfa773dec4bd, type: 2}
   requiredCultures: []
   isUnderwaterImprovement: 0
   isOrbitalImprovement: 0
@@ -119,3 +119,10 @@ MonoBehaviour:
     supersedesLowerTiersInPath: 0
     blockedByUpgradeIds: []
     blocksUpgradeIds: []
+  - upgradeName: Threshing Machine
+    upgradeId: 
+    icon: {fileID: 21300000, guid: b85fb484c924b13419798ef5b67e3593, type: 3}
+    requiredTech: {fileID: 11400000, guid: dffb5f36d27f7a74a99352cfb7e564db, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 120
+    additionalFood: 2

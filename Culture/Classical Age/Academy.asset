@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Academy
   cultureAge: 5
-  description: 
+  description: "The teacher asks a question, and the students argue until dark. Tomorrow he will ask it again."
   cultureIcon: {fileID: 21300000, guid: 27abeb2443fbd8d42b8309a4949f4e57, type: 3}
   positionHint: 0
   category: 3

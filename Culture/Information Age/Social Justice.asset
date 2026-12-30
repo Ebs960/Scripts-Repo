@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Social Justice
   cultureAge: 15
-  description: 
+  description: "\"If you are neutral in situations of injustice, you have chosen the side of the oppressor.\"\n- Desmond Tutu"
   cultureIcon: {fileID: 21300000, guid: 3f5c68fe5df17704aa9b73dffaa9d8e1, type: 3}
   positionHint: 0
   category: 3

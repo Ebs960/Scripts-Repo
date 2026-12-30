@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Black Powder
   techAge: 10
-  description: 
+  description: "Mixed wet, pressed into cakes, and broken into grains, powder burns faster and more evenly. Keep it dry, and keep the lantern well away."
   techIcon: {fileID: 21300000, guid: 94a30d368035c7444a3eef26ba440b0c, type: 3}
   positionHint: 0
   category: 1

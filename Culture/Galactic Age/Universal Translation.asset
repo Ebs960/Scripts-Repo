@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Universal Translation
   cultureAge: 19
-  description: 
+  description: "Every language ever spoken can be understood by anyone, though the jokes still need explaining."
   cultureIcon: {fileID: 21300000, guid: f85a89ecb50c30241ad46f9ba926c338, type: 3}
   positionHint: 0
   category: 5

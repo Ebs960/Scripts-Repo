@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Perspective
   cultureAge: 9
-  description: 
+  description: "\"Perspective is the best guide to the art of Painting.\"\n- Leonardo da Vinci"
   cultureIcon: {fileID: 21300000, guid: 20dde7c5e364e3941bcb1ec59285aa32, type: 3}
   positionHint: 0
   category: 3

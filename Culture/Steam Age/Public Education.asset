@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Public Education
   cultureAge: 12
-  description: 
+  description: "\"In teaching there should be no distinction of classes.\"\n- Confucius, The Analects"
   cultureIcon: {fileID: 21300000, guid: 3bfdcf172cdc95f4fafb7d2f9f9d094a, type: 3}
   positionHint: 0
   category: 5

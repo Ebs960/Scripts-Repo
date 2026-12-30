@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Hue and Cry
   cultureAge: 7
-  description: 
+  description: "Thief! Stop him! By law, every person who hears the cry must join the chase."
   cultureIcon: {fileID: 0}
   positionHint: 0
   category: 6

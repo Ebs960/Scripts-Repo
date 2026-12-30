@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Idols
   cultureAge: 2
-  description: Now we can make our gods look real
+  description: "\"They have mouths, but they speak not: eyes have they, but they see not.\"\n- Psalm 115:5"
   cultureIcon: {fileID: 21300000, guid: 83be51a4626d7024aaf5169dd9ee815c, type: 3}
   positionHint: 0
   category: 3
@@ -61,7 +61,7 @@ MonoBehaviour:
   equipmentYieldBonuses: []
   improvementBonuses: []
   buildingBonuses:
-  - building: {fileID: 11400000, guid: edb34699be3d1c040b8ab9761314e8fc, type: 2}
+  - building: {fileID: 11400000, guid: 88addffa231542043a5e6dd3788c740f, type: 2}
     useSeasonFilter: 0
     seasons: 
     foodAdd: 0

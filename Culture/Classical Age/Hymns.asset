@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Hymns
   cultureAge: 5
-  description: 
+  description: "\"How did I weep, in Thy Hymns and Canticles, touched to the quick by the voices of Thy sweet-attuned Church!\"\n- Saint Augustine, Confessions"
   cultureIcon: {fileID: 21300000, guid: 7986def2caed904488eeadc5317f000f, type: 3}
   positionHint: 0
   category: 4
@@ -62,7 +62,11 @@ MonoBehaviour:
   equipmentBonuses: []
   equipmentYieldBonuses: []
   improvementBonuses: []
-  buildingBonuses: []
+  buildingBonuses:
+  - building: {fileID: 0}
+    useBuildingCategoryFilter: 1
+    buildingCategory: 5
+    faithAdd: 1
   diseaseBonuses: []
   attritionBonuses: []
   genericYieldBonuses: []

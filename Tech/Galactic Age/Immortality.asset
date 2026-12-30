@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Immortality
   techAge: 19
-  description: 
+  description: "\"And death shall be no more; Death, thou shalt die.\"\n- John Donne, Holy Sonnets"
   techIcon: {fileID: 21300000, guid: 60c6ceb411e022348b81038abe628d8f, type: 3}
   positionHint: 0
   category: 4

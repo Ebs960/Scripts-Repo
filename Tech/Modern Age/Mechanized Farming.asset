@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Mechanized Farming
   techAge: 14
-  description: 
+  description: "One driver on one machine can harvest in a day what once took a hundred people with scythes. The fields grow larger, and the villages around them grow quiet."
   techIcon: {fileID: 21300000, guid: 360b93a8225a7dc4696fb1c96b901b04, type: 3}
   positionHint: 0
   category: 6

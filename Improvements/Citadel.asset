@@ -1,0 +1,58 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c281ecb74ce25a4ba6f8fc8dc7f76f0, type: 3}
+  m_Name: Citadel
+  m_EditorClassIdentifier: Assembly-CSharp::ImprovementData
+  grantsFortifications: 1
+  tacticalFortificationProfile: {fileID: 11400000, guid: c13437dcbe629af775e8988d5e765c52, type: 2}
+  improvementName: Citadel
+  icon: {fileID: 21300000, guid: 9a1726bb55db0ee4da77fbf20f14669d, type: 3}
+  description: "A fortress within a fortress, built to hold out after everything around it has fallen. Holds 4 units and controls the land around it. Provides +1 Gold and +2 Culture."
+  workCost: 55
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    icon: {fileID: 21300000, guid: 9a1726bb55db0ee4da77fbf20f14669d, type: 3}
+  - cultureGroup: 1
+    icon: {fileID: 21300000, guid: 9a1726bb55db0ee4da77fbf20f14669d, type: 3}
+  - cultureGroup: 2
+    icon: {fileID: 21300000, guid: 6a2bc511922b1cb43b3417bec92e1f40, type: 3}
+  - cultureGroup: 3
+    icon: {fileID: 21300000, guid: ae3e65593bc80ee468aae47787e8354a, type: 3}
+  - cultureGroup: 4
+    icon: {fileID: 21300000, guid: 0b69883caa2d6d64d89be739c87a4b9b, type: 3}
+  - cultureGroup: 9
+    icon: {fileID: 21300000, guid: 341d3fc7a4666f24a87af61fdf24f0a8, type: 3}
+  - cultureGroup: 10
+    icon: {fileID: 21300000, guid: 773caafdb029b594a90f2fcd1f4dff43, type: 3}
+  - cultureGroup: 12
+    icon: {fileID: 21300000, guid: 5d4b1b2a537281c48ba319320ea01a83, type: 3}
+  - cultureGroup: 13
+    icon: {fileID: 21300000, guid: 790e1705b767720478e8dd51e12460e4, type: 3}
+  allowedBiomes: 
+  requiredTechs:
+  - {fileID: 11400000, guid: e4f66a741e9dd7e48bf14dbc4f995ed2, type: 2}
+  isFort: 1
+  fortDefense: 18
+  fortHitPoints: 230
+  isShelter: 1
+  shelterCapacity: 4
+  storageTypes: 9
+  grantsZoneOfControl: 1
+  usesLaborTypes: 0
+  canBuildInNeutralTerritory: 1
+  foodPerTurn: 0
+  productionPerTurn: 0
+  goldPerTurn: 1
+  sciencePerTurn: 0
+  culturePerTurn: 2
+  replacesImprovements:
+  - {fileID: 11400000, guid: 5e0393de439048829762416377904cb0, type: 2}

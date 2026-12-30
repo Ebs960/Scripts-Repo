@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Deep Sea Mining
   techAge: 16
-  description: 
+  description: "Tracked machines crawl across the seabed in total darkness, gathering metal that took millions of years to settle there."
   techIcon: {fileID: 21300000, guid: 21efebeda37cd7f4297089e4b02b2013, type: 3}
   positionHint: 0
   category: 6

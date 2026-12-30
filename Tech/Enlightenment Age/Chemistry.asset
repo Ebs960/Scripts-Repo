@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Chemistry
   techAge: 11
-  description: 
+  description: "Matter is neither created nor destroyed in a reaction. Everything that goes into the flask can be weighed again when it comes out."
   techIcon: {fileID: 21300000, guid: d10612cb21d079c4091e75e68680ee71, type: 3}
   positionHint: 0
   category: 5
@@ -51,7 +51,7 @@ MonoBehaviour:
   flatPolicyPointsBonus: 0
   unitBonuses:
   - unit: {fileID: 0}
-    useUnitCategoryFilter: 0
+    useUnitCategoryFilter: 1
     unitCategory: 4
     targetUnit: {fileID: 0}
     targetWorker: {fileID: 0}

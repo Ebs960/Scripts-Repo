@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Chivalry
   cultureAge: 8
-  description: 
+  description: "\"He was a verray parfit gentil knight.\"\n- Geoffrey Chaucer, The Canterbury Tales"
   cultureIcon: {fileID: 21300000, guid: 1a86e4ef1b84d94419db1c5eff9ca0ce, type: 3}
   positionHint: 0
   category: 1

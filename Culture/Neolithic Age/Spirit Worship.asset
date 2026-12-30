@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   cultureName: Spirit Worship
   cultureAge: 1
-  description: Worship the ancestor spirits
+  description: "The river floods, the wind changes, the deer disappear. People come to believe that something is listening, and they begin to speak to it."
   cultureIcon: {fileID: 21300000, guid: f68dbb6d5dd18344da85472adae57117, type: 3}
   positionHint: 0
   category: 3

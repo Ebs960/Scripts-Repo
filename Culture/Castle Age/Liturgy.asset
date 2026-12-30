@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Liturgy
   cultureAge: 8
-  description: 
+  description: "Matins, Lauds, Prime, Terce, Sext, None, Vespers, Compline. The day itself becomes a prayer, divided into hours."
   cultureIcon: {fileID: 21300000, guid: cca101d14721afe4f8f7b010092f2799, type: 3}
   positionHint: 0
   category: 4
@@ -40,7 +40,7 @@ MonoBehaviour:
   goldModifier: 0
   scienceModifier: 0
   cultureModifier: 0
-  faithModifier: 0
+  faithModifier: 0.05
   policyPointsModifier: 0
   unlocksPantheon: 0
   unlocksReligion: 0

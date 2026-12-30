@@ -2929,7 +2929,7 @@ Destroy(oldTuple.instance);
         bool MatchesRequiredBuildingData(BuildingData building)
         {
             return building != null &&
-                ((requirement.building != null && (building == requirement.building || building.replacesBuilding == requirement.building)) ||
+                ((requirement.building != null && BuildingUpgradeLine.Includes(building, requirement.building, owner)) ||
                 (requirement.useBuildingCategoryFilter && MatchesBuildingCategory(building, requirement.buildingCategory)));
         }
 
@@ -3126,7 +3126,7 @@ Destroy(oldTuple.instance);
         if (data == null || bonus == null)
             return false;
 
-        if (bonus.building != null && bonus.building != data)
+        if (bonus.building != null && !BuildingUpgradeLine.Includes(data, bonus.building, owner))
             return false;
 
         if (bonus.useBuildingCategoryFilter && !MatchesBuildingCategory(data, bonus.buildingCategory))

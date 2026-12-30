@@ -1,0 +1,62 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c281ecb74ce25a4ba6f8fc8dc7f76f0, type: 3}
+  m_Name: Modern Quarry
+  m_EditorClassIdentifier: Assembly-CSharp::ImprovementData
+  improvementName: Modern Quarry
+  icon: {fileID: 21300000, guid: a47bc6098f5eb80459f06ad43d5bf458, type: 3}
+  description: "Explosives, cranes, and rail wagons move more stone in a day than the old pits moved in a season. Provides +4 Production and +1 Gold."
+  workCost: 30
+  allowedBiomes: 
+  requiredTileResourceDeposits:
+  - {fileID: 11400000, guid: e427caeeba215d640a24944aa420566b, type: 2}
+  - {fileID: 11400000, guid: 84c17d75924c1714ca9f0e4fee3c630d, type: 2}
+  - {fileID: 11400000, guid: 546b87d91acec8d4390a121f1288d6e5, type: 2}
+  - {fileID: 11400000, guid: 62301542829c683449810f765cf5f2c8, type: 2}
+  - {fileID: 11400000, guid: a4a57ff626ad6734bac5db97d162f0bc, type: 2}
+  requiredTechs:
+  - {fileID: 11400000, guid: 5fcaa861b60a7ec4ebf57c550ce1238a, type: 2}
+  foodPerTurn: 0
+  productionPerTurn: 4
+  goldPerTurn: 1
+  replacesImprovements:
+  - {fileID: 11400000, guid: bf51f11273e44c99bdf8031000a24105, type: 2}
+  availableUpgrades:
+  - upgradeName: Pneumatic Drill
+    upgradeId: 
+    icon: {fileID: 21300000, guid: 301e9a2d3bce2d949bc9ae78cb0e86b1, type: 3}
+    requiredTech: {fileID: 11400000, guid: 0d94e61b3fd903347beb7304db28d82e, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 180
+    additionalProduction: 2
+  - upgradeName: Crusher and Screening Plant
+    upgradeId: 
+    icon: {fileID: 21300000, guid: 389f6e91b1fbe664cab531aab6fe2af5, type: 3}
+    requiredTech: {fileID: 11400000, guid: 7fac73a8cab290d4da9dc084ea21310c, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 220
+    additionalProduction: 2
+    additionalGold: 1
+  - upgradeName: Industrial Crane
+    upgradeId: 
+    icon: {fileID: 21300000, guid: c6657c5391324b24ea031e5af863a877, type: 3}
+    requiredTech: {fileID: 11400000, guid: a8c1e7e999286294e91b0f925f3cb2c6, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 240
+    additionalProduction: 2
+  - upgradeName: Excavator
+    upgradeId: 
+    icon: {fileID: 21300000, guid: 5cad701b85fdaa841badd5cf2d40e743, type: 3}
+    requiredTech: {fileID: 11400000, guid: 845c71a9f73de8843ac5a9b6cb08b4c5, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 280
+    additionalProduction: 3

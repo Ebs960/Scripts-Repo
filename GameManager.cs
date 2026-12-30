@@ -437,8 +437,16 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    // Flat-map-only: map width/height by size preset
-    public static void GetFlatMapSizeParams(MapSize size, out float width, out float height)
+    /// <summary>Tile radius of new campaigns relative to the original map dimensions.</summary>
+    public const float DefaultMapPhysicalScale = 1.35f;
+
+    /// <summary>
+    /// The single place physical map scale is applied. Tile counts, indices and adjacency never
+    /// change; only world-space dimensions do. Loaded campaigns keep the scale they were saved with.
+    /// </summary>
+    public static float MapPhysicalScale { get; private set; } = DefaultMapPhysicalScale;
+
+    private static void GetBaseFlatMapSize(MapSize size, out float width, out float height)
     {
         size = ValidateMapSize(size, true);
         switch (size)
@@ -449,6 +457,23 @@ public class GameManager : MonoBehaviour
             case (MapSize)3: width = 592f; height = 296f; break;
             default: width = 600f; height = 300f; break;
         }
+    }
+
+    // Flat-map-only: map width/height by size preset
+    public static void GetFlatMapSizeParams(MapSize size, out float width, out float height)
+    {
+        GetBaseFlatMapSize(size, out width, out height);
+        width *= MapPhysicalScale;
+        height *= MapPhysicalScale;
+    }
+
+    private static float ResolveSavedMapScale(PauseMenuManager.GameSaveData save)
+    {
+        if (save == null) return DefaultMapPhysicalScale;
+        // Saves written before the enlarged tile radius store the original dimensions.
+        if (save.flatMapWidth <= 0f) return 1f;
+        GetBaseFlatMapSize(ValidateMapSize(save.mapSize, true), out float baseWidth, out _);
+        return Mathf.Clamp(save.flatMapWidth / baseWidth, 0.25f, 4f);
     }
 
     public static MapSize ValidateMapSize(MapSize size, bool allowLegacy = false)
@@ -1149,6 +1174,7 @@ public class GameManager : MonoBehaviour
         ResetMatchConclusion();
 
         PauseMenuManager.GameSaveData requestedLoad = pendingLoadSave;
+        MapPhysicalScale = ResolveSavedMapScale(requestedLoad);
         if (requestedLoad != null)
         {
             if (!SaveGameRepository.IsRestorable(requestedLoad, out string reason)
@@ -1515,6 +1541,7 @@ public class GameManager : MonoBehaviour
         numberOfCityStates = GameSetupData.numberOfCityStates;
         numberOfTribes = GameSetupData.numberOfTribes;
         mapSize = ValidateMapSize(GameSetupData.mapSize, pendingLoadSave != null);
+        SetFlatMapDimensionsFromSize(mapSize);
         animalPrevalence = GameSetupData.animalPrevalence;
         generateMoon = GameSetupData.generateMoon;
         // --- End Refresh ---
@@ -2875,6 +2902,12 @@ public class GameManager : MonoBehaviour
             snapshot.trapStates = ImprovementManager.Instance.ExportTrapStates();
         }
 
+        if (AncientRuinsManager.Instance != null)
+        {
+            snapshot.ruins = AncientRuinsManager.Instance.ExportRuinStates();
+            snapshot.hasRuinState = true;
+        }
+
         if (civilizationManager != null)
         {
             var allCivs = civilizationManager.GetAllCivs();
@@ -3525,6 +3558,16 @@ public class GameManager : MonoBehaviour
         {
             Debug.LogWarning($"Failed to restore trap states: {e.Message}");
             restoreError = "Saved trap states could not be restored: " + e.Message;
+        }
+
+        try
+        {
+            if (worldSnapshot.hasRuinState)
+                AncientRuinsManager.Instance?.ImportRuinStates(worldSnapshot.ruins);
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning($"Failed to restore ancient ruins: {e.Message}");
         }
 
         if (saveData.spaceWorld != null && AdmiralManager.Instance == null &&

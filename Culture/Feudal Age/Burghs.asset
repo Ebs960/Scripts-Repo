@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Burghs
   cultureAge: 7
-  description: 
+  description: "A serf who reaches the town and stays for a year and a day is free. The lord may send men to look for him, but the gates close at sundown."
   cultureIcon: {fileID: 21300000, guid: 331392a06769a3f419d678a38a99229f, type: 3}
   positionHint: 0
   category: 2

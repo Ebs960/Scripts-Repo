@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Mantle Mining
   techAge: 17
-  description: 
+  description: "Far below the crust, the rock glows with heat and holds metals that rarely reach the surface."
   techIcon: {fileID: 21300000, guid: e66420a3225a6e84d8d37e03171f61f7, type: 3}
   positionHint: 0
   category: 6

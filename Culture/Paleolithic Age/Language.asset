@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   cultureName: Language
   cultureAge: 0
-  description: Speak. Talk. SAY SOMETHING
+  description: "\"Language is fossil poetry.\"\n- Ralph Waldo Emerson, The Poet"
   cultureIcon: {fileID: 21300000, guid: 9ed37c66adbf0fe458f4856ffd43a297, type: 3}
   positionHint: 0
   category: 3

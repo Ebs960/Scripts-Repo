@@ -106,7 +106,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: c46e3e10ec73afe4dac7bd3f6d466e7f, type: 2}
   - {fileID: 11400000, guid: 6e842d67f0390824f9a63d859b022754, type: 2}
   requiredTechs:
-  - {fileID: 11400000, guid: e08dba9323c763740a39d60a322535c5, type: 2}
+  - {fileID: 11400000, guid: e84b207bfb98de342a421ab91f3b1162, type: 2}
   requiredCultures: []
   isUnderwaterImprovement: 0
   isOrbitalImprovement: 0
@@ -515,3 +515,4 @@ MonoBehaviour:
     floodDamageReductionPct: 0
     stormChanceReductionPct: 0
     stormDamageReductionPct: 0
+  builtOnWater: 1

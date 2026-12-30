@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Dyson Pods
   techAge: 18
-  description: 
+  description: "Thousands of collectors circle the star in close formation, sending home more power than an entire planet could use."
   techIcon: {fileID: 21300000, guid: d2afca386a4478645a016b6baacf59a1, type: 3}
   positionHint: 0
   category: 6

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Cinema
   cultureAge: 14
-  description: 
+  description: Lights. Camera. Action
   cultureIcon: {fileID: 0}
   positionHint: 0
   category: 3
@@ -26,7 +26,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f19e02f08efd05c498b8c4847afd3bea, type: 2}
   requiredCityCount: 0
   requiredControlledBiomes: 
-  unlockedGovernments: []
   unlockedReligions: []
   unlockedLeaders: []
   attackBonus: 0
@@ -55,6 +54,7 @@ MonoBehaviour:
   unlockedGovernorTraits: []
   enablesGovernors: 0
   unitBonuses: []
+  unitProductionModifiers: []
   unitYieldBonuses: []
   workerBonuses: []
   workerYieldBonuses: []
@@ -65,14 +65,17 @@ MonoBehaviour:
   improvementBonuses: []
   buildingBonuses: []
   cityBonuses: []
+  nonStateReligionUnhappinessModifiers: []
   diseaseBonuses: []
   attritionBonuses: []
   genericYieldBonuses: []
   herdStarvationPercentReduction: 0
   herdYieldBonuses: []
+  grantedBandCap: 0
   cityCapIncrease: 1
   pantheonCapIncrease: 0
   unlocksPantheons: []
   unlocksBeliefs: []
   unitLimitModifiers: []
   buildingLimitModifiers: []
+  citySlotModifiers: []

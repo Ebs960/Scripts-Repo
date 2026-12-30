@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   techName: Canoe
   techAge: 1
-  description: Lets work harder on this raft. It can help us fish even better!
+  description: "A hollowed log will carry a family and all they own. Rivers that once marked the edge of the world become the easiest way to cross it."
   techIcon: {fileID: 21300000, guid: 42b4c476ff1df384ba2e30f251e79844, type: 3}
   positionHint: 0
   category: 0

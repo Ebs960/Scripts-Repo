@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c281ecb74ce25a4ba6f8fc8dc7f76f0, type: 3}
+  m_Name: Manor
+  m_EditorClassIdentifier: Assembly-CSharp::ImprovementData
+  improvementName: Manor
+  icon: {fileID: 21300000, guid: bd4223514ac384047a2b97b8133b57bd, type: 3}
+  description: "A lord's house with its own fields, mill, and workshops. Provides +2 Food, +1 Production, +2 Gold, and +1 Culture."
+  workCost: 30
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    icon: {fileID: 21300000, guid: bd4223514ac384047a2b97b8133b57bd, type: 3}
+  - cultureGroup: 1
+    icon: {fileID: 21300000, guid: bd4223514ac384047a2b97b8133b57bd, type: 3}
+  - cultureGroup: 2
+    icon: {fileID: 21300000, guid: b617a29a36c9f0a4caf9268fa376e269, type: 3}
+  - cultureGroup: 3
+    icon: {fileID: 21300000, guid: ed267b1d1bb01ab4d8bee1d3da564826, type: 3}
+  - cultureGroup: 4
+    icon: {fileID: 21300000, guid: 134275c7ad68c2e47a93343a95450e1a, type: 3}
+  - cultureGroup: 9
+    icon: {fileID: 21300000, guid: 85c0d566e5d0dea43947752507ed2b95, type: 3}
+  - cultureGroup: 10
+    icon: {fileID: 21300000, guid: ef985bfb5b49eab4297e5dadcd23a747, type: 3}
+  - cultureGroup: 12
+    icon: {fileID: 21300000, guid: 1e7041d0b48366e4583d8ef13d2f686b, type: 3}
+  - cultureGroup: 13
+    icon: {fileID: 21300000, guid: 29ad63cb789aa6b40be219af35efd2fe, type: 3}
+  allowedBiomes: 
+  requiredTechs:
+  - {fileID: 11400000, guid: 8cb46a7a9262b124fb42528ce1f5e58d, type: 2}
+  requiresControlledTerritory: 1
+  foodPerTurn: 2
+  productionPerTurn: 1
+  goldPerTurn: 2
+  sciencePerTurn: 0
+  culturePerTurn: 1

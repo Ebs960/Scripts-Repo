@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Post Scarcity
   techAge: 19
-  description: 
+  description: "Children have to be taught what money was for."
   techIcon: {fileID: 21300000, guid: 7382db57b8e4d774ba76765df17cc726, type: 3}
   positionHint: 0
   category: 3

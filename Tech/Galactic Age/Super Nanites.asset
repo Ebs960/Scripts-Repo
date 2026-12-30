@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Super Nanobots
   techAge: 19
-  description: 
+  description: "A handful of grey dust, given a drawing and a day, becomes a bridge or a hospital."
   techIcon: {fileID: 21300000, guid: 5795e3cf094fd6a42a72a8b743fae50b, type: 3}
   positionHint: 0
   category: 2

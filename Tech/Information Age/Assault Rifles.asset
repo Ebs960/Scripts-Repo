@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Assault Rifles
   techAge: 15
-  description: 
+  description: "A rifle light enough to carry all day, able to fire single aimed shots or empty its magazine in a few seconds."
   techIcon: {fileID: 21300000, guid: a7103559c5439444d98a6cf59aa5cd10, type: 3}
   positionHint: 0
   category: 0

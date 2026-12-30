@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Code of Law
   cultureAge: 3
-  description: A good set of rules can save lives
+  description: "\"...so that the strong should not harm the weak.\"\n- The Code of Hammurabi"
   cultureIcon: {fileID: 21300000, guid: c102bbedd69ca3f4595eca7dd82bc94f, type: 3}
   positionHint: 0
   category: 3

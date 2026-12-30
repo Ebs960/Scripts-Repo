@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Telephone
   techAge: 13
-  description: 
+  description: "A thin iron disk trembles with the voice, and far down the wire another disk trembles with it. There is no code to read and no message to unfold. It is her, speaking."
   techIcon: {fileID: 21300000, guid: 787fc66036d991e4b932195927b8feee, type: 3}
   positionHint: 0
   category: 3

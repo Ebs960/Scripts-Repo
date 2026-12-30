@@ -395,7 +395,7 @@ public class HexTileData
             {
                 if (t?.improvementBonuses == null) continue;
                 foreach (var b in t.improvementBonuses)
-                    if (b != null && b.improvement == imp && PlanetBonusFilterUtility.MatchesPlanetFilter(b.earthWorldScope, b.usePlanetFilter, b.planets, b.planetTypes, planetIndex))
+                    if (b != null && ImprovementBonusFilterUtility.Matches(imp, b.improvement, b.agriculturalOnly) && PlanetBonusFilterUtility.MatchesPlanetFilter(b.earthWorldScope, b.usePlanetFilter, b.planets, b.planetTypes, planetIndex))
                     {
                         a.foodAdd += b.foodAdd; a.productionAdd += b.productionAdd; a.goldAdd += b.goldAdd;
                         a.scienceAdd += b.scienceAdd; a.cultureAdd += b.cultureAdd; a.faithAdd += b.faithAdd; a.policyAdd += b.policyPointsAdd;
@@ -408,7 +408,7 @@ public class HexTileData
             {
                 if (c?.improvementBonuses == null) continue;
                 foreach (var b in c.improvementBonuses)
-                    if (b != null && b.improvement == imp && PlanetBonusFilterUtility.MatchesPlanetFilter(b.earthWorldScope, b.usePlanetFilter, b.planets, b.planetTypes, planetIndex))
+                    if (b != null && ImprovementBonusFilterUtility.Matches(imp, b.improvement, b.agriculturalOnly) && PlanetBonusFilterUtility.MatchesPlanetFilter(b.earthWorldScope, b.usePlanetFilter, b.planets, b.planetTypes, planetIndex))
                     {
                         a.foodAdd += b.foodAdd; a.productionAdd += b.productionAdd; a.goldAdd += b.goldAdd;
                         a.scienceAdd += b.scienceAdd; a.cultureAdd += b.cultureAdd; a.faithAdd += b.faithAdd; a.policyAdd += b.policyPointsAdd;
@@ -420,7 +420,7 @@ public class HexTileData
         {
             if (pantheonBonuses?.improvementBonuses == null) continue;
             foreach (var b in pantheonBonuses.improvementBonuses)
-                if (b != null && b.improvement == imp && PlanetBonusFilterUtility.MatchesPlanetFilter(b.earthWorldScope, b.usePlanetFilter, b.planets, b.planetTypes, planetIndex))
+                if (b != null && ImprovementBonusFilterUtility.Matches(imp, b.improvement, b.agriculturalOnly) && PlanetBonusFilterUtility.MatchesPlanetFilter(b.earthWorldScope, b.usePlanetFilter, b.planets, b.planetTypes, planetIndex))
                 {
                     a.foodAdd += b.foodAdd; a.productionAdd += b.productionAdd; a.goldAdd += b.goldAdd;
                     a.scienceAdd += b.scienceAdd; a.cultureAdd += b.cultureAdd; a.faithAdd += b.faithAdd; a.policyAdd += b.policyPointsAdd;
@@ -432,7 +432,7 @@ public class HexTileData
         {
             if (belief?.improvementBonuses == null) continue;
             foreach (var b in belief.improvementBonuses)
-                if (b != null && b.improvement == imp && PlanetBonusFilterUtility.MatchesPlanetFilter(b.earthWorldScope, b.usePlanetFilter, b.planets, b.planetTypes, planetIndex))
+                if (b != null && ImprovementBonusFilterUtility.Matches(imp, b.improvement, b.agriculturalOnly) && PlanetBonusFilterUtility.MatchesPlanetFilter(b.earthWorldScope, b.usePlanetFilter, b.planets, b.planetTypes, planetIndex))
                 {
                     a.foodAdd += b.foodAdd; a.productionAdd += b.productionAdd; a.goldAdd += b.goldAdd;
                     a.scienceAdd += b.scienceAdd; a.cultureAdd += b.cultureAdd; a.faithAdd += b.faithAdd; a.policyAdd += b.policyPointsAdd;

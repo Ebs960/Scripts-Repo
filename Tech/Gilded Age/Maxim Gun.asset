@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Maxim Gun
   techAge: 13
-  description: 
+  description: "\"Whatever happens, we have got\nThe Maxim gun, and they have not.\"\n- Hilaire Belloc, The Modern Traveller"
   techIcon: {fileID: 21300000, guid: a2b09dcd8371c194eacea0ca9197fc00, type: 3}
   positionHint: 0
   category: 1

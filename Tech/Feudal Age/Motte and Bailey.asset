@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Motte and Bailey
   techAge: 7
-  description: 
+  description: "Raise a hill, put a wooden tower on top, and fence the yard below. A lord can secure conquered land this way in a matter of weeks."
   techIcon: {fileID: 21300000, guid: 730787b8597f12e45ba5a2d63cda9b76, type: 3}
   positionHint: 0
   category: 0

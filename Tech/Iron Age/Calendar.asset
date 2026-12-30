@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Calendar
   techAge: 4
-  description: 
+  description: "Twelve moons fall eleven days short of a year. The priests add an extra month now and then, and the festivals stay in their proper seasons."
   techIcon: {fileID: 21300000, guid: 4d0dfeec12ab12d4e9ada9ea79c5c574, type: 3}
   positionHint: 0
   category: 5

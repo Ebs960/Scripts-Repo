@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Smithing
   techAge: 7
-  description: 
+  description: "Nails, hinges, horseshoes, scythes, swords. If it is made of iron, the village smith made it."
   techIcon: {fileID: 0}
   positionHint: 0
   category: 0
@@ -33,10 +33,10 @@ MonoBehaviour:
   unlockedLeaders: []
   unlocksReligion: 0
   attackBonus: 0
-  meleeAttackBonus: 1
+  meleeAttackBonus: 0.05
   rangedAttackBonus: 0
   cityAttackBonus: 0
-  defenseBonus: 1
+  defenseBonus: 0.05
   movementBonus: 0
   foodModifier: 0
   productionModifier: 0

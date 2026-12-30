@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Feudalism
   techAge: 7
-  description: 
+  description: "Land in exchange for loyalty. A lord protects those who live on his estate, and his knights answer the king's call when war comes."
   techIcon: {fileID: 21300000, guid: 293b0ab11997daf448f319066e78dcab, type: 3}
   positionHint: 0
   category: 0

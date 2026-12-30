@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c281ecb74ce25a4ba6f8fc8dc7f76f0, type: 3}
+  m_Name: Qanat
+  m_EditorClassIdentifier: Assembly-CSharp::ImprovementData
+  improvementName: Qanat
+  icon: {fileID: 21300000, guid: 374366e1d956d2b4d853657d7b469744, type: 3}
+  description: "A sloping tunnel that carries groundwater to dry land without losing it to the sun. Must be built in desert. Provides +3 Food."
+  workCost: 25
+  allowedBiomes: 02000000
+  requiredTechs:
+  - {fileID: 11400000, guid: be4ee38bd4a3a5e45a6a48dfb6a3c422, type: 2}
+  requiresControlledTerritory: 1
+  foodPerTurn: 3
+  productionPerTurn: 0
+  goldPerTurn: 0

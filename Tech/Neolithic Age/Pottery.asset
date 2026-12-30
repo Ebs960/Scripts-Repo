@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   techName: Pottery
   techAge: 1
-  description: Store stuff easier
+  description: "Clay hardened in the fire will hold water, keep out mice, and protect grain through the winter. With it, one good harvest can last until the next."
   techIcon: {fileID: 21300000, guid: 45b948fd5c15ff949891c7e4e952e3ee, type: 3}
   positionHint: 0
   category: 0

@@ -771,13 +771,45 @@ public class ImprovementWorkBonus
 
 public static class ImprovementBonusFilterUtility
 {
-    /// <summary>Shared target matching for improvement yield and construction-work bonuses.</summary>
-    public static bool Matches(ImprovementData candidate, ImprovementData exactImprovement, bool agriculturalOnly)
+    private static readonly string[] AgriculturalNames = { "farm", "crop field", "plantation" };
+
+    /// <summary>
+    /// Shared target matching for improvement yield and construction-work bonuses. A bonus for one improvement
+    /// also covers everything that improvement can later become.
+    /// </summary>
+    public static bool Matches(ImprovementData candidate, ImprovementData target, bool agriculturalOnly)
     {
         if (candidate == null) return false;
-        if (exactImprovement != null) return candidate == exactImprovement;
-        return agriculturalOnly
-            && candidate.name.IndexOf("farm", System.StringComparison.OrdinalIgnoreCase) >= 0;
+        if (target != null) return IsSameLine(candidate, target, 0);
+        if (!agriculturalOnly) return false;
+        foreach (string part in AgriculturalNames)
+            if (candidate.name.IndexOf(part, System.StringComparison.OrdinalIgnoreCase) >= 0) return true;
+        return false;
+    }
+
+    private static bool IsSameLine(ImprovementData candidate, ImprovementData target, int depth)
+    {
+        if (candidate == target) return true;
+        if (candidate.replacesImprovements == null || depth > 16) return false;
+        foreach (var older in candidate.replacesImprovements)
+            if (older != null && older != candidate && IsSameLine(older, target, depth + 1)) return true;
+        return false;
+    }
+}
+
+public static class BuildingUpgradeLine
+{
+    /// <summary>
+    /// True when the building is the target, an upgrade of it at any step, or the owner's unique version of either.
+    /// </summary>
+    public static bool Includes(BuildingData building, BuildingData target, Civilization owner, int depth = 0)
+    {
+        if (building == null || target == null || depth > 32) return false;
+        if (building == target) return true;
+        if (building.replacesBuilding != null && building.replacesBuilding != building &&
+            Includes(building.replacesBuilding, target, owner, depth + 1)) return true;
+        var standard = owner != null ? owner.GetReplacedByUnique(building) : null;
+        return standard != null && standard != building.replacesBuilding && Includes(standard, target, owner, depth + 1);
     }
 }
 

@@ -71,7 +71,7 @@ The campaign prefabs save a `Tree Panorama` Image under the scroll content. A on
 
 ## Active Campaign Murals
 
-Each tree uses its own 8192 x 682 Full Rect sprite and one segment spanning Paleolithic through Galactic. The default and Standalone texture limits are 8192. At a display height of 1360, each mural is about 16,336 layout units wide, preserving the source aspect ratio. Old artwork files are retained but are no longer a runtime fallback.
+Both trees use tiled murals described by a layout JSON (`tileLayout` on the background asset): Tech is 51,880 x 1360 in 13 tiles, Culture is 46,600 x 1360 in 12 tiles. Culture tiles are encoded at 2048 x 512 but displayed at the JSON's `width` x `height`; `textureWidth`/`textureHeight` give the encoded size. Every age has its own entry in `ageRegions`. Old artwork files are retained but unused.
 
 Saved nodes retain their authored positions. Each background asset's `ageRegions` list maps age ranges to normalized mural sections (0-1 of the mural width), matching the painted era transitions: Paleolithic-Neolithic, Copper-Bronze, Iron, Classical, Feudal-Castle, Renaissance-Colonial, Enlightenment, Steam, Gilded, Modern-Information, and Nano-Galactic. Age-based fallback placement and age navigation use these regions, then fall back to equal-width age slots. Era markers remain disabled.
 

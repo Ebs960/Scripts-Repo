@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Remote Work
   cultureAge: 16
-  description: 
+  description: "The daily commute is now the distance from the bed to the desk."
   cultureIcon: {fileID: 21300000, guid: 98c538f783a19aa4da786a02845255b9, type: 3}
   positionHint: 0
   category: 2

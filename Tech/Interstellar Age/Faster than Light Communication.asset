@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Faster than Light Communication
   techAge: 18
-  description: 
+  description: "A message can now outrun the light of the star it was sent from."
   techIcon: {fileID: 21300000, guid: ea66d27250711104c880dafc40d1b077, type: 3}
   positionHint: 0
   category: 3

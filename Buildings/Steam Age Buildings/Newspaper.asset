@@ -17,7 +17,7 @@ MonoBehaviour:
   description: By breakfast, the city knows who lied, who died, who profited, and who must answer for it. Provides +6 Culture and +6 Policy Points.
   buildingPrefab: {fileID: 0}
   civVisualOverrides: []
-  replacesBuilding: {fileID: 11400000, guid: 288401b3a188487fb0b341ca14ecd6ee, type: 2}
+  replacesBuilding: {fileID: 0}
   productionCost: 1500
   goldCost: 2250
   buildGoldCost: 0
@@ -43,7 +43,7 @@ MonoBehaviour:
   isPerimeterWall: 0
   requiredTechs: []
   requiredCultures:
-  - {fileID: 11400000, guid: 0d33b685a92c9c144a03f7c68776b048, type: 2}
+  - {fileID: 11400000, guid: 05704e1f73ea3274b811c8f43ae1e84a, type: 2}
   requiredPopulation: 0
   requiredGovernments: []
   requiredPolicies: []

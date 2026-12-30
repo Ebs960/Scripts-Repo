@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Contact
   cultureAge: 18
-  description: 
+  description: "\"Wow!\"\n- Jerry Ehman, written beside a radio signal from deep space, 1977"
   cultureIcon: {fileID: 21300000, guid: ada74dc935e0d7944804216476a0027e, type: 3}
   positionHint: 0
   category: 5

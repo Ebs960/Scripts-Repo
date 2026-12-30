@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Democracy
   cultureAge: 5
-  description: 
+  description: "\"...government of the people, by the people, for the people, shall not perish from the earth.\"\n- Abraham Lincoln, Gettysburg Address"
   cultureIcon: {fileID: 21300000, guid: 584ad67878d7bc74d9134a9272a1328a, type: 3}
   positionHint: 0
   category: 3

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Metal Ritual Items
   cultureAge: 2
-  description: Now we can use metal to please the gods
+  description: "Copper is rare, bright, and difficult to make, so the first of it goes to the gods. Tools and weapons will have to wait."
   cultureIcon: {fileID: 21300000, guid: 896a88eb3bdd29b46b7113bb0f5c31bb, type: 3}
   positionHint: 0
   category: 3
@@ -62,7 +62,7 @@ MonoBehaviour:
   equipmentYieldBonuses: []
   improvementBonuses: []
   buildingBonuses:
-  - building: {fileID: 11400000, guid: 6a825f6be0ed69e438a32a3697e7ddf9, type: 2}
+  - building: {fileID: 11400000, guid: 7672c1e920afbd64ba74403eb535c133, type: 2}
     useSeasonFilter: 0
     seasons: 
     foodAdd: 0
@@ -79,7 +79,7 @@ MonoBehaviour:
     culturePct: 0
     faithPct: 0
     policyPointsPct: 0
-  - building: {fileID: 11400000, guid: e0d635fb32e29cf44a36f8466086629c, type: 2}
+  - building: {fileID: 11400000, guid: 01f51ff10952c684abfa66568fd0633a, type: 2}
     useSeasonFilter: 0
     seasons: 
     foodAdd: 0

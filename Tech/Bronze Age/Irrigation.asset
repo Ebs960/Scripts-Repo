@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Irrigation
   techAge: 3
-  description: 
+  description: "Canals carry the river out to land that has never known it, and the desert turns green. Someone must dig them, someone must clear them, and someone must decide who drinks first."
   techIcon: {fileID: 21300000, guid: 7840499f5799b6b46a34251f2daeaebf, type: 3}
   positionHint: 0
   category: 6

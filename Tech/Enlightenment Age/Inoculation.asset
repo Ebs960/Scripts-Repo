@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Innoculation
   techAge: 11
-  description: 
+  description: "The healthy are given a small dose of the sickness so they will not die of the greater one. It takes courage to hold out a child's arm for it."
   techIcon: {fileID: 21300000, guid: cb602503f2c52644fb8c99c4fec4f277, type: 3}
   positionHint: 0
   category: 5

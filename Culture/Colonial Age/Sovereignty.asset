@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Sovereignty
   cultureAge: 10
-  description: 
+  description: "\"And covenants, without the sword, are but words, and of no strength to secure a man at all.\"\n- Thomas Hobbes, Leviathan"
   cultureIcon: {fileID: 21300000, guid: 1899285c89787434ea2bd96ff56d9dc0, type: 3}
   positionHint: 0
   category: 1

@@ -1,0 +1,51 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c281ecb74ce25a4ba6f8fc8dc7f76f0, type: 3}
+  m_Name: High-Tech Fishing Boats
+  m_EditorClassIdentifier: Assembly-CSharp::ImprovementData
+  improvementName: High-Tech Fishing Boats
+  icon: {fileID: 21300000, guid: ea631a61e93c51740bc300987709397f, type: 3}
+  description: "Sensors pick out single species and leave the rest of the sea alone. Provides +12 Food and +7 Gold."
+  workCost: 80
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    icon: {fileID: 21300000, guid: ea631a61e93c51740bc300987709397f, type: 3}
+  - cultureGroup: 1
+    icon: {fileID: 21300000, guid: ea631a61e93c51740bc300987709397f, type: 3}
+  - cultureGroup: 2
+    icon: {fileID: 21300000, guid: 180501d55d3651644a8818026c5d072e, type: 3}
+  - cultureGroup: 3
+    icon: {fileID: 21300000, guid: 1a0e0a6da7ffcab4bb22239d6c7dc1d2, type: 3}
+  - cultureGroup: 4
+    icon: {fileID: 21300000, guid: 6c4577805f214694094d56387c61d971, type: 3}
+  - cultureGroup: 9
+    icon: {fileID: 21300000, guid: 871883a1ea2699f43a42c48e425cea5f, type: 3}
+  - cultureGroup: 10
+    icon: {fileID: 21300000, guid: e8d0bbf6cce381c45b45e35d939ee7bb, type: 3}
+  - cultureGroup: 12
+    icon: {fileID: 21300000, guid: 83b2f93a089ae394e9d54995780ae7f6, type: 3}
+  - cultureGroup: 13
+    icon: {fileID: 21300000, guid: 5b085c776ae58be40b3134f15d826662, type: 3}
+  allowedBiomes: 
+  requiredTileResourceDeposits:
+  - {fileID: 11400000, guid: f279b25755ec0914896b32aa5625ac8f, type: 2}
+  - {fileID: 11400000, guid: 0ce1dc3f7c2203f418b4d5315a0707b9, type: 2}
+  - {fileID: 11400000, guid: c46e3e10ec73afe4dac7bd3f6d466e7f, type: 2}
+  - {fileID: 11400000, guid: 6e842d67f0390824f9a63d859b022754, type: 2}
+  requiredTechs:
+  - {fileID: 11400000, guid: 312250560a74e7548a14689ab6f74a2a, type: 2}
+  builtOnWater: 1
+  foodPerTurn: 12
+  productionPerTurn: 0
+  goldPerTurn: 7
+  replacesImprovements:
+  - {fileID: 11400000, guid: c29c8b50461340d3ac711373337cc1fd, type: 2}

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: AI Worship
   cultureAge: 16
-  description: 
+  description: "\"If God did not exist, it would be necessary to invent him.\"\n- Voltaire"
   cultureIcon: {fileID: 21300000, guid: a8221e2e014ebe348a58911cb4f51bcc, type: 3}
   positionHint: 0
   category: 4

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Drama
   cultureAge: 5
-  description: 
+  description: "\"All the world's a stage, and all the men and women merely players.\"\n- William Shakespeare, As You Like It"
   cultureIcon: {fileID: 21300000, guid: 224a31ca6a2cfdf4fa2240cc5b7d9593, type: 3}
   positionHint: 0
   category: 3

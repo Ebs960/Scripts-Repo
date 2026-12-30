@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Light Speed Engine
   techAge: 18
-  description: 
+  description: "On board, the voyage takes a few weeks. At home, it takes forty years."
   techIcon: {fileID: 21300000, guid: 4a79dfb0082a6574bb60421b1306a61b, type: 3}
   positionHint: 0
   category: 6

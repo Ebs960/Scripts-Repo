@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Syncretism
   cultureAge: 7
-  description: 
+  description: "An old goddess becomes a saint, and a winter festival becomes a holy day. New faiths rarely replace the old ones completely."
   cultureIcon: {fileID: 21300000, guid: 9cb5ea5d18bce1a43b49324973f912cd, type: 3}
   positionHint: 0
   category: 3

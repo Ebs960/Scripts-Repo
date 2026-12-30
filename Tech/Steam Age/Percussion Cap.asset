@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Percussion Cap
   techAge: 12
-  description: 
+  description: "A small copper cap filled with fulminate explodes when it is struck. The musket will fire in wind and rain, and it fires the instant the trigger is pulled."
   techIcon: {fileID: 21300000, guid: 652e28faf66807648ad3a826be7b87cf, type: 3}
   positionHint: 0
   category: 1
@@ -32,7 +32,7 @@ MonoBehaviour:
   unlocksReligion: 0
   attackBonus: 0
   meleeAttackBonus: 0
-  rangedAttackBonus: 2
+  rangedAttackBonus: 0.1
   cityAttackBonus: 0
   defenseBonus: 0
   movementBonus: 0

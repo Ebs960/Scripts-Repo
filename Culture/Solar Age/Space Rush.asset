@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Space Rush
   cultureAge: 17
-  description: 
+  description: "\"We set sail on this new sea because there is new knowledge to be gained, and new rights to be won.\"\n- John F. Kennedy"
   cultureIcon: {fileID: 21300000, guid: baad6ca72499cfe478d81d0b7664c14d, type: 3}
   positionHint: 0
   category: 3

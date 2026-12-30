@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Convoys
   techAge: 11
-  description: 
+  description: "Merchant ships sail together under the guns of an escort. Raiders may still find them, but they can no longer pick them off alone."
   techIcon: {fileID: 21300000, guid: 93b36ab465071a1409da4d7a1981613c, type: 3}
   positionHint: 0
   category: 6

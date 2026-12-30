@@ -41,7 +41,6 @@ public class TreeNavigation : MonoBehaviour
         if (fullscreenMural)
         {
             target.movementType = ScrollRect.MovementType.Clamped;
-            if (target.horizontalScrollbar) target.horizontalScrollbar.gameObject.SetActive(false);
             if (target.verticalScrollbar) target.verticalScrollbar.gameObject.SetActive(false);
         }
         if (!sensitivityCaptured)
@@ -63,12 +62,17 @@ public class TreeNavigation : MonoBehaviour
 
     private bool PointerOverTree(Vector2 screenPoint)
     {
-        if (Viewport == null || !RectTransformUtility.RectangleContainsScreenPoint(Viewport, screenPoint, EventCamera))
+        // The mural's scrollbar sits below the viewport but scrolls with the wheel as well.
+        var area = fullscreenMural && scrollRect != null ? scrollRect.transform as RectTransform : Viewport;
+        if (Viewport == null || !RectTransformUtility.RectangleContainsScreenPoint(area, screenPoint, EventCamera))
             return false;
         if (EventSystem.current == null) return false;
         hits.Clear();
         EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = screenPoint }, hits);
-        if (hits.Count == 0 || !hits[0].gameObject.transform.IsChildOf(Viewport)) return false;
+        if (hits.Count == 0) return false;
+        var hit = hits[0].gameObject.transform;
+        if (fullscreenMural && scrollRect.horizontalScrollbar && hit.IsChildOf(scrollRect.horizontalScrollbar.transform)) return true;
+        if (!hit.IsChildOf(Viewport)) return false;
         var nested = hits[0].gameObject.GetComponentInParent<ScrollRect>();
         return !nested || nested == scrollRect;
     }

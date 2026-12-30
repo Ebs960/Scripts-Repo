@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Mega Bots
   techAge: 17
-  description: 
+  description: "\"You are my creator, but I am your master; obey!\"\n- Mary Shelley, Frankenstein"
   techIcon: {fileID: 21300000, guid: b5f557661f2b1624e91128fc34d321df, type: 3}
   positionHint: 0
   category: 0

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   techName: Trapping
   techAge: 0
-  description: 'Maybe we can make the food come to us. '
+  description: "A snare works while the hunter sleeps. It asks for patience and a knowledge of small paths, and it feeds the camp through the lean months."
   techIcon: {fileID: 21300000, guid: ecc749c274f6f5f4bad564f7e166a780, type: 3}
   positionHint: 0
   category: 0
@@ -29,7 +29,7 @@ MonoBehaviour:
   unlockedReligions: []
   unlockedLeaders: []
   unlocksReligion: 0
-  attackBonus: 1
+  attackBonus: 0.05
   defenseBonus: 0
   movementBonus: 0
   foodModifier: 0

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Construction
   techAge: 7
-  description: 
+  description: "With a treadwheel crane, two men walking can lift a block of stone to the top of a tower. Buildings begin to rise higher than anyone thought safe."
   techIcon: {fileID: 21300000, guid: 42a6265d30f64594e9888ccc8e55efa3, type: 3}
   positionHint: 0
   category: 0

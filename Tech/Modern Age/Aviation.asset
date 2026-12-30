@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Aviation
   techAge: 14
-  description: 
+  description: "Oceans that took weeks to cross are crossed between one evening and the next morning. From the window, no borders can be seen."
   techIcon: {fileID: 21300000, guid: 77622ca48f83a1c42b225a4581ffc93a, type: 3}
   positionHint: 0
   category: 1

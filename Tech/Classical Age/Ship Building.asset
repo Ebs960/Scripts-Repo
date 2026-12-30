@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Ship Building
   techAge: 5
-  description: 
+  description: "Oak for the keel, pine for the masts, and pitch for every seam."
   techIcon: {fileID: 21300000, guid: 2b3372cf770556b4cb2cebac3493326a, type: 3}
   positionHint: 0
   category: 0

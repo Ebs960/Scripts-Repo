@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Parliament
   cultureAge: 10
-  description: 
+  description: "\"I have neither eyes to see nor tongue to speak in this place but as this House is pleased to direct me.\"\n- Speaker William Lenthall to King Charles I, 1642"
   cultureIcon: {fileID: 21300000, guid: 16498372a59724d4188f870e6c21db87, type: 3}
   positionHint: 0
   category: 3

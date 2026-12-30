@@ -19,6 +19,8 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
     
     [Header("Movement Settings")]
     [SerializeField] private float moveSpeed = 5f;
+    // Authored for the original tile size; crossing a tile takes the same time at any map scale.
+    private float TravelSpeed => moveSpeed * GameManager.MapPhysicalScale;
     [SerializeField] private float rotationSpeed = UnitVisualMotion.TurnSpeed;
     [SerializeField, Min(0f)] private float movementRampSeconds = UnitVisualMotion.RampSeconds;
     [SerializeField] private AnimationCurve movementCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
@@ -993,13 +995,13 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
 
                 // Constant cruise speed with short accelerate/decelerate ramps, so long marches do not
                 // crawl at the ends of an ease curve stretched over the whole route.
-                float acceleration = UnitVisualMotion.Acceleration(moveSpeed, totalVisualDistance, movementRampSeconds);
+                float acceleration = UnitVisualMotion.Acceleration(TravelSpeed, totalVisualDistance, movementRampSeconds);
                 float travelled = 0f, speed = 0f;
 
                 while (travelled < totalVisualDistance - 0.0001f)
                 {
                     float dt = Mathf.Min(Time.deltaTime, 0.05f);
-                    UnitVisualMotion.Advance(moveSpeed, acceleration, totalVisualDistance, dt, ref speed, ref travelled);
+                    UnitVisualMotion.Advance(TravelSpeed, acceleration, totalVisualDistance, dt, ref speed, ref travelled);
                     var sample = UnitVisualMotion.Sample(visualPoints, visualDistances, travelled);
                     unitTransform.position = ts.ResolveTerrainRenderer()?.VisibleImage(sample) ?? sample;
                     UnitVisualMotion.Turn(unitTransform, visualPoints, visualDistances, travelled, rotationLookaheadDistance, rotationSpeed, dt);
@@ -1235,7 +1237,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
             out var points, out var distances, out var stepEnds);
         float total = distances.Count > 0 ? distances[distances.Count - 1] : 0f;
         float travelled = 0f, speed = 0f;
-        float acceleration = moveSpeed / Mathf.Max(0.05f, movementRampSeconds);
+        float acceleration = TravelSpeed / Mathf.Max(0.05f, movementRampSeconds);
         int nextStep = 0;
 
         while (nextStep < path.Count)
@@ -1243,8 +1245,8 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
             if (herd == null) yield break;
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             float remaining = total - travelled;
-            speed = Mathf.MoveTowards(speed, Mathf.Min(moveSpeed, Mathf.Sqrt(2f * acceleration * Mathf.Max(0f, remaining))), acceleration * dt);
-            travelled = Mathf.Min(total, travelled + Mathf.Max(speed, moveSpeed * 0.15f) * dt);
+            speed = Mathf.MoveTowards(speed, Mathf.Min(TravelSpeed, Mathf.Sqrt(2f * acceleration * Mathf.Max(0f, remaining))), acceleration * dt);
+            travelled = Mathf.Min(total, travelled + Mathf.Max(speed, TravelSpeed * 0.15f) * dt);
             var visualSample = UnitVisualMotion.Sample(points, distances, travelled);
             herd.transform.position = (ts.ResolveTerrainRenderer()?.VisibleImage(visualSample) ?? visualSample) + Vector3.up * 0.02f;
             UnitVisualMotion.Turn(herd.transform, points, distances, travelled, rotationLookaheadDistance, rotationSpeed, dt);

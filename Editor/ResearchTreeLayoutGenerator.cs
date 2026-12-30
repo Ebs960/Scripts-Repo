@@ -42,13 +42,9 @@ public static class ResearchTreeLayoutGenerator
         var background = serialized.FindProperty("backgroundData").objectReferenceValue as TechTreeBackgroundData;
         var json = serialized.FindProperty("layoutJson").objectReferenceValue as TextAsset;
         if (background == null || json == null) return Fail(report, "TechUI needs backgroundData and layoutJson assigned.");
-        var nodes = database.techs.Where(tech => tech != null).Select(tech => new TreeLayoutNode
-        {
-            id = tech.name, age = (int)tech.techAge, cost = tech.scienceCost,
-            prerequisites = (tech.requiredTechnologies ?? new TechData[0]).Where(item => item != null).Select(item => item.name).ToList()
-        }).ToList();
+        var nodes = ResearchTreeLayoutRules.Nodes(database.techs);
         var result = Solve("Tech", nodes, background.GetPlacements(), background.ageRegions,
-            serialized.FindProperty("techNodeSize").vector2Value, report);
+            serialized.FindProperty("techNodeSize").vector2Value, background.nodeAreaTop, report);
         var layout = new TechTreeLayout { techPositions = new List<TechPosition>() };
         foreach (var node in nodes.Where(node => result.positions.ContainsKey(node.id)))
             layout.techPositions.Add(new TechPosition { techName = node.id, position = ToVector(result.positions[node.id]) });
@@ -64,18 +60,9 @@ public static class ResearchTreeLayoutGenerator
         var background = serialized.FindProperty("backgroundData").objectReferenceValue as CultureTreeBackgroundData;
         var json = serialized.FindProperty("layoutJson").objectReferenceValue as TextAsset;
         if (background == null || json == null) return Fail(report, "CultureUI needs backgroundData and layoutJson assigned.");
-        if (background.tileLayout == null)
-        {
-            report.AppendLine("Culture: retained the current mural and layout.");
-            return true;
-        }
-        var nodes = database.cultures.Where(culture => culture != null).Select(culture => new TreeLayoutNode
-        {
-            id = culture.name, age = (int)culture.cultureAge, cost = culture.cultureCost,
-            prerequisites = (culture.requiredCultures ?? new CultureData[0]).Where(item => item != null).Select(item => item.name).ToList()
-        }).ToList();
+        var nodes = ResearchTreeLayoutRules.Nodes(database.cultures);
         var result = Solve("Culture", nodes, background.GetPlacements(), background.ageRegions,
-            serialized.FindProperty("cultureNodeSize").vector2Value, report);
+            serialized.FindProperty("cultureNodeSize").vector2Value, background.nodeAreaTop, report);
         var layout = new CultureTreeLayout { culturePositions = new List<CulturePosition>() };
         foreach (var node in nodes.Where(node => result.positions.ContainsKey(node.id)))
             layout.culturePositions.Add(new CulturePosition { cultureName = node.id, position = ToVector(result.positions[node.id]) });
@@ -84,16 +71,9 @@ public static class ResearchTreeLayoutGenerator
     }
 
     private static TreeLayoutResult Solve(string tree, List<TreeLayoutNode> nodes, List<TreePanoramaPlacement> placements,
-        TreeAgeRegion[] ageRegions, Vector2 nodeSize, StringBuilder report)
+        TreeAgeRegion[] ageRegions, Vector2 nodeSize, float topPadding, StringBuilder report)
     {
-        Vector2 size = TreePanorama.Size(placements);
-        var regions = (ageRegions ?? new TreeAgeRegion[0]).Where(region => region != null).Select(region => new TreeLayoutRegion
-        {
-            startAge = (int)region.startAge, endAge = (int)region.endAge,
-            xMin = region.xStart * size.x, xMax = region.xEnd * size.x
-        }).ToList();
-        var settings = new TreeLayoutSettings { nodeWidth = nodeSize.x, nodeHeight = nodeSize.y, height = TreePanorama.LogicalHeight };
-        var result = TreeLayoutSolver.Solve(nodes, regions, settings);
+        var result = ResearchTreeLayoutRules.Solve(nodes, placements, ageRegions, nodeSize, topPadding);
         report.AppendLine($"{tree}: {result.positions.Count}/{nodes.Count} placed, {result.errors.Count} errors, {result.warnings.Count} warnings.");
         foreach (var error in result.errors) report.AppendLine("  ERROR " + error);
         foreach (var warning in result.warnings) report.AppendLine("  warning " + warning);

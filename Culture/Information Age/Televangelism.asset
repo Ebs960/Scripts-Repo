@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Televangelism
   cultureAge: 15
-  description: 
+  description: "The largest congregations no longer fit in any building, so the sermon goes out by satellite."
   cultureIcon: {fileID: 21300000, guid: 883d6a1bda7876a4eb9c5c84c3011f64, type: 3}
   positionHint: 0
   category: 4

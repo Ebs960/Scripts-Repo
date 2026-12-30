@@ -3,1317 +3,1261 @@
         {
             "cultureName": "Family",
             "position": {
-                "x": 126.2,
-                "y": -262.0
+                "x": 324,
+                "y": -735
             }
         },
         {
             "cultureName": "Dancing",
             "position": {
-                "x": 387.4,
-                "y": -209.8
+                "x": 1620,
+                "y": -1203
             }
         },
         {
             "cultureName": "Drums",
             "position": {
-                "x": 126.2,
-                "y": -680.0
+                "x": 972,
+                "y": -969
             }
         },
         {
             "cultureName": "Storytelling",
             "position": {
-                "x": 387.4,
-                "y": -523.3
+                "x": 2268,
+                "y": -969
             }
         },
         {
             "cultureName": "Burial",
             "position": {
-                "x": 387.4,
-                "y": -1150.2
+                "x": 2268,
+                "y": -267
             }
         },
         {
             "cultureName": "Language",
             "position": {
-                "x": 126.2,
-                "y": -1098.0
+                "x": 972,
+                "y": -501
             }
         },
         {
             "cultureName": "Singing",
             "position": {
-                "x": 387.4,
-                "y": -836.7
+                "x": 1620,
+                "y": -501
             }
         },
         {
             "cultureName": "Tribalism",
             "position": {
-                "x": 648.7,
-                "y": -680.0
+                "x": 2916,
+                "y": -735
             }
         },
         {
             "cultureName": "Folklore",
             "position": {
-                "x": 910.0,
-                "y": -178.5
+                "x": 3535,
+                "y": -501
             }
         },
         {
             "cultureName": "Shrines",
             "position": {
-                "x": 910.0,
-                "y": -680.0
+                "x": 4125,
+                "y": -267
             }
         },
         {
             "cultureName": "Hierarchy",
             "position": {
-                "x": 910.0,
-                "y": -429.3
+                "x": 3535,
+                "y": -969
             }
         },
         {
             "cultureName": "Oral History",
             "position": {
-                "x": 910.0,
-                "y": -930.8
+                "x": 4125,
+                "y": -735
             }
         },
         {
             "cultureName": "Warrior Society",
             "position": {
-                "x": 910.0,
-                "y": -1181.5
+                "x": 4125,
+                "y": -1203
             }
         },
         {
             "cultureName": "Spirit Worship",
             "position": {
-                "x": 1171.3,
-                "y": -1150.2
+                "x": 5305,
+                "y": -735
             }
         },
         {
             "cultureName": "Beads",
             "position": {
-                "x": 1171.3,
-                "y": -209.8
+                "x": 4715,
+                "y": -969
             }
         },
         {
             "cultureName": "Shamanism",
             "position": {
-                "x": 1171.3,
-                "y": -836.7
+                "x": 4715,
+                "y": -501
             }
         },
         {
             "cultureName": "Barter",
             "position": {
-                "x": 1171.3,
-                "y": -523.3
+                "x": 5305,
+                "y": -1203
             }
         },
         {
             "cultureName": "Ritual Items",
             "position": {
-                "x": 1423.6,
-                "y": -366.6
+                "x": 5895,
+                "y": -1203
             }
         },
         {
             "cultureName": "Idols",
             "position": {
-                "x": 1674.5,
-                "y": -262.0
+                "x": 6485,
+                "y": -735
             }
         },
         {
             "cultureName": "Ritual Feasting",
             "position": {
-                "x": 1423.6,
-                "y": -993.4
+                "x": 5895,
+                "y": -501
             }
         },
         {
             "cultureName": "Primitive Currency",
             "position": {
-                "x": 1674.5,
-                "y": -680.0
+                "x": 7075,
+                "y": -969
             }
         },
         {
             "cultureName": "Sacrifice",
             "position": {
-                "x": 1674.5,
-                "y": -1098.0
+                "x": 7075,
+                "y": -267
             }
         },
         {
             "cultureName": "Symbolism",
             "position": {
-                "x": 1925.3,
-                "y": -1098.0
+                "x": 7665,
+                "y": -267
             }
         },
         {
             "cultureName": "Metal Ritual Items",
             "position": {
-                "x": 1925.3,
-                "y": -262.0
+                "x": 7665,
+                "y": -735
             }
         },
         {
             "cultureName": "Bureaucracy",
             "position": {
-                "x": 1925.3,
-                "y": -680.0
+                "x": 8255,
+                "y": -969
             }
         },
         {
             "cultureName": "Writing",
             "position": {
-                "x": 2176.1,
-                "y": -262.0
+                "x": 8845,
+                "y": -1203
             }
         },
         {
             "cultureName": "Monarchy",
             "position": {
-                "x": 2176.1,
-                "y": -680.0
+                "x": 8845,
+                "y": -735
             }
         },
         {
             "cultureName": "Polytheism",
             "position": {
-                "x": 2176.1,
-                "y": -1098.0
+                "x": 8255,
+                "y": -501
             }
         },
         {
             "cultureName": "Palaces",
             "position": {
-                "x": 2427.0,
-                "y": -366.6
+                "x": 10025,
+                "y": -969
             }
         },
         {
             "cultureName": "Priesthood",
             "position": {
-                "x": 2427.0,
-                "y": -993.4
+                "x": 9435,
+                "y": -501
             }
         },
         {
             "cultureName": "Code of Law",
             "position": {
-                "x": 2677.9,
-                "y": -680.0
+                "x": 10025,
+                "y": -267
             }
         },
         {
             "cultureName": "Organized Religion",
             "position": {
-                "x": 2930.2,
-                "y": -993.4
+                "x": 10615,
+                "y": -501
             }
         },
         {
             "cultureName": "Poetry",
             "position": {
-                "x": 2930.2,
-                "y": -366.6
+                "x": 10615,
+                "y": -969
             }
         },
         {
             "cultureName": "Monotheism",
             "position": {
-                "x": 3324.7,
-                "y": -993.4
+                "x": 12385,
+                "y": -501
             }
         },
         {
             "cultureName": "Jewellery",
             "position": {
-                "x": 3324.7,
-                "y": -366.6
+                "x": 11205,
+                "y": -1203
             }
         },
         {
             "cultureName": "Administration",
             "position": {
-                "x": 3719.0,
-                "y": -993.4
+                "x": 11205,
+                "y": -267
             }
         },
         {
             "cultureName": "Coinage",
             "position": {
-                "x": 3719.0,
-                "y": -366.6
+                "x": 11795,
+                "y": -735
             }
         },
         {
             "cultureName": "Standard of Measurement",
             "position": {
-                "x": 4113.5,
-                "y": -366.6
+                "x": 11795,
+                "y": -1203
             }
         },
         {
             "cultureName": "Professional Armies",
             "position": {
-                "x": 4113.5,
-                "y": -993.4
+                "x": 12385,
+                "y": -969
             }
         },
         {
             "cultureName": "Academy",
             "position": {
-                "x": 4365.8,
-                "y": -680.0
+                "x": 13004,
+                "y": -267
             }
         },
         {
             "cultureName": "Civil Law",
             "position": {
-                "x": 4365.8,
-                "y": -1098.0
+                "x": 13004,
+                "y": -969
             }
         },
         {
             "cultureName": "Philosophy",
             "position": {
-                "x": 4365.8,
-                "y": -262.0
+                "x": 13004,
+                "y": -1203
             }
         },
         {
             "cultureName": "Rhetoric",
             "position": {
-                "x": 4635.7,
-                "y": -1098.0
+                "x": 13652,
+                "y": -501
             }
         },
         {
             "cultureName": "Democracy",
             "position": {
-                "x": 4635.7,
-                "y": -262.0
+                "x": 13652,
+                "y": -1203
             }
         },
         {
             "cultureName": "Literature",
             "position": {
-                "x": 4635.7,
-                "y": -680.0
+                "x": 13652,
+                "y": -735
             }
         },
         {
             "cultureName": "Drama",
             "position": {
-                "x": 4905.4,
-                "y": -1098.0
+                "x": 14300,
+                "y": -501
             }
         },
         {
             "cultureName": "Salvation",
             "position": {
-                "x": 4905.4,
-                "y": -680.0
+                "x": 14300,
+                "y": -735
             }
         },
         {
             "cultureName": "Political Theory",
             "position": {
-                "x": 4905.4,
-                "y": -262.0
+                "x": 14300,
+                "y": -969
             }
         },
         {
             "cultureName": "Evangelism",
             "position": {
-                "x": 5175.3,
-                "y": -680.0
+                "x": 15596,
+                "y": -735
             }
         },
         {
             "cultureName": "Hymns",
             "position": {
-                "x": 5445.0,
-                "y": -680.0
+                "x": 15596,
+                "y": -267
             }
         },
         {
             "cultureName": "Worship",
             "position": {
-                "x": 5175.3,
-                "y": -1098.0
+                "x": 14948,
+                "y": -501
             }
         },
         {
             "cultureName": "Paper",
             "position": {
-                "x": 5175.3,
-                "y": -262.0
+                "x": 14948,
+                "y": -969
             }
         },
         {
             "cultureName": "Monks",
             "position": {
-                "x": 5697.4,
-                "y": -523.3
+                "x": 16805,
+                "y": -501
             }
         },
         {
             "cultureName": "Tithe",
             "position": {
-                "x": 5697.4,
-                "y": -836.7
+                "x": 16215,
+                "y": -267
             }
         },
         {
             "cultureName": "Books",
             "position": {
-                "x": 5697.4,
-                "y": -209.8
+                "x": 16215,
+                "y": -969
             }
         },
         {
             "cultureName": "Fanaticism",
             "position": {
-                "x": 5967.1,
-                "y": -1150.2
+                "x": 16805,
+                "y": -267
             }
         },
         {
             "cultureName": "Bishops",
             "position": {
-                "x": 5697.4,
-                "y": -1150.2
+                "x": 17395,
+                "y": -501
             }
         },
         {
             "cultureName": "Common Law",
             "position": {
-                "x": 5967.1,
-                "y": -209.8
+                "x": 16805,
+                "y": -735
             }
         },
         {
             "cultureName": "Scholasticism",
             "position": {
-                "x": 5967.1,
-                "y": -523.3
+                "x": 17395,
+                "y": -1203
             }
         },
         {
             "cultureName": "Syncretism",
             "position": {
-                "x": 6236.9,
-                "y": -836.7
-            }
-        },
-        {
-            "cultureName": "Holy War",
-            "position": {
-                "x": 5967.1,
-                "y": -836.7
+                "x": 17985,
+                "y": -1203
             }
         },
         {
             "cultureName": "Burghs",
             "position": {
-                "x": 6236.9,
-                "y": -209.8
+                "x": 17985,
+                "y": -735
             }
         },
         {
             "cultureName": "Crusade",
             "position": {
-                "x": 6236.9,
-                "y": -1150.2
+                "x": 17985,
+                "y": -267
             }
         },
         {
             "cultureName": "Hue and Cry",
             "position": {
-                "x": 6236.9,
-                "y": -523.3
+                "x": 17395,
+                "y": -969
             }
         },
         {
             "cultureName": "Stained Glass",
             "position": {
-                "x": 6506.6,
-                "y": -209.8
+                "x": 18575,
+                "y": -969
             }
         },
         {
             "cultureName": "Chivalry",
             "position": {
-                "x": 6506.6,
-                "y": -1150.2
+                "x": 18575,
+                "y": -501
             }
         },
         {
             "cultureName": "Liturgy",
             "position": {
-                "x": 6506.6,
-                "y": -523.3
+                "x": 19165,
+                "y": -1203
             }
         },
         {
             "cultureName": "Cathedrals",
             "position": {
-                "x": 6506.6,
-                "y": -836.7
+                "x": 19755,
+                "y": -969
             }
         },
         {
             "cultureName": "Guilds",
             "position": {
-                "x": 6776.4,
-                "y": -262.0
+                "x": 20345,
+                "y": -267
             }
         },
         {
             "cultureName": "Festivals",
             "position": {
-                "x": 6776.4,
-                "y": -680.0
+                "x": 19165,
+                "y": -735
             }
         },
         {
             "cultureName": "High Kingship",
             "position": {
-                "x": 6776.4,
-                "y": -1098.0
+                "x": 19755,
+                "y": -501
             }
         },
         {
             "cultureName": "Perspective",
             "position": {
-                "x": 7028.7,
-                "y": -1150.2
+                "x": 21820,
+                "y": -735
             }
         },
         {
-            "cultureName": "Soliloquoy",
+            "cultureName": "Soliloquy",
             "position": {
-                "x": 7028.7,
-                "y": -209.8
+                "x": 21033.33,
+                "y": -969
             }
         },
         {
             "cultureName": "Patronage",
             "position": {
-                "x": 7028.7,
-                "y": -836.7
+                "x": 21033.33,
+                "y": -501
             }
         },
         {
             "cultureName": "Refined Oil Paintings",
             "position": {
-                "x": 7388.1,
-                "y": -1150.2
+                "x": 22606.67,
+                "y": -735
             }
         },
         {
             "cultureName": "Exploration",
             "position": {
-                "x": 7388.1,
-                "y": -836.7
+                "x": 22606.67,
+                "y": -267
             }
         },
         {
             "cultureName": "Humanism",
             "position": {
-                "x": 7028.7,
-                "y": -523.3
+                "x": 21820,
+                "y": -1203
             }
         },
         {
             "cultureName": "Companies",
             "position": {
-                "x": 7747.5,
-                "y": -836.7
+                "x": 24475,
+                "y": -501
             }
         },
         {
             "cultureName": "Mercantilism",
             "position": {
-                "x": 7747.5,
-                "y": -1150.2
+                "x": 23885,
+                "y": -267
             }
         },
         {
             "cultureName": "Parliament",
             "position": {
-                "x": 7388.1,
-                "y": -209.8
+                "x": 23295,
+                "y": -1203
             }
         },
         {
             "cultureName": "Sovereignty",
             "position": {
-                "x": 7388.1,
-                "y": -523.3
+                "x": 23295,
+                "y": -969
             }
         },
         {
             "cultureName": "Chattel Slavery",
             "position": {
-                "x": 7747.5,
-                "y": -209.8
+                "x": 23885,
+                "y": -969
             }
         },
         {
             "cultureName": "Divine Right",
             "position": {
-                "x": 7747.5,
-                "y": -523.3
-            }
-        },
-        {
-            "cultureName": "Global Companies",
-            "position": {
-                "x": 8106.9,
-                "y": -836.7
+                "x": 23885,
+                "y": -735
             }
         },
         {
             "cultureName": "Plantation Economy",
             "position": {
-                "x": 8106.9,
-                "y": -1150.2
+                "x": 24475,
+                "y": -267
             }
         },
         {
             "cultureName": "Columbian Exchange",
             "position": {
-                "x": 8106.9,
-                "y": -209.8
+                "x": 25065,
+                "y": -1203
             }
         },
         {
             "cultureName": "Reformation",
             "position": {
-                "x": 8106.9,
-                "y": -523.3
+                "x": 25065,
+                "y": -969
             }
         },
         {
             "cultureName": "Constitution",
             "position": {
-                "x": 8359.2,
-                "y": -366.6
+                "x": 25655,
+                "y": -735
             }
         },
         {
             "cultureName": "Global Trade",
             "position": {
-                "x": 8359.2,
-                "y": -993.4
+                "x": 26245,
+                "y": -501
             }
         },
         {
             "cultureName": "Romanticism",
             "position": {
-                "x": 8607.3,
-                "y": -993.4
+                "x": 27425,
+                "y": -501
             }
         },
         {
             "cultureName": "Scientific Method",
             "position": {
-                "x": 8607.3,
-                "y": -366.6
+                "x": 25655,
+                "y": -1203
             }
         },
         {
             "cultureName": "Classical Music",
             "position": {
-                "x": 8855.5,
-                "y": -993.4
+                "x": 27425,
+                "y": -267
             }
         },
         {
             "cultureName": "Federalism",
             "position": {
-                "x": 8855.5,
-                "y": -366.6
+                "x": 27425,
+                "y": -735
             }
         },
         {
             "cultureName": "Invention",
             "position": {
-                "x": 9103.8,
-                "y": -366.6
+                "x": 26245,
+                "y": -1203
             }
         },
         {
             "cultureName": "Joy Riding",
             "position": {
-                "x": 9103.8,
-                "y": -993.4
+                "x": 26835,
+                "y": -267
             }
         },
         {
             "cultureName": "Political Debate",
             "position": {
-                "x": 9351.9,
-                "y": -366.6
+                "x": 26245,
+                "y": -969
             }
         },
         {
             "cultureName": "Surgery",
             "position": {
-                "x": 9351.9,
-                "y": -993.4
-            }
-        },
-        {
-            "cultureName": "National Code",
-            "position": {
-                "x": 9600.1,
-                "y": -366.6
+                "x": 26835,
+                "y": -1203
             }
         },
         {
             "cultureName": "Supreme Court",
             "position": {
-                "x": 9600.1,
-                "y": -993.4
+                "x": 26835,
+                "y": -969
             }
         },
         {
             "cultureName": "Central Bank",
             "position": {
-                "x": 9852.4,
-                "y": -366.6
+                "x": 28015,
+                "y": -1203
             }
         },
         {
             "cultureName": "Gunboat Diplomacy",
             "position": {
-                "x": 9852.4,
-                "y": -993.4
+                "x": 28015,
+                "y": -267
             }
         },
         {
             "cultureName": "Liberty",
             "position": {
-                "x": 10121.9,
-                "y": -366.6
+                "x": 28605,
+                "y": -969
             }
         },
         {
             "cultureName": "Manifest Destiny",
             "position": {
-                "x": 10121.9,
-                "y": -993.4
+                "x": 29195,
+                "y": -735
             }
         },
         {
             "cultureName": "Modern Corporations",
             "position": {
-                "x": 10391.5,
-                "y": -993.4
+                "x": 28605,
+                "y": -501
             }
         },
         {
             "cultureName": "Nationalism",
             "position": {
-                "x": 10391.5,
-                "y": -366.6
+                "x": 28015,
+                "y": -735
             }
         },
         {
             "cultureName": "Stock Brokering",
             "position": {
-                "x": 10661.0,
-                "y": -993.4
+                "x": 29195,
+                "y": -267
             }
         },
         {
             "cultureName": "Suffrage Expansion",
             "position": {
-                "x": 10661.0,
-                "y": -366.6
+                "x": 29785,
+                "y": -969
             }
         },
         {
             "cultureName": "Abolitionism",
             "position": {
-                "x": 10930.5,
-                "y": -366.6
+                "x": 29195,
+                "y": -1203
             }
         },
         {
             "cultureName": "Public Education",
             "position": {
-                "x": 10930.5,
-                "y": -993.4
+                "x": 29785,
+                "y": -501
             }
         },
         {
             "cultureName": "Dialectics",
             "position": {
-                "x": 11182.8,
-                "y": -366.6
+                "x": 30375,
+                "y": -1203
             }
         },
         {
             "cultureName": "Journalism",
             "position": {
-                "x": 11182.8,
-                "y": -993.4
+                "x": 30965,
+                "y": -501
             }
         },
         {
             "cultureName": "Psychology",
             "position": {
-                "x": 11492.5,
-                "y": -366.6
+                "x": 30375,
+                "y": -735
             }
         },
         {
             "cultureName": "Labor Unions",
             "position": {
-                "x": 11492.5,
-                "y": -993.4
+                "x": 30375,
+                "y": -267
             }
         },
         {
             "cultureName": "Feminism",
             "position": {
-                "x": 11802.4,
-                "y": -993.4
+                "x": 31555,
+                "y": -267
             }
         },
         {
             "cultureName": "Populism",
             "position": {
-                "x": 11802.4,
-                "y": -366.6
+                "x": 31555,
+                "y": -735
             }
         },
         {
             "cultureName": "Impressionism",
             "position": {
-                "x": 12112.1,
-                "y": -366.6
+                "x": 30965,
+                "y": -969
             }
         },
         {
             "cultureName": "Police",
             "position": {
-                "x": 12112.1,
-                "y": -993.4
+                "x": 32145,
+                "y": -969
             }
         },
         {
             "cultureName": "Marxism",
             "position": {
-                "x": 12421.8,
-                "y": -680.0
+                "x": 32145,
+                "y": -501
             }
         },
         {
             "cultureName": "Civil Rights",
             "position": {
-                "x": 12674.2,
-                "y": -836.7
+                "x": 32735,
+                "y": -267
             }
         },
         {
             "cultureName": "Forensics",
             "position": {
-                "x": 12674.2,
-                "y": -1150.2
+                "x": 32735,
+                "y": -735
             }
         },
         {
             "cultureName": "Mass Media",
             "position": {
-                "x": 12674.2,
-                "y": -523.3
+                "x": 33325,
+                "y": -969
             }
         },
         {
             "cultureName": "Photography",
             "position": {
-                "x": 12674.2,
-                "y": -209.8
+                "x": 32735,
+                "y": -1203
             }
         },
         {
             "cultureName": "Modern Art",
             "position": {
-                "x": 12952.0,
-                "y": -523.3
+                "x": 33915,
+                "y": -969
             }
         },
         {
             "cultureName": "Secret Police",
             "position": {
-                "x": 12952.0,
-                "y": -1150.2
-            }
-        },
-        {
-            "cultureName": "Talkies",
-            "position": {
-                "x": 12952.0,
-                "y": -209.8
+                "x": 33915,
+                "y": -735
             }
         },
         {
             "cultureName": "United Nations",
             "position": {
-                "x": 12952.0,
-                "y": -836.7
+                "x": 34505,
+                "y": -267
             }
         },
         {
             "cultureName": "Wildlife Conservation",
             "position": {
-                "x": 13229.9,
-                "y": -836.7
+                "x": 33325,
+                "y": -501
             }
         },
         {
             "cultureName": "Phonograph",
             "position": {
-                "x": 13229.9,
-                "y": -523.3
+                "x": 34505,
+                "y": -735
             }
         },
         {
             "cultureName": "Cinema",
             "position": {
-                "x": 13229.9,
-                "y": -209.8
+                "x": 33915,
+                "y": -1203
             }
         },
         {
             "cultureName": "Totalitarianism",
             "position": {
-                "x": 13229.9,
-                "y": -1150.2
-            }
-        },
-        {
-            "cultureName": "Color Television",
-            "position": {
-                "x": 13507.6,
-                "y": -209.8
+                "x": 34505,
+                "y": -501
             }
         },
         {
             "cultureName": "Environmentalism",
             "position": {
-                "x": 13507.6,
-                "y": -523.3
+                "x": 35095,
+                "y": -501
             }
         },
         {
             "cultureName": "Globalization",
             "position": {
-                "x": 13507.6,
-                "y": -836.7
+                "x": 35095,
+                "y": -267
             }
         },
         {
             "cultureName": "SWAT Tactics",
             "position": {
-                "x": 13507.6,
-                "y": -1150.2
+                "x": 35095,
+                "y": -735
             }
         },
         {
             "cultureName": "Cable Television",
             "position": {
-                "x": 13785.4,
-                "y": -209.8
+                "x": 35095,
+                "y": -969
             }
         },
         {
             "cultureName": "Counter Culture",
             "position": {
-                "x": 13785.4,
-                "y": -523.3
+                "x": 35685,
+                "y": -735
             }
         },
         {
             "cultureName": "Global Charity",
             "position": {
-                "x": 13785.4,
-                "y": -836.7
+                "x": 35685,
+                "y": -267
             }
         },
         {
             "cultureName": "Universal Healthcare",
             "position": {
-                "x": 13785.4,
-                "y": -1150.2
+                "x": 36865,
+                "y": -735
             }
         },
         {
             "cultureName": "Multiculturalism",
             "position": {
-                "x": 14063.3,
-                "y": -1098.0
+                "x": 35685,
+                "y": -501
             }
         },
         {
             "cultureName": "Secularism",
             "position": {
-                "x": 14341.1,
-                "y": -366.6
+                "x": 36275,
+                "y": -501
             }
         },
         {
             "cultureName": "Social Justice",
             "position": {
-                "x": 14341.1,
-                "y": -993.4
+                "x": 36275,
+                "y": -267
             }
         },
         {
             "cultureName": "Social Media",
             "position": {
-                "x": 14063.3,
-                "y": -262.0
+                "x": 36865,
+                "y": -1203
             }
         },
         {
             "cultureName": "Televangelism",
             "position": {
-                "x": 14063.3,
-                "y": -680.0
+                "x": 36275,
+                "y": -969
             }
         },
         {
             "cultureName": "AI Worship",
             "position": {
-                "x": 14593.4,
-                "y": -859.2
+                "x": 38635,
+                "y": -969
             }
         },
         {
             "cultureName": "Designer Babies",
             "position": {
-                "x": 14593.4,
-                "y": -1217.4
+                "x": 37455,
+                "y": -501
             }
         },
         {
             "cultureName": "Remote Work",
             "position": {
-                "x": 14593.4,
-                "y": -142.6
-            }
-        },
-        {
-            "cultureName": "Robot Citizenship",
-            "position": {
-                "x": 14593.4,
-                "y": -1038.2
+                "x": 37455,
+                "y": -1203
             }
         },
         {
             "cultureName": "Robotic Enhancements",
             "position": {
-                "x": 14593.4,
-                "y": -500.8
+                "x": 38045,
+                "y": -267
             }
         },
         {
             "cultureName": "AI Policymakers",
             "position": {
-                "x": 14593.4,
-                "y": -321.8
+                "x": 37455,
+                "y": -735
             }
         },
         {
             "cultureName": "Brain Links",
             "position": {
-                "x": 14593.4,
-                "y": -680.0
+                "x": 38635,
+                "y": -501
             }
         },
         {
             "cultureName": "Direct Democracy",
             "position": {
-                "x": 14824.4,
-                "y": -142.6
+                "x": 38045,
+                "y": -1203
             }
         },
         {
             "cultureName": "Manifest Space Destiny",
             "position": {
-                "x": 14824.4,
-                "y": -680.0
+                "x": 39225,
+                "y": -969
             }
         },
         {
             "cultureName": "Mutant Rights",
             "position": {
-                "x": 14824.4,
-                "y": -1217.4
+                "x": 38045,
+                "y": -735
             }
         },
         {
             "cultureName": "Robot Rights",
             "position": {
-                "x": 14824.4,
-                "y": -859.2
+                "x": 39225,
+                "y": -267
             }
         },
         {
             "cultureName": "Artificial Happiness",
             "position": {
-                "x": 14824.4,
-                "y": -321.8
+                "x": 40405,
+                "y": -501
             }
         },
         {
             "cultureName": "Human-Robot Marriage",
             "position": {
-                "x": 14824.4,
-                "y": -1038.2
+                "x": 39815,
+                "y": -267
             }
         },
         {
             "cultureName": "Mutant-Robot Syncretism",
             "position": {
-                "x": 14824.4,
-                "y": -500.8
+                "x": 39815,
+                "y": -735
             }
         },
         {
             "cultureName": "Space Rush",
             "position": {
-                "x": 15055.2,
-                "y": -500.8
+                "x": 39815,
+                "y": -1203
             }
         },
         {
             "cultureName": "Deep Sea Council",
             "position": {
-                "x": 15055.2,
-                "y": -680.0
+                "x": 40995,
+                "y": -1203
             }
         },
         {
             "cultureName": "Genetic Caste System",
             "position": {
-                "x": 15055.2,
-                "y": -1038.2
+                "x": 41585,
+                "y": -969
             }
         },
         {
             "cultureName": "Neo Ancestralism",
             "position": {
-                "x": 15055.2,
-                "y": -1217.4
+                "x": 41585,
+                "y": -267
             }
         },
         {
             "cultureName": "Space Authority",
             "position": {
-                "x": 15055.2,
-                "y": -859.2
+                "x": 40405,
+                "y": -969
             }
         },
         {
             "cultureName": "Dream Sales",
             "position": {
-                "x": 15055.2,
-                "y": -142.6
+                "x": 41585,
+                "y": -501
             }
         },
         {
             "cultureName": "Public Memories",
             "position": {
-                "x": 15055.2,
-                "y": -321.8
+                "x": 40995,
+                "y": -735
             }
         },
         {
             "cultureName": "New Gods",
             "position": {
-                "x": 15286.2,
-                "y": -1150.2
+                "x": 42175,
+                "y": -501
             }
         },
         {
             "cultureName": "Digital Mind Upload",
             "position": {
-                "x": 15286.2,
-                "y": -209.8
+                "x": 42175,
+                "y": -735
             }
         },
         {
             "cultureName": "Quantum Kinship",
             "position": {
-                "x": 15286.2,
-                "y": -836.7
+                "x": 43355,
+                "y": -735
             }
         },
         {
             "cultureName": "Solar Fascism",
             "position": {
-                "x": 15286.2,
-                "y": -523.3
+                "x": 42175,
+                "y": -1203
             }
         },
         {
             "cultureName": "Mind Control",
             "position": {
-                "x": 15517.0,
-                "y": -1217.4
+                "x": 42765,
+                "y": -267
             }
         },
         {
             "cultureName": "Universal Empathy",
             "position": {
-                "x": 15517.0,
-                "y": -142.6
+                "x": 42765,
+                "y": -501
             }
         },
         {
             "cultureName": "Mind Synchronization",
             "position": {
-                "x": 15517.0,
-                "y": -321.8
+                "x": 43945,
+                "y": -501
             }
         },
         {
             "cultureName": "Chronocultural Drift",
             "position": {
-                "x": 15517.0,
-                "y": -859.2
+                "x": 43945,
+                "y": -735
             }
         },
         {
             "cultureName": "Aquatic Lifestyle",
             "position": {
-                "x": 15517.0,
-                "y": -500.8
+                "x": 43355,
+                "y": -1203
             }
         },
         {
             "cultureName": "Contact",
             "position": {
-                "x": 15517.0,
-                "y": -680.0
+                "x": 42765,
+                "y": -969
             }
         },
         {
             "cultureName": "Interstellar Communication",
             "position": {
-                "x": 15517.0,
-                "y": -1038.2
+                "x": 43945,
+                "y": -969
             }
         },
         {
             "cultureName": "Mind Tyranny",
             "position": {
-                "x": 15748.0,
-                "y": -859.2
-            }
-        },
-        {
-            "cultureName": "Mental Convergence",
-            "position": {
-                "x": 15748.0,
-                "y": -142.6
+                "x": 43355,
+                "y": -267
             }
         },
         {
             "cultureName": "Chrono Art",
             "position": {
-                "x": 15748.0,
-                "y": -1038.2
+                "x": 44535,
+                "y": -969
             }
         },
         {
             "cultureName": "Hive Mind",
             "position": {
-                "x": 15748.0,
-                "y": -321.8
+                "x": 44535,
+                "y": -267
             }
         },
         {
             "cultureName": "Telepathy",
             "position": {
-                "x": 15748.0,
-                "y": -500.8
+                "x": 44535,
+                "y": -501
             }
         },
         {
             "cultureName": "Bloodline Constellations",
             "position": {
-                "x": 15748.0,
-                "y": -1217.4
+                "x": 45125,
+                "y": -969
             }
         },
         {
             "cultureName": "Solar Graffiti",
             "position": {
-                "x": 15978.9,
-                "y": -1181.5
+                "x": 45125,
+                "y": -735
             }
         },
         {
             "cultureName": "Universal Translation",
             "position": {
-                "x": 15748.0,
-                "y": -680.0
+                "x": 44535,
+                "y": -1203
             }
         },
         {
             "cultureName": "Nirvana",
             "position": {
-                "x": 15978.9,
-                "y": -429.3
-            }
-        },
-        {
-            "cultureName": "Telekinesis",
-            "position": {
-                "x": 15978.9,
-                "y": -680.0
+                "x": 45715,
+                "y": -501
             }
         },
         {
             "cultureName": "Omni-Empire",
             "position": {
-                "x": 15978.9,
-                "y": -930.8
+                "x": 45715,
+                "y": -1203
             }
         },
         {
             "cultureName": "Omniscience",
             "position": {
-                "x": 15978.9,
-                "y": -178.5
+                "x": 45715,
+                "y": -267
             }
         },
         {
             "cultureName": "Utopia",
             "position": {
-                "x": 16209.8,
-                "y": -680.0
+                "x": 46305,
+                "y": -735
             }
         }
     ]

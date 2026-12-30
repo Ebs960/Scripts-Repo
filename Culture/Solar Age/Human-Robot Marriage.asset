@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Human-Robot Marriage
   cultureAge: 17
-  description: 
+  description: "The vows had to be rewritten, since \"till death do us part\" no longer applies to both of them."
   cultureIcon: {fileID: 21300000, guid: 3f79c0e59513ae14b8e775c7667f87f3, type: 3}
   positionHint: 0
   category: 3

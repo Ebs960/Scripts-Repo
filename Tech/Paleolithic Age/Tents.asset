@@ -14,8 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   techName: Tents
   techAge: 0
-  description: Tents give your band the ability to survive winter, animals, and the
-    elements much easier.
+  description: "Bones for the frame and hides for the cover. When the herds move on, the whole camp can be taken down and carried after them."
   techIcon: {fileID: 21300000, guid: 1cc3d01ce1ecf224cb718f904db3d704, type: 3}
   positionHint: 0
   category: 0

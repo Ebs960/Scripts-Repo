@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Federalism
   cultureAge: 11
-  description: 
+  description: "Each state keeps its own laws, courts, and customs. War, money, and foreign affairs belong to the union."
   cultureIcon: {fileID: 21300000, guid: f78478bcf370549409b7569e58232d20, type: 3}
   positionHint: 0
   category: 0

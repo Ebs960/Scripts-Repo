@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: AI Policymakers
   cultureAge: 16
-  description: 
+  description: "It has read every law ever passed, takes no bribes, and never has to run for reelection."
   cultureIcon: {fileID: 21300000, guid: 83ba744581ed4a045a468244f4c822f7, type: 3}
   positionHint: 0
   category: 7

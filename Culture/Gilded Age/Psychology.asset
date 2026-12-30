@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Psychology
   cultureAge: 13
-  description: 
+  description: "\"All that we are is the result of what we have thought.\"\n- The Dhammapada"
   cultureIcon: {fileID: 0}
   positionHint: 0
   category: 5
@@ -52,7 +52,8 @@ MonoBehaviour:
   flatFaithBonus: 0
   flatPolicyPointsBonus: 0
   additionalGovernorSlots: 0
-  unlockedGovernorTraits: []
+  unlockedGovernorTraits:
+  - {fileID: 11400000, guid: 22334455aabb66cc77dd8899eeff0011, type: 2}
   enablesGovernors: 0
   unitBonuses: []
   unitYieldBonuses: []
@@ -74,3 +75,5 @@ MonoBehaviour:
   unlocksBeliefs: []
   unitLimitModifiers: []
   buildingLimitModifiers: []
+  cityBonuses:
+  - happinessAdd: 3

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   cultureName: Warrior Society
   cultureAge: 1
-  description: The tribe yearns for blood to avenge the ancestors.
+  description: "Some men now do nothing but train for war. They are honored at every feast, and feared a little, even by their own people."
   cultureIcon: {fileID: 21300000, guid: 7d1780224beb5ce469f37ac2d94a187a, type: 3}
   positionHint: 0
   category: 3
@@ -29,11 +29,11 @@ MonoBehaviour:
   unlockedGovernments: []
   unlockedReligions: []
   unlockedLeaders: []
-  attackBonus: 1
+  attackBonus: 0.05
   meleeAttackBonus: 0
   rangedAttackBonus: 0
   cityAttackBonus: 0
-  defenseBonus: 1
+  defenseBonus: 0.05
   movementBonus: 0
   foodModifier: 0
   productionModifier: 0

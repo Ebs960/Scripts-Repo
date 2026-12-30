@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Black Hole Travel
   techAge: 19
-  description: 
+  description: "Pilots aim for the one place that every chart tells them to avoid."
   techIcon: {fileID: 21300000, guid: 4dd92066f917eae4d93fcfa888d7a5e5, type: 3}
   positionHint: 0
   category: 6

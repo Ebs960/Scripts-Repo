@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: SWAT Tactics
   cultureAge: 15
-  description: 
+  description: "A small police unit trained for hostage rescues, armed standoffs, and other calls beyond the reach of ordinary patrols."
   cultureIcon: {fileID: 21300000, guid: d1c2c0a43212b9d479a88d882f058379, type: 3}
   positionHint: 0
   category: 1

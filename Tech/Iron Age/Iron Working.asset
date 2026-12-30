@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Iron Working
   techAge: 4
-  description: 
+  description: "\"But Iron, Cold Iron, is master of them all.\"\n- Rudyard Kipling, Cold Iron"
   techIcon: {fileID: 21300000, guid: 14946dec2893ada46b0b612dafdcf1a6, type: 3}
   positionHint: 0
   category: 1
@@ -32,9 +32,9 @@ MonoBehaviour:
   unlockedLeaders: []
   unlocksReligion: 0
   attackBonus: 0
-  meleeAttackBonus: 1
-  rangedAttackBonus: 1
-  cityAttackBonus: 2
+  meleeAttackBonus: 0.05
+  rangedAttackBonus: 0.05
+  cityAttackBonus: 0.1
   defenseBonus: 0
   movementBonus: 0
   foodModifier: 0

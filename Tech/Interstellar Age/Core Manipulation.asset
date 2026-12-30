@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Core Manipulation
   techAge: 18
-  description: 
+  description: "Engineers can speed or slow the molten core of a planet, and with it the magnetic field that shields everyone above."
   techIcon: {fileID: 21300000, guid: 032a9558c8239fc4488c3e4268b66efe, type: 3}
   positionHint: 0
   category: 6

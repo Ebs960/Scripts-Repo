@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Scientific Method
   cultureAge: 11
-  description: 
+  description: "\"The duty of the man who investigates the writings of scientists, if learning the truth is his goal, is to make himself an enemy of all that he reads.\"\n- Ibn al-Haytham"
   cultureIcon: {fileID: 21300000, guid: 99bab09fee4303b4b9a45c573a0f453c, type: 3}
   positionHint: 0
   category: 5

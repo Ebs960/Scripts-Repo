@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Earthworks
   techAge: 2
-  description: Lets defend this town a little harder now
+  description: "Moved one basket at a time, earth becomes a wall, a ditch, or a mound taller than any house. It takes hundreds of people working toward a single purpose."
   techIcon: {fileID: 21300000, guid: b0f7ae296e115c14b83ea315e58c0529, type: 3}
   positionHint: 0
   category: 0
@@ -52,7 +52,7 @@ MonoBehaviour:
   equipmentBonuses: []
   equipmentYieldBonuses: []
   improvementBonuses:
-  - improvement: {fileID: 11400000, guid: 8dfeadddea77f02418273dc671eff90b, type: 2}
+  - improvement: {fileID: 11400000, guid: bf51f11273e44c99bdf8031000a24105, type: 2}
     foodAdd: 0
     productionAdd: 1
     goldAdd: 0

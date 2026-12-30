@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Standard of Measurement
   cultureAge: 4
-  description: 
+  description: "A merchant's thumb was always lighter than the farmer's. Now the true weights are kept in the temple, and a cubit is the same length in every town."
   cultureIcon: {fileID: 0}
   positionHint: 0
   category: 2
@@ -50,7 +50,8 @@ MonoBehaviour:
   flatCultureBonus: 0
   flatFaithBonus: 0
   additionalGovernorSlots: 0
-  unlockedGovernorTraits: []
+  unlockedGovernorTraits:
+  - {fileID: 11400000, guid: b5a08e62f3c24d65a4e19b730d8cf216, type: 2}
   enablesGovernors: 0
   unitBonuses: []
   unitYieldBonuses: []
@@ -72,3 +73,5 @@ MonoBehaviour:
   unlocksBeliefs: []
   unitLimitModifiers: []
   buildingLimitModifiers: []
+  cityBonuses:
+  - goldAdd: 2

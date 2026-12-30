@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   techName: Shelter
   techAge: 0
-  description: Its a little bit cold out here. Lets find somewhere to stay.
+  description: "When the storm came, we found a cave and stayed. By morning, nobody wanted to leave."
   techIcon: {fileID: 21300000, guid: a4fecec0e0527ad4bb89ad69614bcfad, type: 3}
   positionHint: 0
   category: 0

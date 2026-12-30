@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Aquatic Lifestyle
   cultureAge: 18
-  description: 
+  description: "Some families have lived beneath the waves for three generations and find the open sky unsettling."
   cultureIcon: {fileID: 21300000, guid: e877976bad6450546b19350e3a24e71b, type: 3}
   positionHint: 0
   category: 3

@@ -1,0 +1,71 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c281ecb74ce25a4ba6f8fc8dc7f76f0, type: 3}
+  m_Name: Mega Fort
+  m_EditorClassIdentifier: Assembly-CSharp::ImprovementData
+  grantsFortifications: 1
+  tacticalFortificationProfile: {fileID: 11400000, guid: c13437dcbe629af775e8988d5e765c52, type: 2}
+  improvementName: Mega Fort
+  icon: {fileID: 21300000, guid: a15c3220f62b08443b211c1f21451870, type: 3}
+  description: "Self-repairing armor and layered defenses on the scale of a small city. Holds 8 units and controls the land around it. Provides +3 Production."
+  workCost: 140
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    icon: {fileID: 21300000, guid: a15c3220f62b08443b211c1f21451870, type: 3}
+  - cultureGroup: 1
+    icon: {fileID: 21300000, guid: a15c3220f62b08443b211c1f21451870, type: 3}
+  - cultureGroup: 2
+    icon: {fileID: 21300000, guid: 1884b5b57d146034f9bb2bd25122e9fd, type: 3}
+  - cultureGroup: 3
+    icon: {fileID: 21300000, guid: d63166c9feee6a14b94f813de6aa620a, type: 3}
+  - cultureGroup: 4
+    icon: {fileID: 21300000, guid: 0c33002ebd5cdbd479273fec6d714094, type: 3}
+  - cultureGroup: 9
+    icon: {fileID: 21300000, guid: 36f369703830b7f4bb78377e5ae1a853, type: 3}
+  - cultureGroup: 10
+    icon: {fileID: 21300000, guid: 2d631926d25347b4b9058be266df98e5, type: 3}
+  - cultureGroup: 12
+    icon: {fileID: 21300000, guid: edce07cb1cada5044afe3176fde12e52, type: 3}
+  - cultureGroup: 13
+    icon: {fileID: 21300000, guid: 9c6299b8efd9d7149900ae1529d2a169, type: 3}
+  allowedBiomes: 
+  requiredTechs:
+  - {fileID: 11400000, guid: b090ebad0549db24c85b3fb25a2ce983, type: 2}
+  isFort: 1
+  fortDefense: 55
+  fortHitPoints: 750
+  isShelter: 1
+  shelterCapacity: 8
+  storageTypes: 9
+  grantsZoneOfControl: 1
+  usesLaborTypes: 0
+  canBuildInNeutralTerritory: 1
+  foodPerTurn: 0
+  productionPerTurn: 3
+  goldPerTurn: 0
+  replacesImprovements:
+  - {fileID: 11400000, guid: 6217a40d4129486e98eba66ea64cc493, type: 2}
+  availableUpgrades:
+  - upgradeName: Automated Defense Turrets
+    upgradeId: 
+    icon: {fileID: 21300000, guid: e55e79fa7d141ab4abb0672e27bd223d, type: 3}
+    requiredTech: {fileID: 11400000, guid: 3cc7e2f647c2d854fbf56dd469ee9704, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 600
+    fortDefenseAdd: 10
+  - upgradeName: Defense Dome
+    upgradeId: 
+    icon: {fileID: 21300000, guid: 7d4392099b2174a478549ffc7734d3c5, type: 3}
+    requiredTech: {fileID: 11400000, guid: 2d6841bb5f9cd0d428562089855eac36, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 800
+    additionalFortHitPoints: 250

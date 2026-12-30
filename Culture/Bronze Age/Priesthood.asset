@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Priesthood
   cultureAge: 3
-  description: 
+  description: "The gods must be fed, washed, and spoken to in the proper words. Only the priests know those words, and that knowledge makes them powerful."
   cultureIcon: {fileID: 21300000, guid: 85181d4f198b11541b2b55b3b65eb496, type: 3}
   positionHint: 0
   category: 4

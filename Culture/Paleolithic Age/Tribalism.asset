@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   cultureName: Tribalism
   cultureAge: 0
-  description: The more the merrier
+  description: "A family can feed itself. A tribe can hunt the great herds, defend its valley, and remember its friends and its enemies."
   cultureIcon: {fileID: 21300000, guid: 01e25c5bec4561b4298c42c611cd8dd4, type: 3}
   positionHint: 0
   category: 3
@@ -29,11 +29,11 @@ MonoBehaviour:
   unlockedGovernments: []
   unlockedReligions: []
   unlockedLeaders: []
-  attackBonus: 1
+  attackBonus: 0.05
   meleeAttackBonus: 0
   rangedAttackBonus: 0
   cityAttackBonus: 0
-  defenseBonus: 1
+  defenseBonus: 0.05
   movementBonus: 0
   foodModifier: 0
   productionModifier: 0
@@ -54,7 +54,7 @@ MonoBehaviour:
   enablesGovernors: 0
   unitBonuses:
   - unit: {fileID: 0}
-    useUnitCategoryFilter: 0
+    useUnitCategoryFilter: 1
     unitCategory: 5
     targetUnit: {fileID: 0}
     targetWorker: {fileID: 0}
@@ -70,7 +70,7 @@ MonoBehaviour:
     territoryRequirement: 0
     useSeasonFilter: 0
     seasons: 
-    attackAdd: 10
+    attackAdd: 1
     meleeAttackAdd: 0
     rangedAttackAdd: 1
     cityAttackAdd: 0

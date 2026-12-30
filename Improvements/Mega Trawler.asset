@@ -1,0 +1,51 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c281ecb74ce25a4ba6f8fc8dc7f76f0, type: 3}
+  m_Name: Mega Trawler
+  m_EditorClassIdentifier: Assembly-CSharp::ImprovementData
+  improvementName: Mega Trawler
+  icon: {fileID: 21300000, guid: d452026b57959204a88ea06a48cc1ca8, type: 3}
+  description: "A floating factory that catches, cleans, and freezes without returning to port. Provides +9 Food and +5 Gold."
+  workCost: 70
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    icon: {fileID: 21300000, guid: d452026b57959204a88ea06a48cc1ca8, type: 3}
+  - cultureGroup: 1
+    icon: {fileID: 21300000, guid: d452026b57959204a88ea06a48cc1ca8, type: 3}
+  - cultureGroup: 2
+    icon: {fileID: 21300000, guid: 75a9f83d02f081a4590913e1c60b5594, type: 3}
+  - cultureGroup: 3
+    icon: {fileID: 21300000, guid: a6700b224834ec44b89802ec3d950b2f, type: 3}
+  - cultureGroup: 4
+    icon: {fileID: 21300000, guid: b9428a72f0d577f4da771e2e23717018, type: 3}
+  - cultureGroup: 9
+    icon: {fileID: 21300000, guid: a3b89da4d227eb04abb35330b2243a3a, type: 3}
+  - cultureGroup: 10
+    icon: {fileID: 21300000, guid: 512c55b73ac2d414cbebfa46b8a74659, type: 3}
+  - cultureGroup: 12
+    icon: {fileID: 21300000, guid: 2fdf23bbadd6dd349bc3d73f14c6bfd8, type: 3}
+  - cultureGroup: 13
+    icon: {fileID: 21300000, guid: 242e6041eca61f84f912dd717d64662c, type: 3}
+  allowedBiomes: 
+  requiredTileResourceDeposits:
+  - {fileID: 11400000, guid: f279b25755ec0914896b32aa5625ac8f, type: 2}
+  - {fileID: 11400000, guid: 0ce1dc3f7c2203f418b4d5315a0707b9, type: 2}
+  - {fileID: 11400000, guid: c46e3e10ec73afe4dac7bd3f6d466e7f, type: 2}
+  - {fileID: 11400000, guid: 6e842d67f0390824f9a63d859b022754, type: 2}
+  requiredTechs:
+  - {fileID: 11400000, guid: a5f333afdb8295e46818d671c848f819, type: 2}
+  builtOnWater: 1
+  foodPerTurn: 9
+  productionPerTurn: 0
+  goldPerTurn: 5
+  replacesImprovements:
+  - {fileID: 11400000, guid: 6480771adee24f5daa46049b38e3df4b, type: 2}

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Dreadnoughts
   techAge: 13
-  description: 
+  description: "She carries ten heavy guns of a single caliber and can outrun any battleship afloat. On the day she is launched, every other navy in the world is out of date."
   techIcon: {fileID: 21300000, guid: 3d16b4df4ae19ab42ad379c12829140b, type: 3}
   positionHint: 0
   category: 1

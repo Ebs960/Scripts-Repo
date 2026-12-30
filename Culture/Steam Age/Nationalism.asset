@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Nationalism
   cultureAge: 12
-  description: 
+  description: "People who will never meet begin to think of themselves as one family, with one language, one flag, and one history. They will build a great deal in its name, and they will die for it."
   cultureIcon: {fileID: 0}
   positionHint: 0
   category: 3

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Administration
   cultureAge: 4
-  description: 
+  description: "No king can be everywhere at once. His governors carry his seal to the edges of the realm, and speak there with his voice."
   cultureIcon: {fileID: 0}
   positionHint: 0
   category: 6

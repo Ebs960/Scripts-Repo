@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Artificial Happiness
   cultureAge: 17
-  description: 
+  description: "\"One cubic centimetre cures ten gloomy sentiments.\"\n- Aldous Huxley, Brave New World"
   cultureIcon: {fileID: 21300000, guid: e11782a5ba9c19d4b89803ef538532c5, type: 3}
   positionHint: 0
   category: 3

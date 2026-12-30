@@ -114,8 +114,8 @@ public class TooltipSystem : MonoBehaviour
 
         // Build bonuses text (percent modifiers shown as percentages; include flat bonuses)
         StringBuilder bonuses = new StringBuilder();
-        if (tech.attackBonus != 0) bonuses.AppendLine($"{(tech.attackBonus>0?"+":"")}{tech.attackBonus}% Attack");
-        if (tech.defenseBonus != 0) bonuses.AppendLine($"{(tech.defenseBonus>0?"+":"")}{tech.defenseBonus}% Defense");
+        if (tech.attackBonus != 0) bonuses.AppendLine($"{(tech.attackBonus>0?"+":"")}{tech.attackBonus * 100f:0.#}% Attack");
+        if (tech.defenseBonus != 0) bonuses.AppendLine($"{(tech.defenseBonus>0?"+":"")}{tech.defenseBonus * 100f:0.#}% Defense");
         if (tech.movementBonus != 0) bonuses.AppendLine($"{(tech.movementBonus>0?"+":"")}{tech.movementBonus} Movement");
         if (!Mathf.Approximately(tech.foodModifier, 0f)) bonuses.AppendLine($"{(tech.foodModifier>0?"+":"")}{(tech.foodModifier*100f):0.#}% Food");
         if (tech.flatFoodBonus != 0) bonuses.AppendLine($"{(tech.flatFoodBonus>0?"+":"")}{tech.flatFoodBonus} Food");
@@ -155,8 +155,8 @@ public class TooltipSystem : MonoBehaviour
 
         // Build bonuses text (percent modifiers shown as percentages; include flat bonuses)
         StringBuilder bonuses = new StringBuilder();
-        if (culture.attackBonus != 0) bonuses.AppendLine($"{(culture.attackBonus>0?"+":"")}{culture.attackBonus}% Attack");
-        if (culture.defenseBonus != 0) bonuses.AppendLine($"{(culture.defenseBonus>0?"+":"")}{culture.defenseBonus}% Defense");
+        if (culture.attackBonus != 0) bonuses.AppendLine($"{(culture.attackBonus>0?"+":"")}{culture.attackBonus * 100f:0.#}% Attack");
+        if (culture.defenseBonus != 0) bonuses.AppendLine($"{(culture.defenseBonus>0?"+":"")}{culture.defenseBonus * 100f:0.#}% Defense");
         if (culture.movementBonus != 0) bonuses.AppendLine($"{(culture.movementBonus>0?"+":"")}{culture.movementBonus} Movement");
         if (!Mathf.Approximately(culture.foodModifier, 0f)) bonuses.AppendLine($"{(culture.foodModifier>0?"+":"")}{(culture.foodModifier*100f):0.#}% Food");
         if (culture.flatFoodBonus != 0) bonuses.AppendLine($"{(culture.flatFoodBonus>0?"+":"")}{culture.flatFoodBonus} Food");

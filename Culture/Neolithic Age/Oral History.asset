@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   cultureName: Oral History
   cultureAge: 1
-  description: The story of the people
+  description: "Nothing is written, so everything must be remembered. The elders learn the names, the journeys, and the wars by heart, and pass them on word for word."
   cultureIcon: {fileID: 21300000, guid: 92c7f9ee7f1783247a85e9e56439905f, type: 3}
   positionHint: 0
   category: 3
@@ -61,7 +61,7 @@ MonoBehaviour:
   equipmentYieldBonuses: []
   improvementBonuses: []
   buildingBonuses:
-  - building: {fileID: 11400000, guid: a610375e334c67f4eac2f9fa57b5ab2b, type: 2}
+  - building: {fileID: 11400000, guid: b96f42a5f167ef24881f30c9ac8bf74a, type: 2}
     useSeasonFilter: 0
     seasons: 
     foodAdd: 0

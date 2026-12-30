@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Refined Oil Paintings
   cultureAge: 9
-  description: 
+  description: "Oil paint dries slowly, so the painter can take his time. He can soften a shadow, change his mind, or spend a week on a single hand."
   cultureIcon: {fileID: 21300000, guid: ccb670f291d37e243b397c9b8f771082, type: 3}
   positionHint: 0
   category: 3
@@ -62,7 +62,11 @@ MonoBehaviour:
   equipmentBonuses: []
   equipmentYieldBonuses: []
   improvementBonuses: []
-  buildingBonuses: []
+  buildingBonuses:
+  - building: {fileID: 0}
+    useBuildingCategoryFilter: 1
+    buildingCategory: 4
+    cultureAdd: 1
   diseaseBonuses: []
   attritionBonuses: []
   genericYieldBonuses: []

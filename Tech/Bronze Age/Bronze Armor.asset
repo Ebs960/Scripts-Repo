@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Bronze Armor
   techAge: 3
-  description: We have a harder matel. Lets make harder armor!
+  description: "A suit of bronze costs more than a farm, so only the wealthy go to war in it. They shine in the sun, and common spears slide away from them."
   techIcon: {fileID: 21300000, guid: ccecc5a7f51d81144b1c62ecb21dab66, type: 3}
   positionHint: 0
   category: 0
@@ -33,7 +33,7 @@ MonoBehaviour:
   meleeAttackBonus: 0
   rangedAttackBonus: 0
   cityAttackBonus: 0
-  defenseBonus: 1
+  defenseBonus: 0.05
   movementBonus: 0
   foodModifier: 0
   productionModifier: 0

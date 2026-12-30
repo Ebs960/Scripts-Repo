@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Marxism
   cultureAge: 13
-  description: 
+  description: "\"The proletarians have nothing to lose but their chains. They have a world to win.\"\n- Karl Marx and Friedrich Engels, The Communist Manifesto"
   cultureIcon: {fileID: 21300000, guid: fb9b6aff930c1d1499edf2ccf53b6f6a, type: 3}
   positionHint: 0
   category: 2

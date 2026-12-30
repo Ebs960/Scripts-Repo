@@ -20,6 +20,7 @@ public class ResearchPopupInfo
     public bool canStart;
     public string actionLabel;
     public string prerequisites;
+    public string leadsTo;
     public string buildings;
     public string improvements;
     public string units;
@@ -57,7 +58,7 @@ public class ResearchPopupInfo
     public string BuildBody()
     {
         var body = new StringBuilder();
-        Append(body, null, description);
+        Append(body, null, string.IsNullOrWhiteSpace(description) ? null : "<i>" + description.Trim() + "</i>");
         Append(body, "Cost", costs);
         Append(body, "Prerequisites", prerequisites);
         Append(body, "Buildings", buildings);
@@ -68,6 +69,7 @@ public class ResearchPopupInfo
         Append(body, "Bonuses", bonuses);
         Append(body, "Economic Effects", economicEffects);
         Append(body, "Upgrade", upgrades);
+        Append(body, "Leads To", leadsTo);
         return body.ToString();
     }
 
@@ -84,8 +86,8 @@ public class ResearchPopupInfo
     public static string FormatBonuses(float attack, float defense, float movement)
     {
         var values = new List<string>();
-        if (attack != 0) values.Add($"{(attack > 0 ? "+" : "")}{attack:0.#}% Attack");
-        if (defense != 0) values.Add($"{(defense > 0 ? "+" : "")}{defense:0.#}% Defense");
+        if (attack != 0) values.Add($"{(attack > 0 ? "+" : "")}{attack * 100f:0.#}% Attack");
+        if (defense != 0) values.Add($"{(defense > 0 ? "+" : "")}{defense * 100f:0.#}% Defense");
         if (movement != 0) values.Add($"{(movement > 0 ? "+" : "")}{movement:0.#} Movement");
         return JoinRelevant(values);
     }

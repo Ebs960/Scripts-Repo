@@ -14,8 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   techName: Tools
   techAge: 0
-  description: I think life will be a little bit easier and we don't have to do everything
-    with our bare hands!
+  description: "\"Without tools he is nothing, with tools he is all.\"\n- Thomas Carlyle, Sartor Resartus"
   techIcon: {fileID: 21300000, guid: 584cba8b32e12414f9e185a8d60fba6c, type: 3}
   positionHint: 0
   category: 0
@@ -30,7 +29,7 @@ MonoBehaviour:
   unlockedReligions: []
   unlockedLeaders: []
   unlocksReligion: 0
-  attackBonus: 1
+  attackBonus: 0.05
   defenseBonus: 0
   movementBonus: 0
   foodModifier: 0

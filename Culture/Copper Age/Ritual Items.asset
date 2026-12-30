@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Ritual Items
   cultureAge: 2
-  description: We can worship the spirits even better with new items they desire/
+  description: "These bowls and knives look like any others, but they are never used for meals. They are kept apart, and brought out only for the gods."
   cultureIcon: {fileID: 0}
   positionHint: 0
   category: 3

@@ -34,7 +34,7 @@ MonoBehaviour:
   allowedUnderwaterBiomes: 
   requiredResources: []
   requiredTechs:
-  - {fileID: 11400000, guid: 90afd5701f1e98f48b83b1222d80f73f, type: 2}
+  - {fileID: 11400000, guid: 9fa680ce3f175d643aa42de49fec9bf7, type: 2}
   requiredCultures: []
   isUnderwaterImprovement: 0
   isOrbitalImprovement: 0
@@ -75,5 +75,5 @@ MonoBehaviour:
   grantsZoneOfControl: 0
   blocksZoneOfControl: 0
   replacesImprovements:
-  - {fileID: 11400000, guid: 5213a2aa87e0ca249a2527570e038cf2, type: 2}
+  - {fileID: 11400000, guid: bbb3fa8bd561443698762d88de5bedc3, type: 2}
   availableUpgrades: []

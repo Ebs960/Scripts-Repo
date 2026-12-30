@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Global Charity
   cultureAge: 15
-  description: 
+  description: "Relief agencies keep food, tents, and medicine stored around the world, ready to ship within days of a disaster."
   cultureIcon: {fileID: 21300000, guid: 813bb102613d0c147bea4db4337b4ba1, type: 3}
   positionHint: 0
   category: 2
@@ -65,8 +65,12 @@ MonoBehaviour:
   improvementBonuses: []
   buildingBonuses: []
   cityBonuses: []
-  diseaseBonuses: []
-  attritionBonuses: []
+  diseaseBonuses:
+  - affectsAllDiseases: 1
+    infectionChancePct: -0.25
+    spreadChancePct: -0.25
+  attritionBonuses:
+  - famineDamageReductionPct: 0.25
   genericYieldBonuses: []
   herdStarvationPercentReduction: 0
   herdYieldBonuses: []

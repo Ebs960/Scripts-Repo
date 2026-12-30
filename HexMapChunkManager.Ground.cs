@@ -92,15 +92,17 @@ public partial class HexMapChunkManager
         material.SetVectorArray("_ShorePalette", shore);
         material.SetVectorArray("_ShoreSlices", shoreIds);
         float hex = _hexRadius * 1.7320508f;
+        // Blend patterns follow the tiles; texture repeats keep the world density they were authored at.
+        float textureHex = hex / Mathf.Max(0.0001f, GameManager.MapPhysicalScale);
         material.SetVector("_GroundScales", new Vector4(p.groundLargeScaleHexes * hex,
-            p.groundMediumScaleHexes * hex, p.groundSmallScaleHexes * hex, p.groundTextureSizeHexes * hex));
+            p.groundMediumScaleHexes * hex, p.groundSmallScaleHexes * hex, p.groundTextureSizeHexes * textureHex));
         material.SetVector("_GroundMix", new Vector4(p.groundVariantMode == CampaignSurfaceVariantMode.ContinuousBlend &&
             available != 0 ? p.groundBlendStrength : 0, p.groundTransitionSoftness, p.groundHeightBlendContrast, p.groundNormalStrength));
         material.SetVector("_GroundResponse", new Vector4(p.forestFloorDarkening, p.moistureDarkening, p.exposedEarthStrength, p.rockExposureStrength));
         material.SetVector("_GroundOptional", new Vector4(Slice(CampaignGroundMaterial.ForestFloor), Slice(CampaignGroundMaterial.Gravel),
             Slice(CampaignGroundMaterial.CliffRock), p.groundMaterialColorInfluence));
         material.SetVector("_ShoreMix", new Vector4(p.shorelineWidthVariation, p.shorelineUnderwaterExtent, p.shorelineWetDarkening, hex));
-        material.SetVector("_ReliefMix", new Vector4(p.cliffTextureSizeHexes * hex, p.cliffBaseOcclusion, p.reliefShadingStrength, p.vegetationContactStrength));
+        material.SetVector("_ReliefMix", new Vector4(p.cliffTextureSizeHexes * textureHex, p.cliffBaseOcclusion, p.reliefShadingStrength, p.vegetationContactStrength));
         material.SetVector("_PeakMix", new Vector4(p.mountainFoundationFraction, p.mountainElevationRockExposure,
             p.dynamicMountainSnow ? p.mountainSnowLine : 2f, p.mountainSnowSoftness));
         material.SetVector("_Haze", new Vector4(p.atmosphereStartHexes * hex, p.atmosphereEndHexes * hex,

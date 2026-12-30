@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Organs
   techAge: 8
-  description: 
+  description: "The largest instrument in the world, with hundreds of pipes and a team of men working the bellows. On feast days it can be heard across the town."
   techIcon: {fileID: 21300000, guid: c22d0529c6524be45aa8136a35da2a93, type: 3}
   positionHint: 0
   category: 3

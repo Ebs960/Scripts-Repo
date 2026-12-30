@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Monotheism
   cultureAge: 4
-  description: 
+  description: "One God, who made the heavens and the earth, and who has no equal. He cannot be carved in stone or carried off by an enemy, and His people can worship Him anywhere."
   cultureIcon: {fileID: 0}
   positionHint: 0
   category: 4

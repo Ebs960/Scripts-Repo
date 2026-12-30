@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Tithe
   cultureAge: 7
-  description: 
+  description: "One sheaf in every ten is carried to the church barn. It feeds the priest, repairs the roof, and is opened to the poor when the harvest fails."
   cultureIcon: {fileID: 21300000, guid: 0192dccf273c6b444b5c41fcb2685579, type: 3}
   positionHint: 0
   category: 3

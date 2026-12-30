@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Colonies
   techAge: 10
-  description: 
+  description: "Most of the settlers will never see home again. They name the new town after the old one."
   techIcon: {fileID: 21300000, guid: 6c24fa963b6d76748bf87d82241e4ff4, type: 3}
   positionHint: 0
   category: 7

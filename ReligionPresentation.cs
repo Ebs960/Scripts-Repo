@@ -143,11 +143,11 @@ public static class ReligionEffectDescriptions
     private static void AppendPantheonModifiers(List<string> parts, PantheonBonuses bonuses)
     {
         if (bonuses == null) return;
-        AppendSignedInt(parts, bonuses.attackBonus, "Attack");
-        AppendSignedInt(parts, bonuses.meleeAttackBonus, "Melee Attack");
-        AppendSignedInt(parts, bonuses.rangedAttackBonus, "Ranged Attack");
-        AppendSignedInt(parts, bonuses.cityAttackBonus, "City Attack");
-        AppendSignedInt(parts, bonuses.defenseBonus, "Defense");
+        AppendSignedPercent(parts, bonuses.attackBonus, "Attack");
+        AppendSignedPercent(parts, bonuses.meleeAttackBonus, "Melee Attack");
+        AppendSignedPercent(parts, bonuses.rangedAttackBonus, "Ranged Attack");
+        AppendSignedPercent(parts, bonuses.cityAttackBonus, "City Attack");
+        AppendSignedPercent(parts, bonuses.defenseBonus, "Defense");
         AppendSignedInt(parts, bonuses.movementBonus, "Movement");
         AppendSignedPercent(parts, bonuses.foodModifier, "Food");
         AppendSignedPercent(parts, bonuses.productionModifier, "Production");

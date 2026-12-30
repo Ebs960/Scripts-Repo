@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Mutant-Robot Syncretism
   cultureAge: 17
-  description: 
+  description: "One was altered in the womb and the other was assembled on a line, but they keep the same holy days."
   cultureIcon: {fileID: 21300000, guid: 879e99681ce32794aa87d2b51539b2df, type: 3}
   positionHint: 0
   category: 3

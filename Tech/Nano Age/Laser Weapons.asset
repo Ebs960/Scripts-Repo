@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Laser Weapons
   techAge: 16
-  description: 
+  description: "A laser arrives the instant it is fired, so there is no need to lead the target and no time to dodge."
   techIcon: {fileID: 21300000, guid: c5e8ec28e94b24941bdc289c4f1cd76a, type: 3}
   positionHint: 0
   category: 1
@@ -31,7 +31,7 @@ MonoBehaviour:
   unlocksReligion: 0
   attackBonus: 0
   meleeAttackBonus: 0
-  rangedAttackBonus: 3
+  rangedAttackBonus: 0.15
   cityAttackBonus: 0
   defenseBonus: 0
   movementBonus: 0

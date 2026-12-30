@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Reformation
   cultureAge: 10
-  description: 
+  description: "\"Here I stand; I can do no other.\"\n- attributed to Martin Luther, 1521"
   cultureIcon: {fileID: 21300000, guid: 303e746eaa519354487d04d0b15c76de, type: 3}
   positionHint: 0
   category: 3

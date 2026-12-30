@@ -30,6 +30,9 @@ public class TechUI : MonoBehaviour
     [SerializeField] private Sprite researchProgressSprite;
     [Tooltip("Technology/Culture Hover Popup Background: tall blue/gold panel with title divider.")]
     [SerializeField] private Sprite hoverPopupSprite;
+    [Tooltip("Horizontal scrollbar track and handle artwork.")]
+    [SerializeField] private Sprite scrollbarTrackSprite;
+    [SerializeField] private Sprite scrollbarHandleSprite;
     [SerializeField] private GameObject[] legacyInformationPanels;
     public Sprite NodeButtonSprite => nodeButtonSprite;
 
@@ -38,7 +41,6 @@ public class TechUI : MonoBehaviour
     [SerializeField] private bool useCustomLayout = true; // Use saved layout vs grid layout
     [SerializeField] private TextAsset layoutJson; // Assign this in the inspector
     [SerializeField] private Vector2 techNodeSize = new Vector2(220, 110); // Size of each tech node
-    [SerializeField] private Vector2 gridSpacing = new Vector2(200, 100); // Spacing between nodes
 
     [Header("Info Panel")]
     [SerializeField] private TextMeshProUGUI selectedTechNameText;
@@ -164,18 +166,10 @@ public class TechUI : MonoBehaviour
         CreateTechTreeBackground();
 
         // Create tech nodes with proper positioning
-        if (useCustomLayout)
-        {
-            CreateTechNodesWithCustomLayout();
-        }
-        else
-        {
-            CreateTechNodesWithGridLayout();
-        }
+        CreateTechNodes();
 
-        // Create connection lines between prerequisites
-        CreateConnectionLines();
         Vector2 muralSize = backgroundData != null ? TreePanorama.Size(backgroundData.GetPlacements()) : Vector2.zero;
+        CreateConnectionLines(new Vector2(muralSize.x, TreePanorama.LogicalHeight));
         if (muralSize.x > 0) TreeContentBounds.FitMural(techContent,new Vector2(muralSize.x,TreePanorama.LogicalHeight));
         else TreeContentBounds.Fit(techContent,new Vector2(3000,TreePanorama.LogicalHeight),edgePadding);
 
@@ -200,137 +194,52 @@ public class TechUI : MonoBehaviour
         TreePanorama.Render(techContent, backgroundData != null ? backgroundData.GetPlacements() : null, false, panoramaImage);
     }
 
-    private void CreateTechNodesWithGridLayout()
+    private ResearchUnlockIndex unlockIndex;
+
+    /// <summary>
+    /// Uses the saved layout when it covers every tech; otherwise solves the same prerequisite-based
+    /// layout the editor generator writes, so nodes always stay inside their own age.
+    /// </summary>
+    private void CreateTechNodes()
     {
-        // Group techs by age and arrange in grid
-        var techsByAge = TechManager.Instance.allTechs
-            .Where(t => t != null)
-            .GroupBy(t => t.techAge)
-            .OrderBy(g => (int)g.Key);
-
-        float currentAgeX = 0f;
-
-        foreach (var ageGroup in techsByAge)
-        {
-            TechAge age = ageGroup.Key;
-            var ageTechs = ageGroup.OrderBy(t => t.scienceCost).ToList();
-
-            // Get the X position for this age based on background
-            if (backgroundData != null)
-            {
-                currentAgeX = backgroundData.GetAgeStartPosition(age);
-            }
-
-            // Arrange techs in a vertical column for this age
-            for (int i = 0; i < ageTechs.Count; i++)
-            {
-                var tech = ageTechs[i];
-                float yPos = -(i * gridSpacing.y + 50f); // Start from top, go down
-
-                Vector2 position = new Vector2(currentAgeX + 100f, yPos); // Offset from background start
+        unlockIndex = new ResearchUnlockIndex();
+        var positions = useCustomLayout ? LoadSavedPositions() : null;
+        if (positions == null) positions = SolvePositions();
+        foreach (var tech in TechManager.Instance.allTechs)
+            if (tech != null && positions.TryGetValue(tech.name, out Vector2 position))
                 CreateTechNode(tech, position, techNodeSize);
-            }
-
-            // Move to next age position
-            if (backgroundData != null)
-            {
-                currentAgeX += backgroundData.GetWidthForAge(age) + backgroundData.imageSpacing;
-            }
-            else
-            {
-                currentAgeX += 300f; // Default spacing
-            }
-        }
     }
 
-    private void CreateTechNodesWithCustomLayout()
+    private Dictionary<string, Vector2> LoadSavedPositions()
     {
-        // Load layout from JSON file
-        TechTreeLayout layout = LoadLayoutFromFile();
-        if (layout == null)
-        {
-            Debug.LogWarning("[TechUI] No tech tree layout found, falling back to grid layout");
-            CreateTechNodesWithGridLayout();
-            return;
-        }
-
-        var layoutPositions = new Dictionary<string, Vector2>(System.StringComparer.OrdinalIgnoreCase);
-        if (layout.techPositions != null)
-        {
-            foreach (var pos in layout.techPositions)
-            {
-                if (pos == null || string.IsNullOrWhiteSpace(pos.techName))
-                    continue;
-
-                layoutPositions[pos.techName] = pos.position;
-            }
-        }
-
-        var resolvedPositions = new Dictionary<TechData, Vector2>();
-        var fallbackRowsByAge = new Dictionary<TechAge, int>();
-
-        foreach (TechData tech in TechManager.Instance.allTechs)
+        var layout = LoadLayoutFromFile();
+        if (layout == null || layout.techPositions == null) return null;
+        var saved = new Dictionary<string, Vector2>(System.StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in layout.techPositions)
+            if (entry != null && !string.IsNullOrWhiteSpace(entry.techName)) saved[entry.techName] = entry.position;
+        var resolved = new Dictionary<string, Vector2>(System.StringComparer.Ordinal);
+        foreach (var tech in TechManager.Instance.allTechs)
         {
             if (tech == null) continue;
-
-            Vector2 position;
-            bool foundPosition =
-                layoutPositions.TryGetValue(tech.name, out position) ||
-                (!string.IsNullOrWhiteSpace(tech.techName) && layoutPositions.TryGetValue(tech.techName, out position));
-
-            if (foundPosition)
+            if (saved.TryGetValue(tech.name, out Vector2 position) ||
+                (!string.IsNullOrWhiteSpace(tech.techName) && saved.TryGetValue(tech.techName, out position)))
             {
-                resolvedPositions[tech] = position;
+                resolved[tech.name] = position;
                 continue;
             }
-
-            bool placedFromPrereqs = false;
-            if (tech.requiredTechnologies != null && tech.requiredTechnologies.Length > 0)
-            {
-                float maxPrereqX = float.NegativeInfinity;
-                float avgPrereqY = 0f;
-                int prereqCount = 0;
-
-                foreach (var prereq in tech.requiredTechnologies)
-                {
-                    if (prereq == null || !resolvedPositions.TryGetValue(prereq, out Vector2 prereqPos))
-                        continue;
-
-                    maxPrereqX = Mathf.Max(maxPrereqX, prereqPos.x);
-                    avgPrereqY += prereqPos.y;
-                    prereqCount++;
-                }
-
-                if (prereqCount > 0)
-                {
-                    position = new Vector2(maxPrereqX + gridSpacing.x, avgPrereqY / prereqCount);
-                    placedFromPrereqs = true;
-                }
-            }
-
-            if (!placedFromPrereqs)
-            {
-                int row = fallbackRowsByAge.TryGetValue(tech.techAge, out int existingRow) ? existingRow : 0;
-                float ageStartX = backgroundData != null
-                    ? backgroundData.GetAgeStartPosition(tech.techAge) + 100f
-                    : 100f + ((int)tech.techAge * 300f);
-                position = new Vector2(ageStartX, -(row * gridSpacing.y + 50f));
-                fallbackRowsByAge[tech.techAge] = row + 1;
-            }
-
-            Debug.LogWarning($"[TechUI] No saved position found for tech '{tech.name}'. Using fallback position {position}.");
-            resolvedPositions[tech] = position;
+            Debug.LogWarning($"[TechUI] The saved layout has no position for '{tech.name}'. Solving the layout at runtime; run Tools > Research Trees > Generate Tech And Culture Layouts to save it.");
+            return null;
         }
+        return resolved;
+    }
 
-        if (resolvedPositions.Count == 0)
-        {
-            Debug.LogWarning("[TechUI] Custom layout resolved no tech positions, falling back to grid layout");
-            CreateTechNodesWithGridLayout();
-            return;
-        }
-
-        foreach (var kvp in resolvedPositions)
-            CreateTechNode(kvp.Key, kvp.Value, techNodeSize);
+    private Dictionary<string, Vector2> SolvePositions()
+    {
+        var result = ResearchTreeLayoutRules.Solve(ResearchTreeLayoutRules.Nodes(TechManager.Instance.allTechs),
+            backgroundData != null ? backgroundData.GetPlacements() : null, backgroundData != null ? backgroundData.ageRegions : null,
+            techNodeSize, backgroundData != null ? backgroundData.nodeAreaTop : 40f, true);
+        foreach (string error in result.errors) Debug.LogWarning($"[TechUI] {error}");
+        return result.positions.ToDictionary(pair => pair.Key, pair => new Vector2(pair.Value.x, pair.Value.y), System.StringComparer.Ordinal);
     }
 
     private void CreateTechNode(TechData tech, Vector2 position, Vector2 nodeSize = default)
@@ -356,57 +265,35 @@ public class TechUI : MonoBehaviour
         if (techButtonUI == null) techButtonUI = techNode.AddComponent<TechButtonUI>();
         techButtonUI.Initialize(tech, this);
         techButtons.Add(techButtonUI);
+        if (unlockIndex != null) techButtonUI.SetDetails($"{tech.scienceCost:0} Science", unlockIndex.For(tech));
 
         // Wire UI interactions for dynamically created tech node
         if (UIManager.Instance != null)
             UIManager.Instance.WireUIInteractions(techNode);
     }
 
-    private void CreateConnectionLines()
+    // One mesh for every prerequisite link, rebuilt only together with the tree.
+    private void CreateConnectionLines(Vector2 size)
     {
-        // Create lines between techs and their prerequisites
-        foreach (var techButton in techButtons)
+        if (techContent == null) return;
+        var indices = new Dictionary<TechData, int>();
+        var bounds = new List<Rect>(techButtons.Count);
+        foreach (var button in techButtons)
         {
-            var tech = techButton.RepresentedTech;
-            if (tech.requiredTechnologies != null)
-            {
-                foreach (var prereq in tech.requiredTechnologies)
-                {
-                    var prereqButton = techButtons.FirstOrDefault(tb => tb.RepresentedTech == prereq);
-                    if (prereqButton != null)
-                    {
-                        CreateConnectionLine(prereqButton.transform, techButton.transform);
-                    }
-                }
-            }
+            var rect = (RectTransform)button.transform;
+            indices[button.RepresentedTech] = bounds.Count;
+            bounds.Add(new Rect(rect.anchoredPosition - rect.sizeDelta * 0.5f, rect.sizeDelta));
         }
-    }
-
-    private void CreateConnectionLine(Transform from, Transform to)
-    {
-        GameObject lineObj = new GameObject("ConnectionLine");
-        lineObj.transform.SetParent(techContent, false);
-        lineObj.transform.SetSiblingIndex(1); // Above background, below tech nodes
-
-        RectTransform lineRect = lineObj.AddComponent<RectTransform>();
-        Image lineImage = lineObj.AddComponent<Image>();
-        lineImage.color = new Color(0.55f, 0.49f, 0.33f, 0.75f);
-        lineImage.raycastTarget = false;
-
-        // Position line between the two nodes
-        Vector2 fromPos = from.GetComponent<RectTransform>().anchoredPosition;
-        Vector2 toPos = to.GetComponent<RectTransform>().anchoredPosition;
-        
-        Vector2 direction = (toPos - fromPos).normalized;
-        float distance = Vector2.Distance(fromPos, toPos);
-        float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
-
-        lineRect.sizeDelta = new Vector2(distance, 3f);
-        lineRect.anchorMin = new Vector2(0, 1);
-        lineRect.anchorMax = new Vector2(0, 1);
-        lineRect.pivot = new Vector2(0, 0.5f);
-        lineRect.anchoredPosition = fromPos;
-        lineRect.rotation = Quaternion.AngleAxis(angle, Vector3.forward);
+        var links = new List<TreeConnectorLink>();
+        foreach (var button in techButtons)
+        {
+            var tech = button.RepresentedTech;
+            if (tech.requiredTechnologies == null) continue;
+            foreach (var prerequisite in tech.requiredTechnologies.Distinct())
+                if (prerequisite != null && indices.TryGetValue(prerequisite, out int source))
+                    links.Add(new TreeConnectorLink { from = source, to = indices[tech] });
+        }
+        TreeConnectorGraphic.Build(techContent, bounds, links, size);
     }
 
     private Color GetTechStateColor(TechData tech)
@@ -501,6 +388,8 @@ public class TechUI : MonoBehaviour
         {
             if (mainShellSprite != null) panelView.mainShellSprite = mainShellSprite;
             if (researchProgressSprite != null) panelView.researchProgressSprite = researchProgressSprite;
+            if (scrollbarTrackSprite != null) panelView.scrollbarTrackSprite = scrollbarTrackSprite;
+            if (scrollbarHandleSprite != null) panelView.scrollbarHandleSprite = scrollbarHandleSprite;
             if (legacyInformationPanels != null && legacyInformationPanels.Length > 0) panelView.legacyInformationPanels = legacyInformationPanels;
             panelView.Configure("TECHNOLOGY TREE", navigation, ResearchSelectedTech, FocusCurrentResearch, Hide);
             if (useFloatingPopups) panelView.HideLegacyDetails(selectedTechNameText, selectedTechDescriptionText,
@@ -620,6 +509,11 @@ public class TechUI : MonoBehaviour
         if (tech.requiredControlledBiomes != null)
             foreach (var biome in tech.requiredControlledBiomes) AddUniqueUnlock(prereqItems, "Control " + biome);
         info.prerequisites = ResearchPopupInfo.JoinRelevant(prereqItems);
+        var next = new List<string>();
+        foreach (var button in techButtons)
+            if (button != null && button.RepresentedTech?.requiredTechnologies != null && System.Array.IndexOf(button.RepresentedTech.requiredTechnologies, tech) >= 0)
+                AddUniqueUnlock(next, button.RepresentedTech.techName);
+        info.leadsTo = ResearchPopupInfo.JoinRelevant(next);
 
         List<string> buildingUnlocks = new List<string>();
         List<string> improvementUnlocks = new List<string>();
@@ -732,6 +626,8 @@ public class TechUI : MonoBehaviour
         info.otherUnlocks = ResearchPopupInfo.JoinRelevant(unlockItems.Except(buildingUnlocks).Except(improvementUnlocks).ToList());
         info.yields = FormatYieldInfo(tech);
         info.bonuses = ResearchPopupInfo.FormatBonuses(tech.attackBonus, tech.defenseBonus, tech.movementBonus);
+        string targeted = ResearchBonusText.Describe(tech);
+        if (targeted.Length > 0) info.bonuses = JoinInfo(info.bonuses, targeted);
         if (tech.bandPopulationCapacityBonus > 0)
             info.bonuses = JoinInfo(info.bonuses, $"+{tech.bandPopulationCapacityBonus} Band population capacity");
         if (tech.bandPopulationGrowthBonus > 0)

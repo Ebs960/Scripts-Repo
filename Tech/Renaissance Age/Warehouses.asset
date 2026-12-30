@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Warehouses
   techAge: 9
-  description: 
+  description: "Grain bought cheap in autumn is worth far more in spring, to the man who has somewhere dry to keep it."
   techIcon: {fileID: 21300000, guid: 13834109f321b334f82c2381fd0871f1, type: 3}
   positionHint: 0
   category: 0

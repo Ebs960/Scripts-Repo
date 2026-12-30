@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Threshing Machine
   techAge: 11
-  description: 
+  description: "Separating grain from straw once filled the whole winter with the sound of flails. A machine can finish the same work in a few days, and many farmhands must look elsewhere for wages."
   techIcon: {fileID: 21300000, guid: 280f38cff014bd44199a57eff7def9e1, type: 3}
   positionHint: 0
   category: 2
@@ -57,7 +57,9 @@ MonoBehaviour:
   equipmentBonuses: []
   equipmentYieldBonuses: []
   tileYieldBonuses: []
-  improvementBonuses: []
+  improvementBonuses:
+  - improvement: {fileID: 11400000, guid: 2823855e26bf105458d2aaccee47361a, type: 2}
+    foodAdd: 1
   buildingBonuses: []
   cityBonuses: []
   diseaseBonuses: []

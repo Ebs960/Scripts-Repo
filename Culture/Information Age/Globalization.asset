@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Globalization
   cultureAge: 15
-  description: 
+  description: "A shirt may be designed on one continent, sewn on another, and sold on a third."
   cultureIcon: {fileID: 21300000, guid: 8e32b4dde49d5e14ab17351f45c2a0c8, type: 3}
   positionHint: 0
   category: 2
@@ -38,7 +38,7 @@ MonoBehaviour:
   movementBonus: 0
   foodModifier: 0
   productionModifier: 0
-  goldModifier: 0
+  goldModifier: 0.1
   scienceModifier: 0
   cultureModifier: 0
   faithModifier: 0

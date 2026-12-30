@@ -51,7 +51,8 @@ MonoBehaviour:
   IsOrderBuilding: 0
   isPerimeterWall: 0
   urbanSpecialistSlots: []
-  requiredTechs: []
+  requiredTechs:
+  - {fileID: 11400000, guid: 79741f6eeb76e1540b742b8c18fbc27e, type: 2}
   requiredCultures: []
   requiredPopulation: 0
   requiredGovernments: []

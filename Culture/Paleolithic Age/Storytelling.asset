@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   cultureName: Story Telling
   cultureAge: 0
-  description: Bedtime is better with a story.
+  description: "\"...a tale which holdeth children from play, and old men from the chimney corner.\"\n- Sir Philip Sidney, The Defence of Poesy"
   cultureIcon: {fileID: 21300000, guid: 2c570212067566444bbbbddaa0292bc2, type: 3}
   positionHint: 0
   category: 3

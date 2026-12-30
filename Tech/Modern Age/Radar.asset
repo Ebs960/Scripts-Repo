@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Radar
   techAge: 14
-  description: 
+  description: "Short for \"radio detection and ranging.\" It works at night and in fog, and picks up aircraft long before anyone can see or hear them."
   techIcon: {fileID: 21300000, guid: ffb383e907d699f4a80a7f648256b367, type: 3}
   positionHint: 0
   category: 5

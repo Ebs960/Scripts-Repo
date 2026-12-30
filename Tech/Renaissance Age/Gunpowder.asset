@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Gunpowder
   techAge: 9
-  description: 
+  description: "\"Cannon to right of them,\nCannon to left of them,\nCannon in front of them\nVolleyed and thundered.\"\n- Alfred, Lord Tennyson, The Charge of the Light Brigade"
   techIcon: {fileID: 21300000, guid: 1b3b4be6e9ae8f246b8de527822d87f0, type: 3}
   positionHint: 0
   category: 0
@@ -31,7 +31,7 @@ MonoBehaviour:
   unlocksReligion: 0
   attackBonus: 0
   meleeAttackBonus: 0
-  rangedAttackBonus: 2
+  rangedAttackBonus: 0.1
   cityAttackBonus: 0
   defenseBonus: 0
   movementBonus: 0

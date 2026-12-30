@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: 5D Computing
   techAge: 18
-  description: 
+  description: "It returns the answer before the question has finished loading."
   techIcon: {fileID: 21300000, guid: e464b5e7fe06b114e86794aa84472a51, type: 3}
   positionHint: 0
   category: 2

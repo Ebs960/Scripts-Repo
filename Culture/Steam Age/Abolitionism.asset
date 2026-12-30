@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Abolitionism
   cultureAge: 12
-  description: 
+  description: "\"Power concedes nothing without a demand. It never did and it never will.\"\n- Frederick Douglass"
   cultureIcon: {fileID: 21300000, guid: 1652e3ee5a72a374fba0c25ec7c2f0d9, type: 3}
   positionHint: 0
   category: 3

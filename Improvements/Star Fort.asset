@@ -1,0 +1,56 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c281ecb74ce25a4ba6f8fc8dc7f76f0, type: 3}
+  m_Name: Star Fort
+  m_EditorClassIdentifier: Assembly-CSharp::ImprovementData
+  grantsFortifications: 1
+  tacticalFortificationProfile: {fileID: 11400000, guid: c13437dcbe629af775e8988d5e765c52, type: 2}
+  improvementName: Star Fort
+  icon: {fileID: 21300000, guid: 0ec91604d681bfc44be75dd27b3fb44c, type: 3}
+  description: "Low, angled walls that leave cannon no easy target and attackers no blind spot. Holds 4 units and controls the land around it."
+  workCost: 60
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    icon: {fileID: 21300000, guid: 0ec91604d681bfc44be75dd27b3fb44c, type: 3}
+  - cultureGroup: 1
+    icon: {fileID: 21300000, guid: 0ec91604d681bfc44be75dd27b3fb44c, type: 3}
+  - cultureGroup: 2
+    icon: {fileID: 21300000, guid: c563f6a9e79f7ac4cbd5c5a2b1b6d3ad, type: 3}
+  - cultureGroup: 3
+    icon: {fileID: 21300000, guid: 544953f92844d9541a2a8c44b66569be, type: 3}
+  - cultureGroup: 4
+    icon: {fileID: 21300000, guid: 3c314347532737049b8d47eed604c636, type: 3}
+  - cultureGroup: 9
+    icon: {fileID: 21300000, guid: 0010a5b08fa4e5e46aec1529004e03e3, type: 3}
+  - cultureGroup: 10
+    icon: {fileID: 21300000, guid: 21589743889bdf04bbe833f4860c0975, type: 3}
+  - cultureGroup: 12
+    icon: {fileID: 21300000, guid: 3b1a808c5db042a4aadbcf94629ba3a9, type: 3}
+  - cultureGroup: 13
+    icon: {fileID: 21300000, guid: 9e7b4526def845543a8b0978b735567b, type: 3}
+  allowedBiomes: 
+  requiredTechs:
+  - {fileID: 11400000, guid: 47aeb621e702bf94c9898d8d0c5554ca, type: 2}
+  isFort: 1
+  fortDefense: 24
+  fortHitPoints: 300
+  isShelter: 1
+  shelterCapacity: 4
+  storageTypes: 9
+  grantsZoneOfControl: 1
+  usesLaborTypes: 0
+  canBuildInNeutralTerritory: 1
+  foodPerTurn: 0
+  productionPerTurn: 0
+  goldPerTurn: 0
+  replacesImprovements:
+  - {fileID: 11400000, guid: af6a257c137a4a7ebb53baa3f594c13d, type: 2}

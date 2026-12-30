@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Life Stations
   techAge: 17
-  description: 
+  description: "The ring turns twice a minute, which is just enough to keep the soup in the bowl."
   techIcon: {fileID: 21300000, guid: 8717db21b4b974a4ea53867fcc971f81, type: 3}
   positionHint: 0
   category: 2

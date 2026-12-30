@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Assembly Line
   techAge: 13
-  description: 
+  description: "The worker stands still and the work comes to him. On a moving line, the time needed to build an automobile falls from twelve hours to about ninety minutes."
   techIcon: {fileID: 21300000, guid: a47d8f3954a421c4abccacb1bc40c009, type: 3}
   positionHint: 0
   category: 6

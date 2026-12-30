@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Cavalry
   techAge: 4
-  description: 
+  description: "A charging horse weighs half a ton, and the ground shakes long before it arrives. It takes great courage to stand and wait for it."
   techIcon: {fileID: 21300000, guid: a02e34a447d5ee940b6a8101f64f5583, type: 3}
   positionHint: 0
   category: 1

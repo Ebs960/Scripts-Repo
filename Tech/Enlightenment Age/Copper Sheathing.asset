@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Copper Sheathing
   techAge: 11
-  description: 
+  description: "Thin copper plates nailed below the waterline keep out shipworm and stop weeds from taking hold. A sheathed warship is faster, and can stay at sea for years between refits."
   techIcon: {fileID: 21300000, guid: 1b58ddefb1159be4aa07ab0b44c90a1e, type: 3}
   positionHint: 0
   category: 1

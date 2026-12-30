@@ -1,0 +1,73 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c281ecb74ce25a4ba6f8fc8dc7f76f0, type: 3}
+  m_Name: Advanced Trade Network
+  m_EditorClassIdentifier: Assembly-CSharp::ImprovementData
+  improvementName: Advanced Trade Network
+  icon: {fileID: 21300000, guid: baf3ccd97732311419dedf1c11680b5f, type: 3}
+  description: "Containers, scanners, and shared schedules tie local trade to the whole world. Extends land trade routes and supports three more. Provides +14 Gold and +4 Production."
+  tradeNodeCapability:
+    providesTradeNode: 1
+    nodeType: 1
+    supportedDomains: 1
+    tradeRange: 0
+    surfaceTradeRange: 26
+    civilizationRouteCapacityBonus: 3
+    canOriginateRoutes: 0
+    canReceiveRoutes: 1
+    canRelayRoutes: 1
+    routeGoldModifier: 0.12
+  workCost: 60
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    icon: {fileID: 21300000, guid: baf3ccd97732311419dedf1c11680b5f, type: 3}
+  - cultureGroup: 1
+    icon: {fileID: 21300000, guid: baf3ccd97732311419dedf1c11680b5f, type: 3}
+  - cultureGroup: 2
+    icon: {fileID: 21300000, guid: 883dc2f64023bdd45a4d4bb49dcd70ec, type: 3}
+  - cultureGroup: 3
+    icon: {fileID: 21300000, guid: a721507de8eb0f74b87780c33cc8414c, type: 3}
+  - cultureGroup: 4
+    icon: {fileID: 21300000, guid: f59649fdd3791f448bfb815b8e653b7a, type: 3}
+  - cultureGroup: 9
+    icon: {fileID: 21300000, guid: fe12a8b861f121c42b4ded6d8451ba1a, type: 3}
+  - cultureGroup: 10
+    icon: {fileID: 21300000, guid: d839ed90a76fb504fac7323f5db97228, type: 3}
+  - cultureGroup: 12
+    icon: {fileID: 21300000, guid: 907a55f25f9ec0e4ba96ed81bbe22492, type: 3}
+  - cultureGroup: 13
+    icon: {fileID: 21300000, guid: 03a9e30b0259bf244a1bed8b135e0cd3, type: 3}
+  allowedBiomes: 
+  requiredCultures:
+  - {fileID: 11400000, guid: 740ffab96f1b28e43b763edd6a8e76e0, type: 2}
+  canBuildInNeutralTerritory: 0
+  foodPerTurn: 0
+  productionPerTurn: 4
+  goldPerTurn: 14
+  replacesImprovements:
+  - {fileID: 11400000, guid: 478b5a46c3b248478247a1eed3499ba4, type: 2}
+  availableUpgrades:
+  - upgradeName: AI Market Terminal
+    upgradeId: 
+    icon: {fileID: 21300000, guid: deefc9faff55a6b4ebe0f6c59cfc300c, type: 3}
+    requiredTech: {fileID: 11400000, guid: ee944e7812cc8004ca954837ab1a689e, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 500
+    additionalGold: 6
+  - upgradeName: Hover Cargo Pads
+    upgradeId: 
+    icon: {fileID: 21300000, guid: caf42f53ddedd9041b854c5cd8f1bb0a, type: 3}
+    requiredTech: {fileID: 11400000, guid: a65e05906ca262246a0dbd60d89c2643, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 700
+    additionalProduction: 2
+    additionalGold: 6

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Metallurgy
   techAge: 9
-  description: 
+  description: "Blast furnaces run day and night, hot enough to turn iron to liquid. Cannons, bells, and cooking pots can now be poured into a mold."
   techIcon: {fileID: 21300000, guid: b5187aafe355fc940a874c7227977c9a, type: 3}
   positionHint: 0
   category: 1
@@ -30,10 +30,10 @@ MonoBehaviour:
   unlockedLeaders: []
   unlocksReligion: 0
   attackBonus: 0
-  meleeAttackBonus: 1
+  meleeAttackBonus: 0.05
   rangedAttackBonus: 0
   cityAttackBonus: 0
-  defenseBonus: 1
+  defenseBonus: 0.05
   movementBonus: 0
   foodModifier: 0
   productionModifier: 0

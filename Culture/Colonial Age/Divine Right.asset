@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Divine Right
   cultureAge: 10
-  description: 
+  description: "\"Kings are justly called gods for that they exercise a manner or resemblance of divine power upon earth.\"\n- King James I, 1610"
   cultureIcon: {fileID: 21300000, guid: c781a1cf0d07b984d9a13fe248d69156, type: 3}
   positionHint: 0
   category: 1

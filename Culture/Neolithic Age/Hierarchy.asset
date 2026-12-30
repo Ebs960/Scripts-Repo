@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   cultureName: Hierarchy
   cultureAge: 1
-  description: Me chief. You not Chief
+  description: "Someone must settle quarrels and divide the grain. At first it is the wisest, or the strongest. In time it is simply his son."
   cultureIcon: {fileID: 21300000, guid: 6d8a2f92962c8ff479716bb52e7b8b23, type: 3}
   positionHint: 0
   category: 3

@@ -654,6 +654,21 @@ public class HexMapChunk : MonoBehaviour
 
     private void GenerateStyledTerrainMesh(Mesh output,int lod)
     {
+        var buffers = BuildStyledGeometry(lod);
+        output.Clear();
+        output.indexFormat = buffers.positions.Count <= 65535 ? IndexFormat.UInt16 : IndexFormat.UInt32;
+        output.SetVertices(buffers.positions);
+        output.SetUVs(0, buffers.uv);
+        output.SetUVs(1, buffers.relief);
+        output.SetUVs(2, buffers.selection);
+        output.SetNormals(buffers.normals);
+        output.SetTangents(buffers.tangents);
+        output.SetTriangles(buffers.indices, 0);
+        output.RecalculateBounds();
+    }
+
+    private TerrainBuffers BuildStyledGeometry(int lod)
+    {
         HexGrid grid = manager.Grid;
         float fullRadius = grid.GetLookupData().s;
         float outerRadius = fullRadius * manager.HexTopScale;
@@ -699,7 +714,10 @@ public class HexMapChunk : MonoBehaviour
         void FillRelief(int tile)
         {
             while (relief.Count < vertices.Count)
-                relief.Add(manager.ReliefData(tile, vertices[relief.Count].y + flatY));
+            {
+                Vector3 vertex = vertices[relief.Count];
+                relief.Add(manager.ReliefData(tile, vertex.x + chunkOriginX, vertex.z + chunkOriginZ));
+            }
         }
 
         foreach (int tileIndex in tileIndices)
@@ -876,7 +894,7 @@ public class HexMapChunk : MonoBehaviour
                             {
                                 float t = (row + (corner >> 1)) / (float)rows;
                                 relief.Add(new Vector4(0.84f + 0.16f * Mathf.Sin(Mathf.PI * t),
-                                    t * t + 0.15f * (1f - Vector3.Dot(normal, outward)), 0, manager.ReliefData(tileIndex, flatY + p.y).w));
+                                    t * t + 0.15f * (1f - Vector3.Dot(normal, outward)), 0, manager.ReliefData(tileIndex, mapCenter.x, mapCenter.z).w));
                             }
                         }
                         if (dropA > epsilon)
@@ -894,16 +912,7 @@ public class HexMapChunk : MonoBehaviour
             FillSelection(tileIndex,localCenter);
         }
 
-        output.Clear();
-        output.indexFormat = vertices.Count <= 65535 ? IndexFormat.UInt16 : IndexFormat.UInt32;
-        output.SetVertices(vertices);
-        output.SetUVs(0, uvs);
-        output.SetUVs(1, relief);
-        output.SetUVs(2, selection);
-        output.SetNormals(normals);
-        output.SetTangents(tangents);
-        output.SetTriangles(triangles, 0);
-        output.RecalculateBounds();
+        return buffers;
     }
 
     private Vector2 MapPositionToUV(Vector3 mapPosition)

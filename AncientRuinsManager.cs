@@ -11,6 +11,9 @@ public class AncientRuinsManager : MonoBehaviour
     public class RuinSite
     {
         public int planetIndex;
+        // Canonical location. World position is presentation only and may be any wrapped image.
+        public int tileIndex = -1;
+        public TileLayer layer = TileLayer.Surface;
         public Vector3 position;
         public RuinType ruinType;
         public bool isDiscovered;
@@ -77,7 +80,22 @@ public class AncientRuinsManager : MonoBehaviour
         int pIdx = generator.planetIndex;
 
         // Prevent double-spawning if this planet already has ruins registered.
-        if (generatedRuins.Exists(r => r.planetIndex == pIdx)) return;
+        if (generatedRuins.Exists(r => r.planetIndex == pIdx))
+        {
+            // Sites restored from a save before this planet existed only lack their visuals.
+            var restoredTiles = TileSystem.GetForPlanet(pIdx);
+            if (restoredTiles != null && restoredTiles.IsReady())
+                foreach (var restored in generatedRuins)
+                {
+                    if (restored == null || restored.planetIndex != pIdx || restored.visualObject != null ||
+                        restored.isExplored || restored.tileIndex < 0 || restored.tileIndex >= generator.Grid.TileCount)
+                        continue;
+                    restored.position = restoredTiles.GetTileSurfacePosition(restored.tileIndex,
+                        restored.layer == TileLayer.Underwater ? 0f : 0.03f);
+                    SpawnVisual(restored, generator, restoredTiles);
+                }
+            return;
+        }
 
         if (ruinDataPool == null || ruinDataPool.Length == 0)
         {
@@ -92,9 +110,6 @@ public class AncientRuinsManager : MonoBehaviour
             Debug.LogWarning($"[AncientRuinsManager] TileSystem not ready for planet {pIdx}; cannot spawn ruins.");
             return;
         }
-
-        var chunkMgr = FindObjectsByType<HexMapChunkManager>()
-                           .FirstOrDefault(m => m.PlanetGenerator == generator);
 
         int spawnedCount = 0; // number of RuinSite records created
         int visualSpawned = 0; // number of visual GameObjects instantiated
@@ -127,20 +142,12 @@ public class AncientRuinsManager : MonoBehaviour
             // Match AnimalManager: use TileSystem surface-aware position and parent by land/water state.
             Vector3 position = ts.GetTileSurfacePosition(tileIndex, data.canSpawnInWater ? 0f : 0.03f);
 
-            Transform ruinParent = transform;
-            if (chosenTile.isLand && generator.surfaceRoot != null)
-            {
-                ruinParent = generator.surfaceRoot.transform;
-            }
-            else if (!chosenTile.isLand && generator.underwaterRoot != null)
-            {
-                ruinParent = generator.underwaterRoot.transform;
-            }
-
             // Register the RuinSite data record (used by discovery & reward logic).
             var site = new RuinSite
             {
                 planetIndex = pIdx,
+                tileIndex   = tileIndex,
+                layer       = data.canSpawnInWater ? TileLayer.Underwater : TileLayer.Surface,
                 position    = position,
                 ruinType    = data.ruinType,
                 ruinName    = data.ruinName,
@@ -150,34 +157,7 @@ public class AncientRuinsManager : MonoBehaviour
             generatedRuins.Add(site);
             spawnedCount++;
 
-            // Spawn the visual prefab. Strictly require per-type prefab on the RuinData.
-            if (data.ruinPrefab == null)
-            {
-                Debug.LogWarning($"[AncientRuinsManager] RuinData '{data.ruinName}' has no 'ruinPrefab' assigned. Skipping visual spawn for this ruin.");
-            }
-            else
-            {
-                GameObject ruinGO = Instantiate(data.ruinPrefab, position, Quaternion.identity, ruinParent);
-                ResourceInstance.GroundVisual(ruinGO.transform, null, position.y, includeInactiveRoot: true);
-                site.visualObject = ruinGO;
-                visualSpawned++;
-
-                // Ensure the AncientRuin component is present and carries the RuinData.
-                var ruinComp = ruinGO.GetComponent<AncientRuin>() ?? ruinGO.AddComponent<AncientRuin>();
-                ruinComp.ruinData = data;
-                ruins.Add(ruinComp);
-
-                // Register with HexMapChunkManager so the prefab follows wrap teleport.
-                try
-                {
-                    if (chunkMgr != null && generator.Grid != null)
-                    {
-                        int tile = generator.Grid.GetTileAtPosition(position);
-                        if (tile >= 0) chunkMgr.RegisterObjectForWrapAtTile(tile, ruinGO);
-                    }
-                }
-                catch { }
-            }
+            if (SpawnVisual(site, generator, ts)) visualSpawned++;
         }
 
         if (spawnedCount == 0 && (ruinDataPool == null || ruinDataPool.Length == 0))
@@ -197,21 +177,159 @@ public class AncientRuinsManager : MonoBehaviour
         Debug.Log($"[AncientRuinsManager] Spawned {spawnedCount} ruins on planet {pIdx} (visuals: {visualSpawned}).");
     }
 
-    public void ReconcileTerrainPositions(PlanetGenerator generator, TileSystem tiles)
+    /// <summary>
+    /// The only place a ruin visual is created and registered for world wrapping. Registration
+    /// always uses the site's canonical tile index.
+    /// </summary>
+    private bool SpawnVisual(RuinSite site, PlanetGenerator generator, TileSystem tiles)
+    {
+        var data = site.ruinData;
+        if (data == null || site.isExplored || site.tileIndex < 0 || generator == null || tiles == null) return false;
+        if (data.ruinPrefab == null)
+        {
+            Debug.LogWarning($"[AncientRuinsManager] RuinData '{data.ruinName}' has no 'ruinPrefab' assigned. Skipping visual spawn for this ruin.");
+            return false;
+        }
+
+        HexTileData tile = tiles.GetTileData(site.tileIndex);
+        Transform parent = transform;
+        if (tile != null && tile.isLand && generator.surfaceRoot != null) parent = generator.surfaceRoot.transform;
+        else if (tile != null && !tile.isLand && generator.underwaterRoot != null) parent = generator.underwaterRoot.transform;
+
+        GameObject ruinGO = Instantiate(data.ruinPrefab, site.position, Quaternion.identity, parent);
+        ResourceInstance.GroundVisual(ruinGO.transform, null, site.position.y, includeInactiveRoot: true);
+        site.visualObject = ruinGO;
+
+        var ruin = ruinGO.GetComponent<AncientRuin>() ?? ruinGO.AddComponent<AncientRuin>();
+        ruin.ruinData = data;
+        ruin.planetIndex = site.planetIndex;
+        ruin.tileIndex = site.tileIndex;
+        ruin.layer = site.layer;
+        ruins.Add(ruin);
+
+        RegisterForWrap(site, tiles.ResolveTerrainRenderer());
+        return true;
+    }
+
+    private static void RegisterForWrap(RuinSite site, HexMapChunkManager map)
+    {
+        if (map != null && site.visualObject != null && site.tileIndex >= 0)
+            map.RegisterObjectForWrapAtTile(site.tileIndex, site.visualObject);
+    }
+
+    /// <summary>Canonical tile of a site; sites created before tile indices were stored resolve it once.</summary>
+    private static int ResolveTileIndex(RuinSite site, HexGrid grid)
+    {
+        if (site.tileIndex < 0 && grid != null && grid.IsBuilt)
+        {
+            site.tileIndex = grid.GetTileAtPosition(site.position);
+            site.layer = site.ruinData != null && site.ruinData.canSpawnInWater ? TileLayer.Underwater : TileLayer.Surface;
+        }
+        return site.tileIndex;
+    }
+
+    /// <summary>
+    /// Called after every terrain build: re-grounds each ruin of the planet and restores its wrap
+    /// registration, which the terrain renderer discards whenever it rebuilds.
+    /// </summary>
+    public void ReconcileTerrainPositions(PlanetGenerator generator, TileSystem tiles, HexMapChunkManager map = null)
     {
         if (generator == null || generator.Grid == null || tiles == null) return;
+        if (map == null) map = tiles.ResolveTerrainRenderer();
         foreach (var site in generatedRuins)
         {
             if (site == null || site.planetIndex != generator.planetIndex) continue;
-            int tile = generator.Grid.GetTileAtPosition(site.position);
+            int tile = ResolveTileIndex(site, generator.Grid);
             if (tile < 0) continue;
-            float offset = site.ruinData != null && site.ruinData.canSpawnInWater ? 0f : 0.03f;
-            site.position = tiles.GetTileSurfacePosition(tile, site.position, offset);
-            if (site.visualObject == null) continue;
-            var position = site.visualObject.transform.position;
-            position.y = site.position.y;
+            float offset = site.layer == TileLayer.Underwater ? 0f : 0.03f;
+            if (site.visualObject == null)
+            {
+                site.position = tiles.GetTileSurfacePosition(tile, offset);
+                continue;
+            }
+            // Ground at the visual's own XZ: it may be any wrapped image of the tile.
+            Vector3 position = tiles.GetTileSurfacePosition(tile, site.visualObject.transform.position, offset);
+            site.position = position;
             site.visualObject.transform.position = position;
-            ResourceInstance.GroundVisual(site.visualObject.transform, null, site.position.y, includeInactiveRoot: true);
+            ResourceInstance.GroundVisual(site.visualObject.transform, null, position.y, includeInactiveRoot: true);
+            RegisterForWrap(site, map);
+        }
+    }
+
+    [System.Serializable]
+    public class RuinSaveData
+    {
+        public int planetIndex;
+        public int tileIndex;
+        public int layer;
+        public string ruinAssetName;
+        public RuinType ruinType;
+        public string ruinName;
+        public string description;
+        public bool isDiscovered;
+        public bool isExplored;
+    }
+
+    public List<RuinSaveData> ExportRuinStates()
+    {
+        var saved = new List<RuinSaveData>(generatedRuins.Count);
+        foreach (var site in generatedRuins)
+        {
+            if (site == null) continue;
+            var generator = GameManager.Instance != null ? GameManager.Instance.GetPlanetGenerator(site.planetIndex) : null;
+            if (ResolveTileIndex(site, generator != null ? generator.Grid : null) < 0) continue;
+            saved.Add(new RuinSaveData
+            {
+                planetIndex = site.planetIndex,
+                tileIndex = site.tileIndex,
+                layer = (int)site.layer,
+                ruinAssetName = site.ruinData != null ? site.ruinData.name : null,
+                ruinType = site.ruinType,
+                ruinName = site.ruinName,
+                description = site.description,
+                isDiscovered = site.isDiscovered,
+                isExplored = site.isExplored
+            });
+        }
+        return saved;
+    }
+
+    /// <summary>Replaces the freshly generated ruins with the saved ones, at their saved tiles.</summary>
+    public void ImportRuinStates(List<RuinSaveData> saved)
+    {
+        if (saved == null) return;
+        foreach (var site in generatedRuins)
+            if (site != null && site.visualObject != null) Destroy(site.visualObject);
+        generatedRuins.Clear();
+        ruins.Clear();
+
+        foreach (var entry in saved)
+        {
+            if (entry == null || entry.tileIndex < 0) continue;
+            RuinData data = null;
+            if (ruinDataPool != null && !string.IsNullOrEmpty(entry.ruinAssetName))
+                data = System.Array.Find(ruinDataPool, d => d != null && d.name == entry.ruinAssetName);
+            var site = new RuinSite
+            {
+                planetIndex = entry.planetIndex,
+                tileIndex = entry.tileIndex,
+                layer = (TileLayer)entry.layer,
+                ruinType = entry.ruinType,
+                ruinName = entry.ruinName,
+                description = entry.description,
+                ruinData = data,
+                isDiscovered = entry.isDiscovered,
+                isExplored = entry.isExplored
+            };
+            generatedRuins.Add(site);
+
+            var generator = GameManager.Instance != null ? GameManager.Instance.GetPlanetGenerator(entry.planetIndex) : null;
+            var tiles = TileSystem.GetForPlanet(entry.planetIndex);
+            if (generator == null || generator.Grid == null || tiles == null || !tiles.IsReady() ||
+                entry.tileIndex >= generator.Grid.TileCount)
+                continue;
+            site.position = tiles.GetTileSurfacePosition(entry.tileIndex, site.layer == TileLayer.Underwater ? 0f : 0.03f);
+            SpawnVisual(site, generator, tiles);
         }
     }
 
@@ -277,13 +395,8 @@ public class AncientRuinsManager : MonoBehaviour
             var ruin = generatedRuins[i];
             if (ruin == null || ruin.planetIndex != planetIndex) continue;
 
-            int ruinTileIndex = planetGenerator.Grid.GetTileAtPosition(ruin.position);
-            if (ruinTileIndex == tileIndex)
-            {
-                bool ruinIsWater = ruin.ruinData != null && ruin.ruinData.canSpawnInWater;
-                if ((ruinIsWater && layer == TileLayer.Underwater) || (!ruinIsWater && layer == TileLayer.Surface))
-                    return true;
-            }
+            if (ResolveTileIndex(ruin, planetGenerator.Grid) == tileIndex && ruin.layer == layer)
+                return true;
         }
 
         return false;
@@ -385,7 +498,7 @@ public class AncientRuinsManager : MonoBehaviour
                 if (pg != null && pg.Grid != null)
                 {
                     unitTile = pg.Grid.GetTileAtPosition(unitPosition);
-                    ruinTile = pg.Grid.GetTileAtPosition(ruin.position);
+                    ruinTile = ResolveTileIndex(ruin, pg.Grid);
                     if (unitTile >= 0 && ruinTile >= 0)
                     {
                         int steps = ts.GetWrappedHexDistance(unitTile, ruinTile);

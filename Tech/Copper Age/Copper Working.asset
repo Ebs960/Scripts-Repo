@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Copper Working
   techAge: 2
-  description: We finally have some REAL tools. But they kind of suck.
+  description: "Heated in a kiln, certain green stones give up a bright red metal. It can be hammered, poured, and sharpened, and it changes what human hands can make."
   techIcon: {fileID: 21300000, guid: b55f9ff3534bb3d4a9398ff874d313a4, type: 3}
   positionHint: 0
   category: 0

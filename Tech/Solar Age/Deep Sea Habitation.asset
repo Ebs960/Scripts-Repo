@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Deep Sea Habitation
   techAge: 17
-  description: 
+  description: "\"The sea is everything. It covers seven tenths of the terrestrial globe.\"\n- Jules Verne, Twenty Thousand Leagues Under the Sea"
   techIcon: {fileID: 21300000, guid: 6316147697ddaa04385f677b2c10b271, type: 3}
   positionHint: 0
   category: 6

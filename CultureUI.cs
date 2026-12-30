@@ -31,6 +31,9 @@ public class CultureUI : MonoBehaviour
     [SerializeField] private Sprite researchProgressSprite;
     [Tooltip("Technology/Culture Hover Popup Background: tall blue/gold panel with title divider.")]
     [SerializeField] private Sprite hoverPopupSprite;
+    [Tooltip("Horizontal scrollbar track and handle artwork.")]
+    [SerializeField] private Sprite scrollbarTrackSprite;
+    [SerializeField] private Sprite scrollbarHandleSprite;
     [SerializeField] private GameObject[] legacyInformationPanels;
     public Sprite NodeButtonSprite => nodeButtonSprite;
 
@@ -39,7 +42,6 @@ public class CultureUI : MonoBehaviour
     [SerializeField] private bool useCustomLayout = true;
     [SerializeField] private TextAsset layoutJson;
     [SerializeField] private Vector2 cultureNodeSize = new Vector2(220, 110);
-    [SerializeField] private Vector2 gridSpacing = new Vector2(200, 100);
 
     [Header("Info Panel")]
     [SerializeField] private TextMeshProUGUI selectedCultureNameText;
@@ -161,13 +163,10 @@ public class CultureUI : MonoBehaviour
 
         CreateCultureTreeBackground();
 
-        if (useCustomLayout)
-            CreateCultureNodesWithCustomLayout();
-        else
-            CreateCultureNodesWithGridLayout();
+        CreateCultureNodes();
 
-        CreateConnectionLines();
         Vector2 muralSize = backgroundData != null ? TreePanorama.Size(backgroundData.GetPlacements()) : Vector2.zero;
+        CreateConnectionLines(new Vector2(muralSize.x, TreePanorama.LogicalHeight));
         if (muralSize.x > 0) TreeContentBounds.FitMural(cultureContent,new Vector2(muralSize.x,TreePanorama.LogicalHeight));
         else TreeContentBounds.Fit(cultureContent,new Vector2(3000,TreePanorama.LogicalHeight),edgePadding);
         RefreshCultureButtonStates();
@@ -191,125 +190,52 @@ public class CultureUI : MonoBehaviour
         TreePanorama.Render(cultureContent, backgroundData != null ? backgroundData.GetPlacements() : null, false, panoramaImage);
     }
 
-    private void CreateCultureNodesWithGridLayout()
+    private ResearchUnlockIndex unlockIndex;
+
+    /// <summary>
+    /// Uses the saved layout when it covers every culture; otherwise solves the same prerequisite-based
+    /// layout the editor generator writes, so nodes always stay inside their own age.
+    /// </summary>
+    private void CreateCultureNodes()
     {
-        var culturesByAge = CultureManager.Instance.allCultures
-            .Where(c => c != null)
-            .GroupBy(c => c.cultureAge)
-            .OrderBy(g => (int)g.Key);
-
-        float currentAgeX = 0f;
-
-        foreach (var ageGroup in culturesByAge)
-        {
-            TechAge age = ageGroup.Key;
-            var ageCultures = ageGroup.OrderBy(c => c.cultureCost).ToList();
-
-            if (backgroundData != null)
-                currentAgeX = backgroundData.GetAgeStartPosition(age);
-
-            for (int i = 0; i < ageCultures.Count; i++)
-            {
-                var culture = ageCultures[i];
-                float yPos = -(i * gridSpacing.y + 50f);
-                Vector2 position = new Vector2(currentAgeX + 100f, yPos);
+        unlockIndex = new ResearchUnlockIndex();
+        var positions = useCustomLayout ? LoadSavedPositions() : null;
+        if (positions == null) positions = SolvePositions();
+        foreach (var culture in CultureManager.Instance.allCultures)
+            if (culture != null && positions.TryGetValue(culture.name, out Vector2 position))
                 CreateCultureNode(culture, position, cultureNodeSize);
-            }
-
-            if (backgroundData != null)
-                currentAgeX += backgroundData.GetWidthForAge(age) + backgroundData.imageSpacing;
-            else
-                currentAgeX += 300f;
-        }
     }
 
-    private void CreateCultureNodesWithCustomLayout()
+    private Dictionary<string, Vector2> LoadSavedPositions()
     {
-        CultureTreeLayout layout = LoadLayoutFromFile();
-        if (layout == null)
-        {
-            Debug.LogWarning("[CultureUI] No culture tree layout found, falling back to grid layout");
-            CreateCultureNodesWithGridLayout();
-            return;
-        }
-
-        var layoutPositions = new Dictionary<string, Vector2>(System.StringComparer.OrdinalIgnoreCase);
-        if (layout.culturePositions != null)
-        {
-            foreach (var pos in layout.culturePositions)
-            {
-                if (pos == null || string.IsNullOrWhiteSpace(pos.cultureName))
-                    continue;
-
-                layoutPositions[pos.cultureName] = pos.position;
-            }
-        }
-
-        var resolvedPositions = new Dictionary<CultureData, Vector2>();
-        var fallbackRowsByAge = new Dictionary<TechAge, int>();
-
-        foreach (CultureData culture in CultureManager.Instance.allCultures)
+        var layout = LoadLayoutFromFile();
+        if (layout == null || layout.culturePositions == null) return null;
+        var saved = new Dictionary<string, Vector2>(System.StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in layout.culturePositions)
+            if (entry != null && !string.IsNullOrWhiteSpace(entry.cultureName)) saved[entry.cultureName] = entry.position;
+        var resolved = new Dictionary<string, Vector2>(System.StringComparer.Ordinal);
+        foreach (var culture in CultureManager.Instance.allCultures)
         {
             if (culture == null) continue;
-
-            Vector2 position;
-            bool foundPosition =
-                layoutPositions.TryGetValue(culture.name, out position) ||
-                (!string.IsNullOrWhiteSpace(culture.cultureName) && layoutPositions.TryGetValue(culture.cultureName, out position));
-
-            if (foundPosition)
+            if (saved.TryGetValue(culture.name, out Vector2 position) ||
+                (!string.IsNullOrWhiteSpace(culture.cultureName) && saved.TryGetValue(culture.cultureName, out position)))
             {
-                resolvedPositions[culture] = position;
+                resolved[culture.name] = position;
                 continue;
             }
-
-            bool placedFromPrereqs = false;
-            if (culture.requiredCultures != null && culture.requiredCultures.Length > 0)
-            {
-                float maxPrereqX = float.NegativeInfinity;
-                float avgPrereqY = 0f;
-                int prereqCount = 0;
-
-                foreach (var prereq in culture.requiredCultures)
-                {
-                    if (prereq == null || !resolvedPositions.TryGetValue(prereq, out Vector2 prereqPos))
-                        continue;
-
-                    maxPrereqX = Mathf.Max(maxPrereqX, prereqPos.x);
-                    avgPrereqY += prereqPos.y;
-                    prereqCount++;
-                }
-
-                if (prereqCount > 0)
-                {
-                    position = new Vector2(maxPrereqX + gridSpacing.x, avgPrereqY / prereqCount);
-                    placedFromPrereqs = true;
-                }
-            }
-
-            if (!placedFromPrereqs)
-            {
-                int row = fallbackRowsByAge.TryGetValue(culture.cultureAge, out int existingRow) ? existingRow : 0;
-                float ageStartX = backgroundData != null
-                    ? backgroundData.GetAgeStartPosition(culture.cultureAge) + 100f
-                    : 100f + ((int)culture.cultureAge * 300f);
-                position = new Vector2(ageStartX, -(row * gridSpacing.y + 50f));
-                fallbackRowsByAge[culture.cultureAge] = row + 1;
-            }
-
-            Debug.LogWarning($"[CultureUI] No saved position found for culture '{culture.name}'. Using fallback position {position}.");
-            resolvedPositions[culture] = position;
+            Debug.LogWarning($"[CultureUI] The saved layout has no position for '{culture.name}'. Solving the layout at runtime; run Tools > Research Trees > Generate Tech And Culture Layouts to save it.");
+            return null;
         }
+        return resolved;
+    }
 
-        if (resolvedPositions.Count == 0)
-        {
-            Debug.LogWarning("[CultureUI] Custom layout resolved no culture positions, falling back to grid layout");
-            CreateCultureNodesWithGridLayout();
-            return;
-        }
-
-        foreach (var kvp in resolvedPositions)
-            CreateCultureNode(kvp.Key, kvp.Value, cultureNodeSize);
+    private Dictionary<string, Vector2> SolvePositions()
+    {
+        var result = ResearchTreeLayoutRules.Solve(ResearchTreeLayoutRules.Nodes(CultureManager.Instance.allCultures),
+            backgroundData != null ? backgroundData.GetPlacements() : null, backgroundData != null ? backgroundData.ageRegions : null,
+            cultureNodeSize, backgroundData != null ? backgroundData.nodeAreaTop : 40f, true);
+        foreach (string error in result.errors) Debug.LogWarning($"[CultureUI] {error}");
+        return result.positions.ToDictionary(pair => pair.Key, pair => new Vector2(pair.Value.x, pair.Value.y), System.StringComparer.Ordinal);
     }
 
     private void CreateCultureNode(CultureData culture, Vector2 position, Vector2 nodeSize = default)
@@ -334,52 +260,34 @@ public class CultureUI : MonoBehaviour
         if (cultureButtonUI == null) cultureButtonUI = cultureNode.AddComponent<CultureButtonUI>();
         cultureButtonUI.Initialize(culture, this);
         cultureButtons.Add(cultureButtonUI);
+        if (unlockIndex != null) cultureButtonUI.SetDetails($"{culture.cultureCost:0} Culture", unlockIndex.For(culture));
 
         if (UIManager.Instance != null)
             UIManager.Instance.WireUIInteractions(cultureNode);
     }
 
-    private void CreateConnectionLines()
+    // One mesh for every prerequisite link, rebuilt only together with the tree.
+    private void CreateConnectionLines(Vector2 size)
     {
         if (cultureContent == null) return;
-
-        foreach (var cultureButton in cultureButtons)
+        var indices = new Dictionary<CultureData, int>();
+        var bounds = new List<Rect>(cultureButtons.Count);
+        foreach (var button in cultureButtons)
         {
-            var culture = cultureButton.RepresentedCulture;
-            if (culture.requiredCultures == null) continue;
-
-            foreach (var prereq in culture.requiredCultures)
-            {
-                var prereqButton = cultureButtons.FirstOrDefault(cb => cb.RepresentedCulture == prereq);
-                if (prereqButton != null)
-                    CreateConnectionLine(prereqButton.transform, cultureButton.transform);
-            }
+            var rect = (RectTransform)button.transform;
+            indices[button.RepresentedCulture] = bounds.Count;
+            bounds.Add(new Rect(rect.anchoredPosition - rect.sizeDelta * 0.5f, rect.sizeDelta));
         }
-    }
-
-    private void CreateConnectionLine(Transform from, Transform to)
-    {
-        GameObject lineObj = new GameObject("ConnectionLine");
-        lineObj.transform.SetParent(cultureContent, false);
-        lineObj.transform.SetSiblingIndex(1);
-
-        RectTransform lineRect = lineObj.AddComponent<RectTransform>();
-        Image lineImage = lineObj.AddComponent<Image>();
-        lineImage.color = new Color(0.55f, 0.49f, 0.33f, 0.75f);
-        lineImage.raycastTarget = false;
-
-        Vector2 fromPos = from.GetComponent<RectTransform>().anchoredPosition;
-        Vector2 toPos = to.GetComponent<RectTransform>().anchoredPosition;
-        Vector2 direction = (toPos - fromPos).normalized;
-        float distance = Vector2.Distance(fromPos, toPos);
-        float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
-
-        lineRect.sizeDelta = new Vector2(distance, 3f);
-        lineRect.anchorMin = new Vector2(0, 1);
-        lineRect.anchorMax = new Vector2(0, 1);
-        lineRect.pivot = new Vector2(0, 0.5f);
-        lineRect.anchoredPosition = fromPos;
-        lineRect.rotation = Quaternion.AngleAxis(angle, Vector3.forward);
+        var links = new List<TreeConnectorLink>();
+        foreach (var button in cultureButtons)
+        {
+            var culture = button.RepresentedCulture;
+            if (culture.requiredCultures == null) continue;
+            foreach (var prerequisite in culture.requiredCultures.Distinct())
+                if (prerequisite != null && indices.TryGetValue(prerequisite, out int source))
+                    links.Add(new TreeConnectorLink { from = source, to = indices[culture] });
+        }
+        TreeConnectorGraphic.Build(cultureContent, bounds, links, size);
     }
 
     private void SelectCultureInfoOnly(CultureData culture)
@@ -457,6 +365,8 @@ public class CultureUI : MonoBehaviour
         {
             if (mainShellSprite != null) panelView.mainShellSprite = mainShellSprite;
             if (researchProgressSprite != null) panelView.researchProgressSprite = researchProgressSprite;
+            if (scrollbarTrackSprite != null) panelView.scrollbarTrackSprite = scrollbarTrackSprite;
+            if (scrollbarHandleSprite != null) panelView.scrollbarHandleSprite = scrollbarHandleSprite;
             if (legacyInformationPanels != null && legacyInformationPanels.Length > 0) panelView.legacyInformationPanels = legacyInformationPanels;
             panelView.Configure("CULTURE TREE", navigation, AdoptSelectedCulture, FocusCurrentResearch, Hide);
             if (useFloatingPopups) panelView.HideLegacyDetails(selectedCultureNameText, selectedCultureDescriptionText,
@@ -579,6 +489,11 @@ public class CultureUI : MonoBehaviour
             foreach (var biome in culture.requiredControlledBiomes) AddUniqueUnlock(prereqItems, "Control " + biome);
         prereqItems.Add("Age reached: " + culture.cultureAge.ToString().Replace("Age", " Age"));
         info.prerequisites = ResearchPopupInfo.JoinRelevant(prereqItems);
+        var next = new List<string>();
+        foreach (var button in cultureButtons)
+            if (button != null && button.RepresentedCulture?.requiredCultures != null && System.Array.IndexOf(button.RepresentedCulture.requiredCultures, culture) >= 0)
+                AddUniqueUnlock(next, button.RepresentedCulture.cultureName);
+        info.leadsTo = ResearchPopupInfo.JoinRelevant(next);
 
         List<string> buildingUnlocks = new List<string>();
         List<string> improvementUnlocks = new List<string>();
@@ -694,6 +609,8 @@ public class CultureUI : MonoBehaviour
         info.otherUnlocks = ResearchPopupInfo.JoinRelevant(unlockItems.Except(buildingUnlocks).Except(improvementUnlocks).ToList());
         info.yields = FormatYieldInfo(culture);
         info.bonuses = ResearchPopupInfo.FormatBonuses(culture.attackBonus, culture.defenseBonus, culture.movementBonus);
+        string targeted = ResearchBonusText.Describe(culture);
+        if (targeted.Length > 0) info.bonuses = string.IsNullOrEmpty(info.bonuses) ? targeted : info.bonuses + "\n" + targeted;
         if (culture.grantedBandCap > 0)
             info.bonuses = ResearchPopupInfo.JoinRelevant(new List<string>
                 { info.bonuses, $"Band cap: {Mathf.Clamp(culture.grantedBandCap, 1, 3)}" });

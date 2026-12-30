@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Companies
   cultureAge: 10
-  description: 
+  description: "Merchants pool their fortunes to send fleets across the world. In distant ports, the company's flag is now as well known as the king's."
   cultureIcon: {fileID: 21300000, guid: cc27fab68b48d5b4daa5a5cfed3d6464, type: 3}
   positionHint: 0
   category: 2

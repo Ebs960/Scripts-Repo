@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Bishops
   cultureAge: 7
-  description: 
+  description: "Part priest, part prince. A bishop may command a cathedral, a court, several castles, and now and then an army."
   cultureIcon: {fileID: 21300000, guid: dd8556c9e05585a4786d1654df3e55cf, type: 3}
   positionHint: 0
   category: 4

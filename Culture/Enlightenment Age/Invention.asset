@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Invention
   cultureAge: 11
-  description: 
+  description: "A patent gives the inventor sole right to an idea for a number of years. In exchange, the idea must be written down for everyone to read."
   cultureIcon: {fileID: 21300000, guid: 45ae871779caa7249b79a64c9e913322, type: 3}
   positionHint: 0
   category: 5
@@ -36,9 +36,9 @@ MonoBehaviour:
   defenseBonus: 0
   movementBonus: 0
   foodModifier: 0
-  productionModifier: 0
+  productionModifier: 0.05
   goldModifier: 0
-  scienceModifier: 0
+  scienceModifier: 0.05
   cultureModifier: 0
   faithModifier: 0
   policyPointsModifier: 0

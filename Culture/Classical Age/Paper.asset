@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Paper
   cultureAge: 5
-  description: 
+  description: "Until now, only important things were written down."
   cultureIcon: {fileID: 21300000, guid: 560086249a1c6e14fba2b6b90fd91b35, type: 3}
   positionHint: 0
   category: 5
@@ -38,7 +38,7 @@ MonoBehaviour:
   foodModifier: 0
   productionModifier: 0
   goldModifier: 0
-  scienceModifier: 0
+  scienceModifier: 0.05
   cultureModifier: 0
   faithModifier: 0
   policyPointsModifier: 0

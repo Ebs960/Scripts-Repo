@@ -404,11 +404,23 @@ public class ImprovementData : ScriptableObject
     [Tooltip("If set, this improvement can only be built on a tile whose resource deposit (HexTileData.resource) matches one of these. Leave empty to allow building regardless of the tile's resource deposit.")]
     public ResourceData[] requiredTileResourceDeposits;
 
+    /// <summary>True when no deposit is needed, or the tile holds a listed deposit the civ has already discovered.</summary>
+    public bool HasRequiredDeposit(HexTileData tile, Civilization civ)
+    {
+        if (requiredTileResourceDeposits == null || requiredTileResourceDeposits.Length == 0) return true;
+        if (tile == null || tile.resource == null || System.Array.IndexOf(requiredTileResourceDeposits, tile.resource) < 0) return false;
+        return ResourceManager.Instance == null || ResourceManager.Instance.IsResourceRevealedForCiv(tile.resource, civ);
+    }
+
     [Header("Tech & Culture Requirements")]
     [Tooltip("All these techs must be researched to unlock this improvement")]
     public TechData[] requiredTechs;
     [Tooltip("All these cultures must be adopted to unlock this improvement")]
     public CultureData[] requiredCultures;
+
+    [Header("Surface Water")]
+    [Tooltip("If true, this improvement floats on water tiles (fishing boats, sea forts) instead of standing on land.")]
+    public bool builtOnWater = false;
 
     [Header("Underwater")]
     [Tooltip("If true, this improvement is placed on the ocean floor (underwater layer). Bypasses the isLand check and validates against underwaterBiome instead.")]

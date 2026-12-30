@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Bloodline Constellations
   cultureAge: 19
-  description: 
+  description: "The old families have named the stars after themselves, and a child learns to find her grandmother in the night sky."
   cultureIcon: {fileID: 21300000, guid: bc02cb0f37cdf44458dd47bab27aed02, type: 3}
   positionHint: 0
   category: 3

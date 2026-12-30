@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Impressionism
   cultureAge: 13
-  description: 
+  description: "The painter leaves the studio and works quickly, outdoors, before the light can change. Up close there is only loose color. From a few steps back, it is a river at sunrise."
   cultureIcon: {fileID: 0}
   positionHint: 0
   category: 3
@@ -62,7 +62,11 @@ MonoBehaviour:
   equipmentBonuses: []
   equipmentYieldBonuses: []
   improvementBonuses: []
-  buildingBonuses: []
+  buildingBonuses:
+  - building: {fileID: 0}
+    useBuildingCategoryFilter: 1
+    buildingCategory: 4
+    cultureAdd: 2
   diseaseBonuses: []
   attritionBonuses: []
   genericYieldBonuses: []

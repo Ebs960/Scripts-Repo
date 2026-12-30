@@ -34,7 +34,7 @@ MonoBehaviour:
   meleeAttackBonus: 0
   rangedAttackBonus: 0
   cityAttackBonus: 0
-  defenseBonus: 2
+  defenseBonus: 0.1
   movementBonus: 0
   foodModifier: 0
   productionModifier: 0

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Spinning Turret
   techAge: 14
-  description: 
+  description: "The gun turns while the hull keeps its course. A tank no longer has to face its enemy in order to fire on it."
   techIcon: {fileID: 21300000, guid: a906b1f960f11d2478d8ee781469305c, type: 3}
   positionHint: 0
   category: 1

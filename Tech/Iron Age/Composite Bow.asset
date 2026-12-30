@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Composite Bow
   techAge: 4
-  description: 
+  description: "Wood, horn, and sinew are glued in layers and left to cure for a year or more. The bow is short enough to use on horseback, and strong enough to pierce armor."
   techIcon: {fileID: 21300000, guid: 6fa6e8d5facf02e408c8aa0c7d57c03c, type: 3}
   positionHint: 0
   category: 1

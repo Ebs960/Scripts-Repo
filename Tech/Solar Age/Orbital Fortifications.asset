@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Orbital Fortifications
   techAge: 17
-  description: 
+  description: "From four hundred kilometers up, every army, harbor, and city on the planet is within range."
   techIcon: {fileID: 21300000, guid: 021828229bff5b445ad7946d000222ee, type: 3}
   positionHint: 0
   category: 1

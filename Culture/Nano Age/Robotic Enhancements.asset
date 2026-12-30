@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Robotic Enhancements
   cultureAge: 16
-  description: 
+  description: "Artificial limbs were first made for people who had lost their own, but the new ones are so good that the healthy have started asking for them."
   cultureIcon: {fileID: 21300000, guid: 970d2e2bc1aa88d448b244bdddb6f13f, type: 3}
   positionHint: 0
   category: 2

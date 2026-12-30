@@ -1,0 +1,88 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c281ecb74ce25a4ba6f8fc8dc7f76f0, type: 3}
+  m_Name: Castle
+  m_EditorClassIdentifier: Assembly-CSharp::ImprovementData
+  grantsFortifications: 1
+  tacticalFortificationProfile: {fileID: 11400000, guid: 09bb1bb28b7b25b6ede8588f24536cbf, type: 2}
+  improvementName: Castle
+  icon: {fileID: 21300000, guid: 25260b50523256648a482b7a45718e95, type: 3}
+  description: "Curtain walls, towers, and a great hall. Holds 3 units and controls the land around it. Provides +1 Gold and +1 Culture."
+  workCost: 45
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    icon: {fileID: 21300000, guid: 25260b50523256648a482b7a45718e95, type: 3}
+  - cultureGroup: 1
+    icon: {fileID: 21300000, guid: 25260b50523256648a482b7a45718e95, type: 3}
+  - cultureGroup: 2
+    icon: {fileID: 21300000, guid: dfab277635735274486677bc2df3b266, type: 3}
+  - cultureGroup: 3
+    icon: {fileID: 21300000, guid: dfb86d936736f8f49b97bb735bd2aa2c, type: 3}
+  - cultureGroup: 4
+    icon: {fileID: 21300000, guid: 70f62c0ffe480ef4e80c3d160a9c7627, type: 3}
+  - cultureGroup: 9
+    icon: {fileID: 21300000, guid: cfb1a30d871148747bf1682856dd0af6, type: 3}
+  - cultureGroup: 10
+    icon: {fileID: 21300000, guid: c8ec2b8ff39d21243b2fa1a7d5837321, type: 3}
+  - cultureGroup: 12
+    icon: {fileID: 21300000, guid: e96be2fc2c972c546aab560996e88e5b, type: 3}
+  - cultureGroup: 13
+    icon: {fileID: 21300000, guid: 640b7673c147e7e4ca42912642be7436, type: 3}
+  allowedBiomes: 
+  requiredTechs:
+  - {fileID: 11400000, guid: 2638b4c2a1254864d925703bdec35cd1, type: 2}
+  isFort: 1
+  fortDefense: 14
+  fortHitPoints: 180
+  isShelter: 1
+  shelterCapacity: 3
+  storageTypes: 9
+  grantsZoneOfControl: 1
+  usesLaborTypes: 0
+  canBuildInNeutralTerritory: 1
+  foodPerTurn: 0
+  productionPerTurn: 0
+  goldPerTurn: 1
+  sciencePerTurn: 0
+  culturePerTurn: 1
+  replacesImprovements:
+  - {fileID: 11400000, guid: a6c3af062a664854a70fea0386a4fd50, type: 2}
+  - {fileID: 11400000, guid: 9e6f65f62e9e4ff3aa8f99213cd5f9e9, type: 2}
+  availableUpgrades:
+  - upgradeName: Moat
+    upgradeId: 
+    icon: {fileID: 21300000, guid: a58f16227a0cd4a4096908c7b7f87927, type: 3}
+    requiredTech: {fileID: 11400000, guid: 04b1e02603ebfe74db93253b98618943, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 90
+    fortDefenseAdd: 3
+  - upgradeName: Drawbridge
+    upgradeId: 
+    icon: {fileID: 21300000, guid: 315088938358dc5488ae3e82ab4fb0ef, type: 3}
+    requiredTech: {fileID: 11400000, guid: 34bbd64598e81a048bce79c7e810135e, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 80
+    additionalFortHitPoints: 30
+  - upgradeName: Murder Holes
+    upgradeId: 
+    icon: {fileID: 21300000, guid: 7dfeb239c264ef94cba49d18c88a1240, type: 3}
+    requiredTech: {fileID: 11400000, guid: 2638b4c2a1254864d925703bdec35cd1, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 100
+    fortDefenseAdd: 3
+  - upgradeName: Ballista Tower
+    upgradeId: 
+    icon: {fileID: 21300000, guid: c4cb34ce5e246f34fb3a065823d44e5e, type: 3}
+    requiredTech: {fileID: 11400000, guid: 3d38d06ab098a3f4c9febf9bdca036f1, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 110
+    fortDefenseAdd: 4

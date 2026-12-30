@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Xenobiology
   techAge: 19
-  description: 
+  description: "\"From so simple a beginning endless forms most beautiful and most wonderful have been, and are being, evolved.\"\n- Charles Darwin, On the Origin of Species"
   techIcon: {fileID: 21300000, guid: bbe4ba875d55f304aa6f1a0f2fe5d0af, type: 3}
   positionHint: 0
   category: 5

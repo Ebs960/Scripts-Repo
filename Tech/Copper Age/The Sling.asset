@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: The Sling
   techAge: 2
-  description: Throw rocks very far
+  description: "\"So David prevailed over the Philistine with a sling and with a stone.\"\n- 1 Samuel 17:50"
   techIcon: {fileID: 21300000, guid: b8dcd8c8d16c44343a460ee7cde0ad44, type: 3}
   positionHint: 0
   category: 0

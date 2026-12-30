@@ -124,9 +124,9 @@ MonoBehaviour:
   detailFadeEndHexes: 60
   farDetailMultiplier: 0.55
   flatHeightAboveSea: 0.45
-  hillHeightAboveSea: 1.2
-  mountainHeightAboveSea: 1.5
-  hillHeightVariation: 0.4
+  hillHeightAboveSea: 2
+  mountainHeightAboveSea: 3
+  hillHeightVariation: 0.5
   mountainHeightVariation: 0.9
   minimumFlatToHillStep: 0.6
   minimumHillToMountainStep: 0.6
@@ -139,9 +139,9 @@ MonoBehaviour:
   continentalScaleHexes: 36
   continentalElevationStrength: 2
   regionalScaleHexes: 12
-  regionalElevationStrength: 1.2
+  regionalElevationStrength: 1.8
   localScaleHexes: 3
-  localElevationStrength: 0.35
+  localElevationStrength: 1
   surfaceScaleHexes: 0.8
   surfaceElevationStrength: 0.055
   terrainQuality: 2
@@ -160,31 +160,39 @@ MonoBehaviour:
   qualityLodDistances: {x: 0.55, y: 0.8, z: 1, w: 1.45}
   qualityMaterialDistances: {x: 0.6, y: 0.8, z: 1, w: 1.35}
   distantReliefDistance: 36
-  foothillHeight: 2.5
-  summitLow: 3.3
-  summitHigh: 4.5
-  fractureStrength: 0.10
-  ridgeWarp: 0.12
+  foothillHeight: 5.6
+  summitLow: 6.4
+  summitHigh: 7.6
+  mountainProminence: 1.485
+  summitReliefRange: {x: 0.7, y: 1.6}
+  alpineSummitBonus: 0.32
+  fractureStrength: 0.14
+  ridgeWarp: 0.16
+  summitProminenceInfluence: 0.68
+  sandstoneTerracing: 0.5
+  tropicalShoulder: 0.28
+  volcanicConicity: 0.48
+  alpineRidgeStrength: 0.45
   edgeDrift: 0.016
   cliffDrift: 0.058
   beachDrift: 0.085
   rockyBeachDrift: 0.125
   cloudShade: 0.06
   valleyShade: 0.18
-  regionalLowlandHeight: 0.25
-  regionalPlainsHeight: 0.65
-  regionalUplandHeight: 1.25
-  regionalHighlandHeight: 2.1
-  regionalPlateauHeight: 3.1
+  regionalLowlandHeight: 0.3
+  regionalPlainsHeight: 0.9
+  regionalUplandHeight: 1.9
+  regionalHighlandHeight: 3.1
+  regionalPlateauHeight: 4.3
   regionalGeographyStrength: 0.65
-  generatedElevationInfluence: 1.2
+  generatedElevationInfluence: 1.6
   inlandWaterElevationRange: 2.5
-  coastalReliefFalloff: {x: 0.15, y: 0.4, z: 0.7, w: 0.9}
-  riverReliefFalloff: {x: 0.2, y: 0.55, z: 0.85, w: 1}
-  lakeReliefFalloff: {x: 0.2, y: 0.55, z: 0.85, w: 1}
+  coastalReliefFalloff: {x: 0.32, y: 0.65, z: 0.9, w: 1}
+  riverReliefFalloff: {x: 0.35, y: 0.75, z: 1, w: 1}
+  lakeReliefFalloff: {x: 0.35, y: 0.75, z: 1, w: 1}
   riverBankHeight: 0.35
   lakeBankHeight: 0.3
-  rockyCoastStrength: 0.15
+  rockyCoastStrength: 0.45
   shorelineGroundWidth: 0.35
   shorelineGroundStrength: 1
   shorelineGroundColor: {r: 0.69, g: 0.62, b: 0.46, a: 1}
@@ -221,12 +229,12 @@ MonoBehaviour:
     tint: {r: 1, g: 1, b: 1, a: 1}
     widthMultiplier: 0.5
   enableHillCrown: 1
-  hillCrownHeight: 0.2
+  hillCrownHeight: 1.1
   hillCrownSharpness: 1
   hillHeightVariationWorldScale: 24
   hillHeightVariationSecondaryStrength: 0.05
   hillHeightVariationSecondaryScale: 8
-  hillLocalReliefInfluence: 0.25
+  hillLocalReliefInfluence: 0.6
   surfaceUndulationStrength: 0.32
   surfaceUndulationSecondaryStrength: 0.06
   enableHillRockPatches: 1
@@ -438,15 +446,27 @@ MonoBehaviour:
   cliffTextureSizeHexes: 0.45
   gameplayCliffColor: {r: 0.47, g: 0.43, b: 0.38, a: 1}
   cliffBaseOcclusion: 0.4
+  mountainRoleWeights:
+  - 0.15
+  - 0.15
+  - 0.1
+  - 0.25
+  - 0.1
+  - 0.2
+  - 0.05
+  mountainFaceSharpness: 0.45
+  mountainFaceAsymmetry: 0.7
+  mountainSpurStrength: 1
+  mountainErosionStrength: 0.13
+  mountainFoothillBlend: 0.46
   mountainSummitOffset: 0.12
   mountainSecondaryPeakStrength: 0.15
   mountainRidgeContinuity: 0.8
-  mountainFoothillHeight: 0.28
-  mountainFoundationFraction: 0.3
+  mountainFoothillHeight: 0.38
+  mountainFoundationFraction: 0.35
   mountainElevationRockExposure: 0.55
   mountainSnowLine: 0.68
   mountainSnowSoftness: 0.08
-  treeHeightVariation: 0.2
   leafTintVariation: 0.09
   vegetationContactStrength: 0.17
   atmosphereColor: {r: 0.72, g: 0.79, b: 0.88, a: 1}

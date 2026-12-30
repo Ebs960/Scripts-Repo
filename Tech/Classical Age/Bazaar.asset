@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Bazaar
   techAge: 5
-  description: 
+  description: "\"It is naught, it is naught, saith the buyer: but when he is gone his way, then he boasteth.\"\n- Proverbs 20:14"
   techIcon: {fileID: 21300000, guid: c0ad27f4f27dcd149a46465f7bf0a8de, type: 3}
   positionHint: 0
   category: 0

@@ -570,6 +570,15 @@ public partial class HexMapChunkManager : MonoBehaviour
     private readonly HashSet<GameObject> _dynamicGhostSources = new HashSet<GameObject>();
     private readonly HashSet<GameObject> _staticGhostSources = new HashSet<GameObject>();
     private readonly HashSet<GameObject> _dirtyStaticGhostSources = new HashSet<GameObject>();
+    // Static copies currently shown. Their transforms are written only when the source is dirty;
+    // camera- and fog-dependent state (LOD level, renderer visibility) is refreshed separately.
+    private readonly HashSet<WrappedGhostVisual> _activeStaticGhosts = new HashSet<WrappedGhostVisual>();
+    private readonly HashSet<WrappedGhostVisual> _lodStaticGhosts = new HashSet<WrappedGhostVisual>();
+    private bool _staticGhostStateDirty;
+    // Canonical tile of every tile-registered object. Survives terrain rebuilds, which discard
+    // the column registry, so registrations are restored from tile indices rather than positions.
+    private readonly Dictionary<GameObject, (int planet, int tile)> _wrapTileRegistry = new Dictionary<GameObject, (int planet, int tile)>();
+    private readonly List<GameObject> _wrapRegistryScratch = new List<GameObject>();
     public static long GhostTransformWrites;
     public void NotifyWrapObjectMoved(GameObject source) { if (source != null && _staticGhostSources.Contains(source)) _dirtyStaticGhostSources.Add(source); }
     private readonly HashSet<int> _ghostLeftSourceCols = new HashSet<int>();
@@ -660,6 +669,8 @@ public partial class HexMapChunkManager : MonoBehaviour
                 if (_geographicalCoastDistance[tileIndex] == 1 || _geographicalLakeDistance[tileIndex] == 1)
                     detail = Vector3Int.Max(detail, profile.coastDetail);
             }
+            // The waterline wanders into the first water tile, so both sides carry the coastal budget.
+            else if (UsesGeographicalElevation && Shoreline != null && Shoreline.IsBoundary(tileIndex)) detail = Vector3Int.Max(detail, profile.coastDetail);
             if (RiverCourses != null && RiverCourses.IsNearRiver(tileIndex)) detail = Vector3Int.Max(detail, profile.riverDetail);
             if (land.cliffEdgeMask != 0) detail = Vector3Int.Max(detail, profile.cliffHorizontalDetail);
             return CampaignTerrainStyleProfile.Subdivision(detail,lod);
@@ -1048,24 +1059,14 @@ public partial class HexMapChunkManager : MonoBehaviour
                 Mathf.Min(_geographicalRiverDistance[tileIndex], _geographicalLakeDistance[tileIndex]));
             micro *= Mathf.Clamp01(waterDistance * 0.5f);
         }
-        if (hasTile && UsesGeographicalElevation && radial01 > 0.45f &&
-            !tile.isRiver && !HexEdgeTraversal.HasCliff(tile, edge))
+        if (hasTile && UsesGeographicalElevation && radial01 > 0.45f && !tile.isRiver && !HexEdgeTraversal.HasCliff(tile, edge))
         {
             int other = NeighborAtEdge(tileIndex, edge);
             if (TryGetTile(other, out var adjacent) && adjacent.elevationTier == ElevationTier.Mountain && tile.isLand &&
                 tile.elevationTier != ElevationTier.Mountain && !tile.IsWaterTile)
                 landY += _activeStyle.mountainFoothillHeight * Mathf.Sin(Mathf.PI * edgeT) * SmoothStep(0.45f, 0.7f, radial01) * (1f - SmoothStep(0.7f, 1f, radial01));
-            if (adjacent != null && !adjacent.isRiver &&
-                (IsStillWater(tile) != IsStillWater(adjacent)))
-            {
-                float water = IsStillWater(tile) ? GetTileWaterSurfaceY(tileIndex, tile) : GetTileWaterSurfaceY(other, adjacent);
-                float signed = (IsStillWater(tile) ? -1f : 1f) * (0.8660254f - edgeDistance / _hexRadius);
-                float wave = WaterShoreField.CoastOffset(grid, worldX, worldZ, _activeStyle, IsStillWater(tile) ? adjacent : tile);
-                float slope = water + (signed + wave) * 1.5f;
-                float taper = SmoothStep(0f, 0.1f, Mathf.Min(edgeT, 1f - edgeT));
-                landY = Mathf.Lerp(landY, slope, taper * (1f - SmoothStep(0.09f, 0.38f, Mathf.Abs(signed))));
-            }
         }
+        if (hasTile && UsesGeographicalElevation) landY = ApplyShoreline(tileIndex, tile, edge, edgeT, localX, localZ, landY);
         float carve = SampleRiverCarve(tileIndex, localX, localZ, landY, out float riverInfluence);
         // Undulation must never lift a river bed back above its water surface.
         micro *= 1f - riverInfluence;
@@ -1102,9 +1103,22 @@ public partial class HexMapChunkManager : MonoBehaviour
         Vector3 center = grid.tileCenters[tileIndex];
         var outward = new Vector3(EdgeNormalX[edge], 0f, EdgeNormalZ[edge]);
         var tangent = new Vector3(-EdgeNormalZ[edge], 0f, EdgeNormalX[edge]);
-        int neighbor = grid.GetTileAtPosition(center + outward * (_hexRadius * 1.05f));
+        int neighbor = NeighborAtEdge(tileIndex, edge);
         float acrossSlope;
-        if (TryGetTile(tileIndex, out HexTileData tile) && HexEdgeTraversal.HasCliff(tile, edge))
+        if (TryGetTile(tileIndex, out HexTileData tile) && !HexEdgeTraversal.HasCliff(tile, edge) && TryGetTile(neighbor, out var across) &&
+            neighbor != tileIndex && (UsesMountainField(tileIndex, tile) || UsesMountainField(neighbor, across) ||
+            UsesGeographicalElevation && Shoreline != null && Shoreline.IsBoundary(tileIndex) && Shoreline.IsBoundary(neighbor)))
+        {
+            // Ranges and shorelines are continuous surfaces: both tiles difference the same four points.
+            float half = 0.5f * _hexRadius * Style.hexTopScale, reach = 0.07f * _hexRadius;
+            Vector3 point = center + outward * (_hexRadius * Style.hexTopScale * 0.8660254f) + tangent * Mathf.Lerp(-half, half, edgeT);
+            Vector3 inside = point - outward * reach, outside = point + outward * reach;
+            Vector3 left = point - tangent * reach, right = point + tangent * reach;
+            float acrossRise = (MeshY(neighbor, outside.x, outside.z) - MeshY(tileIndex, inside.x, inside.z)) / (2f * reach);
+            float alongRise = (MeshY(tileIndex, right.x, right.z) - MeshY(tileIndex, left.x, left.z)) / (2f * reach);
+            return (Vector3.up - outward * acrossRise - tangent * alongRise).normalized;
+        }
+        if (tile != null && HexEdgeTraversal.HasCliff(tile, edge))
             acrossSlope = 0f;
         else if (UsesGeographicalElevation && TryGetTile(neighbor, out var opposite) && tile.isLand && opposite.isLand)
             acrossSlope = (GetRenderedTerrainWorldY(neighbor) - baseY) / (_hexRadius * 1.7320508f);
@@ -1532,6 +1546,8 @@ public partial class HexMapChunkManager : MonoBehaviour
                 wrapView = view;
                 if (wrapCamera) GeometryUtility.CalculateFrustumPlanes(wrapCamera, wrapPlanes);
                 UpdateColumnWrapping();
+                // Only copies with LOD groups depend on the camera; the rest are culled natively.
+                RefreshStaticGhostState(_lodStaticGhosts);
             }
         }
 
@@ -1539,6 +1555,11 @@ public partial class HexMapChunkManager : MonoBehaviour
         if (enableWrap && ghostColumnsCreated && (_dynamicGhostSources.Count + _dirtyStaticGhostSources.Count > 0))
         {
             UpdateGhostObjects();
+        }
+        if (_staticGhostStateDirty)
+        {
+            _staticGhostStateDirty = false;
+            RefreshStaticGhostState(_activeStaticGhosts);
         }
 
         UpdateSnow();
@@ -2063,7 +2084,28 @@ public partial class HexMapChunkManager : MonoBehaviour
                 RegisterObjectForWrapAtTile(city.centerTileIndex, city.gameObject);
             }
 
-        AncientRuinsManager.Instance?.ReconcileTerrainPositions(planetGenerator, tiles);
+        AncientRuinsManager.Instance?.ReconcileTerrainPositions(planetGenerator, tiles, this);
+        RestoreWrapRegistrations();
+    }
+
+    /// <summary>
+    /// A terrain rebuild discards the column registry. Every object that registered through a
+    /// tile index is put back from that canonical index, whatever wrapped image it sits on.
+    /// </summary>
+    private void RestoreWrapRegistrations()
+    {
+        if (_wrapTileRegistry.Count == 0 || planetGenerator == null) return;
+        int planet = planetGenerator.planetIndex;
+        _wrapRegistryScratch.Clear();
+        foreach (var pair in _wrapTileRegistry)
+            if (!pair.Key || (pair.Value.planet == planet && !_objectToColumn.ContainsKey(pair.Key)))
+                _wrapRegistryScratch.Add(pair.Key);
+        foreach (var go in _wrapRegistryScratch)
+        {
+            if (!go) _wrapTileRegistry.Remove(go);
+            else RegisterObjectForWrapAtTile(_wrapTileRegistry[go].tile, go);
+        }
+        _wrapRegistryScratch.Clear();
     }
 
     private Vector3 ReconcileObjectPosition(TileSystem tiles, int tile, Vector3 position)
@@ -2555,6 +2597,8 @@ public partial class HexMapChunkManager : MonoBehaviour
         _geographicalCoastDistance = null;
         _geographicalRiverDistance = null;
         _geographicalLakeDistance = null;
+        _shoreline = null;
+        _mountainField = null;
     }
 
     private bool EnsureGeographicalElevation()
@@ -2587,6 +2631,7 @@ public partial class HexMapChunkManager : MonoBehaviour
 
 
         // A blocked edge raises the upper land, including the crown, not just the lip.
+        var beforeCliffs = (float[])centers.Clone();
         for (int i = 0; i < count; ++i)
         {
             if (!TryGetTile(i, out var t) || t.cliffHigherSideMask == 0 || t.isRiver) continue;
@@ -2597,6 +2642,16 @@ public partial class HexMapChunkManager : MonoBehaviour
                 float bottom = IsStillWater(lower) ? water[n] : centers[n];
                 centers[i] = Mathf.Max(centers[i], bottom + profile.cliffMinimumVisualDrop);
             }
+        }
+        // The open ground behind a cliff line rises with it, so the line edges a plateau instead of a lone rim.
+        for (int i = 0; i < count; ++i)
+        {
+            if (!TryGetTile(i, out var t) || !t.isLand || t.isLake || t.isRiver || t.cliffEdgeMask != 0 ||
+                t.elevationTier == ElevationTier.Mountain) continue;
+            float lift = 0f;
+            foreach (var n in grid.neighbors[i])
+                if (TryGetTile(n, out var rim) && rim.cliffHigherSideMask != 0) lift = Mathf.Max(lift, centers[n] - beforeCliffs[n]);
+            centers[i] += lift * 0.45f;
         }
 
         // Interlocking mountain pieces share one base per connected range.
@@ -2754,8 +2809,10 @@ public partial class HexMapChunkManager : MonoBehaviour
         Vector3 center = grid.tileCenters[tileIndex];
         int planetSeed = planetGenerator != null ? planetGenerator.Seed : 0;
         int seed = unchecked(planetSeed * 486187739 + hillHeightVariationSeed);
-        float primary = PeriodicRollingNoise(center.x, center.z, s.hillVariationWorldScale, seed);
-        float secondary = PeriodicRollingNoise(center.x, center.z, s.hillVariationSecondaryScale, seed ^ 0x6d2b79f5);
+        // World-authored wavelengths follow the physical tile scale, so relief stays tile-relative.
+        float worldScale = GameManager.MapPhysicalScale;
+        float primary = PeriodicRollingNoise(center.x, center.z, s.hillVariationWorldScale * worldScale, seed);
+        float secondary = PeriodicRollingNoise(center.x, center.z, s.hillVariationSecondaryScale * worldScale, seed ^ 0x6d2b79f5);
         return (primary + secondary * s.hillVariationSecondaryStrength) /
                (1f + s.hillVariationSecondaryStrength);
     }
@@ -2773,8 +2830,9 @@ public partial class HexMapChunkManager : MonoBehaviour
         Vector3 center = grid.tileCenters[tileIndex];
         int planetSeed = planetGenerator != null ? planetGenerator.Seed : 0;
         int seed = unchecked(planetSeed * 486187739 + mountainHeightVariationSeed);
-        float primary = PeriodicRollingNoise(center.x, center.z, mountainHeightVariationWorldScale, seed);
-        float secondary = PeriodicRollingNoise(center.x, center.z, mountainHeightVariationSecondaryScale, seed ^ 0x27d4eb2d);
+        float worldScale = GameManager.MapPhysicalScale;
+        float primary = PeriodicRollingNoise(center.x, center.z, mountainHeightVariationWorldScale * worldScale, seed);
+        float secondary = PeriodicRollingNoise(center.x, center.z, mountainHeightVariationSecondaryScale * worldScale, seed ^ 0x27d4eb2d);
         float signal = (primary + secondary * mountainHeightVariationSecondaryStrength) /
                        (1f + mountainHeightVariationSecondaryStrength);
         return signal * 0.10f;
@@ -2856,49 +2914,36 @@ public partial class HexMapChunkManager : MonoBehaviour
         if (!profile) return Mathf.Lerp(mountainPeakHeightShoulder,mountainPeakHeightSummit,prominence);
         int seed = unchecked(tileIndex*19349663 ^ planetGenerator.seed ^ 869);
         float variation = Mathf.Lerp(HashToUnitFloat(seed),prominence,profile.summitProminenceInfluence);
-        float relief = Mathf.Clamp(Mathf.Lerp(profile.summitLow,profile.summitHigh,variation) - profile.foothillHeight,0.7f,1.6f);
-        if (IsAlpineSummit(tile,seed)) relief += 0.32f * prominence;
-        return relief;
+        float relief = Mathf.Clamp(Mathf.Lerp(profile.summitLow,profile.summitHigh,variation) - profile.foothillHeight,
+            profile.summitReliefRange.x,Mathf.Max(profile.summitReliefRange.x,profile.summitReliefRange.y));
+        if (IsAlpineSummit(tile,seed)) relief += profile.alpineSummitBonus * prominence;
+        // The only place mountain prominence is applied; the footprint grows with the hex radius alone.
+        return relief * profile.mountainProminence;
     }
 
     private static bool IsAlpineSummit(HexTileData tile, int seed) =>
         tile.temperature < 0.3f && HashToUnitFloat(seed ^ 4267) > 0.73f;
 
+    private bool UsesMountainField(int tileIndex, HexTileData tile) =>
+        _activeStyle != null && enableMountainShape && tile.elevationTier == ElevationTier.Mountain &&
+        (mountainVisualRenderer == null || !mountainVisualRenderer.HasPlacement(tileIndex)) &&
+        MountainField != null && MountainField.Contains(tileIndex);
+
     private float SampleMountainPeak(HexTileData tile, int tileIndex, Vector2 local, float innerRadius, float radial01)
     {
         if (mountainVisualRenderer != null && mountainVisualRenderer.HasPlacement(tileIndex)) return 0f;
         if (!enableMountainShape || tile.IsWaterTile || tile.elevationTier != ElevationTier.Mountain) return 0f;
+        // Styled planets sample the shared range design. The dome below only serves planets without a profile.
+        if (_activeStyle != null) return UsesMountainField(tileIndex, tile) ? _mountainField.Sample(tileIndex, local.x, local.y) : 0f;
         float prominence = tile.mountainRangeId >= 0 ? Mathf.Clamp01(tile.mountainRangeProfile01) : Mathf.Clamp01(tile.visualRelief01);
         Vector2 ridge = tile.mountainRidgeDirectionXZ.sqrMagnitude > 0.001f ? tile.mountainRidgeDirectionXZ.normalized : Vector2.right;
         Vector2 across = new Vector2(-ridge.y, ridge.x);
         float along = Vector2.Dot(local, ridge) / innerRadius;
         float perpendicular = Vector2.Dot(local, across) / innerRadius;
         int shapeSeed = unchecked(tileIndex * 19349663 ^ (planetGenerator != null ? planetGenerator.seed : 0));
-        float offset = _activeStyle != null ? _activeStyle.mountainSummitOffset : 0f;
         float phase = HashAngle(shapeSeed);
-        along -= offset * Mathf.Cos(phase);
-        perpendicular -= offset * Mathf.Sin(phase);
         float ridgeLength = Mathf.Lerp(mountainRidgeLengthShoulder, mountainRidgeLengthSummit, prominence);
         float ridgeWidth = Mathf.Lerp(mountainRidgeWidthShoulder, mountainRidgeWidthSummit, prominence);
-        if (_activeStyle != null)
-        {
-            ridgeLength *= 1.32f;
-            ridgeWidth *= 1.36f * (0.88f + 0.24f * HashToUnitFloat(shapeSeed ^ 101));
-            perpendicular += mountainShapeAsymmetry * Mathf.Sin(3.7f * along + phase) * radial01;
-        }
-        float fault = 0f;
-        if (_activeStyle && radial01 < 1f)
-        {
-            var pos = grid.tileCenters[tileIndex];
-            float x = pos.x + local.x, z = pos.z + local.y;
-            int geology = planetGenerator.seed ^ 71631;
-            float warp = PeriodicRollingNoise(x,z, innerRadius * 0.46f, geology);
-            x += innerRadius * warp * _activeStyle.ridgeWarp;
-            perpendicular += warp * _activeStyle.ridgeWarp;
-            float coarse = 1f - Mathf.Abs(PeriodicRollingNoise(x,z,innerRadius * 0.32f,geology ^ 71));
-            float fine = 1f - Mathf.Abs(PeriodicRollingNoise(x,z,innerRadius * 0.12f,geology ^ 325));
-            fault = (coarse * coarse * (0.65f + 0.35f * fine) - 0.55f) * _activeStyle.fractureStrength;
-        }
         float xRidge = along / Mathf.Max(0.1f,ridgeLength);
         float zRidge = perpendicular / Mathf.Max(0.1f,ridgeWidth);
         float ridgeCrest = Mathf.Sqrt(Mathf.Max(0f,1f-xRidge*xRidge*0.68f-zRidge*zRidge));
@@ -2906,24 +2951,7 @@ public partial class HexMapChunkManager : MonoBehaviour
         float crest = 0.51f*shoulder+0.49f*ridgeCrest;
         float asymmetry = 1f+mountainShapeAsymmetry*0.45f*Mathf.Sin(along*2f+perpendicular*3.5f+phase);
         float boundaryFalloff = 1f-SmoothStep(Mathf.Max(0.48f,mountainBoundaryFalloffStart),1f,radial01);
-        if (_activeStyle)
-        {
-            float spur = along + (Mathf.Cos(phase)>0 ? 0.57f : -0.57f);
-            float cross = perpendicular - 0.19f*Mathf.Sin(phase);
-            float secondary = Mathf.Max(0f,1f-spur*spur*3f-cross*cross*4f);
-            crest += secondary*secondary*_activeStyle.mountainSecondaryPeakStrength*0.55f;
-            if (tile.biome == Biome.Desert || tile.biome == Biome.MartianDunes)
-                crest = Mathf.Min(1f,crest*(1f+0.36f*_activeStyle.sandstoneTerracing)) +
-                    0.036f*_activeStyle.sandstoneTerracing*Mathf.Sin(crest*31f);
-            else if (tile.biome == Biome.Tropical)
-                crest *= 1f-0.32f*_activeStyle.tropicalShoulder*SmoothStep(0.72f,1f,crest);
-            else if (tile.biome == Biome.Volcanic)
-                crest = Mathf.Lerp(crest,Mathf.Max(0f,1f-radial01*radial01+fault),_activeStyle.volcanicConicity*0.55f);
-            else if (IsAlpineSummit(tile,shapeSeed ^ 869))
-                crest = Mathf.Lerp(crest,Mathf.Max(0f,1f-Mathf.Abs(zRidge)-Mathf.Abs(xRidge)*0.55f),
-                    _activeStyle.alpineRidgeStrength);
-        }
-        float peak = Mathf.Clamp01(crest*asymmetry + fault) * boundaryFalloff * LocalSummitRelief(tileIndex,tile);
+        float peak = Mathf.Clamp01(crest*asymmetry) * boundaryFalloff * LocalSummitRelief(tileIndex,tile);
         if (radial01 <= 0.15f) return peak;
 
         int edge = 0;
@@ -2942,7 +2970,7 @@ public partial class HexMapChunkManager : MonoBehaviour
         float tangent = -local.x * EdgeNormalZ[edge] + local.y * EdgeNormalX[edge];
         float edgeT = Mathf.Clamp01(0.5f + 0.5f * tangent / (edgeDistance * 0.5773503f));
         float saddle = Mathf.Sin(Mathf.PI * edgeT);
-        float continuity = _activeStyle != null ? _activeStyle.mountainRidgeContinuity : 0.4f;
+        const float continuity = 0.4f;
         float arm = Mathf.Lerp(Mathf.Abs(Vector2.Dot(ridge, new Vector2(outward.x, outward.z))), 1f, radial01);
         return peak + connection * continuity * arm * saddle * Mathf.Lerp(0.35f, 1f, saddle) * SmoothStep(0.15f, 0.85f, radial01);
     }
@@ -3042,7 +3070,8 @@ public partial class HexMapChunkManager : MonoBehaviour
         float ownY, float firstY, float secondY, out float height)
     {
         height = 0f;
-        if (!UsesGeographicalElevation || firstNeighbor < 0 || secondNeighbor < 0)
+        // One missing tile is the top or bottom of the map; the two remaining tiles still share the corner.
+        if (!UsesGeographicalElevation || firstNeighbor < 0 && secondNeighbor < 0)
             return false;
 
         int mountainCount = 0, lowlandCount = 0;
@@ -3050,6 +3079,7 @@ public partial class HexMapChunkManager : MonoBehaviour
         for (int i = 0; i < 3; i++)
         {
             int index = i == 0 ? tileIndex : i == 1 ? firstNeighbor : secondNeighbor;
+            if (index < 0) continue;
             if (!TryGetTile(index, out var tile) || !tile.isLand || tile.IsWaterTile ||
                 (mountainVisualRenderer != null && mountainVisualRenderer.HasPlacement(index)))
                 return false;
@@ -3095,7 +3125,8 @@ public partial class HexMapChunkManager : MonoBehaviour
 
     private float MountainCornerConnection(int first, int second)
     {
-        if (!enableMountainShape || first < 0 || second < 0 || first == second ||
+        // Styled ranges carry their own ridgelines, so their corners stay at the average ground height.
+        if (_activeStyle != null || !enableMountainShape || first < 0 || second < 0 || first == second ||
             !TryGetTile(first, out HexTileData a) || !TryGetTile(second, out HexTileData b) ||
             a.IsWaterTile || b.IsWaterTile ||
             a.elevationTier != ElevationTier.Mountain || b.elevationTier != ElevationTier.Mountain ||
@@ -3136,8 +3167,9 @@ public partial class HexMapChunkManager : MonoBehaviour
         if (UsesGeographicalElevation)
             return PeriodicRollingNoise(worldX, worldZ, _hexRadius * 1.7320508f * _activeStyle.surfaceScaleHexes / (2f * Mathf.PI), seed)
                 * _activeStyle.surfaceElevationStrength;
-        return PeriodicRollingNoise(worldX, worldZ, surfaceUndulationWorldScale, seed) * Style.surfaceUndulationStrength
-             + PeriodicRollingNoise(worldX, worldZ, surfaceUndulationSecondaryWorldScale, seed ^ 0x5bd1e995) * Style.surfaceUndulationSecondaryStrength;
+        float worldScale = GameManager.MapPhysicalScale;
+        return PeriodicRollingNoise(worldX, worldZ, surfaceUndulationWorldScale * worldScale, seed) * Style.surfaceUndulationStrength
+             + PeriodicRollingNoise(worldX, worldZ, surfaceUndulationSecondaryWorldScale * worldScale, seed ^ 0x5bd1e995) * Style.surfaceUndulationSecondaryStrength;
     }
 
     private float PeriodicRollingNoise(float x, float z, float scale, int seed) =>
@@ -4302,13 +4334,18 @@ public partial class HexMapChunkManager : MonoBehaviour
 
     private void HandleFogChanged(int civId, List<int> changedTiles)
     {
+        _staticGhostStateDirty = true;
         mountainVisualRenderer?.RefreshMaterialParameters(changedTiles);
         if (overlayTileSystem.enableFogOfWar &&
             (civId == overlayTileSystem.localPlayerCivId || overlayTileSystem.alliedCivs.Contains(civId)))
             terrainOverlayGPU?.MarkFogDirty(overlayTileSystem, changedTiles);
     }
 
-    private void HandleMergedFogRebuilt() => terrainOverlayGPU?.MarkFogDirty(overlayTileSystem);
+    private void HandleMergedFogRebuilt()
+    {
+        _staticGhostStateDirty = true;
+        terrainOverlayGPU?.MarkFogDirty(overlayTileSystem);
+    }
 
 
     /// <summary>
@@ -5198,9 +5235,12 @@ public partial class HexMapChunkManager : MonoBehaviour
         if (_activeStyle && boundary < apothem * 0.65f && TryGetTile(shoreBank, out var bank) &&
             !HexEdgeTraversal.HasCliffBetween(grid,planetGenerator.data,shoreBank,stillTile))
         {
-            float shift = WaterShoreField.CoastOffset(grid, worldX, worldZ, _activeStyle, bank) * grid.GetLookupData().s;
-            stillField += shift;
-            shore = Mathf.Max(0, shore - shift);
+            // Lakes end on the same waterline the terrain is shaped to, corners included.
+            if (Shoreline != null && Shoreline.TrySample(tileIndex, local.x, local.y, out var line) && line.Influence > 0f)
+            {
+                stillField = Mathf.Lerp(stillField, line.distance * grid.GetLookupData().s - overlap, line.Influence);
+                shore = Mathf.Max(0f, Mathf.Lerp(shore, -line.distance * grid.GetLookupData().s, line.Influence));
+            }
         }
         if (stillField >= result.field)
         {
@@ -5705,7 +5745,7 @@ public partial class HexMapChunkManager : MonoBehaviour
         float[] distances = WaterShoreField.Build(grid, planetGenerator.data, RiverCourses, seaRiverHalfWidth, width, height);
 
         var shores = new byte[width * height];
-        var signed = WaterShoreField.BuildLandBank(grid, planetGenerator.data, RiverCourses, GetRiverWaterlineRadius, width, height, shores, _activeStyle);
+        var signed = WaterShoreField.BuildLandBank(grid, planetGenerator.data, RiverCourses, GetRiverWaterlineRadius, width, height, shores, _activeStyle, Shoreline);
         for (int i = 0; i < signed.Length; i++)
             if (Mathf.Abs(signed[i]) < 0.5f) distances[i] = Mathf.Max(0f, -signed[i]);
         _shoreDistanceTex = CreateField("WaterShoreDistance", distances, width, height);
@@ -6274,6 +6314,8 @@ public partial class HexMapChunkManager : MonoBehaviour
     public void RegisterObjectForWrapAtTile(int tileIndex, GameObject go)
     {
         if (go == null) return;
+        if (planetGenerator != null && tileIndex >= 0)
+            _wrapTileRegistry[go] = (planetGenerator.planetIndex, tileIndex);
 
         if (tileToChunk.TryGetValue(tileIndex, out var chunk) && chunk != null)
         {
@@ -6363,6 +6405,7 @@ public partial class HexMapChunkManager : MonoBehaviour
     public void UnregisterObjectForWrap(GameObject go)
     {
         if (ReferenceEquals(go, null)) return;
+        _wrapTileRegistry.Remove(go);
         if (_objectToColumn.TryGetValue(go, out var col))
         {
             if (_wrapRegistryByColumn.TryGetValue(col, out var set)) set.Remove(go);
@@ -6485,7 +6528,12 @@ public partial class HexMapChunkManager : MonoBehaviour
             bool visible = (shifted ? i == 0 : (i == 0 ? _ghostLeftSourceCols : _ghostRightSourceCols).Contains(column)) && go.activeInHierarchy;
             if (!visible)
             {
-                if (copies != null && copies[i] && copies[i].gameObject.activeSelf) copies[i].HideMirror();
+                if (copies != null && copies[i] && copies[i].gameObject.activeSelf)
+                {
+                    copies[i].HideMirror();
+                    _activeStaticGhosts.Remove(copies[i]);
+                    _lodStaticGhosts.Remove(copies[i]);
+                }
                 continue;
             }
             if (copies == null) _ghostObjects[go] = copies = new WrappedGhostVisual[2];
@@ -6497,8 +6545,25 @@ public partial class HexMapChunkManager : MonoBehaviour
                 copies[i].Bind(go.transform);
             }
             if (!copies[i].gameObject.activeSelf) copies[i].gameObject.SetActive(true);
-            copies[i].Sync(shift, wrapPlanes);
+            if (mobile)
+            {
+                copies[i].Sync(shift, wrapPlanes);
+                continue;
+            }
+            // Static copies are never frustum-tested here: the renderer stays enabled and Unity
+            // culls it, so it appears the moment it enters view without another sync.
+            copies[i].SyncStatic(shift, wrapCamera);
+            _activeStaticGhosts.Add(copies[i]);
+            if (copies[i].HasLevelsOfDetail) _lodStaticGhosts.Add(copies[i]);
+            else _lodStaticGhosts.Remove(copies[i]);
         }
+    }
+
+    private void RefreshStaticGhostState(HashSet<WrappedGhostVisual> ghosts)
+    {
+        if (ghosts.Count == 0) return;
+        foreach (var ghost in ghosts)
+            if (ghost) ghost.RefreshVisibility(wrapCamera);
     }
 
     private void LogObjectDiagnostics(GameObject go, string stage)
@@ -6557,7 +6622,13 @@ public partial class HexMapChunkManager : MonoBehaviour
         _dynamicGhostSources.Remove(source);
         _dirtyStaticGhostSources.Remove(source);
         if (_ghostObjects.TryGetValue(source, out var entries))
-            foreach (var entry in entries) if (entry) Destroy(entry.gameObject);
+            foreach (var entry in entries)
+            {
+                if (ReferenceEquals(entry, null)) continue;
+                _activeStaticGhosts.Remove(entry);
+                _lodStaticGhosts.Remove(entry);
+                if (entry) Destroy(entry.gameObject);
+            }
         _ghostObjects.Remove(source);
     }
 
@@ -6565,6 +6636,8 @@ public partial class HexMapChunkManager : MonoBehaviour
     {
         _staticGhostSources.Clear();
         _dynamicGhostSources.Clear();
+        _activeStaticGhosts.Clear();
+        _lodStaticGhosts.Clear();
         _globalWaterWrapOffset = int.MinValue;
         _dirtyStaticGhostSources.Clear();
         _ghostObjects.Clear();

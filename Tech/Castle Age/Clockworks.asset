@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Clockworks
   techAge: 8
-  description: 
+  description: "\"The clock, not the steam-engine, is the key machine of the modern industrial age.\"\n- Lewis Mumford, Technics and Civilization"
   techIcon: {fileID: 0}
   positionHint: 0
   category: 6

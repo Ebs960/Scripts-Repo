@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Stained Glass
   cultureAge: 8
-  description: 
+  description: "\"Life, like a dome of many-coloured glass, stains the white radiance of Eternity.\"\n- Percy Bysshe Shelley, Adonais"
   cultureIcon: {fileID: 21300000, guid: a9f081744a0c2094d9eeb7a349b1a3be, type: 3}
   positionHint: 0
   category: 4
@@ -63,7 +63,11 @@ MonoBehaviour:
   equipmentBonuses: []
   equipmentYieldBonuses: []
   improvementBonuses: []
-  buildingBonuses: []
+  buildingBonuses:
+  - building: {fileID: 0}
+    useBuildingCategoryFilter: 1
+    buildingCategory: 5
+    cultureAdd: 1
   diseaseBonuses: []
   attritionBonuses: []
   genericYieldBonuses: []
@@ -75,3 +79,5 @@ MonoBehaviour:
   unlocksBeliefs: []
   unitLimitModifiers: []
   buildingLimitModifiers: []
+  cityBonuses:
+  - happinessAdd: 1

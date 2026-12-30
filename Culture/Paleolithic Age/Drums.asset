@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   cultureName: Drums
   cultureAge: 0
-  description: Simple drums make simple noises.
+  description: "\"If a man does not keep pace with his companions, perhaps it is because he hears a different drummer.\"\n- Henry David Thoreau, Walden"
   cultureIcon: {fileID: 21300000, guid: ffa30f0e96c4c58438b342f1a6ca8883, type: 3}
   positionHint: 0
   category: 3

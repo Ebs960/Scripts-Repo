@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   cultureName: Shrines
   cultureAge: 1
-  description: Worship the shrine.
+  description: "A few stones beside a spring, and a gift left on top of them. It is a small thing, but people will walk for days to kneel here."
   cultureIcon: {fileID: 21300000, guid: 0de656234add7fb4c83781eeb285560a, type: 3}
   positionHint: 0
   category: 3

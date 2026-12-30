@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Force Fields
   techAge: 18
-  description: 
+  description: "A wall with no bricks, no gate, and an off switch."
   techIcon: {fileID: 21300000, guid: e8d35500ca892eb41bedb74aa28aaf9c, type: 3}
   positionHint: 0
   category: 1

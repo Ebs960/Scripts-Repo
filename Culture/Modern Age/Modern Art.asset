@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Modern Art
   cultureAge: 14
-  description: 
+  description: "\"Art is a lie that makes us realize truth.\"\n- Pablo Picasso"
   cultureIcon: {fileID: 21300000, guid: 664a199bb463a5543972044f93952ccc, type: 3}
   positionHint: 0
   category: 3

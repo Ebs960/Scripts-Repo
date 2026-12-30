@@ -16,6 +16,8 @@ public class CultureTreeBackgroundData : ScriptableObject
     public bool showEraMarkers;
     [Tooltip("Mural sections reserved for each age group, as fractions of the full panorama width.")]
     public TreeAgeRegion[] ageRegions;
+    [Min(0), Tooltip("Space kept free above the research nodes, in mural pixels, so a painted frieze stays visible.")]
+    public float nodeAreaTop = 40f;
 
     public List<TreePanoramaPlacement> GetPlacements()
     {

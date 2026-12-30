@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Plasma Engine
   techAge: 17
-  description: 
+  description: "The thrust is no stronger than a hand pushing on a door, but it can push for years without stopping."
   techIcon: {fileID: 21300000, guid: 06825eefdea3d6f459edfad7f4992d62, type: 3}
   positionHint: 0
   category: 0

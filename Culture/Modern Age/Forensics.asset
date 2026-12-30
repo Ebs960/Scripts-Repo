@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Forensics
   cultureAge: 14
-  description: 
+  description: "Fingerprints, blood types, and ballistics give a court more to go on than eyewitnesses."
   cultureIcon: {fileID: 21300000, guid: cc7e2864651af1040a02e11f61cc119a, type: 3}
   positionHint: 0
   category: 5

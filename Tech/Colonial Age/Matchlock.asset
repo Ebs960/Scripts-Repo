@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Matchlock
   techAge: 10
-  description: 
+  description: "A farmer with a month of training can now kill a knight, as long as it isn't raining."
   techIcon: {fileID: 21300000, guid: bf2149be98aa8d44588b312495364cbe, type: 3}
   positionHint: 0
   category: 1

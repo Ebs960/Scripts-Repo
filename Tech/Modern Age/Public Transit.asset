@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Public Transit
   techAge: 14
-  description: 
+  description: "Every few minutes, day and night, another train pulls in beneath the streets. The clerk, the surgeon, and the janitor ride home in the same car."
   techIcon: {fileID: 21300000, guid: b94f76bc8ab61744f87352c88b536e98, type: 3}
   positionHint: 0
   category: 6

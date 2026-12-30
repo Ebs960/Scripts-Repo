@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Mercenary Contracts
   techAge: 5
-  description: 
+  description: "\"Mercenaries and auxiliaries are useless and dangerous.\"\n- Niccolo Machiavelli, The Prince"
   techIcon: {fileID: 21300000, guid: 8c7b2e2ad9f48ad439713e7a713f65be, type: 3}
   positionHint: 0
   category: 1

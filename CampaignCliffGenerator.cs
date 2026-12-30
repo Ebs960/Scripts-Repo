@@ -1,155 +1,217 @@
 using System.Collections.Generic;
 using UnityEngine;
 
+/// <summary>
+/// Draws cliffs as long lines. Each line follows the border between higher and lower ground from one hex corner to
+/// the next, so it reads as the edge of a plateau or the wall of a valley, and is broken by ramps at intervals.
+/// </summary>
 public static class CampaignCliffGenerator
 {
+    // Shortest line worth drawing on a real map, and the smallest natural step a line may follow there.
+    // The renderer raises the upper side of a cliff to its full visual height.
+    private const int MinimumLine = 5;
+    private const float MinimumStep = 0.75f;
+    private const int LandingSearch = 8;
+
     public static void Generate(HexGrid grid, IDictionary<int, HexTileData> tiles, int seed,
         float frequency, float minimumDrop, float continuity, int maxEdges, float plateau, float coast, float[] heights = null)
     {
         if (grid == null || tiles == null) return;
+        int tileCount = grid.TileCount;
         var random = new System.Random(unchecked(seed ^ 0x434c4946));
-        var counts = new byte[grid.TileCount];
-        var candidates = new List<(int tile, float score)>();
-        int placed = 0;
         maxEdges = Mathf.Clamp(maxEdges, 1, 6);
         minimumDrop = Mathf.Max(0.001f, minimumDrop);
+        if (heights != null) minimumDrop = Mathf.Max(minimumDrop, MinimumStep);
+        int minimumLine = heights != null ? MinimumLine : 1;
         float Height(int i) => heights == null ? tiles[i].elevation : heights[i];
-        if (heights != null) minimumDrop = Mathf.Max(minimumDrop, 1.6f);
         float Rand() => (float)random.NextDouble();
-        bool Land(int i) => tiles.TryGetValue(i, out var t) && t != null && t.isPassable &&
-            t.isLand && !t.isMountain && !t.isLake && !t.isRiver && t.biome != Biome.Lava;
-        bool Protected(HexTileData t) => t.HasCity || t.HasImprovement || t.HasResource || t.district != null;
-        var passable = new bool[grid.TileCount];
-        var directions = new byte[grid.TileCount * 6];
-        var blocked = new byte[grid.TileCount];
-        for (int i=0;i<grid.TileCount;i++)
-        {
-            passable[i] = Land(i);
-            for (int edge=0;edge<grid.neighbors[i].Count;edge++)
-                directions[i*6+edge] = (byte)HexEdgeTraversal.GetDirection(grid.tileCenters[i],grid.tileCenters[grid.neighbors[i][edge]],grid.HorizontalPeriod);
-        }
-        bool Open(int a, int b) => (blocked[a] & (1 << HexEdgeTraversal.GetDirection(grid.tileCenters[a],grid.tileCenters[b],grid.HorizontalPeriod))) == 0;
 
-        // Test against every earlier removal. A surviving detour between the two endpoints
-        // preserves each original component, without requiring rivers or mountain passes.
-        var searchMarks = new int[grid.TileCount];
-        var searchQueue = new Queue<int>();
-        int searchId = 0;
-        bool HasRamp(int a, int b, bool shore)
+        var land = new bool[tileCount];
+        var ocean = new bool[tileCount];
+        var usable = new bool[tileCount]; // free of cities, resources and improvements
+        var around = new int[tileCount * 6]; // neighbor by direction, -1 where there is none
+        for (int i = 0; i < tileCount; i++)
         {
-            foreach (int via in grid.neighbors[a])
-                if (via != b && passable[via] && Open(a,via) && grid.neighbors[via].Contains(b) && Open(via,b))
-                    return true;
-            if (shore) return false;
-            searchId++;
-            searchQueue.Clear();
-            searchQueue.Enqueue(a);
-            searchMarks[a] = searchId;
-            while (searchQueue.Count > 0)
+            for (int d = 0; d < 6; d++) around[i * 6 + d] = -1;
+            foreach (int n in grid.neighbors[i])
+                around[i * 6 + HexEdgeTraversal.GetDirection(grid.tileCenters[i], grid.tileCenters[n], grid.HorizontalPeriod)] = n;
+            if (!tiles.TryGetValue(i, out var t) || t == null) continue;
+            t.cliffEdgeMask = t.cliffHigherSideMask = 0;
+            land[i] = t.isPassable && t.isLand && !t.isMountain && !t.isLake && !t.isRiver && t.biome != Biome.Lava;
+            ocean[i] = t.waterType == TileWaterType.Ocean && !t.isRiver;
+            usable[i] = !(t.HasCity || t.HasImprovement || t.HasResource || t.district != null);
+        }
+        HexEdgeTraversal.InvalidateAccessibility();
+
+        var blocked = new byte[tileCount];
+        var counts = new byte[tileCount];
+        var isTop = new bool[tileCount];
+        var isFoot = new bool[tileCount];
+        bool Open(int a, int d) => (blocked[a] & (1 << d)) == 0;
+
+        // Every cut leaves another way between its two sides, so no region is ever sealed off.
+        var marks = new int[tileCount];
+        var steps = new int[tileCount];
+        var queue = new Queue<int>();
+        int search = 0;
+        bool HasWayRound(int a, int dir)
+        {
+            int b = around[a * 6 + dir];
+            search++;
+            queue.Clear();
+            queue.Enqueue(a);
+            marks[a] = search;
+            while (queue.Count > 0)
             {
-                int current = searchQueue.Dequeue();
-                var neighbors = grid.neighbors[current];
-                for (int edge=0;edge<neighbors.Count;edge++)
+                int current = queue.Dequeue();
+                for (int d = 0; d < 6; d++)
                 {
-                    int next = neighbors[edge];
-                    if ((current == a && next == b) || searchMarks[next] == searchId ||
-                        (blocked[current] & (1 << directions[current*6+edge])) != 0) continue;
+                    int next = around[current * 6 + d];
+                    if (next < 0 || marks[next] == search || !land[next] || !Open(current, d) || current == a && d == dir) continue;
                     if (next == b) return true;
-                    if (!passable[next]) continue;
-                    searchMarks[next] = searchId;
-                    searchQueue.Enqueue(next);
+                    marks[next] = search;
+                    queue.Enqueue(next);
                 }
             }
             return false;
         }
 
-        for (int i = 0; i < grid.TileCount; i++)
+        // A sea cliff needs another landing a short walk away.
+        bool HasLanding(int a, int dir)
         {
-            if (!tiles.TryGetValue(i, out var tile) || tile == null) continue;
-            tile.cliffEdgeMask = tile.cliffHigherSideMask = 0;
-            if (!Land(i) || Protected(tile)) continue;
-            int upland = 0;
-            float relief = 0;
-            foreach (int n in grid.neighbors[i])
+            search++;
+            queue.Clear();
+            queue.Enqueue(a);
+            marks[a] = search;
+            steps[a] = 0;
+            while (queue.Count > 0)
             {
-                if (!tiles.TryGetValue(n, out var other) || other == null) continue;
-                if (other.isHill || other.isMountain) upland++;
-                if (!Protected(other) && (Land(n) || (coast > 0 && other.waterType == TileWaterType.Ocean && !other.isRiver))) relief = Mathf.Max(relief, Height(i) - Height(n));
+                int current = queue.Dequeue();
+                for (int d = 0; d < 6; d++)
+                {
+                    int next = around[current * 6 + d];
+                    if (next < 0 || !Open(current, d) || current == a && d == dir) continue;
+                    if (ocean[next]) return true;
+                    if (!land[next] || marks[next] == search || steps[current] >= LandingSearch) continue;
+                    marks[next] = search;
+                    steps[next] = steps[current] + 1;
+                    queue.Enqueue(next);
+                }
             }
-            if (relief < minimumDrop) continue;
+            return false;
+        }
+
+        float Drop(int a, int d, bool sea)
+        {
+            int b = a < 0 ? -1 : around[a * 6 + d];
+            if (b < 0 || !land[a] || !usable[a] || !usable[b] || (sea ? !ocean[b] : !land[b])) return 0f;
+            float drop = Height(a) - Height(b);
+            return drop >= minimumDrop ? drop : 0f;
+        }
+
+        float Geology(int i)
+        {
             Vector3 p = grid.tileCenters[i];
             float phase = 2 * Mathf.PI * p.x / grid.HorizontalPeriod;
             float z = p.z / (grid.GetLookupData().s * 5f);
-            float geology = Mathf.PerlinNoise((seed & 1023) + Mathf.Cos(phase) * grid.Width / 16f + z,
+            return Mathf.PerlinNoise((seed & 1023) + Mathf.Cos(phase) * grid.Width / 16f + z,
                 ((seed >> 10) & 1023) + Mathf.Sin(phase) * grid.Width / 16f - z);
-            float score = Mathf.Lerp(Rand(), geology, continuity) + 0.16f * tile.visualRelief01
-                + 0.8f * relief / (1 + relief) + plateau * upland * 0.08f;
-            candidates.Add((i, score));
         }
 
-        bool Add(int a, int b)
+        // An edge is stored as upper tile * 6 + direction of the lower tile.
+        void Draw(bool sea, float share)
         {
-            if (!HexEdgeTraversal.SetCliffBetween(grid, tiles, a, b, true, false)) return false;
-            int d = HexEdgeTraversal.GetDirection(grid.tileCenters[a],grid.tileCenters[b],grid.HorizontalPeriod);
-            blocked[a] |= (byte)(1<<d);
-            blocked[b] |= (byte)(1<<((d+3)%6));
-            if (counts[a]++ == 0) placed++;
-            counts[b]++;
-            return true;
-        }
-
-        HexEdgeTraversal.InvalidateAccessibility();
-        int target = Mathf.RoundToInt(candidates.Count * Mathf.Clamp01(frequency));
-        // Always leave an alternate landing on the same coast.
-        foreach (var candidate in candidates)
-        {
-            if (placed >= target) break;
-            int i = candidate.tile;
-            if (Rand() >= coast * (0.5f + tiles[i].visualRelief01)) continue;
-            foreach (int n in grid.neighbors[i])
-                if (tiles.TryGetValue(n, out var sea) && sea != null && sea.waterType == TileWaterType.Ocean &&
-                    !sea.isRiver && !Protected(sea) && Height(i) - Height(n) >= minimumDrop &&
-                    counts[n] < maxEdges && HasRamp(i, n, true) && Add(i, n)) break;
-        }
-
-        candidates.Sort((a, b) => a.score == b.score ? a.tile.CompareTo(b.tile) : b.score.CompareTo(a.score));
-        var eligible = new bool[grid.TileCount];
-        foreach (var item in candidates) eligible[item.tile] = true;
-        var fronts = new Queue<int>();
-        int cursor = 0;
-        while (placed < target && (cursor < candidates.Count || fronts.Count > 0))
-        {
-            int i = fronts.Count > 0 ? fronts.Dequeue() : candidates[cursor++].tile;
-            if (!eligible[i] || counts[i] != 0) continue;
-            eligible[i] = false;
-            bool extends = false;
-            foreach (int nearby in grid.neighbors[i])
-                if (counts[nearby] > 0 && tiles[nearby].cliffHigherSideMask != 0) { extends = true; break; }
-            int limit = Rand() < plateau ? maxEdges : Rand() < continuity ? Mathf.Min(2, maxEdges) : 1;
-            if (extends) limit = Mathf.Max(limit, Mathf.Min(2,maxEdges));
-            int previous = -1;
-            for (int k = 0; k < limit; k++)
+            var edges = new List<(int edge, float score)>();
+            int tops = 0;
+            for (int a = 0; a < tileCount; a++)
             {
-                int best = -1;
-                float highest = float.NegativeInfinity;
-                foreach (int n in grid.neighbors[i])
+                if (!land[a]) continue;
+                bool any = false;
+                float geology = -1f;
+                for (int d = 0; d < 6; d++)
                 {
-                    if (!Land(n) || Protected(tiles[n]) || counts[n] >= maxEdges || !Open(i, n)) continue;
-                    float drop = Height(i) - Height(n);
-                    if (previous >= 0 && !grid.neighbors[previous].Contains(n)) continue;
-                    if (drop < minimumDrop || !HasRamp(i, n, false)) continue;
-                    bool joined = counts[n] > 0 || (previous >= 0 && grid.neighbors[previous].Contains(n));
-                    float score = drop / (1 + drop) + Rand() * 0.24f + (joined ? continuity : 0f);
-                    if (score > highest) { best = n; highest = score; }
+                    float drop = Drop(a, d, sea);
+                    if (drop <= 0f) continue;
+                    any = true;
+                    if (geology < 0f) geology = Mathf.Lerp(Rand(), Geology(a), continuity);
+                    // Low ground with a second wall across from this one makes a corridor.
+                    int b = around[a * 6 + d];
+                    bool facing = false;
+                    for (int k = -1; k <= 1 && !facing && !sea; k++)
+                    {
+                        int across = around[b * 6 + (d + k + 6) % 6];
+                        if (across < 0) continue;
+                        facing = land[across] && Height(across) - Height(b) >= minimumDrop || tiles.TryGetValue(across, out var wall) && wall.isMountain;
+                    }
+                    edges.Add((a * 6 + d, geology + 0.35f * drop / (1f + drop) + (facing ? 0.2f : 0f)));
                 }
-                if (best < 0 || !Add(i, best)) break;
-                previous = best;
-                if (Rand() < continuity)
-                    foreach (int adjacent in grid.neighbors[i])
-                        if (eligible[adjacent] && grid.neighbors[best].Contains(adjacent) &&
-                            Height(adjacent) - Height(best) >= minimumDrop)
-                        { fronts.Enqueue(adjacent); break; }
+                if (any) tops++;
+            }
+            int target = Mathf.RoundToInt(tops * Mathf.Clamp01(share)), placed = 0;
+            edges.Sort((x, y) => x.score == y.score ? x.edge.CompareTo(y.edge) : y.score.CompareTo(x.score));
+            var visited = new HashSet<int>();
+            var line = new List<int>();
+            var forward = new List<int>();
+
+            // Continues the border around one end of an edge: either the same upper tile meets the next lower
+            // tile, or the next upper tile meets the same lower one.
+            void Follow(int edge, int side, int limit, List<int> into)
+            {
+                while (into.Count < limit)
+                {
+                    int a = edge / 6, d = edge % 6;
+                    int turn = (d + side + 6) % 6, back = (d - side + 6) % 6, next = around[a * 6 + turn];
+                    if (next < 0) return;
+                    float same = Drop(a, turn, sea), other = Drop(next, back, sea);
+                    if (same <= 0f && other <= 0f) return;
+                    edge = same >= other ? a * 6 + turn : next * 6 + back;
+                    if (!visited.Add(edge)) return;
+                    into.Add(edge);
+                }
+            }
+
+            foreach (var start in edges)
+            {
+                if (placed >= target) break;
+                if (!visited.Add(start.edge)) continue;
+                int limit = Rand() < plateau ? 40 : 22;
+                line.Clear();
+                forward.Clear();
+                Follow(start.edge, -1, limit / 2, line);
+                line.Reverse();
+                line.Add(start.edge);
+                Follow(start.edge, 1, limit / 2, forward);
+                line.AddRange(forward);
+                if (line.Count < minimumLine) continue;
+
+                int run = 0, runLimit = Mathf.RoundToInt(Mathf.Lerp(5f, 9f, continuity)) + random.Next(4);
+                for (int k = 0; k < line.Count; k++)
+                {
+                    // A line that opens for a ramp needs enough length left to pick up again.
+                    if (run >= runLimit)
+                    {
+                        run = 0;
+                        if (line.Count - k - 1 < Mathf.Min(3, minimumLine)) break;
+                        continue;
+                    }
+                    int a = line[k] / 6, d = line[k] % 6, b = around[a * 6 + d];
+                    // Lines never stack: the foot of one is not the top of another.
+                    bool fits = counts[a] < maxEdges && counts[b] < maxEdges && !isFoot[a] && !isTop[b] && Open(a, d);
+                    if (!fits || !(sea ? HasLanding(a, d) : HasWayRound(a, d)) ||
+                        !HexEdgeTraversal.SetCliffBetween(grid, tiles, a, b, true, false)) { run = 0; continue; }
+                    blocked[a] |= (byte)(1 << d);
+                    blocked[b] |= (byte)(1 << (d + 3) % 6);
+                    counts[a]++;
+                    counts[b]++;
+                    if (!isTop[a]) { isTop[a] = true; placed++; }
+                    if (!sea) isFoot[b] = true;
+                    run++;
+                    if (placed >= target && minimumLine == 1) break;
+                }
             }
         }
+
+        Draw(true, coast);
+        Draw(false, frequency);
     }
 }

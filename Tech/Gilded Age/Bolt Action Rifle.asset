@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Bolt Action Rifle
   techAge: 13
-  description: 
+  description: "Lift the handle, draw it back, push it forward, and lock it down. A trained soldier can fire fifteen aimed shots in a minute while lying flat on the ground."
   techIcon: {fileID: 21300000, guid: d8827834d19e6c146899f1a981f06ee3, type: 3}
   positionHint: 0
   category: 1

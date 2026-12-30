@@ -1,0 +1,77 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c281ecb74ce25a4ba6f8fc8dc7f76f0, type: 3}
+  m_Name: Trade Post
+  m_EditorClassIdentifier: Assembly-CSharp::ImprovementData
+  improvementName: Trade Post
+  icon: {fileID: 21300000, guid: abfb0af27a9988f41ad7cf57781a1292, type: 3}
+  description: "A small stop where caravans rest and exchange goods. Extends land trade routes. Provides +2 Gold."
+  tradeNodeCapability:
+    providesTradeNode: 1
+    nodeType: 1
+    supportedDomains: 1
+    tradeRange: 0
+    surfaceTradeRange: 6
+    civilizationRouteCapacityBonus: 0
+    canOriginateRoutes: 0
+    canReceiveRoutes: 1
+    canRelayRoutes: 1
+    routeGoldModifier: 0
+  workCost: 25
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    icon: {fileID: 21300000, guid: abfb0af27a9988f41ad7cf57781a1292, type: 3}
+  - cultureGroup: 1
+    icon: {fileID: 21300000, guid: abfb0af27a9988f41ad7cf57781a1292, type: 3}
+  - cultureGroup: 2
+    icon: {fileID: 21300000, guid: 399b2eb7e4e774141975e24623afed4b, type: 3}
+  - cultureGroup: 3
+    icon: {fileID: 21300000, guid: d24c4f88172e7c7409cf221183e365b4, type: 3}
+  - cultureGroup: 4
+    icon: {fileID: 21300000, guid: e309ac75e3d8da445a0f1f743cf15888, type: 3}
+  - cultureGroup: 9
+    icon: {fileID: 21300000, guid: fc7ca5cf0a3ce4445ac9a44b9c86143e, type: 3}
+  - cultureGroup: 10
+    icon: {fileID: 21300000, guid: 1f1c670260d91d445b4b53c9b9930817, type: 3}
+  - cultureGroup: 12
+    icon: {fileID: 21300000, guid: 0d96e1a4f405ac948af04095bc526b10, type: 3}
+  - cultureGroup: 13
+    icon: {fileID: 21300000, guid: 4165c63e04cfff047af1711b4efca641, type: 3}
+  allowedBiomes: 
+  requiredTechs:
+  - {fileID: 11400000, guid: acf6f3baba4deee4d91d35628d75e9bf, type: 2}
+  canBuildInNeutralTerritory: 0
+  foodPerTurn: 0
+  productionPerTurn: 0
+  goldPerTurn: 2
+  availableUpgrades:
+  - upgradeName: Merchant Stalls
+    upgradeId: 
+    icon: {fileID: 21300000, guid: 3a88de0c4d0a888458bff86d70e190ff, type: 3}
+    requiredTech: {fileID: 11400000, guid: 25f6287403121f74586c1375ba948dd7, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 50
+    additionalGold: 1
+  - upgradeName: Weighing Scale
+    upgradeId: 
+    icon: {fileID: 21300000, guid: b87f9bd84ec5f4045be8411c7d866377, type: 3}
+    requiredTech: {fileID: 0}
+    requiredCulture: {fileID: 11400000, guid: 768fcf8eb9193264fb53a33ad57073f8, type: 2}
+    goldCost: 40
+    additionalGold: 1
+  - upgradeName: Coin Mint Table
+    upgradeId: 
+    icon: {fileID: 21300000, guid: bcd33e9a2b5145c44993df2cdcb67e67, type: 3}
+    requiredTech: {fileID: 0}
+    requiredCulture: {fileID: 11400000, guid: 6b1c763e812cc63459cfeea0a881bd4c, type: 2}
+    goldCost: 60
+    additionalGold: 1

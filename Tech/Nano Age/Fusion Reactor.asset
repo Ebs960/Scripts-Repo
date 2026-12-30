@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Fusion Reactor
   techAge: 16
-  description: 
+  description: "For a hundred years, it was always thirty years away."
   techIcon: {fileID: 21300000, guid: fbae589ef647f4b429680d111e27e73d, type: 3}
   positionHint: 0
   category: 6

@@ -14,8 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Salvation
   cultureAge: 5
-  description: A cultural tradition focused on spiritual salvation, moral discipline,
-    and faith-led social unity.
+  description: "There is a life after this one, and a way to reach it. For the poor, the sick, and the enslaved, this is very good news."
   cultureIcon: {fileID: 21300000, guid: 6bd82e1421b20f04c8ee97eaf11e6513, type: 3}
   positionHint: 0
   category: 3

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Genetic Caste System
   cultureAge: 17
-  description: 
+  description: "\"All animals are equal, but some animals are more equal than others.\"\n- George Orwell, Animal Farm"
   cultureIcon: {fileID: 21300000, guid: 3e568681f9e6b1f458d026b82c731dd5, type: 3}
   positionHint: 0
   category: 3
@@ -31,9 +31,9 @@ MonoBehaviour:
   unlockedLeaders: []
   attackBonus: 0
   meleeAttackBonus: 0
-  rangedAttackBonus: 5
-  cityAttackBonus: 5
-  defenseBonus: 5
+  rangedAttackBonus: 0.25
+  cityAttackBonus: 0.25
+  defenseBonus: 0.25
   movementBonus: 0
   foodModifier: 0
   productionModifier: 0

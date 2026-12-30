@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Robot Rights
   cultureAge: 16
-  description: 
+  description: "The courts are asked whether something that was built can also be wronged."
   cultureIcon: {fileID: 21300000, guid: 88f00de7aeca5d04ca80eece9156e237, type: 3}
   positionHint: 0
   category: 7

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Fanaticism
   cultureAge: 7
-  description: 
+  description: "\"Fanaticism consists in redoubling your effort when you have forgotten your aim.\"\n- George Santayana, The Life of Reason"
   cultureIcon: {fileID: 21300000, guid: f406e5c5293a62a40a27bcde6ce1b8d8, type: 3}
   positionHint: 0
   category: 1
@@ -30,7 +30,7 @@ MonoBehaviour:
   unlockedGovernments: []
   unlockedReligions: []
   unlockedLeaders: []
-  attackBonus: 0
+  attackBonus: 0.05
   meleeAttackBonus: 0
   rangedAttackBonus: 0
   cityAttackBonus: 0
@@ -53,7 +53,8 @@ MonoBehaviour:
   flatFaithBonus: 0
   flatPolicyPointsBonus: 0
   additionalGovernorSlots: 0
-  unlockedGovernorTraits: []
+  unlockedGovernorTraits:
+  - {fileID: 11400000, guid: 001122334455aabb66cc77dd8899eeff, type: 2}
   enablesGovernors: 0
   unitBonuses: []
   unitYieldBonuses: []

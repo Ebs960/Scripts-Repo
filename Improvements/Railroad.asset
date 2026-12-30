@@ -37,7 +37,7 @@ MonoBehaviour:
   requiredResources: []
   hasSubstituteRequiredResources: 0
   requiredTechs:
-  - {fileID: 11400000, guid: 6df710f7257a40643801584658254efa, type: 2}
+  - {fileID: 11400000, guid: c0affabca4e086c42bcf9ba1f60d7311, type: 2}
   requiredCultures: []
   isUnderwaterImprovement: 0
   isOrbitalImprovement: 0

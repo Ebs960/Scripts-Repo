@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Brain Links
   cultureAge: 16
-  description: 
+  description: "A fine mesh laid over the brain lets a person write a letter or steer a machine by thought alone."
   cultureIcon: {fileID: 21300000, guid: 1256d00f1ba8e524189f10af919a06f6, type: 3}
   positionHint: 0
   category: 5
@@ -38,7 +38,7 @@ MonoBehaviour:
   foodModifier: 0
   productionModifier: 0
   goldModifier: 0
-  scienceModifier: 0
+  scienceModifier: 0.1
   cultureModifier: 0
   faithModifier: 0
   policyPointsModifier: 0

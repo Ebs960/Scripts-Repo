@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Horology
   techAge: 10
-  description: 
+  description: "A clock that keeps good time at sea can tell a captain how far he has sailed. Until now, many ships learned where the land was only when they struck it."
   techIcon: {fileID: 21300000, guid: a37ddca997417cb48b86d6b9ff0a982c, type: 3}
   positionHint: 0
   category: 6
@@ -30,10 +30,10 @@ MonoBehaviour:
   unlockedLeaders: []
   unlocksReligion: 0
   attackBonus: 0
-  meleeAttackBonus: 3
+  meleeAttackBonus: 0.15
   rangedAttackBonus: 0
   cityAttackBonus: 0
-  defenseBonus: 2
+  defenseBonus: 0.1
   movementBonus: 0
   foodModifier: 0
   productionModifier: 0

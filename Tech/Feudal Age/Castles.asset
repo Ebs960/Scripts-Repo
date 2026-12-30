@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Castles
   techAge: 7
-  description: 
+  description: "Stone walls, a deep well, and a year's supply of grain. From behind them, a small garrison can hold off a much larger army."
   techIcon: {fileID: 21300000, guid: 4ed5e5e511401b14f95dd2839cb8f927, type: 3}
   positionHint: 0
   category: 0

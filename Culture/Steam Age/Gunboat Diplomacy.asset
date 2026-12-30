@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Gunboat Diplomacy
   cultureAge: 12
-  description: 
+  description: "The negotiations are polite. The warships are anchored in the harbor, where everyone in the room can see them."
   cultureIcon: {fileID: 0}
   positionHint: 0
   category: 3
@@ -54,7 +54,19 @@ MonoBehaviour:
   additionalGovernorSlots: 0
   unlockedGovernorTraits: []
   enablesGovernors: 0
-  unitBonuses: []
+  unitBonuses:
+  - unit: {fileID: 0}
+    useUnitCategoryFilter: 1
+    unitCategory: 11
+    attackPct: 0.1
+  - unit: {fileID: 0}
+    useUnitCategoryFilter: 1
+    unitCategory: 26
+    attackPct: 0.1
+  - unit: {fileID: 0}
+    useUnitCategoryFilter: 1
+    unitCategory: 27
+    attackPct: 0.1
   unitYieldBonuses: []
   workerBonuses: []
   workerYieldBonuses: []

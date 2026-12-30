@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Forts
   techAge: 4
-  description: 
+  description: "A few hundred soldiers can hold a mountain pass against thousands, if someone has the good sense to build there first."
   techIcon: {fileID: 21300000, guid: 5d65e95e15a24f64fa66fe21e2099427, type: 3}
   positionHint: 0
   category: 0

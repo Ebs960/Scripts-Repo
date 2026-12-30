@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Antimatter Forging
   techAge: 19
-  description: 
+  description: "A single gram, if it ever touched the wall of its container, would level a city."
   techIcon: {fileID: 21300000, guid: a40f00fcae77cc043930772f4e6dcfa7, type: 3}
   positionHint: 0
   category: 6

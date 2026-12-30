@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Plantation Economy
   cultureAge: 10
-  description: 
+  description: "The whole estate grows a single crop, to be sold across the sea. Slaves plant it and slaves harvest it, and the owner may live too far away to ever see it done."
   cultureIcon: {fileID: 21300000, guid: 80b7c13b026f07a4a991b0b4b8a8b7bb, type: 3}
   positionHint: 0
   category: 2
@@ -37,7 +37,7 @@ MonoBehaviour:
   movementBonus: 0
   foodModifier: 0
   productionModifier: 0
-  goldModifier: 0
+  goldModifier: 0.05
   scienceModifier: 0
   cultureModifier: 0
   faithModifier: 0

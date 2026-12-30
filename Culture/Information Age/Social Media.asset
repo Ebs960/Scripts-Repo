@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Social Media
   cultureAge: 15
-  description: 
+  description: "Anyone can publish to the whole world, at no cost and with no editor."
   cultureIcon: {fileID: 21300000, guid: 7d106ecde267f9e44805bfb968e00f98, type: 3}
   positionHint: 0
   category: 3

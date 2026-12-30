@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Romanticism
   cultureAge: 11
-  description: 
+  description: "\"The world is too much with us; late and soon,\nGetting and spending, we lay waste our powers.\"\n- William Wordsworth"
   cultureIcon: {fileID: 0}
   positionHint: 0
   category: 3

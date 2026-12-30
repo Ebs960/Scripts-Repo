@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Monarchy
   cultureAge: 3
-  description: 
+  description: "\"Uneasy lies the head that wears a crown.\"\n- William Shakespeare, Henry IV, Part 2"
   cultureIcon: {fileID: 21300000, guid: 42990c72ded8c8744b6f28b684cfe8ad, type: 3}
   positionHint: 0
   category: 1

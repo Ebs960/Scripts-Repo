@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Royal Authority
   techAge: 8
-  description: 
+  description: "The great lords once treated the king as the first among equals. He has begun to correct them."
   techIcon: {fileID: 21300000, guid: 74a9398813003ac48bed65c9316ff22c, type: 3}
   positionHint: 0
   category: 7

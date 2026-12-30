@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Joy Riding
   cultureAge: 11
-  description: 
+  description: "The carriage is going nowhere in particular. The roads are good, the horses are fresh, and there are still a few hours of light left."
   cultureIcon: {fileID: 21300000, guid: a125459817d368f4288ebb33bfe3b3c9, type: 3}
   positionHint: 0
   category: 3

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Power Armor
   techAge: 16
-  description: 
+  description: "A soldier in powered armor can lift a small car, march through rifle fire, and never feel the weight of the suit."
   techIcon: {fileID: 21300000, guid: eee79ac5d64603744aa576a90422635b, type: 3}
   positionHint: 0
   category: 1

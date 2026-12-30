@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Solar Graffiti
   cultureAge: 19
-  description: 
+  description: "Someone has written their name across the face of a star, in letters larger than planets."
   cultureIcon: {fileID: 21300000, guid: d0245a55401f9c6418a75106f9f10892, type: 3}
   positionHint: 0
   category: 3

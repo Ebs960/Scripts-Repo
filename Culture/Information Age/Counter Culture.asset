@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Counter Culture
   cultureAge: 15
-  description: 
+  description: "\"Turn on, tune in, drop out.\"\n- Timothy Leary"
   cultureIcon: {fileID: 21300000, guid: 84da1030d6586bf408a94fc63a60836e, type: 3}
   positionHint: 0
   category: 3

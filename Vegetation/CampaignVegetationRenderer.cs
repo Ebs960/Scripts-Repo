@@ -402,6 +402,7 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
         float spread = _database.tileSpread * context.hexRadius;
         Vector3 chunkOrigin = new Vector3(-_manager.MapWidth * 0.5f + chunk.ChunkX * _manager.ColumnWidth, _manager.FlatY, chunk.transform.localPosition.z);
         float chunkScale = Mathf.Max(0.0001f, chunk.transform.lossyScale.y);
+        float authoredRadius = context.hexRadius / Mathf.Max(0.0001f, GameManager.MapPhysicalScale);
         float seaLevel = _planet.SeaLevelWorldY;
 
         for (int i = 0; i < count; i++)
@@ -456,12 +457,14 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
                     continue;
 
                 float size = ForestDistribution.UnitValue(seed ^ 0x2A65C3D1, context.index, item);
-                float height = Mathf.Lerp(model.heightRange.x, model.heightRange.y, size) * context.hexRadius;
                 var style = _manager.ActiveTerrainStyle;
-                if (category == VegetationCategory.Tree && style != null)
-                    height = (model.heightRange.x + model.heightRange.y) * 0.5f * context.hexRadius
-                        * (1f + (size * 2f - 1f) * style.treeHeightVariation);
-                world.y = groundY + model.groundOffset * context.hexRadius;
+                bool authored = category == VegetationCategory.Tree || category == VegetationCategory.DeadTree;
+                // Trees keep their authored prefab dimensions. Grass sizes are authored in hex radii of the
+                // original map, so neither follows the physical tile size.
+                float scale = authored
+                    ? _database.authoredTreeScale
+                    : model.ScaleForHeight(Mathf.Lerp(model.heightRange.x, model.heightRange.y, size) * authoredRadius);
+                world.y = groundY + model.groundOffset * authoredRadius;
                 Vector3 local = world - chunkOrigin;
                 float jitter = ForestDistribution.UnitValue(seed ^ 0x7F4A7C15, context.index, item);
                 float random = category == VegetationCategory.Rock
@@ -480,7 +483,7 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
                 _renderer.Add(chunkIndex, model, new VegetationInstance
                 {
                     position = local,
-                    scale = model.ScaleForHeight(height) / chunkScale,
+                    scale = scale / chunkScale,
                     yaw = ForestDistribution.UnitValue(seed ^ 0x3C6EF372, context.index, item) * Mathf.PI * 2f,
                     random = random,
                     tile = (uint)context.index,

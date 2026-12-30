@@ -1,0 +1,67 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c281ecb74ce25a4ba6f8fc8dc7f76f0, type: 3}
+  m_Name: Sailing Trawler
+  m_EditorClassIdentifier: Assembly-CSharp::ImprovementData
+  improvementName: Sailing Trawler
+  icon: {fileID: 21300000, guid: 2851545cdc9a5d34fafab3fbbaab4b6b, type: 3}
+  description: "Broad sailing boats drag weighted nets behind them. Provides +4 Food and +1 Gold."
+  workCost: 45
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    icon: {fileID: 21300000, guid: 2851545cdc9a5d34fafab3fbbaab4b6b, type: 3}
+  - cultureGroup: 1
+    icon: {fileID: 21300000, guid: 2851545cdc9a5d34fafab3fbbaab4b6b, type: 3}
+  - cultureGroup: 2
+    icon: {fileID: 21300000, guid: e78b91a316792cd4eaa106fd2bef1ca7, type: 3}
+  - cultureGroup: 3
+    icon: {fileID: 21300000, guid: 729b50c44169d5d44aad527f3017ff99, type: 3}
+  - cultureGroup: 4
+    icon: {fileID: 21300000, guid: f4da200fa55c18642b51545488acb677, type: 3}
+  - cultureGroup: 9
+    icon: {fileID: 21300000, guid: 31f71d7a5448d5b4e917706b3a15ac5a, type: 3}
+  - cultureGroup: 10
+    icon: {fileID: 21300000, guid: a0d615612618acf4b89dcaccd00fb339, type: 3}
+  - cultureGroup: 12
+    icon: {fileID: 21300000, guid: c44a261575057144baa5370471517ed8, type: 3}
+  - cultureGroup: 13
+    icon: {fileID: 21300000, guid: 611320771faaf6f428650fe76301552a, type: 3}
+  allowedBiomes: 
+  requiredTileResourceDeposits:
+  - {fileID: 11400000, guid: f279b25755ec0914896b32aa5625ac8f, type: 2}
+  - {fileID: 11400000, guid: 0ce1dc3f7c2203f418b4d5315a0707b9, type: 2}
+  - {fileID: 11400000, guid: c46e3e10ec73afe4dac7bd3f6d466e7f, type: 2}
+  - {fileID: 11400000, guid: 6e842d67f0390824f9a63d859b022754, type: 2}
+  requiredTechs:
+  - {fileID: 11400000, guid: d82370d1be2c4104f9690a878d9ef6ca, type: 2}
+  builtOnWater: 1
+  foodPerTurn: 4
+  productionPerTurn: 0
+  goldPerTurn: 1
+  replacesImprovements:
+  - {fileID: 11400000, guid: 6fc57362a5a4f3842981b4866ef10759, type: 2}
+  availableUpgrades:
+  - upgradeName: Trawl Beam
+    upgradeId: 
+    icon: {fileID: 21300000, guid: 952360c8c2b797747aaf677f79f2ca3e, type: 3}
+    requiredTech: {fileID: 11400000, guid: d82370d1be2c4104f9690a878d9ef6ca, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 90
+    additionalFood: 1
+  - upgradeName: Salted Fish Barrels
+    upgradeId: 
+    icon: {fileID: 21300000, guid: 01c1eb0591d25d845828420a37cb6772, type: 3}
+    requiredTech: {fileID: 11400000, guid: 610c259f16d96634780a8da781b6c6fc, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 90
+    additionalFood: 1
+    additionalGold: 1

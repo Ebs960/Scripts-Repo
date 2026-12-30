@@ -1,0 +1,82 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c281ecb74ce25a4ba6f8fc8dc7f76f0, type: 3}
+  m_Name: Freight Depot
+  m_EditorClassIdentifier: Assembly-CSharp::ImprovementData
+  improvementName: Freight Depot
+  icon: {fileID: 21300000, guid: 3c15a45fd9b99cc47b881592b49b086a, type: 3}
+  description: "Trains are loaded, sorted, and sent on around the clock. Extends land trade routes and supports two more. Provides +8 Gold and +3 Production."
+  tradeNodeCapability:
+    providesTradeNode: 1
+    nodeType: 1
+    supportedDomains: 1
+    tradeRange: 0
+    surfaceTradeRange: 18
+    civilizationRouteCapacityBonus: 2
+    canOriginateRoutes: 0
+    canReceiveRoutes: 1
+    canRelayRoutes: 1
+    routeGoldModifier: 0.08
+  workCost: 45
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    icon: {fileID: 21300000, guid: 3c15a45fd9b99cc47b881592b49b086a, type: 3}
+  - cultureGroup: 1
+    icon: {fileID: 21300000, guid: 3c15a45fd9b99cc47b881592b49b086a, type: 3}
+  - cultureGroup: 2
+    icon: {fileID: 21300000, guid: c2b039a3245cb5d4fb79866325ef966f, type: 3}
+  - cultureGroup: 3
+    icon: {fileID: 21300000, guid: 790c2736c223b8d4598962fcfddb0a3d, type: 3}
+  - cultureGroup: 4
+    icon: {fileID: 21300000, guid: f9c1c906026fe7340aab1ecfc59e64a6, type: 3}
+  - cultureGroup: 9
+    icon: {fileID: 21300000, guid: b9e89aa2f817bf64585c6a622e47d10e, type: 3}
+  - cultureGroup: 10
+    icon: {fileID: 21300000, guid: c9bd6828a4de0f147b9817a27083434c, type: 3}
+  - cultureGroup: 12
+    icon: {fileID: 21300000, guid: 8f9f4159b1f69724f993b19eed5d2fef, type: 3}
+  - cultureGroup: 13
+    icon: {fileID: 21300000, guid: bf8a45208ce02ad48b77180181a094bd, type: 3}
+  allowedBiomes: 
+  requiredTechs:
+  - {fileID: 11400000, guid: c0affabca4e086c42bcf9ba1f60d7311, type: 2}
+  canBuildInNeutralTerritory: 0
+  foodPerTurn: 0
+  productionPerTurn: 3
+  goldPerTurn: 8
+  replacesImprovements:
+  - {fileID: 11400000, guid: a68b019b6d244133a4df142f24f51ead, type: 2}
+  availableUpgrades:
+  - upgradeName: Rail Export Depot
+    upgradeId: 
+    icon: {fileID: 21300000, guid: 145a9a7cdbefdc3479b01a5bd5c875a0, type: 3}
+    requiredTech: {fileID: 11400000, guid: c0affabca4e086c42bcf9ba1f60d7311, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 200
+    additionalProduction: 1
+    additionalGold: 2
+  - upgradeName: Cold Storage Unit
+    upgradeId: 
+    icon: {fileID: 21300000, guid: 04ba4bbddbd0ba54db79d171501a4ae7, type: 3}
+    requiredTech: {fileID: 11400000, guid: a8c1e7e999286294e91b0f925f3cb2c6, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 220
+    additionalFood: 2
+    additionalGold: 1
+  - upgradeName: Loading Dock Extension
+    upgradeId: 
+    icon: {fileID: 21300000, guid: 3061138d4693f804098bba1e40ecc3d9, type: 3}
+    requiredTech: {fileID: 11400000, guid: 41fc12c0783860946bb766519f649041, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 240
+    additionalProduction: 1
+    additionalGold: 3

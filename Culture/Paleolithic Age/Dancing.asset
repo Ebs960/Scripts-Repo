@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Dancing
   m_EditorClassIdentifier: 
   cultureName: Dancing
-  description: Move your feet! Its good for you.
+  description: "Before there were temples or kings, there was the dance. It marked the hunt, the harvest, and the dead, and it made many people move as one."
   cultureIcon: {fileID: 21300000, guid: 898c9e3c84c6ee34680df98a59854c2d, type: 3}
   enablesTradeSystem: 0
   cultureCost: 8

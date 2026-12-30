@@ -44,7 +44,7 @@ public struct VegetationInstance
 
     /// <summary>Base position in the space of the chunk root the instance is drawn with.</summary>
     public Vector3 position;
-    /// <summary>Uniform scale applied to the normalized model.</summary>
+    /// <summary>Uniform scale applied to the authored model (1 = prefab size).</summary>
     public float scale;
     /// <summary>Yaw in radians.</summary>
     public float yaw;

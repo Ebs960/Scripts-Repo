@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Mind Control
   cultureAge: 18
-  description: 
+  description: "The subject remembers making the decision, and will gladly explain the reasons for it."
   cultureIcon: {fileID: 21300000, guid: e01b88fbe302b4c4eb161091b8e23975, type: 3}
   positionHint: 0
   category: 1
@@ -36,7 +36,7 @@ MonoBehaviour:
   defenseBonus: 0
   movementBonus: 0
   foodModifier: 0
-  productionModifier: 0
+  productionModifier: 0.1
   goldModifier: 0
   scienceModifier: 0
   cultureModifier: 0

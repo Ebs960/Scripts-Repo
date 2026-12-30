@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Jet Engine
   techAge: 14
-  description: 
+  description: "Air is drawn in, compressed, mixed with fuel, and burned, and the exhaust drives the aircraft forward. The propeller had a limit. This will take a pilot past the speed of sound."
   techIcon: {fileID: 21300000, guid: 7d98368b42d93de4b9120e96399b31c7, type: 3}
   positionHint: 0
   category: 1

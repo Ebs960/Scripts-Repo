@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   cultureName: Beads
   cultureAge: 1
-  description: Smooth and cool
+  description: "Shells from the coast are found far inland, drilled and strung with care. They serve no purpose except beauty, and people prize them above almost anything."
   cultureIcon: {fileID: 21300000, guid: d2d8771fcaafa5246a39a92f6715f265, type: 3}
   positionHint: 0
   category: 3

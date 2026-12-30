@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Currency
   techAge: 3
-  description: 
+  description: "Trading a goat for grain works until the farmer doesn't want a goat. Money solves that problem, and soon brings the tax collector."
   techIcon: {fileID: 21300000, guid: d621c83986e11de4bb693de83dd081b8, type: 3}
   positionHint: 0
   category: 2

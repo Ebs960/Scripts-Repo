@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Liberty
   cultureAge: 12
-  description: 
+  description: "\"Man is born free; and everywhere he is in chains.\"\n- Jean-Jacques Rousseau, The Social Contract"
   cultureIcon: {fileID: 21300000, guid: f611ee85fef2546438f915381b1108de, type: 3}
   positionHint: 0
   category: 3

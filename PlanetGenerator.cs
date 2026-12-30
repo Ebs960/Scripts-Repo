@@ -2750,6 +2750,12 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
         int isolatedMountainCount = 0;
         var isolatedPeakRandom = new System.Random(unchecked((int)(seed ^ 0x49534F50))); // "ISOP"
 
+        // Hills are the most suitable share of the land, not every tile that ends up above a fixed height.
+        // Smoothing lifts flat land beside uplands past hillElevationMin, which used to turn most of it into hills.
+        bool[] selectedHill = SelectHillTiles(isLandTile, isLakeTile, mountainRangeCore, mountainPass, mountainRangeStrength,
+            shapedNoisePerTile, hillSignalPerTile, tileCount);
+        float flatCeiling = Mathf.Max(flatElevationMin, Mathf.Min(flatElevationMax, hillElevationMin - 0.01f));
+
         // Second pass: assign biomes and build HexTileData using smoothed climate
         for (int i = 0; i < tileCount; i++)
         {
@@ -2774,15 +2780,12 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                     ? (Biome)thermalBiomeOverride[i]
                     : GetBiomeForTile(i, true, temperature, moisture);
 
-                float hillSignal = hillSignalPerTile[i];
                 float mountainSignal = mountainSignalPerTile[i];
                 float province = provinceNoisePerTile[i];
-                float hillThreshold = Mathf.Clamp01(hillNoiseCutoff + 0.14f - (province - 0.5f) * 0.08f);
                 // Outside ranges an exceptional peak needs both a much stronger signal and a
                 // sparse deterministic rarity roll. Roughness and favorable geology raise that
                 // rarity slightly without reverting to noise-carpet mountains.
                 float mountainThreshold = Mathf.Clamp01(mountainNoiseCutoff + 0.13f - (province - 0.5f) * 0.035f);
-                float hillSignalFloor = Mathf.Lerp(flatElevationMax, hillElevationMin, 0.55f);
                 float isolatedChance = isolatedMountainFrequency * Mathf.Clamp(motifFoldedRanges * motifRuggedness, 0.65f, 1.65f);
                 if (enableAdvancedGeologyFramework)
                 {
@@ -2798,7 +2801,6 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                 bool separateMountainSignal = mountainSignal > mountainThreshold &&
                     finalElevation >= hillElevationMin + (hillElevationMax - hillElevationMin) * 0.9f &&
                     isolatedPeakRandom.NextDouble() < isolatedChance;
-                bool separateHillSignal = hillSignal > hillThreshold && finalElevation >= hillSignalFloor;
 
                 if (mountainPass[i])
                 {
@@ -2816,15 +2818,11 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                     isolatedMountainCount++;
                     finalElevation = Mathf.Max(finalElevation, mountainElevationMin);
                 }
-                else if (mountainRangeStrength[i] >= 0.45f || finalElevation >= hillElevationMin || separateHillSignal)
+                else
                 {
                     bool biomeIsWater = (biome == Biome.Coast || biome == Biome.Seas || biome == Biome.Ocean || biome == Biome.Lake || biome == Biome.Lava || biome == Biome.River);
-                    if (!biomeIsWater)
-                    {
-                        isHill = true;
-                        if (finalElevation < hillElevationMin)
-                            finalElevation = Mathf.Lerp(finalElevation, hillElevationMin, Mathf.Lerp(0.5f, 1f, mountainRangeStrength[i]));
-                    }
+                    isHill = selectedHill[i] && !biomeIsWater;
+                    finalElevation = isHill ? Mathf.Clamp(finalElevation, hillElevationMin, hillElevationMax) : Mathf.Min(finalElevation, flatCeiling);
                 }
                 // Track land elevation range for later normalization
                 if (finalElevation < landElevMin) landElevMin = finalElevation;
@@ -3962,6 +3960,25 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
         else if (mapTypeName.Contains("Demonic")) mapType = MapType.Demonic;
         else if (mapTypeName.Contains("Frozen") || mapTypeName.Contains("Arctic") || mapTypeName.Contains("Glacial") || mapTypeName.Contains("Ice")) mapType = MapType.IceWorld;
         else mapType = MapType.Standard;
+    }
+
+    /// <summary>
+    /// Picks the hill tiles: the highest ground, the rolling hill noise and the foot of mountain ranges compete for a
+    /// share of the land set by hillNoiseCutoff (about 8% on Flat, 24% on Standard, 38% on Alpine).
+    /// </summary>
+    private bool[] SelectHillTiles(bool[] land, bool[] lake, bool[] rangeCore, bool[] pass, float[] rangeStrength,
+        float[] height, float[] rolling, int tileCount)
+    {
+        var selected = new bool[tileCount];
+        var candidates = new List<(int tile, float score)>();
+        for (int i = 0; i < tileCount; i++)
+            if (land[i] && !lake[i] && !rangeCore[i] && !pass[i])
+                candidates.Add((i, height[i] + 0.3f * rangeStrength[i] + 0.35f * (rolling[i] - 0.5f)));
+        candidates.Sort((a, b) => a.score == b.score ? a.tile.CompareTo(b.tile) : b.score.CompareTo(a.score));
+        float share = Mathf.Lerp(0.05f, 0.38f, Mathf.InverseLerp(0.9f, 0.55f, hillNoiseCutoff));
+        int count = Mathf.Min(candidates.Count, Mathf.RoundToInt(candidates.Count * share));
+        for (int k = 0; k < count; k++) selected[candidates[k].tile] = true;
+        return selected;
     }
 
     /// <summary>

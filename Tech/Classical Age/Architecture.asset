@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Architecture
   techAge: 5
-  description: 
+  description: "\"When we build, let us think that we build for ever.\"\n- John Ruskin, The Seven Lamps of Architecture"
   techIcon: {fileID: 21300000, guid: 4565b552e1cec874b9ee9fcdb05af846, type: 3}
   positionHint: 0
   category: 0

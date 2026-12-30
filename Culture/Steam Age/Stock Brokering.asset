@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Stock Brokering
   cultureAge: 12
-  description: 
+  description: "On the floor of the exchange, a nod or a raised hand can move a fortune. The broker takes a small share of every trade, whether the price is rising or falling."
   cultureIcon: {fileID: 0}
   positionHint: 0
   category: 3

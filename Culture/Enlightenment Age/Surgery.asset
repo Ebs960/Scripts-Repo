@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Surgery
   cultureAge: 11
-  description: 
+  description: "The surgeon must know the body as a sailor knows the coast, and he must be quick. A good one can take off a leg in under three minutes."
   cultureIcon: {fileID: 21300000, guid: fd3c9be5271d9c54cb550fad3b01954c, type: 3}
   positionHint: 0
   category: 5

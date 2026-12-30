@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Drone Warfare
   techAge: 15
-  description: 
+  description: "An aircraft can watch a single road for a day and a night while its pilots change shifts on the other side of the world."
   techIcon: {fileID: 21300000, guid: 66a53fdd76a804340a649aefbbc39ded, type: 3}
   positionHint: 0
   category: 1

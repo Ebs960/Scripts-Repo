@@ -41,8 +41,8 @@ MonoBehaviour:
   isCultureBuilding: 0
   isFaithBuilding: 0
   isPerimeterWall: 0
-  requiredTechs: 
-  - {fileID: 11400000, guid: 7fac73a8cab290d4da9dc084ea21310c, type: 2}
+  requiredTechs:
+  - {fileID: 11400000, guid: 0d94e61b3fd903347beb7304db28d82e, type: 2}
   requiredCultures: []
   requiredPopulation: 0
   requiredGovernments: []

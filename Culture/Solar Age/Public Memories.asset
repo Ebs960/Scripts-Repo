@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Public Memories
   cultureAge: 17
-  description: 
+  description: "The archive is open to everyone, and a visitor can remember a coronation or a stranger's wedding as if they had been there."
   cultureIcon: {fileID: 21300000, guid: 5d6503fa13f2fdc4d910a98de9df6cd4, type: 3}
   positionHint: 0
   category: 5

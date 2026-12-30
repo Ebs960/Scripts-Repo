@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Political Theory
   cultureAge: 5
-  description: 
+  description: "\"Man is by nature a political animal.\"\n- Aristotle, Politics"
   cultureIcon: {fileID: 0}
   positionHint: 0
   category: 3

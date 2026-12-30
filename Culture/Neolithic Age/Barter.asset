@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   cultureName: Barter
   cultureAge: 1
-  description: I give you a goat for a cow and an apple.
+  description: "Salt for furs, furs for flint. Each side gives what it can spare for what it needs, and two villages have a reason to keep the peace."
   cultureIcon: {fileID: 21300000, guid: 1bcf7de8307105144b56baa18ec436e4, type: 3}
   positionHint: 0
   category: 3

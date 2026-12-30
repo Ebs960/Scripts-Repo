@@ -125,13 +125,14 @@ MonoBehaviour:
   - {fileID: 3262743799022354127}
   backgroundData: {fileID: 11400000, guid: ae1a488d51498ae42a37026965672825, type: 2}
   mainShellSprite: {fileID: 21300000, guid: 6191ffc131a62d641836ca226a0ce673, type: 3}
+  scrollbarTrackSprite: {fileID: 21300000, guid: f4e87856cc47bc346a6ba86b5959a216, type: 3}
+  scrollbarHandleSprite: {fileID: 21300000, guid: f9d3c65c94856224fa8e4b95f2fefadb, type: 3}
   nodeButtonSprite: {fileID: 21300000, guid: 458787dacfd5dba4e88f2dda370ce205, type: 3}
   researchProgressSprite: {fileID: 21300000, guid: 680be164fc629df4685a761be3d7b058, type: 3}
   hoverPopupSprite: {fileID: 21300000, guid: 59cb3c865d92b4c448cf56f154836df1, type: 3}
   useCustomLayout: 1
   layoutJson: {fileID: 4900000, guid: 20bfd133f61bc29439ac55055f7966ee, type: 3}
-  techNodeSize: {x: 220, y: 110}
-  gridSpacing: {x: 240, y: 120}
+  techNodeSize: {x: 430, y: 176}
   selectedTechNameText: {fileID: 7975351787395115534}
   selectedTechDescriptionText: {fileID: 3613012985550846384}
   selectedTechCostText: {fileID: 514607570832196910}
@@ -2279,8 +2280,8 @@ MonoBehaviour:
   m_Viewport: {fileID: 2042648729377383321}
   m_HorizontalScrollbar: {fileID: 7580396194744642990}
   m_VerticalScrollbar: {fileID: 4954437212143667058}
-  m_HorizontalScrollbarVisibility: 2
-  m_VerticalScrollbarVisibility: 2
+  m_HorizontalScrollbarVisibility: 0
+  m_VerticalScrollbarVisibility: 0
   m_HorizontalScrollbarSpacing: -3
   m_VerticalScrollbarSpacing: -3
   m_OnValueChanged:
@@ -3656,6 +3657,8 @@ MonoBehaviour:
   focusText: {fileID: 891000043}
   progressText: {fileID: 891000093}
   mainShellSprite: {fileID: 21300000, guid: 6191ffc131a62d641836ca226a0ce673, type: 3}
+  scrollbarTrackSprite: {fileID: 21300000, guid: f4e87856cc47bc346a6ba86b5959a216, type: 3}
+  scrollbarHandleSprite: {fileID: 21300000, guid: f9d3c65c94856224fa8e4b95f2fefadb, type: 3}
   researchProgressSprite: {fileID: 21300000, guid: 680be164fc629df4685a761be3d7b058, type: 3}
   arrangeAssignedRegions: 1
   fullScreen: 1

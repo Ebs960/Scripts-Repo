@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: WIFI
   techAge: 15
-  description: 
+  description: "The network comes through the walls by radio, so a laptop works as well in the kitchen as it does at a desk."
   techIcon: {fileID: 21300000, guid: d3150846f69222f478cb45ebe72ea79c, type: 3}
   positionHint: 0
   category: 6

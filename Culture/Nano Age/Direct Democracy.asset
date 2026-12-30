@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Direct Democracy
   cultureAge: 16
-  description: 
+  description: "\"The moment a people allows itself to be represented, it is no longer free: it no longer exists.\"\n- Jean-Jacques Rousseau, The Social Contract"
   cultureIcon: {fileID: 21300000, guid: ed537e81b3039e74cbd4dc8285e4f349, type: 3}
   positionHint: 0
   category: 7

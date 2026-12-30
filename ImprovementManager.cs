@@ -450,15 +450,15 @@ public class ImprovementManager : MonoBehaviour
         }
         else
         {
-            // Standard land improvements
-            if (!td.isLand) return "improvement requires land";
+            // Standard surface improvements
+            if (data.builtOnWater ? !td.IsWaterTile : !td.isLand)
+                return data.builtOnWater ? "improvement requires water" : "improvement requires land";
             if (data.allowedBiomes != null && data.allowedBiomes.Length > 0 && 
                 System.Array.IndexOf(data.allowedBiomes, td.biome) < 0)                 return $"biome mismatch ({td.biome})";
         }
         
         if (!data.AreRequirementsMet(owner)) return $"requirements unmet for {data.improvementName}";
-        if (data.requiredTileResourceDeposits != null && data.requiredTileResourceDeposits.Length > 0 &&
-            (td.resource == null || System.Array.IndexOf(data.requiredTileResourceDeposits, td.resource) < 0))
+        if (!data.HasRequiredDeposit(td, owner))
             return $"required tile resource deposit missing for {data.improvementName}";
 
         // Territory control checks
@@ -1041,9 +1041,10 @@ public class ImprovementManager : MonoBehaviour
         }
 
         var completePrefab = job.data.GetCompletePrefab(job.owner);
-        if (completePrefab != null)
+        completedImprovement = completePrefab != null ? Instantiate(completePrefab, pos, Quaternion.identity)
+            : CreateIconMarker(job.data, job.owner, pos);
+        if (completedImprovement != null)
         {
-            completedImprovement = Instantiate(completePrefab, pos, Quaternion.identity);
             // Keep hierarchy organized: parent improvements under their planet generator.
             if (planetGen != null) completedImprovement.transform.SetParent(planetGen.transform, true);
 
@@ -1146,6 +1147,28 @@ public class ImprovementManager : MonoBehaviour
         jobs.Remove(job);
         OnImprovementBuilt?.Invoke(job.owner, job.data, job.tileIndex, job.planetIndex);
     }
+
+    /// <summary>
+    /// Stands in for an improvement that has artwork but no model yet: its regional icon, upright on the tile.
+    /// It is selectable and upgradeable like any other improvement, and disappears once a model is assigned.
+    /// </summary>
+    private static GameObject CreateIconMarker(ImprovementData data, Civilization owner, Vector3 position)
+    {
+        Sprite sprite = data != null && !data.isRoad ? data.GetIcon(owner) : null;
+        if (sprite == null) return null;
+        var root = new GameObject(data.improvementName + " (icon)");
+        root.transform.position = position;
+        var picture = new GameObject("Icon", typeof(SpriteRenderer));
+        picture.transform.SetParent(root.transform, false);
+        picture.GetComponent<SpriteRenderer>().sprite = sprite;
+        float scale = IconMarkerSize / Mathf.Max(0.01f, Mathf.Max(sprite.bounds.size.x, sprite.bounds.size.y));
+        picture.transform.localScale = Vector3.one * scale;
+        picture.transform.localRotation = Quaternion.Euler(50f, 0f, 0f); // leans toward the campaign camera
+        picture.transform.localPosition = new Vector3(0f, IconMarkerSize * 0.45f, 0f) - picture.transform.localRotation * sprite.bounds.center * scale;
+        return root;
+    }
+
+    private const float IconMarkerSize = 2.6f;
 
     private void SnapImprovementObjectToTile(GameObject improvementObject, Vector3 tilePosition)
     {

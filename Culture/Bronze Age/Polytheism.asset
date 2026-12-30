@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Polytheism
   cultureAge: 3
-  description: 
+  description: "There is a god for the storm, a god for the harvest, and a god for the dead. They quarrel, they love, they take offense, and it is wise to neglect none of them."
   cultureIcon: {fileID: 21300000, guid: 7af68408d584438418533ea210c28d2d, type: 3}
   positionHint: 0
   category: 4

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   techName: Bow and Arrow
   techAge: 1
-  description: Bows and arrows. Pretty simple
+  description: "The bow is quiet, quick, and deadly at a distance. A single hunter can now do what once took many, and so can a single warrior."
   techIcon: {fileID: 21300000, guid: c496fd7b944209641af9d1f4903960c3, type: 3}
   positionHint: 0
   category: 0

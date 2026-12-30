@@ -14,8 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Bronze Working
   techAge: 3
-  description: Copper + Tin = A much harder and more powerful metal. It's time for
-    civilization to truly take flight.
+  description: "Copper and tin are both soft metals. Melted together, they become hard enough to hold an edge, and stone tools begin to disappear."
   techIcon: {fileID: 21300000, guid: e234df73edf98bb4ca2ed88a1cb6d513, type: 3}
   positionHint: 0
   category: 0
@@ -54,7 +53,7 @@ MonoBehaviour:
   equipmentYieldBonuses: []
   improvementBonuses: []
   buildingBonuses:
-  - building: {fileID: 11400000, guid: 6a825f6be0ed69e438a32a3697e7ddf9, type: 2}
+  - building: {fileID: 11400000, guid: 7672c1e920afbd64ba74403eb535c133, type: 2}
     useSeasonFilter: 0
     seasons: 
     foodAdd: 0
@@ -71,7 +70,7 @@ MonoBehaviour:
     culturePct: 0
     faithPct: 0
     policyPointsPct: 0
-  - building: {fileID: 11400000, guid: 455e945f9df3d3345a23e925b20af11a, type: 2}
+  - building: {fileID: 11400000, guid: 1c260bf3627dd386c4fe0d2a9c87171a, type: 2}
     useSeasonFilter: 0
     seasons: 
     foodAdd: 0

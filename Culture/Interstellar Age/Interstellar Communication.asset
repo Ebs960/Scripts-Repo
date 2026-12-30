@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Interstellar Communication
   cultureAge: 18
-  description: 
+  description: "Both sides begin with the prime numbers, because they are the same everywhere."
   cultureIcon: {fileID: 21300000, guid: 780b1fe750045444eaa1d5f050931699, type: 3}
   positionHint: 0
   category: 2

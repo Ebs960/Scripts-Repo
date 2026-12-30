@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Evangelism
   cultureAge: 5
-  description: 
+  description: "\"Go ye into all the world, and preach the gospel to every creature.\"\n- Mark 16:15"
   cultureIcon: {fileID: 21300000, guid: 7b68930c429075948b992d4898cc5d8b, type: 3}
   positionHint: 0
   category: 4
@@ -40,7 +40,7 @@ MonoBehaviour:
   goldModifier: 0
   scienceModifier: 0
   cultureModifier: 0
-  faithModifier: 0
+  faithModifier: 0.1
   policyPointsModifier: 0
   unlocksPantheon: 0
   unlocksReligion: 0

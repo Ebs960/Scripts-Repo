@@ -1,0 +1,56 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c281ecb74ce25a4ba6f8fc8dc7f76f0, type: 3}
+  m_Name: Motte and Bailey
+  m_EditorClassIdentifier: Assembly-CSharp::ImprovementData
+  grantsFortifications: 1
+  tacticalFortificationProfile: {fileID: 11400000, guid: 8c554ac35200f626502c7a466817d3cc, type: 2}
+  improvementName: Motte and Bailey
+  icon: {fileID: 21300000, guid: 7d2a53b7e2a31e242911f6733a6b0e90, type: 3}
+  description: "A wooden tower on a raised mound, with a fenced yard below. Quick to build. Holds 2 units and controls the land around it."
+  workCost: 25
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    icon: {fileID: 21300000, guid: 7d2a53b7e2a31e242911f6733a6b0e90, type: 3}
+  - cultureGroup: 1
+    icon: {fileID: 21300000, guid: 7d2a53b7e2a31e242911f6733a6b0e90, type: 3}
+  - cultureGroup: 2
+    icon: {fileID: 21300000, guid: 7a8114a06a4c6be43b2134776be38ee1, type: 3}
+  - cultureGroup: 3
+    icon: {fileID: 21300000, guid: 85b615c4a4050b14a9f08399ee35c376, type: 3}
+  - cultureGroup: 4
+    icon: {fileID: 21300000, guid: 2d03b59427821b94585d1f42f30d1976, type: 3}
+  - cultureGroup: 9
+    icon: {fileID: 21300000, guid: 56264f507ad7fd347b78ba7af6153f78, type: 3}
+  - cultureGroup: 10
+    icon: {fileID: 21300000, guid: 07bdc8425698fa94fa47c17d8eddcaf6, type: 3}
+  - cultureGroup: 12
+    icon: {fileID: 21300000, guid: 48855f0109079cc49acc63ed3a75c5b0, type: 3}
+  - cultureGroup: 13
+    icon: {fileID: 21300000, guid: 396be1601fbfe7b468ba2c518770c797, type: 3}
+  allowedBiomes: 
+  requiredTechs:
+  - {fileID: 11400000, guid: 054102cf948834a4689e6b6411b01a8b, type: 2}
+  isFort: 1
+  fortDefense: 9
+  fortHitPoints: 120
+  isShelter: 1
+  shelterCapacity: 2
+  storageTypes: 9
+  grantsZoneOfControl: 1
+  usesLaborTypes: 0
+  canBuildInNeutralTerritory: 1
+  foodPerTurn: 0
+  productionPerTurn: 0
+  goldPerTurn: 0
+  replacesImprovements:
+  - {fileID: 11400000, guid: f031aad4eba7410cbdb444b28ed3c9c9, type: 2}

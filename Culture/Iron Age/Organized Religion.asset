@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Organized Religion
   cultureAge: 4
-  description: 
+  description: "Temples, priests, holy days, and sacred texts, shared by people across many cities."
   cultureIcon: {fileID: 0}
   positionHint: 0
   category: 4

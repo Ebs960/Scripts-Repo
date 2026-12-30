@@ -1948,6 +1948,15 @@ public class Civilization : MonoBehaviour
         }
     }
 
+    /// <summary>The standard building that this civilization's unique building stands in for, or null.</summary>
+    public BuildingData GetReplacedByUnique(BuildingData uniqueBuilding)
+    {
+        if (uniqueBuilding != null)
+            foreach (var pair in uniqueBuildingReplacements)
+                if (pair.Value == uniqueBuilding) return pair.Key;
+        return null;
+    }
+
     private void AddUnitReplacements(UniqueUnitDefinition[] definitions)
     {
         if (definitions == null) return;
@@ -2905,7 +2914,8 @@ public class Civilization : MonoBehaviour
         if (useUnitCategoryFilter && actualUnit.unitType != unitCategory)
             return false;
 
-        return hasSpecificUnitTarget || useUnitCategoryFilter;
+        // With neither a unit nor a category chosen, the bonus is for every combat unit.
+        return true;
     }
 
     public static bool HasCombatBonusOpponentFilter(CombatUnitData targetUnit, WorkerUnitData targetWorker, bool useTargetUnitCategoryFilter)
@@ -5987,12 +5997,13 @@ return true;
 
             if (tileData != null)
             {
-                if (!tileData.isLand) continue;
+                if (imp.builtOnWater ? !tileData.IsWaterTile : !tileData.isLand) continue;
                 if (imp.allowedBiomes != null && imp.allowedBiomes.Length > 0)
                 {
                     bool allowed = System.Array.IndexOf(imp.allowedBiomes, tileData.biome) >= 0;
                     if (!allowed) continue;
                 }
+                if (!imp.HasRequiredDeposit(tileData, this)) continue;
             }
 
             bool obsoleteHere = false;
@@ -6007,6 +6018,7 @@ return true;
                     bool replAllowed = System.Array.IndexOf(repl.allowedBiomes, tileData.biome) >= 0;
                     if (!replAllowed) continue;
                 }
+                if (tileData != null && !repl.HasRequiredDeposit(tileData, this)) continue;
 
                 obsoleteHere = true;
                 break;

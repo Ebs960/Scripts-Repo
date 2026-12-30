@@ -30,12 +30,32 @@ MonoBehaviour:
   requiresControlledTerritory: 1
   canBuildInNeutralTerritory: 0
   canBuildInEnemyTerritory: 0
-  allowedBiomes: 04000000030000000a0000000f000000090000000c000000
+  allowedBiomes: 
   allowedUnderwaterBiomes: 
   requiredResources:
   - {fileID: 11400000, guid: 02bfde88801f77b40b6214f047fddf07, type: 2}
   - {fileID: 11400000, guid: d3346ac9070e4f84ea0d051fc3c21f2b, type: 2}
-  requiredTechs: []
+  requiredTileResourceDeposits:
+  - {fileID: 11400000, guid: 02bfde88801f77b40b6214f047fddf07, type: 2}
+  - {fileID: 11400000, guid: d3346ac9070e4f84ea0d051fc3c21f2b, type: 2}
+  - {fileID: 11400000, guid: 980a19a704a95b0408c5edbf114792e1, type: 2}
+  - {fileID: 11400000, guid: 26f265159513e85479817433a214549b, type: 2}
+  - {fileID: 11400000, guid: 64d096aa7a252614ca00e329e869b7f2, type: 2}
+  - {fileID: 11400000, guid: 04251ac9a589f1143a87eccd7e266783, type: 2}
+  - {fileID: 11400000, guid: 71e8833b84729c248b55a943262b40f8, type: 2}
+  - {fileID: 11400000, guid: 9c591838b14df494cb831e79f16c469f, type: 2}
+  - {fileID: 11400000, guid: e875daf932af5574198add194e5efb54, type: 2}
+  - {fileID: 11400000, guid: 6aa8a26d2dac04b4b9a6786f5a45dbae, type: 2}
+  - {fileID: 11400000, guid: b88b89a2217957f4ca097b70afad249b, type: 2}
+  - {fileID: 11400000, guid: d10458e3ef1def44cad1972723bcb750, type: 2}
+  - {fileID: 11400000, guid: 4466555876311f14e870f93098a0c904, type: 2}
+  - {fileID: 11400000, guid: cf851e9fb34b78a4ea08eb07c45797db, type: 2}
+  - {fileID: 11400000, guid: 84a719376591b9148a10892a2196643d, type: 2}
+  - {fileID: 11400000, guid: 8af99d0f2aa326d48b3bd855a1a48f4e, type: 2}
+  - {fileID: 11400000, guid: 2bdaf3dd58caa0842bfd309b31f48571, type: 2}
+  - {fileID: 11400000, guid: acc96d6ed7f21f54996c37d799a85f06, type: 2}
+  requiredTechs:
+  - {fileID: 11400000, guid: b090ebad0549db24c85b3fb25a2ce983, type: 2}
   requiredCultures: []
   isUnderwaterImprovement: 0
   isOrbitalImprovement: 0
@@ -43,7 +63,7 @@ MonoBehaviour:
   siloMissileCapacity: 5
   allowedMissileTypes: []
   foodPerTurn: 0
-  productionPerTurn: 4
+  productionPerTurn: 5
   goldPerTurn: 0
   sciencePerTurn: 0
   culturePerTurn: 0
@@ -75,5 +95,6 @@ MonoBehaviour:
   fortAttacksPerTurn: 1
   grantsZoneOfControl: 0
   blocksZoneOfControl: 0
-  replacesImprovements: []
+  replacesImprovements:
+  - {fileID: 11400000, guid: a366253782a24f399656b1c4a9f3b17e, type: 2}
   availableUpgrades: []

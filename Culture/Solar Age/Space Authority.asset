@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Space Authority
   cultureAge: 17
-  description: 
+  description: "Someone has to decide who may land, who may leave, and who pays for the air."
   cultureIcon: {fileID: 21300000, guid: a2b9c18e6058dc74484a6b560aee6713, type: 3}
   positionHint: 0
   category: 7

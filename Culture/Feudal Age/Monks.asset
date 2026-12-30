@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Monks
   cultureAge: 7
-  description: 
+  description: "\"Idleness is the enemy of the soul.\"\n- The Rule of Saint Benedict"
   cultureIcon: {fileID: 21300000, guid: c13cd128be4d2284f81b80d3dbadf237, type: 3}
   positionHint: 0
   category: 3

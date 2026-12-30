@@ -1,0 +1,78 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c281ecb74ce25a4ba6f8fc8dc7f76f0, type: 3}
+  m_Name: Bastion Fort
+  m_EditorClassIdentifier: Assembly-CSharp::ImprovementData
+  grantsFortifications: 1
+  tacticalFortificationProfile: {fileID: 11400000, guid: c13437dcbe629af775e8988d5e765c52, type: 2}
+  improvementName: Bastion Fort
+  icon: {fileID: 21300000, guid: f7cde6a7c5c50be4aa134c24b1f700ad, type: 3}
+  description: "Heavy gun platforms cover every approach. Holds 5 units and controls the land around it."
+  workCost: 70
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    icon: {fileID: 21300000, guid: f7cde6a7c5c50be4aa134c24b1f700ad, type: 3}
+  - cultureGroup: 1
+    icon: {fileID: 21300000, guid: f7cde6a7c5c50be4aa134c24b1f700ad, type: 3}
+  - cultureGroup: 2
+    icon: {fileID: 21300000, guid: 3031fd237602ddd408596a016ad653ba, type: 3}
+  - cultureGroup: 3
+    icon: {fileID: 21300000, guid: 6ab026c89d8e8e64aad1dda2aab3e0a7, type: 3}
+  - cultureGroup: 4
+    icon: {fileID: 21300000, guid: f4bb11fa4a00ea848986b028fca4bf32, type: 3}
+  - cultureGroup: 9
+    icon: {fileID: 21300000, guid: 8ad44e6e63b18854bbb09405cb0a2ee2, type: 3}
+  - cultureGroup: 10
+    icon: {fileID: 21300000, guid: 0720f86bcb69e6f4e8a013167681d697, type: 3}
+  - cultureGroup: 12
+    icon: {fileID: 21300000, guid: f7cde6a7c5c50be4aa134c24b1f700ad, type: 3}
+  - cultureGroup: 13
+    icon: {fileID: 21300000, guid: 2f8b848826205a340b48116a5b411116, type: 3}
+  allowedBiomes: 
+  requiredTechs:
+  - {fileID: 11400000, guid: 7f99a8f2406684c4aad1e58d701bf464, type: 2}
+  isFort: 1
+  fortDefense: 29
+  fortHitPoints: 360
+  isShelter: 1
+  shelterCapacity: 5
+  storageTypes: 9
+  grantsZoneOfControl: 1
+  usesLaborTypes: 0
+  canBuildInNeutralTerritory: 1
+  foodPerTurn: 0
+  productionPerTurn: 0
+  goldPerTurn: 0
+  replacesImprovements:
+  - {fileID: 11400000, guid: c0355e59f7de491aa07b23bd20094371, type: 2}
+  availableUpgrades:
+  - upgradeName: Reinforced Cannon Tower
+    upgradeId: 
+    icon: {fileID: 21300000, guid: 7ff0b0387e58ff34795f741569b84e02, type: 3}
+    requiredTech: {fileID: 11400000, guid: 7f99a8f2406684c4aad1e58d701bf464, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 160
+    fortDefenseAdd: 5
+  - upgradeName: Heavy Bastion
+    upgradeId: 
+    icon: {fileID: 21300000, guid: fedc64f11bb601b4eb666249f1bab619, type: 3}
+    requiredTech: {fileID: 11400000, guid: 5d596df946ae51b46be365ee8474367d, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 180
+    additionalFortHitPoints: 80
+  - upgradeName: Telegraph Dispatch
+    upgradeId: 
+    icon: {fileID: 21300000, guid: 3235285ec0464e240866649884666a23, type: 3}
+    requiredTech: {fileID: 11400000, guid: c065d52a216815f4096ff6651d030234, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 150
+    fortDefenseAdd: 3

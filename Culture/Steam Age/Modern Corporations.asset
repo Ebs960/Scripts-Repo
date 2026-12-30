@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Modern Corporations
   cultureAge: 12
-  description: 
+  description: "Ownership is divided into shares and sold to thousands of strangers, while salaried managers run the business. A single firm may employ more people than live in a small city."
   cultureIcon: {fileID: 0}
   positionHint: 0
   category: 3
@@ -62,7 +62,11 @@ MonoBehaviour:
   equipmentBonuses: []
   equipmentYieldBonuses: []
   improvementBonuses: []
-  buildingBonuses: []
+  buildingBonuses:
+  - building: {fileID: 0}
+    useBuildingCategoryFilter: 1
+    buildingCategory: 2
+    goldAdd: 2
   diseaseBonuses: []
   attritionBonuses: []
   genericYieldBonuses: []

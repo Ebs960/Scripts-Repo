@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Longbow
   techAge: 8
-  description: 
+  description: "\"We few, we happy few, we band of brothers.\"\n- William Shakespeare, Henry V"
   techIcon: {fileID: 21300000, guid: 09a06affc308aa343a81d02e4748108b, type: 3}
   positionHint: 0
   category: 1

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Neo Ancestralism
   cultureAge: 17
-  description: 
+  description: "From old letters and recordings, a great-grandmother can be restored well enough to give advice."
   cultureIcon: {fileID: 21300000, guid: db5c641e4f13dc64bac2fa3614d0f420, type: 3}
   positionHint: 0
   category: 4
@@ -33,7 +33,7 @@ MonoBehaviour:
   meleeAttackBonus: 0
   rangedAttackBonus: 0
   cityAttackBonus: 0
-  defenseBonus: 5
+  defenseBonus: 0.25
   movementBonus: 0
   foodModifier: 0
   productionModifier: 0

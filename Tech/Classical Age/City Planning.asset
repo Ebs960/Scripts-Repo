@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: City Planning
   techAge: 5
-  description: 
+  description: "You can tell which part of the city is old. It is the part where everyone gets lost."
   techIcon: {fileID: 21300000, guid: 0ed82ccf3662a804691c882c69eda84b, type: 3}
   positionHint: 0
   category: 6

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Bureaucracy
   cultureAge: 3
-  description: Counting things is very important
+  description: "The king gives the order, and a hundred scribes see that it is carried out. Kings die and dynasties fall, but the scribes are at their desks the next morning."
   cultureIcon: {fileID: 21300000, guid: dd6fa376aa7d310438d8b9f87c8f9cc6, type: 3}
   positionHint: 0
   category: 2

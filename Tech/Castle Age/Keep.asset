@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Keep
   techAge: 8
-  description: 
+  description: "The last refuge of the castle. When everything else has fallen, the garrison climbs the stairs, bars the door, and waits for help."
   techIcon: {fileID: 21300000, guid: 5a71cc9174518a4409ae588431985366, type: 3}
   positionHint: 0
   category: 0

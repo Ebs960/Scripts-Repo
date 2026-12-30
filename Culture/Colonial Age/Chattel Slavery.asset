@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Chattel Slavery
   cultureAge: 10
-  description: 
+  description: "Human beings are bought, sold and inherited as property. Great fortunes are built on the labor of people who will never share in them."
   cultureIcon: {fileID: 21300000, guid: ca1d5822994c64744b432b7a1751d6fd, type: 3}
   positionHint: 0
   category: 3

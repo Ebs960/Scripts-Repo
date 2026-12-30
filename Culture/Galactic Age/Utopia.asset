@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Utopia
   cultureAge: 19
-  description: 
+  description: "\"A map of the world that does not include Utopia is not worth even glancing at.\"\n- Oscar Wilde"
   cultureIcon: {fileID: 21300000, guid: 032dc190f33919547a8f38531291de7a, type: 3}
   positionHint: 0
   category: 7

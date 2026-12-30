@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Mining
   techAge: 2
-  description: We can finally get some metal yayy.
+  description: "Miners follow the green ore deep into the hills, with antler picks and small lamps. It is dark and dangerous work, and not all of them come back out."
   techIcon: {fileID: 21300000, guid: b74748fcc59294841ad1a4ece90f00d2, type: 3}
   positionHint: 0
   category: 0

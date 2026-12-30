@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Plow
   techAge: 3
-  description: 
+  description: "The ox pulls, the blade turns the soil, and a single family can work a field that once needed a village. Heavy ground that was never worth planting is planted now."
   techIcon: {fileID: 21300000, guid: a87458de1bd690240a1abb31188e6943, type: 3}
   positionHint: 0
   category: 0

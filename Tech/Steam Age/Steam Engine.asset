@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Steam Engine
   techAge: 12
-  description: 
+  description: "\"I sell here, sir, what all the world desires to have: POWER.\"\n- Matthew Boulton, engine builder"
   techIcon: {fileID: 21300000, guid: f00875adc5dd946428a7a83b45dfd969, type: 3}
   positionHint: 0
   category: 6

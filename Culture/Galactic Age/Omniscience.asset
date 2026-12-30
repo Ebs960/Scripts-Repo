@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Omniscience
   cultureAge: 19
-  description: 
+  description: "Every question has been answered, and the scholars are asking for new ones."
   cultureIcon: {fileID: 21300000, guid: 5de031e7713b85047b460e0e24193315, type: 3}
   positionHint: 0
   category: 5

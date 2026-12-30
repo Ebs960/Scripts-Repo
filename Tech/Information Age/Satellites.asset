@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Satellites
   techAge: 15
-  description: 
+  description: "Machines circling high above the atmosphere can photograph a storm, guide a ship, and carry a phone call across an ocean."
   techIcon: {fileID: 21300000, guid: d94a3a00f067d674897be00330794fc6, type: 3}
   positionHint: 0
   category: 5

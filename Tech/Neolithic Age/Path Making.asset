@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   techName: Path Making
   techAge: 1
-  description: The path will set you free
+  description: "The same ground, walked for generations, becomes a road. Villages that were once strangers to each other now know the way."
   techIcon: {fileID: 21300000, guid: 5bfdf2b9ea3a1564888e2039eb3d010c, type: 3}
   positionHint: 0
   category: 0

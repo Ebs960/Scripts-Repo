@@ -14,8 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   techName: Fishing
   techAge: 0
-  description: Food from water is a great idea. And maybe if we throw that log in
-    the water we can get more fish.
+  description: "The herds may fail and the berries may freeze, but the river always has something to give. People begin to settle along its banks."
   techIcon: {fileID: 21300000, guid: 82cf7272b81118642b06b9f60f89d98d, type: 3}
   positionHint: 0
   category: 0

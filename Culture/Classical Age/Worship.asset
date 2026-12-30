@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Worship
   cultureAge: 5
-  description: 
+  description: "The doors are open and the lamps are lit. Leave your sandals and your quarrels outside."
   cultureIcon: {fileID: 21300000, guid: dc5df6e163682ea4c995887f77573d86, type: 3}
   positionHint: 0
   category: 3

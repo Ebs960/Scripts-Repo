@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Designer Babnies
   cultureAge: 16
-  description: 
+  description: "Expecting parents are handed a catalogue and asked to decide what was once left to chance."
   cultureIcon: {fileID: 21300000, guid: b2f97108d6a22954f98e000688525c4d, type: 3}
   positionHint: 0
   category: 5

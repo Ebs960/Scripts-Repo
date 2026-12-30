@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Silk Road
   techAge: 7
-  description: 
+  description: "Four thousand miles of desert, mountain, and steppe, linked by caravans. Silk goes west, silver goes east, and ideas travel in both directions."
   techIcon: {fileID: 21300000, guid: e4c6051dbf4c4a4489e66fcfd4007549, type: 3}
   positionHint: 0
   category: 2

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Rifled Cannon
   techAge: 13
-  description: 
+  description: "Spiral grooves inside the barrel spin the shell as it leaves. It flies farther and straighter, and masonry forts that stood for centuries can be broken from miles away."
   techIcon: {fileID: 21300000, guid: f71a4ce16ef03eb4096d32bd0b479852, type: 3}
   positionHint: 0
   category: 1

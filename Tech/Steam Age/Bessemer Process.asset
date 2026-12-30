@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Bessemer Process
   techAge: 12
-  description: 
+  description: "Air is blown through molten iron, and the impurities burn away in a roar of sparks. In about twenty minutes, a whole converter of pig iron has become steel."
   techIcon: {fileID: 21300000, guid: d1fd04f71e3b2694aafe581b03f72f53, type: 3}
   positionHint: 0
   category: 1

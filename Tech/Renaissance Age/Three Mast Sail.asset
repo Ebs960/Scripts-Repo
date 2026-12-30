@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Three Mast Sail
   techAge: 9
-  description: 
+  description: "Square sails for speed, and a triangular one for steering close to the wind. A ship rigged this way can cross an ocean and come home again."
   techIcon: {fileID: 21300000, guid: ffd0c336cc637534fa99e3bdda4afa4c, type: 3}
   positionHint: 0
   category: 2

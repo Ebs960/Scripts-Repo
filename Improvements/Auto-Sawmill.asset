@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c281ecb74ce25a4ba6f8fc8dc7f76f0, type: 3}
+  m_Name: Auto-Sawmill
+  m_EditorClassIdentifier: Assembly-CSharp::ImprovementData
+  improvementName: Auto-Sawmill
+  icon: {fileID: 21300000, guid: 3f9ef45480648004d9a3ba381246b443, type: 3}
+  description: "Scanners measure each log and the saws adjust themselves to waste as little as possible. Provides +6 Production and +2 Gold."
+  workCost: 30
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    icon: {fileID: 21300000, guid: 3f9ef45480648004d9a3ba381246b443, type: 3}
+  - cultureGroup: 1
+    icon: {fileID: 21300000, guid: 3f9ef45480648004d9a3ba381246b443, type: 3}
+  - cultureGroup: 2
+    icon: {fileID: 21300000, guid: c7b5db99c07a9ae4596ad0fd3b35b113, type: 3}
+  - cultureGroup: 3
+    icon: {fileID: 21300000, guid: ee4725d31b110c541a6331d83354b548, type: 3}
+  - cultureGroup: 4
+    icon: {fileID: 21300000, guid: e01858fe6e959c741b55d5ac7c9e9d70, type: 3}
+  - cultureGroup: 9
+    icon: {fileID: 21300000, guid: b2a2102fe90dd954a8b506a3a95d0c77, type: 3}
+  - cultureGroup: 10
+    icon: {fileID: 21300000, guid: 272afcfaa1b5038478146f825d5a7ce9, type: 3}
+  - cultureGroup: 12
+    icon: {fileID: 21300000, guid: e6242fcd6185a9d42ae85e694b657825, type: 3}
+  - cultureGroup: 13
+    icon: {fileID: 21300000, guid: c49062589e975f94b940bef666512e3d, type: 3}
+  allowedBiomes: 
+  requiredTileResourceDeposits:
+  - {fileID: 11400000, guid: 12667ab8105402e4daffbddf9589d544, type: 2}
+  requiredTechs:
+  - {fileID: 11400000, guid: f06ddfe98e9003043bb2808995024368, type: 2}
+  foodPerTurn: 0
+  productionPerTurn: 6
+  goldPerTurn: 2
+  replacesImprovements:
+  - {fileID: 11400000, guid: 1a8f35553555415cb4db46020d49e552, type: 2}

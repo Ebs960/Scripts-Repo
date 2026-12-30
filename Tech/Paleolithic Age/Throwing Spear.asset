@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   techName: Throwing Spear
   techAge: 0
-  description: Lets make and throw pointy sticks to get more food!
+  description: "A spear thrown from thirty paces can bring down an animal no hunter would dare to stand beside. The great beasts are no longer out of reach."
   techIcon: {fileID: 21300000, guid: bd7d11ccf79448545a29c094bdd155c4, type: 3}
   positionHint: 0
   category: 0

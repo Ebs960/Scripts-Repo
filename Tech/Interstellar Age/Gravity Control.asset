@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Gravity Control
   techAge: 18
-  description: 
+  description: "\"Give me a place to stand, and I will move the earth.\"\n- Archimedes"
   techIcon: {fileID: 21300000, guid: 93a0f991c41da3e46802636e02cb3d28, type: 3}
   positionHint: 0
   category: 5

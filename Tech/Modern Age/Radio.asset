@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Radio
   techAge: 14
-  description: 
+  description: "The voice leaves the transmitter as a wave and reaches every receiver within range at the same instant. A nation can be spoken to all at once, in its own kitchens."
   techIcon: {fileID: 21300000, guid: cea1cc37ba5a65a4cae13cbc566e84c0, type: 3}
   positionHint: 0
   category: 3

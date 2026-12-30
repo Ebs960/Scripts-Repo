@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   cultureName: Folklore
   cultureAge: 1
-  description: Old tales
+  description: "Why does the sun go down? Why is the wolf so clever? The old tales have an answer for everything, and children never tire of asking."
   cultureIcon: {fileID: 21300000, guid: 6fcd399cb2ed52746aa507d207edbdc7, type: 3}
   positionHint: 0
   category: 3

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Motion Pictures
   techAge: 14
-  description: 
+  description: "Twenty-four still photographs pass before the lamp each second. The eye cannot keep them apart, and so the picture moves."
   techIcon: {fileID: 21300000, guid: bd93ccc1e662aac4fa1634d1e0a35ce1, type: 3}
   positionHint: 0
   category: 3

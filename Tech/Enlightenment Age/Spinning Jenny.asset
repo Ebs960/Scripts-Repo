@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Spinning Jenny
   techAge: 11
-  description: 
+  description: "A single wheel turns eight spindles, then sixteen, then more than a hundred. Thread has never been so cheap, and the spinners who once worked at home begin to follow the work into the mills."
   techIcon: {fileID: 21300000, guid: b0b0253964c9dcb4dabbc292489fe317, type: 3}
   positionHint: 0
   category: 2

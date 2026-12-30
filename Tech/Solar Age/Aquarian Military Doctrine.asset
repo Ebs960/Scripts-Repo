@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Aquarian Military Doctrine
   techAge: 17
-  description: 
+  description: "Below a thousand meters there is no sunlight, so every battle is fought by sound."
   techIcon: {fileID: 21300000, guid: 955f075351bd19346bd37df1cb09640f, type: 3}
   positionHint: 0
   category: 1

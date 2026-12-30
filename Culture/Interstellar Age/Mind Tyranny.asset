@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Mind Tyranny
   cultureAge: 18
-  description: 
+  description: "There is nothing left to confess when every thought is heard as it forms."
   cultureIcon: {fileID: 21300000, guid: 8fbf7679d23e87d4b879bfa92f367e31, type: 3}
   positionHint: 0
   category: 1

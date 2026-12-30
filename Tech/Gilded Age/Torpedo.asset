@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Torpedo
   techAge: 13
-  description: 
+  description: "It runs beneath the surface under its own power, steadied by a gyroscope, and strikes below the armor. The largest ship afloat can be sunk by one of the smallest."
   techIcon: {fileID: 21300000, guid: e854c98415c18d448a1ef64c5d3f4679, type: 3}
   positionHint: 0
   category: 1

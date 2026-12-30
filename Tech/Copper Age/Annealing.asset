@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Annealing
   techAge: 2
-  description: Lets make the metal better.
+  description: "Copper turns brittle when it is hammered too long. Returned to the fire, it becomes soft again, and the smith can go on shaping it."
   techIcon: {fileID: 21300000, guid: 74a6409eaef2aa046a869050939a4a9b, type: 3}
   positionHint: 0
   category: 0
@@ -34,7 +34,7 @@ MonoBehaviour:
   unlockedReligions: []
   unlockedLeaders: []
   unlocksReligion: 0
-  attackBonus: 1
+  attackBonus: 0.05
   defenseBonus: 0
   movementBonus: 0
   foodModifier: 0

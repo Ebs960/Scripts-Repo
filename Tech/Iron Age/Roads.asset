@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Roads
   techAge: 4
-  description: 
+  description: "A king's order is worth little if it takes a month to arrive. Straight, paved roads carry his messengers, his merchants, and, when needed, his armies."
   techIcon: {fileID: 21300000, guid: 4e7d24e0ae5767349bbb753f741382a7, type: 3}
   positionHint: 0
   category: 6

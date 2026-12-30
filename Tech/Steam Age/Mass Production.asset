@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Mass Production
   techAge: 12
-  description: 
+  description: "The work is divided into small steps, and each worker repeats only one of them. What once took a craftsman a week can be made by the thousand, and sold to people who could never have afforded the original."
   techIcon: {fileID: 21300000, guid: c84a333f716e3c24fba88cb7f9006718, type: 3}
   positionHint: 0
   category: 0

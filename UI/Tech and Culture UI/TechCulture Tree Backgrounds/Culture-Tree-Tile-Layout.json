@@ -1,0 +1,124 @@
+{
+  "layoutWidth": 46600,
+  "layoutHeight": 1360,
+  "tileMaxWidth": 4096,
+  "textureWidth": 2048,
+  "textureHeight": 512,
+  "tiles": [
+    {
+      "file": "Culture-Tree-Tile-01.jpg",
+      "x": 0,
+      "width": 4096,
+      "height": 1360,
+      "textureWidth": 2048,
+      "textureHeight": 512
+    },
+    {
+      "file": "Culture-Tree-Tile-02.jpg",
+      "x": 4096,
+      "width": 4096,
+      "height": 1360,
+      "textureWidth": 2048,
+      "textureHeight": 512
+    },
+    {
+      "file": "Culture-Tree-Tile-03.jpg",
+      "x": 8192,
+      "width": 4096,
+      "height": 1360,
+      "textureWidth": 2048,
+      "textureHeight": 512
+    },
+    {
+      "file": "Culture-Tree-Tile-04.jpg",
+      "x": 12288,
+      "width": 4096,
+      "height": 1360,
+      "textureWidth": 2048,
+      "textureHeight": 512
+    },
+    {
+      "file": "Culture-Tree-Tile-05.jpg",
+      "x": 16384,
+      "width": 4096,
+      "height": 1360,
+      "textureWidth": 2048,
+      "textureHeight": 512
+    },
+    {
+      "file": "Culture-Tree-Tile-06.jpg",
+      "x": 20480,
+      "width": 4096,
+      "height": 1360,
+      "textureWidth": 2048,
+      "textureHeight": 512
+    },
+    {
+      "file": "Culture-Tree-Tile-07.jpg",
+      "x": 24576,
+      "width": 4096,
+      "height": 1360,
+      "textureWidth": 2048,
+      "textureHeight": 512
+    },
+    {
+      "file": "Culture-Tree-Tile-08.jpg",
+      "x": 28672,
+      "width": 4096,
+      "height": 1360,
+      "textureWidth": 2048,
+      "textureHeight": 512
+    },
+    {
+      "file": "Culture-Tree-Tile-09.jpg",
+      "x": 32768,
+      "width": 4096,
+      "height": 1360,
+      "textureWidth": 2048,
+      "textureHeight": 512
+    },
+    {
+      "file": "Culture-Tree-Tile-10.jpg",
+      "x": 36864,
+      "width": 4096,
+      "height": 1360,
+      "textureWidth": 2048,
+      "textureHeight": 512
+    },
+    {
+      "file": "Culture-Tree-Tile-11.jpg",
+      "x": 40960,
+      "width": 4096,
+      "height": 1360,
+      "textureWidth": 2048,
+      "textureHeight": 512
+    },
+    {
+      "file": "Culture-Tree-Tile-12.jpg",
+      "x": 45056,
+      "width": 1544,
+      "height": 1360,
+      "textureWidth": 2048,
+      "textureHeight": 512
+    }
+  ],
+  "sourceQuality": {
+    "fullSizeOriginal": "Paleolithic through Feudal; Colonial through Galactic",
+    "upscaledFromPreview": [
+      {
+        "age": "Castle",
+        "originalCropWidth": 515,
+        "originalCropHeight": 297,
+        "layoutX": 18280,
+        "layoutWidth": 2360
+      },
+      {
+        "age": "Renaissance",
+        "originalCropWidth": 431,
+        "originalCropHeight": 248,
+        "layoutX": 20640,
+        "layoutWidth": 2360
+      }
+    ]
+  }
+}

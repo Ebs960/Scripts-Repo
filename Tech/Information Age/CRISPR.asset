@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: CRISPR
   techAge: 15
-  description: 
+  description: "Borrowed from the way bacteria fight off viruses, this tool can find a single gene among thousands and cut it out or rewrite it."
   techIcon: {fileID: 21300000, guid: 785bcdb15f0bf4c4289b8d844416ea73, type: 3}
   positionHint: 0
   category: 5

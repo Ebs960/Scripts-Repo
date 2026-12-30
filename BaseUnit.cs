@@ -893,7 +893,8 @@ public abstract class BaseUnit : MonoBehaviour
 
         // Soldiers may be cloned from this unit's own visuals; clone them at authored quality.
         visualLodState?.RestoreAndInvalidate();
-        soldierGroup.Initialize(count, variants, formationType, formationSpacing, gameObject.GetRuntimeId());
+        // Campaign formations spread with the physical tile size; battle spacing is authored separately.
+        soldierGroup.Initialize(count, variants, formationType, formationSpacing * GameManager.MapPhysicalScale, gameObject.GetRuntimeId());
         DistributeEquipmentToSoldiers();
         if (animator != null)
             soldierGroup.SyncBoolParametersFrom(animator);

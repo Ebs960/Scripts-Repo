@@ -36,7 +36,7 @@ MonoBehaviour:
   workPointsBonus: 0
   minimumLevel: 1
   requiredTechs:
-  - {fileID: 11400000, guid: 4c18a6d43fcd0ff45ae3562945a26b4a, type: 2}
+  - {fileID: 11400000, guid: 2ff04927190615e46904c9820b365ea0, type: 2}
   requiredCultures: []
   requiredBuildings: []
   productionCost: 88

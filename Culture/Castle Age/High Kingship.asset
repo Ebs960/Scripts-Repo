@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: High Kingship
   cultureAge: 8
-  description: 
+  description: "The lesser kings come one by one and kneel before him. Old wars are set aside, and the whole land is bound by a single oath."
   cultureIcon: {fileID: 0}
   positionHint: 0
   category: 1

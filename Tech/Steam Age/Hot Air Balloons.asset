@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Hot Air Balloons
   techAge: 12
-  description: 
+  description: "Heated air is lighter than the air around it, and enough of it will lift a silk envelope, a basket, and two passengers. From above, the whole countryside lies open like a map."
   techIcon: {fileID: 21300000, guid: 41d5d1c12ec1844488394faf4669ab05, type: 3}
   positionHint: 0
   category: 5

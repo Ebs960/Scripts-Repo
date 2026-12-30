@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Mosaics
   techAge: 5
-  description: 
+  description: "Colored stone and glass, set piece by piece into wet plaster. A single floor can keep a workshop busy for years."
   techIcon: {fileID: 0}
   positionHint: 0
   category: 0

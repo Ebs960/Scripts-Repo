@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Multiculturalism
   cultureAge: 15
-  description: 
+  description: "\"I want the cultures of all lands to be blown about my house as freely as possible. But I refuse to be blown off my feet by any.\"\n- Mahatma Gandhi"
   cultureIcon: {fileID: 21300000, guid: d786b11dc298d2848835526150ba5b81, type: 3}
   positionHint: 0
   category: 7

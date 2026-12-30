@@ -1,0 +1,67 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c281ecb74ce25a4ba6f8fc8dc7f76f0, type: 3}
+  m_Name: Modern Fishing Boats
+  m_EditorClassIdentifier: Assembly-CSharp::ImprovementData
+  improvementName: Modern Fishing Boats
+  icon: {fileID: 21300000, guid: 41287d6f1224bee41a33189cb74aebd4, type: 3}
+  description: "Refrigerated holds mean the catch can travel inland before it spoils. Provides +6 Food and +3 Gold."
+  workCost: 55
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    icon: {fileID: 21300000, guid: 41287d6f1224bee41a33189cb74aebd4, type: 3}
+  - cultureGroup: 1
+    icon: {fileID: 21300000, guid: 41287d6f1224bee41a33189cb74aebd4, type: 3}
+  - cultureGroup: 2
+    icon: {fileID: 21300000, guid: 6da707e371351104ca17612e42e49a6a, type: 3}
+  - cultureGroup: 3
+    icon: {fileID: 21300000, guid: 8aff370fe6db544429507d02ffa741b0, type: 3}
+  - cultureGroup: 4
+    icon: {fileID: 21300000, guid: 0d9cc8e42388545499bef429409ce7e9, type: 3}
+  - cultureGroup: 9
+    icon: {fileID: 21300000, guid: e51fe980acf250d4fa477f7e0c1305d1, type: 3}
+  - cultureGroup: 10
+    icon: {fileID: 21300000, guid: 93bbe47ca0dbc144b8f0c3f0854c5a39, type: 3}
+  - cultureGroup: 12
+    icon: {fileID: 21300000, guid: e2832b0fd6a86854fb0aebddb7dea2b9, type: 3}
+  - cultureGroup: 13
+    icon: {fileID: 21300000, guid: 1f1c018e440cf6543bde0b4955f2a58f, type: 3}
+  allowedBiomes: 
+  requiredTileResourceDeposits:
+  - {fileID: 11400000, guid: f279b25755ec0914896b32aa5625ac8f, type: 2}
+  - {fileID: 11400000, guid: 0ce1dc3f7c2203f418b4d5315a0707b9, type: 2}
+  - {fileID: 11400000, guid: c46e3e10ec73afe4dac7bd3f6d466e7f, type: 2}
+  - {fileID: 11400000, guid: 6e842d67f0390824f9a63d859b022754, type: 2}
+  requiredTechs:
+  - {fileID: 11400000, guid: a8c1e7e999286294e91b0f925f3cb2c6, type: 2}
+  builtOnWater: 1
+  foodPerTurn: 6
+  productionPerTurn: 0
+  goldPerTurn: 3
+  replacesImprovements:
+  - {fileID: 11400000, guid: be4c51a4c8db4f988df14d4a4b4bfcb1, type: 2}
+  availableUpgrades:
+  - upgradeName: Refrigerated Fish Hold
+    upgradeId: 
+    icon: {fileID: 21300000, guid: 759061add35e77c42b8547f826cac637, type: 3}
+    requiredTech: {fileID: 11400000, guid: a8c1e7e999286294e91b0f925f3cb2c6, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 220
+    additionalFood: 2
+    additionalGold: 1
+  - upgradeName: Sonar Fish Finder
+    upgradeId: 
+    icon: {fileID: 21300000, guid: 6c7e8b02149a58a409c3d8dddb838834, type: 3}
+    requiredTech: {fileID: 11400000, guid: d65c0a88fb25c714aafe57dc9688cefd, type: 2}
+    requiredCulture: {fileID: 0}
+    goldCost: 240
+    additionalFood: 3

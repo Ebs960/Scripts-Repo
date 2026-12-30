@@ -14,8 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   techName: Fire
   techAge: 0
-  description: When man discovered fire, it meant warm meals, warm homes, and a good
-    defense against the wild.
+  description: "\"And God said, Let there be light: and there was light.\"\n- Genesis 1:3"
   techIcon: {fileID: 21300000, guid: f4d1aea8fc03ccf439222a92c514cea6, type: 3}
   positionHint: 0
   category: 0

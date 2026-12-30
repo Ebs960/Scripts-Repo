@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Military Training
   techAge: 3
-  description: 
+  description: "A brave man fights for himself. A trained man holds his place in the line, because the man beside him is doing the same."
   techIcon: {fileID: 0}
   positionHint: 0
   category: 0

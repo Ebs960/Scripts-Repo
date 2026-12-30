@@ -10,11 +10,11 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a8e355c3a50fb0e4887a3539abca9b9c, type: 3}
-  m_Name: Soliloquoy
+  m_Name: Soliloquy
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
-  cultureName: Soliloquoy
+  cultureName: Soliloquy
   cultureAge: 9
-  description: 
+  description: "\"To be, or not to be, that is the question.\"\n- William Shakespeare, Hamlet"
   cultureIcon: {fileID: 21300000, guid: 703d3d56e0046af4b93bf242891a6691, type: 3}
   positionHint: 0
   category: 3

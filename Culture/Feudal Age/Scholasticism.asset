@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Scholasticism
   cultureAge: 7
-  description: 
+  description: "First state the question. Then give every argument against your own position, and answer them one at a time."
   cultureIcon: {fileID: 21300000, guid: 3194b0e46ebab814ba93e1e8234c7839, type: 3}
   positionHint: 0
   category: 3
@@ -62,7 +62,11 @@ MonoBehaviour:
   equipmentBonuses: []
   equipmentYieldBonuses: []
   improvementBonuses: []
-  buildingBonuses: []
+  buildingBonuses:
+  - building: {fileID: 0}
+    useBuildingCategoryFilter: 1
+    buildingCategory: 5
+    scienceAdd: 1
   diseaseBonuses: []
   attritionBonuses: []
   genericYieldBonuses: []

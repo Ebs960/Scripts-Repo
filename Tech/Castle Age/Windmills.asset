@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Windmills
   techAge: 8
-  description: 
+  description: "\"What we see there are not giants but windmills.\"\n- Miguel de Cervantes, Don Quixote"
   techIcon: {fileID: 21300000, guid: 1c52a7c257eb0254782c37200a08b957, type: 3}
   positionHint: 0
   category: 0

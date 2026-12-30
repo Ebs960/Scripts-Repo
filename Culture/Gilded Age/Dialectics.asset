@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Dialectics
   cultureAge: 13
-  description: 
+  description: "An idea meets its opposite, and from the struggle between them a new idea is born. In time, that one will meet its opposite too."
   cultureIcon: {fileID: 0}
   positionHint: 0
   category: 5
@@ -39,10 +39,10 @@ MonoBehaviour:
   foodModifier: 0
   productionModifier: 0
   goldModifier: 0
-  scienceModifier: 0
+  scienceModifier: 0.05
   cultureModifier: 0
   faithModifier: 0
-  policyPointsModifier: 0
+  policyPointsModifier: 0.1
   unlocksPantheon: 0
   unlocksReligion: 0
   flatFoodBonus: 0

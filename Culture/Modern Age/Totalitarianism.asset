@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Totalitarianism
   cultureAge: 14
-  description: 
+  description: "\"If you want a picture of the future, imagine a boot stamping on a human face, forever.\"\n- George Orwell, Nineteen Eighty-Four"
   cultureIcon: {fileID: 21300000, guid: 207f663e291fa4142b9b4f33ed9b2862, type: 3}
   positionHint: 0
   category: 1

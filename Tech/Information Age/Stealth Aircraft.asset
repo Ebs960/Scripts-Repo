@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Stealth Aircraft
   techAge: 15
-  description: 
+  description: "Shaped and coated to scatter radar, a large bomber can cross a defended border looking no bigger than a bird."
   techIcon: {fileID: 21300000, guid: a85ecb134401de14f96acc6c4d2e1836, type: 3}
   positionHint: 0
   category: 1

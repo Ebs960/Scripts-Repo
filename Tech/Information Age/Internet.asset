@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Internet
   techAge: 15
-  description: 
+  description: "\"This is for everyone.\"\n- Tim Berners-Lee"
   techIcon: {fileID: 21300000, guid: 283dbedfa7297c44da0181162d8bad0e, type: 3}
   positionHint: 0
   category: 5

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Ocean Travel
   techAge: 9
-  description: 
+  description: "\"I must go down to the seas again, to the lonely sea and the sky.\"\n- John Masefield, Sea-Fever"
   techIcon: {fileID: 21300000, guid: 3d55dbb7e7f9bb94a81b1e2dcb8dddba, type: 3}
   positionHint: 0
   category: 2

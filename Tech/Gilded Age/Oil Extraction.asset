@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Oil Extraction
   techAge: 13
-  description: 
+  description: "The drill goes down through clay, shale, and sandstone, and the whole field waits. When the pressure gives way, the ground shakes and a black column rises above the derrick."
   techIcon: {fileID: 21300000, guid: 075cb4fe3c9cb51418f702a77bf52ed9, type: 3}
   positionHint: 0
   category: 6

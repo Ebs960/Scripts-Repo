@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Flintlock
   techAge: 11
-  description: 
+  description: "When the trigger is pulled, a piece of flint strikes steel and throws sparks into the pan. With no burning match to carry, soldiers can stand shoulder to shoulder without setting off each other's powder."
   techIcon: {fileID: 21300000, guid: 816ef6e68869d544db006846d7ff3e84, type: 3}
   positionHint: 0
   category: 0

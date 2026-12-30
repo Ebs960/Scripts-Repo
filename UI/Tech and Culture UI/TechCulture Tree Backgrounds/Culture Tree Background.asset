@@ -13,57 +13,135 @@ MonoBehaviour:
   m_Name: Culture Tree Background
   m_EditorClassIdentifier: 
   segments:
-  - sprite: {fileID: 21300000, guid: a8da8e1668c54d3d9b0343532b82ad07, type: 3}
+  - sprite: {fileID: 21300000, guid: f9053487e9842a546927ea9e085c2fa8, type: 3}
     startAge: 0
     endAge: 19
-    displayWidth: 0
+    displayWidth: 4096
+  - sprite: {fileID: 21300000, guid: a37daa015a67da44f8d9297bb24b7c39, type: 3}
+    startAge: 0
+    endAge: 19
+    displayWidth: 4096
+  - sprite: {fileID: 21300000, guid: aa83f1c4d4b874049abfdb45f2784322, type: 3}
+    startAge: 0
+    endAge: 19
+    displayWidth: 4096
+  - sprite: {fileID: 21300000, guid: 56beaf64f07e07c45b02aa72194c433b, type: 3}
+    startAge: 0
+    endAge: 19
+    displayWidth: 4096
+  - sprite: {fileID: 21300000, guid: 907873336db8893439c29471e12f616a, type: 3}
+    startAge: 0
+    endAge: 19
+    displayWidth: 4096
+  - sprite: {fileID: 21300000, guid: 80a1d64ebe0fbe64bb6c8890bc011ada, type: 3}
+    startAge: 0
+    endAge: 19
+    displayWidth: 4096
+  - sprite: {fileID: 21300000, guid: c9e94f52b57af9f4694243dc3102b2d4, type: 3}
+    startAge: 0
+    endAge: 19
+    displayWidth: 4096
+  - sprite: {fileID: 21300000, guid: 7f1c67fee49b86849bcae9352a7edb5f, type: 3}
+    startAge: 0
+    endAge: 19
+    displayWidth: 4096
+  - sprite: {fileID: 21300000, guid: 0be202a457fc57f4cbaa3e9309110498, type: 3}
+    startAge: 0
+    endAge: 19
+    displayWidth: 4096
+  - sprite: {fileID: 21300000, guid: a48a6f6f5deb3ea45b979b0c1eb41f69, type: 3}
+    startAge: 0
+    endAge: 19
+    displayWidth: 4096
+  - sprite: {fileID: 21300000, guid: 3f7c6a9a5947e514cb47c7c62ba5b3f2, type: 3}
+    startAge: 0
+    endAge: 19
+    displayWidth: 4096
+  - sprite: {fileID: 21300000, guid: 097a3f21d98d8e140a463ec0418279bd, type: 3}
+    startAge: 0
+    endAge: 19
+    displayWidth: 1544
+  tileLayout: {fileID: 4900000, guid: 5bfee6b8c0bd39e4c9d53a3272b93d96, type: 3}
   displayHeight: 1360
   showEraMarkers: 0
   ageRegions:
   - startAge: 0
+    endAge: 0
+    xStart: 0.0000000000
+    xEnd: 0.0695278970
+  - startAge: 1
     endAge: 1
-    xStart: 0
-    xEnd: 0.07942
+    xStart: 0.0695278970
+    xEnd: 0.1201716738
   - startAge: 2
+    endAge: 2
+    xStart: 0.1201716738
+    xEnd: 0.1708154506
+  - startAge: 3
     endAge: 3
-    xStart: 0.07942
-    xEnd: 0.17165
+    xStart: 0.1708154506
+    xEnd: 0.2214592275
   - startAge: 4
     endAge: 4
-    xStart: 0.17165
-    xEnd: 0.25953
+    xStart: 0.2214592275
+    xEnd: 0.2721030043
   - startAge: 5
     endAge: 5
-    xStart: 0.25953
-    xEnd: 0.34104
+    xStart: 0.2721030043
+    xEnd: 0.3416309013
   - startAge: 7
+    endAge: 7
+    xStart: 0.3416309013
+    xEnd: 0.3922746781
+  - startAge: 8
     endAge: 8
-    xStart: 0.34104
-    xEnd: 0.42254
+    xStart: 0.3922746781
+    xEnd: 0.4429184549
   - startAge: 9
+    endAge: 9
+    xStart: 0.4429184549
+    xEnd: 0.4935622318
+  - startAge: 10
     endAge: 10
-    xStart: 0.42254
-    xEnd: 0.50398
+    xStart: 0.4935622318
+    xEnd: 0.5442060086
   - startAge: 11
     endAge: 11
-    xStart: 0.50398
-    xEnd: 0.59539
+    xStart: 0.5442060086
+    xEnd: 0.5948497854
   - startAge: 12
     endAge: 12
-    xStart: 0.59539
-    xEnd: 0.67683
+    xStart: 0.5948497854
+    xEnd: 0.6454935622
   - startAge: 13
     endAge: 13
-    xStart: 0.67683
-    xEnd: 0.76812
+    xStart: 0.6454935622
+    xEnd: 0.6961373391
   - startAge: 14
+    endAge: 14
+    xStart: 0.6961373391
+    xEnd: 0.7467811159
+  - startAge: 15
     endAge: 15
-    xStart: 0.76812
-    xEnd: 0.88561
+    xStart: 0.7467811159
+    xEnd: 0.7974248927
   - startAge: 16
+    endAge: 16
+    xStart: 0.7974248927
+    xEnd: 0.8480686695
+  - startAge: 17
+    endAge: 17
+    xStart: 0.8480686695
+    xEnd: 0.8987124464
+  - startAge: 18
+    endAge: 18
+    xStart: 0.8987124464
+    xEnd: 0.9493562232
+  - startAge: 19
     endAge: 19
-    xStart: 0.88561
-    xEnd: 1
+    xStart: 0.9493562232
+    xEnd: 1.0000000000
+  nodeAreaTop: 150
   backgroundScale: 1
   imageSpacing: 0
   contentSize: {x: 2000, y: 1000}

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Photography
   cultureAge: 14
-  description: 
+  description: "A camera records in a fraction of a second what a painter needs weeks to capture. Early exposures took several minutes, so everyone in the picture had to sit very still."
   cultureIcon: {fileID: 21300000, guid: 70fa983ae3711ff488ad286e653ae2a6, type: 3}
   positionHint: 0
   category: 3
@@ -39,7 +39,7 @@ MonoBehaviour:
   productionModifier: 0
   goldModifier: 0
   scienceModifier: 0
-  cultureModifier: 0
+  cultureModifier: 0.05
   faithModifier: 0
   policyPointsModifier: 0
   unlocksPantheon: 0

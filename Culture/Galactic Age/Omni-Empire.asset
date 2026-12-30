@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Omni-Empire
   cultureAge: 19
-  description: 
+  description: "The emperor rules so many worlds that a full list of his titles takes eleven days to read."
   cultureIcon: {fileID: 21300000, guid: bdffb20c0964e8643adfa7c1e39e2262, type: 3}
   positionHint: 0
   category: 7

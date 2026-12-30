@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Advanced Terraforming
   techAge: 18
-  description: 
+  description: "After a century of work, the air is finally thick enough to step outside without a helmet."
   techIcon: {fileID: 21300000, guid: 9f9132e801aec4647aa8fb5636a74c1c, type: 3}
   positionHint: 0
   category: 5

@@ -386,6 +386,7 @@ Shader "Custom/BiomeTerrainHDRP"
 
     // Per-biome arrays (set via SetVectorArray from C#, max 64 biomes)
     float4 _BiomeParams[64];
+    float4 _BiomeSurfaceMap[64]; // start, count, surface, forced variant
     float4 _BiomeRoughnessOffsets[16]; // packed: each float4 holds 4 biome offsets (max 64 biomes)
     // per-slice height will be read from _BiomeHeightArray if present
 
@@ -1125,6 +1126,7 @@ Shader "Custom/BiomeTerrainHDRP"
                 int4 groundIds = centerBiome;
                 float4 groundWeights = float4(1,0,0,0);
                 float3 styleBiomeColor = baseAlbedo;
+                float mountainFoot = 0.0; // 1 where the surrounding biome covers a mountain's lower slopes
                 if (campaignStyle)
                 {
                     float styleMountainMask = saturate(centerSample.b);
@@ -1137,6 +1139,27 @@ Shader "Custom/BiomeTerrainHDRP"
                     [branch]
                     if (_BiomeBlendRadius > 0.0 && styleMountainMask < 0.5 && biomeParams.w < 0.5 && meshNormal.y > 0.1 && input.relief.x < 0.01)
                         baseAlbedo = BlendGroundBiomes(baseAlbedo, centerBiome, uv, worldPos.xz, groundDx, groundDy, camDist, groundIds, groundWeights);
+                    [branch]
+                    if (styleMountainMask > 0.5 && input.relief.x < 0.01)
+                    {
+                        // Ragged edge: ground climbs gentle slopes and gullies, rock starts lower on steep faces.
+                        float ragged = CampaignMacroNoise(uv, max(1.0, round(float2(_MapWidth, _MapHeight) / 1.7)), 53.0);
+                        float climb = input.relief.z + 0.13 * ragged + 0.22 * (1.0 - saturate(meshNormal.y));
+                        mountainFoot = 1.0 - smoothstep(_PeakMix.x * 0.6, _PeakMix.x * 1.5, climb);
+                        float4 family = _BiomeSurfaceMap[centerBiome];
+                        float groundSlice = family.x + clamp(family.w, 0.0, max(0.0, family.y - 1.0));
+                        [branch]
+                        if (mountainFoot > 0.001 && groundSlice >= 0.0 && groundSlice < _TotalSlices)
+                        {
+                            float3 ground = SAMPLE_TEXTURE2D_ARRAY_GRAD(_BiomeAlbedoArray, sampler_BiomeAlbedoArray,
+                                worldPos.xz * effectiveTiling, groundSlice, groundDx * effectiveTiling, groundDy * effectiveTiling).rgb;
+                            float4 groundAverage = CampaignSliceAverage(groundSlice);
+                            float3 groundColor = CampaignBiomeColor(centerBiome, 0.0, groundAverage, ground);
+                            if (groundAverage.a > 0.5)
+                                ground = CampaignStylizeAlbedo(ground, groundColor, groundAverage, CampaignDetailStrength(centerBiome, 0.0, camDist).x);
+                            baseAlbedo = lerp(baseAlbedo, ground, mountainFoot);
+                        }
+                    }
                 }
                 float microNormalScale = campaignStyle ? styleDetail.y : 1.0;
                 float3 substrateAlbedo = baseAlbedo;
@@ -1194,7 +1217,7 @@ Shader "Custom/BiomeTerrainHDRP"
 
                 if (campaignStyle && mountainMask > 0.5)
                 {
-                    float rise = smoothstep(0, max(0.01, _PeakMix.x), input.relief.z);
+                    float rise = smoothstep(0, max(0.01, _PeakMix.x), input.relief.z) * (1.0 - mountainFoot);
                     mountainRockBlend = rise * saturate(mountainRockBlend + _PeakMix.y * input.relief.z + mountainSlope * 0.42);
                 }
                 if (mountainRockBlend > 0.001 && _CliffSliceCount > 0.5 && (!campaignStyle || styleFade > 0.001))
@@ -1392,7 +1415,7 @@ Shader "Custom/BiomeTerrainHDRP"
                 {
                     float lineHeight = _PeakMix.z + (input.relief.w - 0.5) * 0.68;
                     float alpine = smoothstep(lineHeight - _PeakMix.w, lineHeight + _PeakMix.w, input.relief.z);
-                    snowMask = max(snowMask, alpine * smoothstep(0.24, 0.78, meshNormal.y));
+                    snowMask = max(snowMask, alpine * smoothstep(0.42, 0.84, meshNormal.y));
                 }
 
                 if (snowMask > 0.01)

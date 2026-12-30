@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Crusade
   cultureAge: 7
-  description: 
+  description: "\"God wills it! God wills it!\"\n- The crowd at Clermont, 1095"
   cultureIcon: {fileID: 21300000, guid: 8f17bd7027256d843a57fbc817be9eee, type: 3}
   positionHint: 0
   category: 1

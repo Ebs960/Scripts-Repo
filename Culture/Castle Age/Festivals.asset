@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Festivals
   cultureAge: 8
-  description: 
+  description: "Once a year the fields are empty and the whole town is in the street. For a few days, lord and farmer dance to the same music."
   cultureIcon: {fileID: 21300000, guid: 6f8947106a1cad9438d01f5876b4e9a8, type: 3}
   positionHint: 0
   category: 3

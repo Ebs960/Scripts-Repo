@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   techName: Monuments
   techAge: 2
-  description: Build a monument to your tibal spirits
+  description: "\"Look on my works, ye Mighty, and despair!\"\n- Percy Bysshe Shelley, Ozymandias"
   techIcon: {fileID: 21300000, guid: db4c8fc60f7b19b47a689a2baee44fbb, type: 3}
   positionHint: 0
   category: 0
@@ -29,8 +29,8 @@ MonoBehaviour:
   unlockedReligions: []
   unlockedLeaders: []
   unlocksReligion: 0
-  attackBonus: 1
-  defenseBonus: 1
+  attackBonus: 0.05
+  defenseBonus: 0.05
   movementBonus: 0
   foodModifier: 0
   productionModifier: 0

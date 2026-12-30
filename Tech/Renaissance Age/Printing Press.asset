@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechData
   techName: Printing Press
   techAge: 9
-  description: 
+  description: "\"...printing, gunpowder, and the magnet. For these three have changed the whole face and state of things throughout the world.\"\n- Francis Bacon, Novum Organum"
   techIcon: {fileID: 21300000, guid: dbf298fb8ba984d43b68db5f4536f43a, type: 3}
   positionHint: 0
   category: 0
