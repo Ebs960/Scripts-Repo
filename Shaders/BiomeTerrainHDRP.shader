@@ -394,6 +394,7 @@ Shader "Custom/BiomeTerrainHDRP"
     float _CampaignStyleEnabled;
     float4 _CampaignGroundDetail;      // x=texture, y=normal, z=smoothness, w=metallic
     float4 _CampaignMountainDetail;    // x=texture, y=normal
+    float4 _HexLattice;                // xy=center of tile 0, z=hex radius, w=tiles per row
     float4 _CampaignDetailRatioRange;  // x=min, y=max
     float _DetailFadeStart;
     float _DetailFadeEnd;
@@ -1007,6 +1008,8 @@ Shader "Custom/BiomeTerrainHDRP"
                 float4 heightTex = SampleBiomeTexture(TEXTURE2D_ARRAY_ARGS(_BiomeHeightArray, sampler_BiomeHeightArray),
                     worldPos, triWeights, sliceIndex, effectiveTiling, camDist, mapUV);
                 s.height = heightTex.r;
+                // Most biome masks leave their height channel empty. Ground blending compares heights, so fill it in.
+                if (s.mask.b < 0.004) s.mask.b = s.height > 0.004 ? s.height : 0.5;
 
                 return s;
             }
@@ -1017,36 +1020,45 @@ Shader "Custom/BiomeTerrainHDRP"
                 float2 worldDx, float2 worldDy, float camDist, out int4 ids, out float4 weights)
             {
                 ids = centerBiome;
-                weights = 0;
-                float2 cells = max(1.0, round(_BiomeIndexMap_TexelSize.zw / (2.0 * _BiomeBlendRadius)));
-                float2 noiseCells = max(1.0, round(cells * 0.45));
-                float2 warp = float2(CampaignMacroNoise(uv, noiseCells, 13.0),
-                                     CampaignMacroNoise(uv, noiseCells, 37.0));
-                float2 p = uv * cells - 0.5 + 0.65 * warp;
-                float2 cell = floor(p);
-                float2 t = smoothstep(0.12, 0.88, frac(p));
-                float3 colors[4];
-                float shares[4];
+                weights = float4(1, 0, 0, 0);
+                float radius = _HexLattice.z;
+                if (radius <= 0.0) return baseAlbedo;
+                // Blend between the centers of the three nearest hexes. Broad and fine noise bend the borders,
+                // so they wander like natural edges and never show the hexes or a square sampling grid.
+                float2 mapSize = float2(_MapWidth, _MapHeight);
+                float2 hexes = float2(_HexLattice.w, _MapHeight / (1.5 * radius));
+                float2 warp = 0.62 * float2(CampaignMacroNoise(uv, hexes * 0.9, 13.0), CampaignMacroNoise(uv, hexes * 0.9, 37.0))
+                            + 0.30 * float2(CampaignMacroNoise(uv, hexes * 3.1, 61.0), CampaignMacroNoise(uv, hexes * 3.1, 89.0));
+                float2 p = ((uv - 0.5) * mapSize - _HexLattice.xy) / radius + warp;
+                float2 axial = float2(p.x / 1.7320508 - p.y / 3.0, p.y / 1.5);
+                float2 cell = floor(axial);
+                float2 f = axial - cell;
+                bool upper = f.x + f.y > 1.0;
+                float3 bary = upper ? float3(f.x + f.y - 1.0, 1.0 - f.x, 1.0 - f.y) : float3(1.0 - f.x - f.y, f.x, f.y);
+                float3 colors[3];
+                float3 shares;
                 const float3 luma = float3(0.2126, 0.7152, 0.0722);
                 float ownGrain = dot(baseAlbedo, luma);
                 [unroll]
-                for (int i = 0; i < 4; i++)
+                for (int i = 0; i < 3; i++)
                 {
-                    float2 corner = float2(i & 1, i >> 1);
-                    float2 sampleUV = (cell + corner + 0.5) / cells;
+                    float2 corner = upper ? (i == 0 ? float2(1, 1) : i == 1 ? float2(0, 1) : float2(1, 0))
+                                          : (i == 0 ? float2(0, 0) : i == 1 ? float2(1, 0) : float2(0, 1));
+                    float2 tile = cell + corner;
+                    float2 center = _HexLattice.xy + float2((tile.x + 0.5 * tile.y) * 1.7320508, tile.y * 1.5) * radius;
+                    float2 sampleUV = center / mapSize + 0.5;
                     sampleUV.x = _BiomeBlendWrap > 0.5 ? frac(sampleUV.x) : clamp(
                         sampleUV.x, 0.5 * _BiomeIndexMap_TexelSize.x, 1.0 - 0.5 * _BiomeIndexMap_TexelSize.x);
                     sampleUV.y = clamp(sampleUV.y, 0.5 * _BiomeIndexMap_TexelSize.y, 1.0 - 0.5 * _BiomeIndexMap_TexelSize.y);
                     float4 neighbor = SAMPLE_TEXTURE2D_LOD(_BiomeIndexMap, sampler_BiomeIndexMap, sampleUV, 0);
                     int biome = clamp((int)(neighbor.g + 0.5), 0, 63);
                     float slice = round(neighbor.r);
-                    float2 w = lerp(1.0 - t, t, corner);
-                    weights[i] = w.x * w.y;
+                    weights[i] = bary[i] * bary[i] * bary[i];
                     colors[i] = baseAlbedo;
                     float grain = ownGrain;
                     [branch]
                     if (biome != centerBiome && neighbor.b < 0.5 && _BiomeParams[biome].w < 0.5 &&
-                        slice >= 0.0 && slice < _TotalSlices && w.x * w.y > 0.001)
+                        slice >= 0.0 && slice < _TotalSlices && weights[i] > 0.001)
                     {
                         ids[i] = biome;
                         float tiling = _TriTiling * max(_BiomeParams[biome].x, 0.01);
@@ -1054,27 +1066,27 @@ Shader "Custom/BiomeTerrainHDRP"
                             worldXZ * tiling, slice, worldDx * tiling, worldDy * tiling).rgb;
                         float4 average = CampaignSliceAverage(slice);
                         float3 color = CampaignBiomeColor(biome, 0.0, average, sampled);
-                        float3 albedo = average.a > 0.5
+                        colors[i] = average.a > 0.5
                             ? CampaignStylizeAlbedo(sampled, color, average, CampaignDetailStrength(biome, 0.0, camDist).x)
                             : sampled;
-                        colors[i] = albedo;
-                        grain = dot(albedo, luma);
+                        // Compare grain, not brightness: a pale ground must not push over a dark one.
+                        grain = ownGrain * dot(colors[i], luma) / max(dot(color, luma), 0.02);
                     }
                     shares[i] = grain;
                 }
-                // The texture grain decides who wins where two grounds meet: sand settles between stones and
-                // grass breaks up over dirt. Distant mips have no grain left, so far borders stay smooth.
-                float mean = max(0.02, dot(weights, float4(shares[0], shares[1], shares[2], shares[3])));
-                float total = 0.0;
+                // A little texture grain breaks up the edge itself: sand settles between stones and grass
+                // thins out over dirt. Distant mips have no grain left, so far borders stay smooth.
+                float mean = max(0.02, dot(weights.xyz, shares) / max(1e-5, weights.x + weights.y + weights.z));
                 float3 result = 0.0;
+                float total = 0.0;
                 [unroll]
-                for (int j = 0; j < 4; j++)
+                for (int j = 0; j < 3; j++)
                 {
-                    float relative = shares[j] / mean - 1.0;
-                    weights[j] = pow(max(weights[j], 0.0), 1.35) * exp2(clamp(relative * 5.0, -2.5, 2.5));
+                    weights[j] *= exp2(clamp((shares[j] / mean - 1.0) * 3.0, -1.2, 1.2));
                     total += weights[j];
                     result += colors[j] * weights[j];
                 }
+                weights.w = 0.0;
                 weights /= max(total, 1e-5);
                 return saturate(result / max(total, 1e-5));
             }
@@ -1395,11 +1407,11 @@ Shader "Custom/BiomeTerrainHDRP"
                 int roIdxP = centerBiome >> 2;
                 int roCompP = centerBiome & 3;
                 float roughnessOffset = _BiomeRoughnessOffsets[roIdxP][roCompP];
-                float smoothness = min(saturate(rawSmoothnessChannel * _SmoothnessMultiplier - roughnessOffset), 0.45);
+                float smoothness = min(saturate(rawSmoothnessChannel * _SmoothnessMultiplier - roughnessOffset), campaignStyle ? 0.8 : 0.45);
                 if (campaignStyle)
                 {
                     metallic = lerp(saturate(_CampaignGroundDetail.w), rawMetallicChannel, max(face, _GroundMix.x * lod));
-                    smoothness = lerp(saturate(_CampaignGroundDetail.z), smoothness, max(face, _GroundMix.x * lod));
+                    smoothness = lerp(saturate(_CampaignGroundDetail.z), smoothness, max(face, lod));
                     // Texture AO is micro-detail, so it fades with distance like the albedo detail.
                     ao = lerp(1.0, ao, styleFade);
                 }
@@ -1656,7 +1668,6 @@ Shader "Custom/BiomeTerrainHDRP"
                 float3 campaignDirect = campaignNdotL * campaignShadow * max(_CampaignDirectionalStrength, 0.0)
                     * saturate(_CampaignLightColor.rgb);
                 // Slopes that face the sun may exceed the texture brightness; the tonemapper rolls them off.
-                float3 campaignShade = min(campaignAmbient + campaignDirect, campaignStyle ? 2.5 : 1.0);
                 // Add restrained geometry occlusion to the authored AO. This makes stepped
                 // bevels and walls readable even when a surface family's AO map is white.
                 float geometryAO = lerp(0.62, 1.0, saturate(meshNormal.y));
@@ -1670,18 +1681,32 @@ Shader "Custom/BiomeTerrainHDRP"
                 float heightStrength = saturate(_CampaignHeightRange.z);
                 float heightShade = clamp(1.0 + (height01 - _CampaignHeightRange.w) * heightStrength * 1.5,
                     1.0 - heightStrength, 1.0 + heightStrength * 0.6);
-                float3 simpleCampaignLit = materialColor * campaignShade * campaignAO * heightShade;
+                // Contact shading from the screen: ground darkens under trees, cliffs, units and buildings.
+                float contactAO = 1.0 - LOAD_TEXTURE2D_X(_AmbientOcclusionTexture, uint2(input.positionCS.xy)).x;
+                // Hollows in the surface texture hide from a low sun (micro shadows).
+                float microShadow = campaignStyle ? saturate(campaignNdotL + 2.0 * ao * ao - 1.0) : 1.0;
+                float3 campaignShade = campaignAmbient * campaignAO * contactAO
+                    + campaignDirect * lerp(1.0, campaignAO, 0.4) * lerp(1.0, contactAO, 0.4) * microShadow;
+                campaignShade = min(campaignShade, campaignStyle ? 2.5 : 1.0);
+                float3 simpleCampaignLit = materialColor * campaignShade * heightShade;
 
-                // Restrained sun specular; only smooth surfaces (snow, wet ground, ice) get a visible glint.
+                // Bumps smaller than a pixel widen the highlight instead of making it sparkle.
+                float3 bumpDx = ddx(finalSurfaceNormalWS), bumpDy = ddy(finalSurfaceNormalWS);
+                // Physically based highlight: wet mud, ice and beaches catch the sun while dry soil stays matte.
                 if (_CampaignSpecularStrength > 0.0001)
                 {
+                    float roughness = max(1.0 - smoothness, 0.08);
+                    roughness *= roughness;
+                    roughness = sqrt(saturate(roughness * roughness + min(0.5 * (dot(bumpDx, bumpDx) + dot(bumpDy, bumpDy)), 0.18)));
                     float3 campaignH = normalize(campaignLightDir + V);
-                    float campaignGloss = exp2(smoothness * 10.0 + 1.0);
-                    float campaignSpec = pow(saturate(dot(finalSurfaceNormalWS, campaignH)), campaignGloss)
-                        * smoothness * smoothstep(0.2, 0.45, smoothness)
-                        * saturate(dot(finalSurfaceNormalWS, campaignLightDir));
-                    simpleCampaignLit += campaignSpec * campaignShadow * saturate(_CampaignSpecularStrength)
-                        * saturate(_CampaignLightColor.rgb) * campaignAO;
+                    float specNdotL = saturate(dot(finalSurfaceNormalWS, campaignLightDir));
+                    float specNdotV = max(dot(finalSurfaceNormalWS, V), 0.05);
+                    float highlight = DV_SmithJointGGX(saturate(dot(finalSurfaceNormalWS, campaignH)), specNdotL, specNdotV, roughness)
+                        * (0.04 + 0.96 * pow(1.0 - saturate(dot(campaignLightDir, campaignH)), 5.0)) * PI * specNdotL;
+                    float skyShine = (0.04 + max(smoothness - 0.04, 0.0) * pow(1.0 - saturate(specNdotV), 5.0)) * smoothness;
+                    simpleCampaignLit += saturate(_CampaignSpecularStrength) * campaignAO * contactAO *
+                        (min(highlight, 2.0) * campaignShadow * microShadow * max(_CampaignDirectionalStrength, 0.0) * saturate(_CampaignLightColor.rgb)
+                         + skyShine * saturate(_CampaignSkyAmbientColor.rgb));
                 }
 
                 if (terrainDebugMode == 4)
@@ -1927,7 +1952,7 @@ Shader "Custom/BiomeTerrainHDRP"
         Pass
         {
             Name "DepthOnly"
-            Tags { "LightMode" = "DepthOnly" }
+            Tags { "LightMode" = "TerrainDepthOnly" } // unused by HDRP: forward-only shaders go through DepthForwardOnly
 
             Cull Back
             ZWrite On
@@ -2050,8 +2075,8 @@ Shader "Custom/BiomeTerrainHDRP"
         // =============================================================
         Pass
         {
-            Name "DepthNormalOnly"
-            Tags { "LightMode" = "DepthNormalOnly" }
+            Name "DepthForwardOnly"
+            Tags { "LightMode" = "DepthForwardOnly" }
 
             Cull Back
             ZWrite On
@@ -2230,11 +2255,12 @@ Shader "Custom/BiomeTerrainHDRP"
                     perceptualRoughness = 1.0 - saturate(_CampaignGroundDetail.z);
                 }
 
-                // Encode as octahedron for HDRP normal buffer
-                float2 encodedNormal = PackNormalOctQuadEncode(finalNormal);
-
-                // HDRP normal buffer: xy = encoded normal, z = perceptual roughness, w = flags
-                return float4(encodedNormal, perceptualRoughness, 0.0);
+                NormalData normalData;
+                normalData.normalWS = finalNormal;
+                normalData.perceptualRoughness = perceptualRoughness;
+                float4 normalBuffer;
+                EncodeIntoNormalBuffer(normalData, normalBuffer);
+                return normalBuffer;
             }
             ENDHLSL
         }

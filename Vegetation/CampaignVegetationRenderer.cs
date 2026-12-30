@@ -378,9 +378,10 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
             float trees = ForestDistribution.TreeCount(range.x, range.y, context.seed, tileIndex);
             // Keep resource identity and gameplay yields independent of the canopy.
             trees *= 1f - edge * 0.21f;
-            float stressed = Mathf.Lerp(0.035f,0.15f,1f - Mathf.Clamp01(env.x));
-            Place(ref context, chunkIndex, chunk, VegetationCategory.Tree, trees * (1f-stressed), 1, biome, uncapped: true, clustered: false);
-            Place(ref context, chunkIndex, chunk, VegetationCategory.DeadTree, trees * stressed, 13, biome, uncapped: true, clustered: false);
+            // Ashlands forests are burnt out. Dead trees appear nowhere else.
+            bool burnt = biome == Biome.Ashlands;
+            Place(ref context, chunkIndex, chunk, burnt ? VegetationCategory.DeadTree : VegetationCategory.Tree, trees,
+                burnt ? 13 : 1, biome, uncapped: true, clustered: false);
         }
 
         Place(ref context, chunkIndex, chunk, VegetationCategory.Grass, Rule(r => r.grass) * plants * (1f - 0.7f * env.y) * (1f - 0.55f * env.w), 9, biome);
@@ -488,6 +489,13 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
                 {
                     float warmth = (jitter * 2f - 1f) * style.leafTintVariation;
                     tint *= new Color(1f + warmth, 1f + warmth * 0.3f, 1f - warmth, 1f);
+                }
+                if (category == VegetationCategory.Grass)
+                {
+                    // Patches of taller, sunburnt grass between shorter, greener ones.
+                    float meadow = _manager.MeadowNoise(world.x, world.z);
+                    scale *= 1f + 0.22f * meadow;
+                    tint *= new Color(1.05f + 0.2f * meadow, 1f + 0.06f * meadow, 0.95f - 0.12f * meadow, 1f);
                 }
                 if (category == VegetationCategory.Grass)
                     tint *= Color.Lerp(new Color(1.12f, 1.02f, 0.78f), Color.white, Mathf.Clamp01(context.tile.moisture * 1.6f));

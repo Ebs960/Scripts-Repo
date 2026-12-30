@@ -451,6 +451,13 @@ public sealed class VegetationModelLibrary : IDisposable
         Material material = entry.material != null && entry.material.shader == _shader
             ? entry.material
             : GetVertexColorMaterial();
+        if (campaignOnly)
+        {
+            // Thousands of blades are not worth a second, depth-only draw. Grass still receives contact shading.
+            material = new Material(material) { name = $"{entry.type} Grass (Campaign)" };
+            material.SetShaderPassEnabled("DepthForwardOnly", false);
+            _owned.Add(material);
+        }
         var model = new VegetationModel
         {
             name = $"{entry.type} Grass",

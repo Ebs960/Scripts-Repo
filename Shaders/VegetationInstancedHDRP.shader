@@ -19,6 +19,7 @@ Shader "Custom/VegetationInstancedHDRP"
     HLSLINCLUDE
     #pragma target 4.5
     #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
+    #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
     #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Packing.hlsl"
     #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
 
@@ -199,9 +200,10 @@ Shader "Custom/VegetationInstancedHDRP"
         o.positionCS = TransformWorldToHClip(o.positionRWS);
         o.normalWS = normalWS;
         o.uv = input.uv * _BaseColorMap_ST.xy + _BaseColorMap_ST.zw;
-        float3 vertexColor = _UseVertexColor > 0.5 ? input.color.rgb : float3(1.0, 1.0, 1.0);
+        // Vertex colors are authored in sRGB like the ground colors; without this grass is three times too bright.
+        float3 vertexColor = _UseVertexColor > 0.5 ? SRGBToLinear(input.color.rgb) : float3(1.0, 1.0, 1.0);
         vertexColor *= 1.0 - _VegWindParams.z * (1.0 - smoothstep(0.0, 0.26, positionMS.y / max(0.0001, _VegModel.x)));
-        o.color = float4(vertexColor * UnpackTint(instance.tint).rgb, 1.0);
+        o.color = float4(vertexColor * UnpackTint(instance.tint).rgb, saturate(positionMS.y / max(0.0001, _VegModel.x)));
         float hazeDistance = max(0.0, distance(positionWS, _VegCameraPositionWS.xyz) - 1.15 * abs(_VegCameraPositionWS.y - positionWS.y));
         o.haze = _LandHaze.z > 0.0 ? smoothstep(_LandHaze.x, max(_LandHaze.x + 0.01, _LandHaze.y), hazeDistance) : 0.0;
         o.shadowFade = saturate((_VegShadowDistance-dist)/max(0.01,_VegShadowDistance*0.17));
@@ -294,8 +296,16 @@ Shader "Custom/VegetationInstancedHDRP"
                     * lerp(saturate(_VegGroundAmbient.rgb), saturate(_VegSkyAmbient.rgb), hemi);
                 float3 lightColor = saturate(_VegLightColor.rgb) * max(_VegLightColor.a, 0.0) * VegSunShadow(input.positionCS, input.positionRWS);
                 float3 direct = ndotl * lightColor;
-                float3 transmitted = saturate(dot(-n, lightDir)) * _Translucency * lightColor;
-                float3 shade = min(ambient + direct + transmitted, max(1.1, 2.0 * _VegLightColor.a));
+                // Leaves let light through: a soft glow on the far side, strongest when looking toward the sun.
+                float leaf = saturate((albedo.g - max(albedo.r * 0.85, albedo.b)) * 14.0);
+                float3 viewDir = normalize(-input.positionRWS);
+                float through = saturate(dot(-n, lightDir)) * 0.6 + pow(saturate(dot(viewDir, -normalize(lightDir + n * 0.4))), 3.0);
+                float3 transmitted = through * (_Translucency + 0.35 * leaf) * float3(1.15, 1.1, 0.6) * lightColor;
+                // Crowns are darker inside and below, and everything darkens where it touches something.
+                float crown = _UseVertexColor > 0.5 ? 1.0 : lerp(0.6, 1.0, smoothstep(0.2, 0.95, input.color.a));
+                float contactAO = 1.0 - LOAD_TEXTURE2D_X(_AmbientOcclusionTexture, uint2(input.positionCS.xy)).x;
+                float3 shade = ambient * crown * contactAO + (direct * lerp(1.0, crown, 0.5) + transmitted) * lerp(1.0, contactAO, 0.4);
+                shade = min(shade, max(1.1, 2.0 * _VegLightColor.a));
                 float3 color = albedo * shade;
 
                 if (input.fade.w > 0.5 && _VegModel.w > 0.5)
@@ -342,7 +352,7 @@ Shader "Custom/VegetationInstancedHDRP"
         Pass
         {
             Name "DepthOnly"
-            Tags { "LightMode" = "DepthOnly" }
+            Tags { "LightMode" = "VegetationDepthOnly" } // unused by HDRP: forward-only shaders go through DepthForwardOnly
 
             Cull [_Cull]
             ZWrite On
@@ -363,8 +373,8 @@ Shader "Custom/VegetationInstancedHDRP"
 
         Pass
         {
-            Name "DepthNormalOnly"
-            Tags { "LightMode" = "DepthNormalOnly" }
+            Name "DepthForwardOnly"
+            Tags { "LightMode" = "DepthForwardOnly" }
 
             Cull [_Cull]
             ZWrite On
@@ -373,13 +383,19 @@ Shader "Custom/VegetationInstancedHDRP"
             HLSLPROGRAM
             #pragma vertex VegVert
             #pragma fragment frag
+            #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/NormalBuffer.hlsl"
 
             float4 frag(Varyings input, bool isFrontFace : SV_IsFrontFace) : SV_Target
             {
                 VegClip(input, SampleAlpha(input));
                 float3 n = normalize(input.normalWS);
                 if (!isFrontFace) n = -n;
-                return float4(PackNormalOctQuadEncode(n), 0.9, 0.0);
+                NormalData normalData;
+                normalData.normalWS = n;
+                normalData.perceptualRoughness = 0.9;
+                float4 normalBuffer;
+                EncodeIntoNormalBuffer(normalData, normalBuffer);
+                return normalBuffer;
             }
             ENDHLSL
         }

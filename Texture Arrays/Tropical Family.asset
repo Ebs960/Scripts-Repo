@@ -13,10 +13,10 @@ MonoBehaviour:
   m_Name: Tropical Family
   m_EditorClassIdentifier: Assembly-CSharp::SurfaceFamilyData
   familyName: Tropical Family
-  albedoArray: {fileID: 18700000, guid: 1981ee2552c2af54f9e8a654f1b75add, type: 3}
-  normalArray: {fileID: 18700000, guid: c0237f781b6f34b4f8513a77780a91cf, type: 3}
-  maskArray: {fileID: 18700000, guid: 8429c717e5566b145b626fca23b784e9, type: 3}
-  heightArray: {fileID: 18700000, guid: 13b202386c300884caaef935c832864a, type: 3}
+  albedoArray: {fileID: 18700000, guid: 04152f1e9c60013e393f70224e09e24c, type: 3}
+  normalArray: {fileID: 18700000, guid: 6eb48913a377b707f7be73679e8b4188, type: 3}
+  maskArray: {fileID: 18700000, guid: df959c59d55c3af1325377f09aded000, type: 3}
+  heightArray: {fileID: 18700000, guid: f3d2469c13ff57ca81dc1c3df16e26dc, type: 3}
   mountainAlbedoArray: {fileID: 18700000, guid: c3dda66594708214c8fd4981af199748, type: 3}
   mountainNormalArray: {fileID: 18700000, guid: 149349648fcff1241991f396e047dca1, type: 3}
   mountainMaskArray: {fileID: 18700000, guid: d68a4548b77805340bba958987488c8b, type: 3}

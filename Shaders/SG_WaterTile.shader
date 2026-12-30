@@ -30,6 +30,8 @@ Shader "Custom/SG_WaterTile"
         _ShoreColor ("Foam Color", Color) = (0.86, 0.95, 0.95, 1)
         _ShoreWidth ("Foam Width (hex radii)", Range(0.01, 0.5)) = 0.11
         _ShoreStrength ("Foam Strength", Range(0, 1)) = 0.55
+        _SwellStrength ("Shore Waves", Range(0, 1)) = 0.6
+        _Caustics ("Light On The Shallow Bed", Range(0, 1)) = 0.35
         [Toggle] _DebugWaterDepth ("Debug Shore Distance", Float) = 0
 
         [Header(Ripples)]
@@ -143,6 +145,8 @@ Shader "Custom/SG_WaterTile"
             float _ShoreWidth;
             float _ShoreStrength;
             float _DebugWaterDepth;
+            float _SwellStrength;
+            float _Caustics;
             float _NormalStrength;
             float _RippleScale;
             float4 _ScrollSpeedA;
@@ -297,10 +301,33 @@ Shader "Custom/SG_WaterTile"
                 float foam = 1.0 - smoothstep(foamWidth * 0.35, foamWidth, shoreDistance + (breakup - 0.5) * foamWidth);
                 foam *= _ShoreStrength * lerp(0.45, 1.0, breakup) * (isRiver ? 0.6 : 1.0);
 
+                if (!isRiver)
+                {
+                    // Long swells roll in along the coastline and break close to land. Noise bends the lines and
+                    // opens gaps in them, and they die out toward open water.
+                    float wander = ValueNoise(position * 0.32) + 0.5 * ValueNoise(position * 0.9 + 11.0);
+                    float crest = pow(0.5 + 0.5 * cos(6.2831853 * (shoreDistance * 2.6 + wander * 0.8 + _Time.y * 0.13)), 9.0);
+                    crest *= (1.0 - smoothstep(0.2, 1.2, shoreDistance)) * smoothstep(0.02, 0.12, shoreDistance);
+                    crest *= smoothstep(0.38, 0.68, ValueNoise(position * 0.2 + _Time.y * float2(0.03, 0.02)));
+                    crest *= _SwellStrength * (isCampaignSea ? 1.0 : 0.4);
+                    color *= 1.0 + crest * 0.45;
+                    foam = max(foam, crest * smoothstep(0.7, 0.1, shoreDistance) * smoothstep(0.25, 0.7, breakup));
+                }
+
+                // Clear shallows: the bed shows through at the edge, crossed by drifting threads of light.
+                float shallow = exp(-shoreDistance * 6.0);
+                float threads = 1.0 - abs(ValueNoise(position * 2.3 + _Time.y * float2(0.34, 0.21)) - ValueNoise(position * 2.9 - _Time.y * float2(0.27, 0.31)));
+                color += _SunSpecularColor.rgb * (pow(saturate(threads), 12.0) * shallow * _Caustics * 0.3);
+                alpha *= lerp(1.0, 0.62, shallow);
+
                 float fresnel = pow(1.0 - saturate(dot(viewDirection, normal)), _FresnelPower);
                 color = lerp(color, _ReflectionTint.rgb, fresnel * _ReflectionStrength);
                 float3 halfDirection = normalize(lightDirection + viewDirection);
                 float glint = pow(saturate(dot(normal, halfDirection)), lerp(32.0, 400.0, _Smoothness));
+                // Sun glitter: fine ripples flash as they tilt toward the sun.
+                float2 fine = RippleSlope(position * 3.3 + 5.0, float2(0.0, 0.0), positionDx * 3.3, positionDy * 3.3) * _NormalStrength;
+                float3 fineNormal = normalize(normal + float3(fine.x, 0.0, fine.y) * 0.7);
+                glint = glint * 0.35 + pow(saturate(dot(fineNormal, halfDirection)), 260.0) * 1.6;
                 color += _SunSpecularColor.rgb * (glint * _SunGlint);
                 color = lerp(color, _ShoreColor.rgb, foam);
                 alpha = max(alpha, foam);

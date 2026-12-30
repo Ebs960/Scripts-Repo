@@ -13,10 +13,10 @@ MonoBehaviour:
   m_Name: Temperate Family
   m_EditorClassIdentifier: Assembly-CSharp::SurfaceFamilyData
   familyName: Grass Family
-  albedoArray: {fileID: 18700000, guid: d0b170398c45815479c37279cf8ff7ed, type: 3}
-  normalArray: {fileID: 18700000, guid: f673617c353309b46b541a075ead6855, type: 3}
-  maskArray: {fileID: 18700000, guid: e55c4b1e6f86d9642afd6f63842a37aa, type: 3}
-  heightArray: {fileID: 18700000, guid: 5a18d18d6149bea408f6285b1b6ca6c9, type: 3}
+  albedoArray: {fileID: 18700000, guid: a28ddac67d01d47c282f39e14f92844b, type: 3}
+  normalArray: {fileID: 18700000, guid: f7123e0f3e0046e683e19ff8b4218140, type: 3}
+  maskArray: {fileID: 18700000, guid: 5bfee1e6b4caa3db4e2b494e92d6cfb6, type: 3}
+  heightArray: {fileID: 18700000, guid: 3758f53d69fcd2db604afd56b0e341f2, type: 3}
   mountainAlbedoArray: {fileID: 18700000, guid: c3dda66594708214c8fd4981af199748, type: 3}
   mountainNormalArray: {fileID: 18700000, guid: 149349648fcff1241991f396e047dca1, type: 3}
   mountainMaskArray: {fileID: 18700000, guid: d68a4548b77805340bba958987488c8b, type: 3}

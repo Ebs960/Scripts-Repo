@@ -13,10 +13,10 @@ MonoBehaviour:
   m_Name: Snow Family
   m_EditorClassIdentifier: Assembly-CSharp::SurfaceFamilyData
   familyName: Snow Family
-  albedoArray: {fileID: 18700000, guid: dffd51d2f0edf6f44af527a490577e6f, type: 3}
-  normalArray: {fileID: 18700000, guid: 3d0b9b4cefb8b3f4a97b9c2ad76cce24, type: 3}
-  maskArray: {fileID: 18700000, guid: 767f616179c219047973abc5620c3629, type: 3}
-  heightArray: {fileID: 18700000, guid: e2472b10d64439e469ba679d3f420224, type: 3}
+  albedoArray: {fileID: 18700000, guid: 702390f081d7c2010f5ab714843ef79f, type: 3}
+  normalArray: {fileID: 18700000, guid: 8c097a52bd1490a4813949edde0d4c36, type: 3}
+  maskArray: {fileID: 18700000, guid: 936bd69492c4f10e2d09b9b182367895, type: 3}
+  heightArray: {fileID: 18700000, guid: cd37b4e50fc409a3ba966d1c433b9ecf, type: 3}
   mountainAlbedoArray: {fileID: 18700000, guid: c3dda66594708214c8fd4981af199748, type: 3}
   mountainNormalArray: {fileID: 18700000, guid: 149349648fcff1241991f396e047dca1, type: 3}
   mountainMaskArray: {fileID: 18700000, guid: d68a4548b77805340bba958987488c8b, type: 3}

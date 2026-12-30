@@ -228,10 +228,11 @@ public sealed class VegetationGpuRenderer : IDisposable
 
         Vector3 light = lighting.lightDirection.sqrMagnitude > 1e-6f ? lighting.lightDirection.normalized : Vector3.up;
         Shader.SetGlobalVector(LightDirId, light);
-        Color lightColor = lighting.lightColor;
+        // The terrain material receives these as colors, which Unity converts to linear. Match it here.
+        Color lightColor = lighting.lightColor.linear, sky = lighting.skyAmbient.linear, bounce = lighting.groundAmbient.linear;
         Shader.SetGlobalVector(LightColorId, new Vector4(lightColor.r, lightColor.g, lightColor.b, lighting.directionalStrength));
-        Shader.SetGlobalVector(SkyAmbientId, new Vector4(lighting.skyAmbient.r, lighting.skyAmbient.g, lighting.skyAmbient.b, lighting.ambientFloor));
-        Shader.SetGlobalVector(GroundAmbientId, new Vector4(lighting.groundAmbient.r, lighting.groundAmbient.g, lighting.groundAmbient.b, lighting.wrap));
+        Shader.SetGlobalVector(SkyAmbientId, new Vector4(sky.r, sky.g, sky.b, lighting.ambientFloor));
+        Shader.SetGlobalVector(GroundAmbientId, new Vector4(bounce.r, bounce.g, bounce.b, lighting.wrap));
         Shader.SetGlobalVector(FogColorId, lighting.fogColor);
         Shader.SetGlobalFloat(ShadowStrengthId, lighting.shadowStrength);
     }

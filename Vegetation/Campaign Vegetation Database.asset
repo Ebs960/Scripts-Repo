@@ -46,7 +46,7 @@ MonoBehaviour:
     - {fileID: 7566513833325106780, guid: 210dd5104d048504a80ea6191d192a1f, type: 3}
     - {fileID: 5836648319093520599, guid: dadf4b441fff9db419785d8c63229ea2, type: 3}
     billboardTexture: {fileID: 0}
-    biomes: 08000000070000001500000016000000
+    biomes: 08000000070000001400000015000000
     weight: 0.8
     heightRange: {x: 0.85, y: 1.2}
     groundOffset: -0.004
@@ -59,7 +59,7 @@ MonoBehaviour:
     - {fileID: 7669815394673502933, guid: b11ef6018d234eb48be8f59437ed8734, type: 3}
     - {fileID: 297863271345017259, guid: a4ab5f3a83861a54798cb550a1627147, type: 3}
     billboardTexture: {fileID: 0}
-    biomes: 08000000070000001500000016000000
+    biomes: 08000000070000001400000015000000
     weight: 0.8
     heightRange: {x: 0.85, y: 1.2}
     groundOffset: -0.004
@@ -98,7 +98,7 @@ MonoBehaviour:
     - {fileID: 3325000185937199933, guid: a48715696bb10ff4cb7411f22107d5f3, type: 3}
     - {fileID: 1254847479428220256, guid: b1c0e35756ed04c428437643850d81a2, type: 3}
     billboardTexture: {fileID: 0}
-    biomes: 0200000008000000030000000a0000001300000012000000100000001100000014000000
+    biomes: 11000000
     weight: 1
     heightRange: {x: 0.22, y: 0.34}
     groundOffset: -0.004
@@ -111,7 +111,7 @@ MonoBehaviour:
     - {fileID: 8882910357228768599, guid: ca3292448341caf4baa4dc0af1a2cc4a, type: 3}
     - {fileID: 4653891653259177369, guid: 27f30b621fe81f843a75c32db6bbf4f3, type: 3}
     billboardTexture: {fileID: 0}
-    biomes: 0200000008000000030000000a0000001300000012000000100000001100000014000000
+    biomes: 11000000
     weight: 1
     heightRange: {x: 0.22, y: 0.34}
     groundOffset: -0.004
@@ -122,7 +122,7 @@ MonoBehaviour:
     prefab: {fileID: 0}
     lodPrefabs: []
     billboardTexture: {fileID: 0}
-    biomes: 0a000000
+    biomes: 09000000
     weight: 1
     heightRange: {x: 0.75, y: 1.1}
     groundOffset: -0.004
@@ -135,7 +135,7 @@ MonoBehaviour:
     - {fileID: 8024692904909525009, guid: b2ce1a464754d004da9b636b12eef381, type: 3}
     - {fileID: 3076310749971084020, guid: aa50a8461719df64fa34e21ce6f56023, type: 3}
     billboardTexture: {fileID: 0}
-    biomes: 0a000000
+    biomes: 09000000
     weight: 1
     heightRange: {x: 0.75, y: 1.1}
     groundOffset: -0.004
@@ -146,7 +146,7 @@ MonoBehaviour:
     mesh: {fileID: 4300000, guid: 5e6a3dfb2cc3bbc45adfc26b51979bb8, type: 2}
     lodMesh: {fileID: 4300000, guid: 9f98edb0c36041242aea9d4062b9e993, type: 2}
     material: {fileID: 2100000, guid: 212aff6b4a3950346b3e06f9ec081a23, type: 2}
-    biomes: 0500000004000000060000000a00000008000000
+    biomes: 0500000004000000060000000900000008000000
     weight: 1.3
     heightRange: {x: 0.045, y: 0.07}
     generator:
@@ -165,7 +165,7 @@ MonoBehaviour:
     mesh: {fileID: 4300000, guid: a818fa09a29116540bf8f2a2a2f2681f, type: 2}
     lodMesh: {fileID: 4300000, guid: 31c999c00aa8e7a49924530792953127, type: 2}
     material: {fileID: 2100000, guid: 435131dae45777b4a9ed8845680e8bfc, type: 2}
-    biomes: 0500000004000000060000000a00000003000000
+    biomes: 0500000004000000060000000900000003000000
     weight: 0.8
     heightRange: {x: 0.08, y: 0.115}
     generator:
@@ -184,7 +184,7 @@ MonoBehaviour:
     mesh: {fileID: 4300000, guid: f86acadf66a4b0946990e03b5fa82aef, type: 2}
     lodMesh: {fileID: 4300000, guid: c2c248e344206fd40a528b5b4c9e2922, type: 2}
     material: {fileID: 2100000, guid: 7faea7b5dfdf8254bb0fe8b31b0ce15d, type: 2}
-    biomes: 030000000200000008000000040000001300000012000000
+    biomes: 030000000200000008000000040000001200000011000000
     weight: 1
     heightRange: {x: 0.05, y: 0.085}
     generator:
@@ -213,7 +213,7 @@ MonoBehaviour:
   clusterRadius: 0.3
   clusterContrast: 0.6
   treeDensity: 0.7
-  deadTreeDensity: 0.6
+  deadTreeDensity: 1
   bushDensity: 1
   grassDensity: 3
   reedDensity: 1
@@ -268,7 +268,7 @@ MonoBehaviour:
     reeds: 0
     ferns: 1.2
     undergrowth: 1
-    deadTrees: 0.05
+    deadTrees: 0
     scatteredTrees: 0.35
     tint: {r: 1, g: 1, b: 1, a: 1}
   - biome: 4
@@ -278,7 +278,7 @@ MonoBehaviour:
     reeds: 0
     ferns: 0.2
     undergrowth: 0.2
-    deadTrees: 0.04
+    deadTrees: 0
     scatteredTrees: 0.15
     tint: {r: 1.05, g: 1.02, b: 0.9, a: 1}
   - biome: 6
@@ -298,17 +298,17 @@ MonoBehaviour:
     reeds: 0
     ferns: 0
     undergrowth: 0
-    deadTrees: 0.12
+    deadTrees: 0
     scatteredTrees: 0.25
     tint: {r: 1.12, g: 1.02, b: 0.76, a: 1}
-  - biome: 10
+  - biome: 9
     grass: 10
     bushes: 1.4
     rocks: 0.2
     reeds: 4
     ferns: 1.6
     undergrowth: 1.5
-    deadTrees: 0.3
+    deadTrees: 0
     scatteredTrees: 0.3
     tint: {r: 0.88, g: 0.95, b: 0.8, a: 1}
   - biome: 8
@@ -318,7 +318,7 @@ MonoBehaviour:
     reeds: 0
     ferns: 0
     undergrowth: 0.2
-    deadTrees: 0.25
+    deadTrees: 0
     scatteredTrees: 0.12
     tint: {r: 0.92, g: 0.95, b: 0.88, a: 1}
   - biome: 2
@@ -328,7 +328,7 @@ MonoBehaviour:
     reeds: 0
     ferns: 0
     undergrowth: 0
-    deadTrees: 0.15
+    deadTrees: 0
     scatteredTrees: 0
     tint: {r: 1.15, g: 1.02, b: 0.75, a: 1}
   - biome: 7
@@ -341,7 +341,7 @@ MonoBehaviour:
     deadTrees: 0
     scatteredTrees: 0
     tint: {r: 1, g: 1, b: 1, a: 1}
-  - biome: 21
+  - biome: 20
     grass: 0
     bushes: 0
     rocks: 0.4
@@ -351,53 +351,53 @@ MonoBehaviour:
     deadTrees: 0
     scatteredTrees: 0
     tint: {r: 1, g: 1, b: 1, a: 1}
-  - biome: 19
+  - biome: 18
     grass: 0.6
     bushes: 0
     rocks: 1.3
     reeds: 0
     ferns: 0
     undergrowth: 0
-    deadTrees: 0.3
+    deadTrees: 0
     scatteredTrees: 0
     tint: {r: 0.85, g: 0.75, b: 0.6, a: 1}
-  - biome: 18
+  - biome: 17
     grass: 0.4
     bushes: 0
     rocks: 1.2
     reeds: 0
     ferns: 0
     undergrowth: 0
-    deadTrees: 0.4
+    deadTrees: 0
     scatteredTrees: 0
     tint: {r: 0.6, g: 0.58, b: 0.55, a: 1}
-  - biome: 16
+  - biome: 15
     grass: 0
     bushes: 0
     rocks: 1.6
     reeds: 0
     ferns: 0
     undergrowth: 0
-    deadTrees: 0.2
+    deadTrees: 0
     scatteredTrees: 0
     tint: {r: 0.6, g: 0.55, b: 0.5, a: 1}
-  - biome: 17
+  - biome: 16
     grass: 0.5
     bushes: 0
     rocks: 1.2
     reeds: 0
     ferns: 0
     undergrowth: 0
-    deadTrees: 0.2
+    deadTrees: 0
     scatteredTrees: 0
     tint: {r: 0.85, g: 0.85, b: 0.75, a: 1}
-  - biome: 20
+  - biome: 19
     grass: 0
     bushes: 0
     rocks: 1.4
     reeds: 0
     ferns: 0
     undergrowth: 0
-    deadTrees: 0.3
+    deadTrees: 0
     scatteredTrees: 0
     tint: {r: 0.7, g: 0.45, b: 0.4, a: 1}

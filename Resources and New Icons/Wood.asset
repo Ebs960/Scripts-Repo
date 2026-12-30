@@ -19,14 +19,16 @@ MonoBehaviour:
   category: 3
   selectSound: {fileID: 8300000, guid: 2cf73344c8ba0eb469b0475a1f27b004, type: 3}
   selectPitchVariation: 0.1
-  allowedBiomes: 05000000030000000a000000
+  allowedBiomes: 05000000030000000900000011000000
   allowedUnderwaterBiomes: 
   spawnChance: 0.33
   biomeSpawnChances:
   - biome: 3
     chance: 0.08
-  - biome: 10
+  - biome: 9
     chance: 0.1
+  - biome: 17
+    chance: 0.2
   isOrbitalResource: 0
   requiredTechsToReveal: []
   requiredCulturesToReveal: []

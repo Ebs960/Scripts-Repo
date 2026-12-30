@@ -30,7 +30,7 @@ MonoBehaviour:
     tint: {r: 1, g: 1, b: 1, a: 0}
   biome: 4
   waterType: 0
-  surfaceFamily: {fileID: 11400000, guid: f54ca6dc879f0564883d973b5e82b5db, type: 2}
+  surfaceFamily: {fileID: 11400000, guid: 7055597e90798066008fe7f10207038c, type: 2}
   forcedVariant: -1
   tiling: 1
   tint: {r: 0.8740821, g: 1, b: 0, a: 1}

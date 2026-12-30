@@ -13,10 +13,10 @@ MonoBehaviour:
   m_Name: Savannah and Plains Family
   m_EditorClassIdentifier: Assembly-CSharp::SurfaceFamilyData
   familyName: Savannah and Plains Family
-  albedoArray: {fileID: 18700000, guid: da628ce75f0dce0439abb841e8de8b51, type: 3}
-  normalArray: {fileID: 18700000, guid: 57fa85ece960cc242b0f53bbe7f170b5, type: 3}
-  maskArray: {fileID: 18700000, guid: b87e233aa083430498becca3e352cfda, type: 3}
-  heightArray: {fileID: 18700000, guid: 194712a0a58b41f49b0da6fe6887b327, type: 3}
+  albedoArray: {fileID: 18700000, guid: 93d1d204afc08419bc517265e48fa80e, type: 3}
+  normalArray: {fileID: 18700000, guid: 9972852a9cb8d3f1bceb416c5a248b0a, type: 3}
+  maskArray: {fileID: 18700000, guid: 810dc36c987136cf414e69583aeacf73, type: 3}
+  heightArray: {fileID: 18700000, guid: fd467c804d2a342546896b1489717e1b, type: 3}
   mountainAlbedoArray: {fileID: 18700000, guid: c3dda66594708214c8fd4981af199748, type: 3}
   mountainNormalArray: {fileID: 18700000, guid: 149349648fcff1241991f396e047dca1, type: 3}
   mountainMaskArray: {fileID: 18700000, guid: d68a4548b77805340bba958987488c8b, type: 3}

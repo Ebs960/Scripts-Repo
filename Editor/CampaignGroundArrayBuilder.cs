@@ -52,6 +52,31 @@ public static class CampaignGroundArrayBuilder
         if (AssetDatabase.WriteImportSettingsIfDirty(path)) AssetDatabase.ImportAsset(path);
     }
 
+    // Rebuilds the arrays on its own when a source texture is newer than them.
+    [InitializeOnLoadMethod]
+    static void BuildWhenSourcesChange() => EditorApplication.delayCall += () =>
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling || Application.isBatchMode) return;
+        DateTime oldest = DateTime.MaxValue, newest = DateTime.MinValue;
+        foreach (string kind in new[] { "Albedo", "Normal", "Mask" })
+        {
+            string built = Output + "CampaignGround" + kind + ".asset";
+            if (!File.Exists(built)) return;
+            DateTime time = File.GetLastWriteTimeUtc(built);
+            if (time < oldest) oldest = time;
+            foreach (string name in Names)
+            {
+                string source = Pack + name + "_" + kind + ".png";
+                if (!File.Exists(source)) return;
+                time = File.GetLastWriteTimeUtc(source);
+                if (time > newest) newest = time;
+            }
+        }
+        if (newest <= oldest) return;
+        Debug.Log("Ground textures changed. Rebuilding the campaign ground arrays; this takes a moment.");
+        Build();
+    };
+
     [MenuItem("Tools/Campaign Terrain/Build Ground Material Arrays")]
     public static void Build() => BuildArrays(1024);
 

@@ -10,6 +10,7 @@ using UnityEngine.AI;
 using UnityEngine.Rendering;
 using UnityEngine.InputSystem;
 using UnityEngine.Serialization;
+using HD = UnityEngine.Rendering.HighDefinition;
 
 /// <summary>
 /// Burst job that fills a BiomeIndexMap texture (RGBAFloat) from pre-computed tile data.
@@ -1447,6 +1448,7 @@ public partial class HexMapChunkManager : MonoBehaviour
 
     private void OnDisable()
     {
+        ShowSceneLighting(false);
         VegetationQualitySettings.Changed -= HandleCampaignQualityChanged;
         if (vegetationRenderer != null)
             vegetationRenderer.enabled = false;
@@ -1495,6 +1497,12 @@ public partial class HexMapChunkManager : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (_sceneLighting != null)
+        {
+            // The space map blanks the main camera instead of disabling it.
+            var view = Camera.main;
+            ShowSceneLighting(view == null || view.cullingMask != 0);
+        }
         _environment?.Flush();
         bool applied = false;
 
@@ -3175,6 +3183,9 @@ public partial class HexMapChunkManager : MonoBehaviour
     private float PeriodicRollingNoise(float x, float z, float scale, int seed) =>
         PeriodicRollingNoise(x,z,scale,seed,mapWidth);
 
+    /// <summary>Slow variation from -1 to 1 that lets grass grow in visible patches. Repeats with the map.</summary>
+    internal float MeadowNoise(float x, float z) => PeriodicRollingNoise(x, z, _hexRadius * 0.42f, surfaceUndulationSeed ^ 0x3a71);
+
     private static float PeriodicRollingNoise(float x, float z, float scale, int seed, float mapWidth)
     {
         scale = Mathf.Max(0.1f, scale);
@@ -3897,6 +3908,8 @@ public partial class HexMapChunkManager : MonoBehaviour
         float shadowStrength = sun != null && sun.shadows != LightShadows.None ? s.sunShadowStrength : 0f;
         material.SetFloat("_CampaignShadowStrength", shadowStrength);
 
+        if (s.profileActive) MatchSceneLighting(sun, color);
+
         VegetationLighting vegetationLighting = VegetationLighting.Default;
         vegetationLighting.lightDirection = direction;
         vegetationLighting.lightColor = color;
@@ -3931,6 +3944,91 @@ public partial class HexMapChunkManager : MonoBehaviour
                       $"finalUnlit=Debug3\nsimpleCampaignLit=Debug4\nproductionMode=SimpleCampaign\n" +
                       $"sun={(sun != null ? sun.name : "neutral-fallback")}", this);
         }
+    }
+
+    // Units, cities and improvements use HDRP's own lighting, which knows nothing about the terrain style.
+    // While the surface map is shown, the scene sun and sky fill are set to what the ground shader uses.
+    private const float SkyBrightness = 0.9f; // brightness of the visible sky behind the map
+    private Volume _sceneLighting;
+    private VolumeProfile _sceneLightingProfile;
+    private Light _matchedSun;
+    private float _matchedIntensity, _authoredIntensity;
+    private Color _matchedColor, _authoredColor;
+    private bool _authoredTemperature;
+
+    private void MatchSceneLighting(Light sun, Color sunColor)
+    {
+        if (!Application.isPlaying) return;
+        if (_matchedSun != sun)
+        {
+            ShowSceneLighting(false);
+            _matchedSun = sun;
+            if (sun != null)
+            {
+                _authoredIntensity = sun.intensity;
+                _authoredColor = sun.color;
+                _authoredTemperature = sun.useColorTemperature;
+            }
+        }
+
+        float exposure = 7.55f;
+        foreach (var volume in FindObjectsByType<Volume>(FindObjectsInactive.Exclude))
+            if (volume != _sceneLighting && volume.isGlobal && volume.sharedProfile != null &&
+                volume.sharedProfile.TryGet(out HD.Exposure camera) && camera.fixedExposure.overrideState)
+                exposure = camera.fixedExposure.value;
+        // Scene light that the camera exposure turns into a displayed brightness of one.
+        float white = 1f / ColorUtils.ConvertEV100ToExposure(exposure);
+        ref readonly TerrainStyleValues s = ref Style;
+        _matchedIntensity = Mathf.Max(0f, s.directionalStrength) * Mathf.PI * white;
+        _matchedColor = sunColor;
+
+        if (_sceneLighting == null)
+        {
+            var holder = new GameObject("Campaign Scene Lighting") { hideFlags = HideFlags.DontSave };
+            holder.transform.SetParent(transform, false);
+            _sceneLighting = holder.AddComponent<Volume>();
+            _sceneLighting.isGlobal = true;
+            _sceneLighting.priority = 1f; // above the game volume, below the space and battle volumes
+            _sceneLightingProfile = ScriptableObject.CreateInstance<VolumeProfile>();
+            _sceneLightingProfile.hideFlags = HideFlags.DontSave;
+            _sceneLightingProfile.Add<HD.VisualEnvironment>();
+            _sceneLightingProfile.Add<HD.GradientSky>();
+            _sceneLightingProfile.Add<HD.IndirectLightingController>();
+            _sceneLighting.sharedProfile = _sceneLightingProfile;
+            _sceneLighting.enabled = false;
+        }
+        if (_sceneLightingProfile.TryGet(out HD.VisualEnvironment environment))
+        {
+            environment.skyType.Override((int)HD.SkyType.Gradient);
+            environment.skyAmbientMode.Override(HD.SkyAmbientMode.Dynamic);
+        }
+        if (_sceneLightingProfile.TryGet(out HD.GradientSky sky))
+        {
+            sky.top.Override(s.skyAmbientColor);
+            sky.middle.Override(s.skyAmbientColor);
+            sky.bottom.Override(s.groundAmbientColor);
+            sky.gradientDiffusion.Override(8f);
+            sky.skyIntensityMode.Override(HD.SkyIntensityMode.Multiplier);
+            sky.multiplier.Override(SkyBrightness * white);
+        }
+        if (_sceneLightingProfile.TryGet(out HD.IndirectLightingController indirect))
+        {
+            indirect.indirectDiffuseLightingMultiplier.Override(Mathf.Max(0f, s.ambientFloor) / SkyBrightness);
+            indirect.reflectionLightingMultiplier.Override(0.5f);
+        }
+    }
+
+    private void ShowSceneLighting(bool show)
+    {
+        if (_sceneLighting == null) return;
+        if (_sceneLighting.enabled != show) _sceneLighting.enabled = show;
+        if (_matchedSun == null) return;
+        float intensity = show ? _matchedIntensity : _authoredIntensity;
+        Color color = show ? _matchedColor : _authoredColor;
+        bool temperature = !show && _authoredTemperature;
+        if (_matchedSun.intensity != intensity) _matchedSun.intensity = intensity;
+        if (_matchedSun.color != color) _matchedSun.color = color;
+        if (_matchedSun.useColorTemperature != temperature) _matchedSun.useColorTemperature = temperature;
     }
 
     private void ApplyIceSurfaceSettingsToMaterial(Material material)
@@ -7587,6 +7685,12 @@ public partial class HexMapChunkManager : MonoBehaviour
 
     private void OnDestroy()
     {
+        ShowSceneLighting(false);
+        if (_sceneLightingProfile != null)
+        {
+            foreach (var component in _sceneLightingProfile.components) CoreUtils.Destroy(component);
+            CoreUtils.Destroy(_sceneLightingProfile);
+        }
         CancelPendingLutBuild();
         // OnDisable handles event unsubscription; clean up overlay and chunks here
         if (overlayTileSystem != null)

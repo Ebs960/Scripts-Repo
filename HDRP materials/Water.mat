@@ -241,7 +241,7 @@ Material:
     - _RippleScale: 9
     - _RippleShading: 0.55
     - _RiverIceTiling: 12
-    - _ShallowAlpha: 0.72
+    - _ShallowAlpha: 0.68
     - _ShoreStrength: 0.55
     - _ShoreWidth: 0.11
     - _Smoothness: 0.9
@@ -260,7 +260,7 @@ Material:
     - _StencilWriteMaskGBuffer: 15
     - _StencilWriteMaskMV: 41
     - _SubsurfaceMask: 1
-    - _SunGlint: 0.05
+    - _SunGlint: 0.5
     - _SupportDecals: 1
     - _SurfaceType: 0
     - _TexWorldScale: 1

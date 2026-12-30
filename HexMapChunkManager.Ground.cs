@@ -59,6 +59,11 @@ public partial class HexMapChunkManager
 
     void BindGround(Material material, CampaignTerrainStyleProfile p)
     {
+        if (grid != null && grid.IsBuilt)
+        {
+            var lattice = grid.GetLookupData();
+            material.SetVector("_HexLattice", new Vector4(lattice.offsetX, lattice.offsetZ, lattice.s, grid.Width));
+        }
         if (_environment == null) return;
         material.SetTexture("_EnvironmentMap", _environment.Texture);
         material.SetVector("_EnvironmentArea", _environment.Area);

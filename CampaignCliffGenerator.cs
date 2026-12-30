@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// Draws cliffs as long lines. Each line follows the border between higher and lower ground from one hex corner to
-/// the next, so it reads as the edge of a plateau or the wall of a valley, and is broken by ramps at intervals.
+/// the next, so it reads as the steep side of a hill range, and is broken by ramps at intervals. Only hills have them.
 /// </summary>
 public static class CampaignCliffGenerator
 {
@@ -27,6 +27,7 @@ public static class CampaignCliffGenerator
         float Rand() => (float)random.NextDouble();
 
         var land = new bool[tileCount];
+        var hill = new bool[tileCount];
         var ocean = new bool[tileCount];
         var usable = new bool[tileCount]; // free of cities, resources and improvements
         var around = new int[tileCount * 6]; // neighbor by direction, -1 where there is none
@@ -38,6 +39,7 @@ public static class CampaignCliffGenerator
             if (!tiles.TryGetValue(i, out var t) || t == null) continue;
             t.cliffEdgeMask = t.cliffHigherSideMask = 0;
             land[i] = t.isPassable && t.isLand && !t.isMountain && !t.isLake && !t.isRiver && t.biome != Biome.Lava;
+            hill[i] = t.isHill;
             ocean[i] = t.waterType == TileWaterType.Ocean && !t.isRiver;
             usable[i] = !(t.HasCity || t.HasImprovement || t.HasResource || t.district != null);
         }
@@ -104,7 +106,7 @@ public static class CampaignCliffGenerator
         float Drop(int a, int d, bool sea)
         {
             int b = a < 0 ? -1 : around[a * 6 + d];
-            if (b < 0 || !land[a] || !usable[a] || !usable[b] || (sea ? !ocean[b] : !land[b])) return 0f;
+            if (b < 0 || !land[a] || !hill[a] || hill[b] || !usable[a] || !usable[b] || (sea ? !ocean[b] : !land[b])) return 0f;
             float drop = Height(a) - Height(b);
             return drop >= minimumDrop ? drop : 0f;
         }
