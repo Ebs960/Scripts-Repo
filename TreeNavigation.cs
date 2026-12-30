@@ -12,6 +12,8 @@ public class TreeNavigation : MonoBehaviour
     [Min(0.05f)] public float maximumZoom = 2f;
     [Min(0.001f)] public float wheelZoomSpeed = 0.12f;
     public bool wheelZoom = true;
+    private bool fullscreenMural;
+    private float lastHeight;
     private float originalScrollSensitivity;
     private bool sensitivityCaptured;
     private bool middleDragging;
@@ -28,18 +30,27 @@ public class TreeNavigation : MonoBehaviour
         }
     }
 
-    public void Configure(ScrollRect target)
+    public void Configure(ScrollRect target, bool mural = false)
     {
+        fullscreenMural |= mural;
         if (scrollRect != target) RestoreSensitivity();
         scrollRect = target;
         if (target == null) return;
-        target.horizontal = target.vertical = true;
+        target.horizontal = true;
+        target.vertical = !fullscreenMural;
+        if (fullscreenMural)
+        {
+            target.movementType = ScrollRect.MovementType.Clamped;
+            if (target.horizontalScrollbar) target.horizontalScrollbar.gameObject.SetActive(false);
+            if (target.verticalScrollbar) target.verticalScrollbar.gameObject.SetActive(false);
+        }
         if (!sensitivityCaptured)
         {
             originalScrollSensitivity = target.scrollSensitivity;
             sensitivityCaptured = true;
         }
-        target.scrollSensitivity = wheelZoom && isActiveAndEnabled ? 0 : originalScrollSensitivity;
+        target.scrollSensitivity = (fullscreenMural || wheelZoom) && isActiveAndEnabled ? 0 : originalScrollSensitivity;
+        if (fullscreenMural) FitViewport();
     }
 
     private void OnEnable() { Configure(scrollRect != null ? scrollRect : GetComponent<ScrollRect>()); }
@@ -57,17 +68,30 @@ public class TreeNavigation : MonoBehaviour
         if (EventSystem.current == null) return false;
         hits.Clear();
         EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = screenPoint }, hits);
-        return hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(Viewport);
+        if (hits.Count == 0 || !hits[0].gameObject.transform.IsChildOf(Viewport)) return false;
+        var nested = hits[0].gameObject.GetComponentInParent<ScrollRect>();
+        return !nested || nested == scrollRect;
     }
 
     private void Update()
     {
-        if (Mouse.current == null || scrollRect == null || scrollRect.content == null) return;
-        scrollRect.scrollSensitivity = wheelZoom ? 0 : originalScrollSensitivity;
+        if (scrollRect == null || scrollRect.content == null) return;
+        if (fullscreenMural) FitViewport();
+        if (Mouse.current == null) return;
+        scrollRect.scrollSensitivity = fullscreenMural || wheelZoom ? 0 : originalScrollSensitivity;
         var mouse = Mouse.current;
         Vector2 pointer = mouse.position.ReadValue();
-        bool overTree = PointerOverTree(pointer);
-        if (wheelZoom && overTree && !mouse.leftButton.isPressed && !mouse.middleButton.isPressed)
+        float wheelDelta = mouse.scroll.ReadValue().y;
+        bool overTree = (Mathf.Abs(wheelDelta) > 0.01f || mouse.middleButton.wasPressedThisFrame) && PointerOverTree(pointer);
+        if (fullscreenMural && overTree && Mathf.Abs(wheelDelta) > 0.01f)
+        {
+            scrollRect.StopMovement();
+            var content = scrollRect.content;
+            float steps = Mathf.Abs(wheelDelta) >= 10 ? wheelDelta / 120f : wheelDelta;
+            content.anchoredPosition += Vector2.right * (steps * 540f * content.localScale.x);
+            ClampToViewport();
+        }
+        if (!fullscreenMural && wheelZoom && overTree && !mouse.leftButton.isPressed && !mouse.middleButton.isPressed)
         {
             float wheel = mouse.scroll.ReadValue().y;
             if (Mathf.Abs(wheel) > 0.01f)
@@ -86,15 +110,33 @@ public class TreeNavigation : MonoBehaviour
             if (parent != null && RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, pointer, EventCamera, out var current) &&
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, previousPointer, EventCamera, out var previous))
             {
-                scrollRect.content.anchoredPosition += current - previous;
+                Vector2 delta = current - previous;
+                scrollRect.content.anchoredPosition += fullscreenMural ? new Vector2(delta.x,0) : delta;
                 ClampToViewport();
             }
             previousPointer = pointer;
         }
     }
 
+    private void LateUpdate() { if (fullscreenMural) ClampToViewport(); }
+
+    private void FitViewport()
+    {
+        if (!Viewport || !scrollRect.content) return;
+        float height = Viewport.rect.height;
+        if (height <= 0 || Mathf.Approximately(height,lastHeight)) return;
+        var content = scrollRect.content;
+        float x = content.anchoredPosition.x / Mathf.Max(0.001f,content.localScale.x);
+        float scale = height / TreePanorama.LogicalHeight;
+        content.localScale = new Vector3(scale,scale,1);
+        content.anchoredPosition = new Vector2(x*scale,0);
+        lastHeight = height;
+        ClampToViewport();
+    }
+
     public void SetZoom(float value, Vector2 screenPoint)
     {
+        if (fullscreenMural) return;
         if (scrollRect == null || scrollRect.content == null) return;
         var content = scrollRect.content;
         var parent = content.parent as RectTransform;
@@ -123,7 +165,7 @@ public class TreeNavigation : MonoBehaviour
         ZoomFromCenter(Mathf.Clamp(1, minimumZoom, maximumZoom) / scrollRect.content.localScale.x);
         scrollRect.StopMovement();
         scrollRect.horizontalNormalizedPosition = 0;
-        scrollRect.verticalNormalizedPosition = 1;
+        if (!fullscreenMural) scrollRect.verticalNormalizedPosition = 1;
         ClampToViewport();
     }
 
@@ -148,6 +190,15 @@ public class TreeNavigation : MonoBehaviour
     private void ClampToViewport()
     {
         if (Viewport == null || scrollRect.content == null) return;
+        if (fullscreenMural)
+        {
+            var content = scrollRect.content;
+            float width = Mathf.Max(0, content.rect.width * content.localScale.x - Viewport.rect.width);
+            var position = content.anchoredPosition;
+            var clamped = new Vector2(Mathf.Clamp(position.x,-width,0),0);
+            if (position != clamped) content.anchoredPosition = clamped;
+            return;
+        }
         var bounds = RectTransformUtility.CalculateRelativeRectTransformBounds(Viewport, scrollRect.content);
         Rect view = Viewport.rect;
         Vector2 delta = Vector2.zero;

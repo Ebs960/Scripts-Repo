@@ -37,9 +37,60 @@ public struct TreePanoramaPlacement
 
 public static class TreePanorama
 {
-    public static List<TreePanoramaPlacement> Resolve(IEnumerable<TreePanoramaSegment> segments,
-        float scale, float height, float spacing)
+    public const float LogicalHeight = 1360f;
+
+    [Serializable] sealed class TileLayout
     {
+        public int layoutWidth, layoutHeight;
+        public Tile[] tiles;
+    }
+
+    [Serializable] sealed class Tile
+    {
+        public string file;
+        public int x, width, height;
+    }
+
+    private static List<TreePanoramaPlacement> ResolveTiled(IEnumerable<TreePanoramaSegment> segments, TextAsset json)
+    {
+        var result = new List<TreePanoramaPlacement>();
+        var layout = JsonUtility.FromJson<TileLayout>(json.text);
+        if (layout?.tiles == null || layout.layoutWidth < 1 || layout.layoutHeight < 1 || segments == null)
+            return result;
+        var sprites = new Dictionary<string,Sprite>(StringComparer.OrdinalIgnoreCase);
+        foreach (var segment in segments)
+            if (segment != null && segment.sprite) sprites[segment.sprite.name] = segment.sprite;
+        int nextX = 0;
+        float scale = LogicalHeight / layout.layoutHeight;
+        foreach (var tile in layout.tiles.Where(item => item != null).OrderBy(item => item.x))
+        {
+            if (tile.x != nextX || tile.width < 1 || tile.height != layout.layoutHeight ||
+                !sprites.TryGetValue(System.IO.Path.GetFileNameWithoutExtension(tile.file ?? ""), out var sprite) ||
+                Mathf.RoundToInt(sprite.rect.width) != tile.width || Mathf.RoundToInt(sprite.rect.height) != tile.height)
+            {
+                Debug.LogError($"[TreePanorama] Invalid or missing tile {tile.file} in {json.name}.",json);
+                return new List<TreePanoramaPlacement>();
+            }
+            result.Add(new TreePanoramaPlacement { sprite = sprite,
+                rect = new Rect(tile.x * scale, 0, tile.width * scale, LogicalHeight) });
+            nextX += tile.width;
+        }
+        if (nextX == layout.layoutWidth) return result;
+        Debug.LogError($"[TreePanorama] {json.name} tiles cover {nextX} of {layout.layoutWidth} pixels.",json);
+        return new List<TreePanoramaPlacement>();
+    }
+
+    public static Sprite SpriteForAge(IList<TreePanoramaPlacement> placements, IList<TreeAgeRegion> regions, TechAge age)
+    {
+        float x = AgeStart(placements,age,regions) + AgeWidth(placements,age,regions) * 0.5f;
+        foreach (var placement in placements)
+            if (x >= placement.rect.xMin && x < placement.rect.xMax) return placement.sprite;
+        return null;
+    }
+    public static List<TreePanoramaPlacement> Resolve(IEnumerable<TreePanoramaSegment> segments,
+        float scale, float height, float spacing, TextAsset layout = null)
+    {
+        if (layout) return ResolveTiled(segments,layout);
         var result = new List<TreePanoramaPlacement>();
         float currentX = 0;
         scale = Mathf.Max(0.01f, scale);

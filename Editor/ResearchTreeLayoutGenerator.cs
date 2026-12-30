@@ -64,6 +64,11 @@ public static class ResearchTreeLayoutGenerator
         var background = serialized.FindProperty("backgroundData").objectReferenceValue as CultureTreeBackgroundData;
         var json = serialized.FindProperty("layoutJson").objectReferenceValue as TextAsset;
         if (background == null || json == null) return Fail(report, "CultureUI needs backgroundData and layoutJson assigned.");
+        if (background.tileLayout == null)
+        {
+            report.AppendLine("Culture: retained the current mural and layout.");
+            return true;
+        }
         var nodes = database.cultures.Where(culture => culture != null).Select(culture => new TreeLayoutNode
         {
             id = culture.name, age = (int)culture.cultureAge, cost = culture.cultureCost,
@@ -87,7 +92,7 @@ public static class ResearchTreeLayoutGenerator
             startAge = (int)region.startAge, endAge = (int)region.endAge,
             xMin = region.xStart * size.x, xMax = region.xEnd * size.x
         }).ToList();
-        var settings = new TreeLayoutSettings { nodeWidth = nodeSize.x, nodeHeight = nodeSize.y, height = size.y };
+        var settings = new TreeLayoutSettings { nodeWidth = nodeSize.x, nodeHeight = nodeSize.y, height = TreePanorama.LogicalHeight };
         var result = TreeLayoutSolver.Solve(nodes, regions, settings);
         report.AppendLine($"{tree}: {result.positions.Count}/{nodes.Count} placed, {result.errors.Count} errors, {result.warnings.Count} warnings.");
         foreach (var error in result.errors) report.AppendLine("  ERROR " + error);

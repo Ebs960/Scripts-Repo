@@ -160,11 +160,11 @@ MonoBehaviour:
   qualityLodDistances: {x: 0.55, y: 0.8, z: 1, w: 1.45}
   qualityMaterialDistances: {x: 0.6, y: 0.8, z: 1, w: 1.35}
   distantReliefDistance: 36
-  foothillHeight: 4.1
-  summitLow: 5.5
-  summitHigh: 8
-  fractureStrength: 0.19
-  ridgeWarp: 0.23
+  foothillHeight: 2.5
+  summitLow: 3.3
+  summitHigh: 4.5
+  fractureStrength: 0.10
+  ridgeWarp: 0.12
   edgeDrift: 0.016
   cliffDrift: 0.058
   beachDrift: 0.085
@@ -438,8 +438,8 @@ MonoBehaviour:
   cliffTextureSizeHexes: 0.45
   gameplayCliffColor: {r: 0.47, g: 0.43, b: 0.38, a: 1}
   cliffBaseOcclusion: 0.4
-  mountainSummitOffset: 0.22
-  mountainSecondaryPeakStrength: 0.30
+  mountainSummitOffset: 0.12
+  mountainSecondaryPeakStrength: 0.15
   mountainRidgeContinuity: 0.8
   mountainFoothillHeight: 0.28
   mountainFoundationFraction: 0.3

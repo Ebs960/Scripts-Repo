@@ -11,6 +11,47 @@ public static class CampaignGroundArrayBuilder
     static readonly string[] Names = { "Dry_Grass", "Exposed_Brown_Soil", "Moist_Soil", "Forest_Floor",
         "Gravel", "Wet_Sand", "Frozen_Earth", "River_Mud", "Cliff_Rock" };
 
+    [MenuItem("Tools/Campaign Terrain/Reimport Surface Family Arrays")]
+    public static void ReimportSurfaceFamilies()
+    {
+        foreach (string guid in AssetDatabase.FindAssets("t:SurfaceFamilyData"))
+        {
+            var family = AssetDatabase.LoadAssetAtPath<SurfaceFamilyData>(AssetDatabase.GUIDToAssetPath(guid));
+            ConfigureSurfaceArray(family.albedoArray, TextureImporterFormat.BC7, true);
+            ConfigureSurfaceArray(family.mountainAlbedoArray, TextureImporterFormat.BC7, true);
+            ConfigureSurfaceArray(family.normalArray, TextureImporterFormat.BC5, false);
+            ConfigureSurfaceArray(family.mountainNormalArray, TextureImporterFormat.BC5, false);
+            ConfigureSurfaceArray(family.maskArray, TextureImporterFormat.BC7, false);
+            ConfigureSurfaceArray(family.mountainMaskArray, TextureImporterFormat.BC7, false);
+            ConfigureSurfaceArray(family.heightArray, TextureImporterFormat.RFloat, false);
+            ConfigureSurfaceArray(family.mountainHeightArray, TextureImporterFormat.RFloat, false);
+            ConfigureSurfaceArray(family.emissiveArray, TextureImporterFormat.BC7, false);
+            ConfigureSurfaceArray(family.mountainEmissiveArray, TextureImporterFormat.BC7, false);
+        }
+    }
+
+    static void ConfigureSurfaceArray(Texture2DArray array, TextureImporterFormat format, bool srgb)
+    {
+        if (!array) return;
+        string path = AssetDatabase.GetAssetPath(array);
+        if (!(AssetImporter.GetAtPath(path) is TextureImporter importer))
+            throw new InvalidDataException("Missing texture importer for surface array " + path);
+        importer.mipmapEnabled = true;
+        importer.ignoreMipmapLimit = true;
+        importer.streamingMipmaps = false;
+        importer.sRGBTexture = srgb;
+        var settings = new TextureImporterSettings();
+        importer.ReadTextureSettings(settings);
+        importer.maxTextureSize = BiomeVisualDatabase.CampaignSurfaceResolution *
+            Mathf.Max(1, Mathf.Max(settings.flipbookColumns, settings.flipbookRows));
+        var platform = importer.GetPlatformTextureSettings("Standalone");
+        platform.overridden = true;
+        platform.maxTextureSize = importer.maxTextureSize;
+        platform.format = format;
+        importer.SetPlatformTextureSettings(platform);
+        if (AssetDatabase.WriteImportSettingsIfDirty(path)) AssetDatabase.ImportAsset(path);
+    }
+
     [MenuItem("Tools/Campaign Terrain/Build Ground Material Arrays")]
     public static void Build() => BuildArrays(1024);
 

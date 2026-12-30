@@ -18,6 +18,17 @@ public class TreeContentBounds : MonoBehaviour
         helper.Resize(content, minimumSize, Mathf.Max(0, padding));
     }
 
+    public static void FitMural(RectTransform content, Vector2 dimensions)
+    {
+        if (!content) return;
+        if (content.TryGetComponent<LayoutGroup>(out var layout)) layout.enabled = false;
+        if (content.TryGetComponent<ContentSizeFitter>(out var fitter)) fitter.enabled = false;
+        ResetOrigin(content);
+        content.anchorMin = content.anchorMax = content.pivot = new Vector2(0,1);
+        content.sizeDelta = dimensions;
+        content.anchoredPosition = new Vector2(content.anchoredPosition.x,0);
+    }
+
     public static Vector2 ToLayoutPosition(RectTransform content, Vector2 localPoint)
     {
         var helper = content.GetComponent<TreeContentBounds>();

@@ -13,56 +13,137 @@ MonoBehaviour:
   m_Name: TechTreeBackgroundData
   m_EditorClassIdentifier: 
   segments:
-  - sprite: {fileID: 21300000, guid: 05b25073289d4c96866224db4d169774, type: 3}
+  - sprite: {fileID: 21300000, guid: 36b13a510c004f2b85ee3e91b91361de, type: 3}
     startAge: 0
     endAge: 19
-    displayWidth: 0
+    displayWidth: 4096
+  - sprite: {fileID: 21300000, guid: 76682104cf93490bb9e66c93e3a4ed11, type: 3}
+    startAge: 0
+    endAge: 19
+    displayWidth: 4096
+  - sprite: {fileID: 21300000, guid: d70ff5b25e5346438ef96031158cafab, type: 3}
+    startAge: 0
+    endAge: 19
+    displayWidth: 4096
+  - sprite: {fileID: 21300000, guid: 528dec36bdbf49e2bf3b652b30cfb44b, type: 3}
+    startAge: 0
+    endAge: 19
+    displayWidth: 4096
+  - sprite: {fileID: 21300000, guid: 1e0e32773aa64b1b949d0775c106e377, type: 3}
+    startAge: 0
+    endAge: 19
+    displayWidth: 4096
+  - sprite: {fileID: 21300000, guid: 1b50fb172d0149adbb702cba4bb66f41, type: 3}
+    startAge: 0
+    endAge: 19
+    displayWidth: 4096
+  - sprite: {fileID: 21300000, guid: 5278e49d5a3b4f0fb9fb40e80c0dcfb0, type: 3}
+    startAge: 0
+    endAge: 19
+    displayWidth: 4096
+  - sprite: {fileID: 21300000, guid: 07ec392b67734450a68ee4bbf176cbe5, type: 3}
+    startAge: 0
+    endAge: 19
+    displayWidth: 4096
+  - sprite: {fileID: 21300000, guid: 6b8fd20fd04c41f9bdfb0772d03250f4, type: 3}
+    startAge: 0
+    endAge: 19
+    displayWidth: 4096
+  - sprite: {fileID: 21300000, guid: 99f009a1781e43ad8c6985cbad5e4c7c, type: 3}
+    startAge: 0
+    endAge: 19
+    displayWidth: 4096
+  - sprite: {fileID: 21300000, guid: 401171c02b0349f7b96e362f494372d2, type: 3}
+    startAge: 0
+    endAge: 19
+    displayWidth: 4096
+  - sprite: {fileID: 21300000, guid: e35895e12c4e4b36a9cc9f7261ae4e42, type: 3}
+    startAge: 0
+    endAge: 19
+    displayWidth: 4096
+  - sprite: {fileID: 21300000, guid: e5e57ea1fe294067a36b41c1e8a584dd, type: 3}
+    startAge: 0
+    endAge: 19
+    displayWidth: 2728
+  tileLayout: {fileID: 4900000, guid: 58b17726afb08b847a7c2de864521406, type: 3}
   displayHeight: 1360
   showEraMarkers: 0
   ageRegions:
   - startAge: 0
+    endAge: 0
+    xStart: 0.0000000000
+    xEnd: 0.0454895914
+  - startAge: 1
     endAge: 1
-    xStart: 0
-    xEnd: 0.08365
+    xStart: 0.0454895914
+    xEnd: 0.0994602930
   - startAge: 2
+    endAge: 2
+    xStart: 0.0994602930
+    xEnd: 0.1449498843
+  - startAge: 3
     endAge: 3
-    xStart: 0.08365
-    xEnd: 0.18138
+    xStart: 0.1449498843
+    xEnd: 0.1989205860
   - startAge: 4
     endAge: 4
-    xStart: 0.18138
-    xEnd: 0.27342
+    xStart: 0.1989205860
+    xEnd: 0.2444101773
   - startAge: 5
     endAge: 5
-    xStart: 0.27342
-    xEnd: 0.3577
+    xStart: 0.2444101773
+    xEnd: 0.3068619892
   - startAge: 7
+    endAge: 7
+    xStart: 0.3068619892
+    xEnd: 0.3693138011
+  - startAge: 8
     endAge: 8
-    xStart: 0.3577
-    xEnd: 0.43535
+    xStart: 0.3693138011
+    xEnd: 0.4148033924
   - startAge: 9
+    endAge: 9
+    xStart: 0.4148033924
+    xEnd: 0.4602929838
+  - startAge: 10
     endAge: 10
-    xStart: 0.43535
-    xEnd: 0.52102
+    xStart: 0.4602929838
+    xEnd: 0.5057825752
   - startAge: 11
     endAge: 11
-    xStart: 0.52102
-    xEnd: 0.59867
+    xStart: 0.5057825752
+    xEnd: 0.5597532768
   - startAge: 12
     endAge: 12
-    xStart: 0.59867
-    xEnd: 0.68441
+    xStart: 0.5597532768
+    xEnd: 0.6137239784
   - startAge: 13
     endAge: 13
-    xStart: 0.68441
-    xEnd: 0.76812
+    xStart: 0.6137239784
+    xEnd: 0.6676946800
   - startAge: 14
+    endAge: 14
+    xStart: 0.6676946800
+    xEnd: 0.7301464919
+  - startAge: 15
     endAge: 15
-    xStart: 0.76812
-    xEnd: 0.88554
+    xStart: 0.7301464919
+    xEnd: 0.7841171935
   - startAge: 16
+    endAge: 16
+    xStart: 0.7841171935
+    xEnd: 0.8380878951
+  - startAge: 17
+    endAge: 17
+    xStart: 0.8380878951
+    xEnd: 0.8920585968
+  - startAge: 18
+    endAge: 18
+    xStart: 0.8920585968
+    xEnd: 0.9375481881
+  - startAge: 19
     endAge: 19
-    xStart: 0.88554
-    xEnd: 1
+    xStart: 0.9375481881
+    xEnd: 1.0000000000
   backgroundScale: 1
   imageSpacing: 0

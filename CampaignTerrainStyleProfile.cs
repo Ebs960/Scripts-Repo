@@ -203,10 +203,10 @@ public class CampaignTerrainStyleProfile : ScriptableObject
     [Header("Geology and relief")]
     [Min(0f), Tooltip("Distance in hex radii to simplify interior mountain and cliff geometry. Zero disables this LOD.")]
     public float distantReliefDistance = 36f;
-    [Min(0f)] public float foothillHeight = 4.1f;
-    [Min(0f)] public float summitLow = 5.5f, summitHigh = 8f;
-    [Range(0f, 1f)] public float fractureStrength = 0.19f;
-    [Range(0f, 1f)] public float ridgeWarp = 0.23f;
+    [Min(0f)] public float foothillHeight = 2.5f;
+    [Min(0f)] public float summitLow = 3.3f, summitHigh = 4.5f;
+    [Range(0f, 1f)] public float fractureStrength = 0.10f;
+    [Range(0f, 1f)] public float ridgeWarp = 0.12f;
     [Range(0f, 1f)] public float summitProminenceInfluence = 0.68f;
     [Range(0f, 1f)] public float sandstoneTerracing = 0.5f;
     [Range(0f, 1f)] public float tropicalShoulder = 0.28f;
@@ -342,9 +342,9 @@ public class CampaignTerrainStyleProfile : ScriptableObject
 
     [Header("Mountain Formation")]
     [Range(0f, 0.6f), Tooltip("Offset of the main summit from the tile center, as a fraction of the hex radius.")]
-    public float mountainSummitOffset = 0.22f;
+    public float mountainSummitOffset = 0.12f;
     [Range(0f, 1f), Tooltip("Height of the irregular secondary peak relative to the summit.")]
-    public float mountainSecondaryPeakStrength = 0.55f;
+    public float mountainSecondaryPeakStrength = 0.15f;
     [Range(0f, 1f), Tooltip("Ridge arm strength toward connected mountain neighbors.")]
     public float mountainRidgeContinuity = 0.8f;
     [Min(0f), Tooltip("Height of foothills rising from adjacent lowland and hill tiles, in world units.")]

@@ -1,0 +1,85 @@
+{
+  "layoutWidth": 51880,
+  "layoutHeight": 1360,
+  "tileMaxWidth": 4096,
+  "tiles": [
+    {
+      "file": "Tech-Tree-Tile-01.png",
+      "x": 0,
+      "width": 4096,
+      "height": 1360
+    },
+    {
+      "file": "Tech-Tree-Tile-02.png",
+      "x": 4096,
+      "width": 4096,
+      "height": 1360
+    },
+    {
+      "file": "Tech-Tree-Tile-03.png",
+      "x": 8192,
+      "width": 4096,
+      "height": 1360
+    },
+    {
+      "file": "Tech-Tree-Tile-04.png",
+      "x": 12288,
+      "width": 4096,
+      "height": 1360
+    },
+    {
+      "file": "Tech-Tree-Tile-05.png",
+      "x": 16384,
+      "width": 4096,
+      "height": 1360
+    },
+    {
+      "file": "Tech-Tree-Tile-06.png",
+      "x": 20480,
+      "width": 4096,
+      "height": 1360
+    },
+    {
+      "file": "Tech-Tree-Tile-07.png",
+      "x": 24576,
+      "width": 4096,
+      "height": 1360
+    },
+    {
+      "file": "Tech-Tree-Tile-08.png",
+      "x": 28672,
+      "width": 4096,
+      "height": 1360
+    },
+    {
+      "file": "Tech-Tree-Tile-09.png",
+      "x": 32768,
+      "width": 4096,
+      "height": 1360
+    },
+    {
+      "file": "Tech-Tree-Tile-10.png",
+      "x": 36864,
+      "width": 4096,
+      "height": 1360
+    },
+    {
+      "file": "Tech-Tree-Tile-11.png",
+      "x": 40960,
+      "width": 4096,
+      "height": 1360
+    },
+    {
+      "file": "Tech-Tree-Tile-12.png",
+      "x": 45056,
+      "width": 4096,
+      "height": 1360
+    },
+    {
+      "file": "Tech-Tree-Tile-13.png",
+      "x": 49152,
+      "width": 2728,
+      "height": 1360
+    }
+  ]
+}

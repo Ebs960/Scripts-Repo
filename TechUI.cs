@@ -175,7 +175,9 @@ public class TechUI : MonoBehaviour
 
         // Create connection lines between prerequisites
         CreateConnectionLines();
-        TreeContentBounds.Fit(techContent, new Vector2(3000, 1200), edgePadding);
+        Vector2 muralSize = backgroundData != null ? TreePanorama.Size(backgroundData.GetPlacements()) : Vector2.zero;
+        if (muralSize.x > 0) TreeContentBounds.FitMural(techContent,new Vector2(muralSize.x,TreePanorama.LogicalHeight));
+        else TreeContentBounds.Fit(techContent,new Vector2(3000,TreePanorama.LogicalHeight),edgePadding);
 
         RefreshTechButtonStates();
 
@@ -487,11 +489,11 @@ public class TechUI : MonoBehaviour
 
     private void ConfigurePresentation()
     {
-        if (enableNavigation && techScrollRect != null)
+        if (techScrollRect != null)
         {
             if (navigation == null) navigation = techScrollRect.GetComponent<TreeNavigation>();
             if (navigation == null) navigation = techScrollRect.gameObject.AddComponent<TreeNavigation>();
-            if (navigation != null) navigation.Configure(techScrollRect);
+            if (navigation != null) navigation.Configure(techScrollRect, mural: true);
         }
         if (panelView == null) panelView = TreePanelView.GetOrCreateShell(this, techPanel, techScrollRect, closeButton);
         else panelView.PrepareShell(this, techPanel, techScrollRect, closeButton);

@@ -6,6 +6,8 @@ public class TechTreeBackgroundData : ScriptableObject
 {
     [Header("Continuous Panoramic Segments")]
     public TreePanoramaSegment[] segments;
+    [Tooltip("Optional pixel offsets and source dimensions for sequential panorama textures.")]
+    public TextAsset tileLayout;
     [Min(1)] public float displayHeight = 1024f;
     public bool showEraMarkers;
     [Tooltip("Mural sections reserved for each age group, as fractions of the full panorama width.")]
@@ -13,7 +15,7 @@ public class TechTreeBackgroundData : ScriptableObject
 
     public List<TreePanoramaPlacement> GetPlacements()
     {
-        return TreePanorama.Resolve(segments, backgroundScale, displayHeight, imageSpacing);
+        return TreePanorama.Resolve(segments, backgroundScale, displayHeight, imageSpacing, tileLayout);
     }
     
     [Header("Display Settings")]
@@ -28,10 +30,7 @@ public class TechTreeBackgroundData : ScriptableObject
     /// </summary>
     public Sprite GetBackgroundForAge(TechAge age)
     {
-        foreach (var placement in GetPlacements())
-            if ((int)age >= (int)placement.startAge && (int)age <= (int)placement.endAge)
-                return placement.sprite;
-        return null;
+        return TreePanorama.SpriteForAge(GetPlacements(), ageRegions, age);
     }
     
     /// <summary>

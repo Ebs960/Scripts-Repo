@@ -167,7 +167,9 @@ public class CultureUI : MonoBehaviour
             CreateCultureNodesWithGridLayout();
 
         CreateConnectionLines();
-        TreeContentBounds.Fit(cultureContent, new Vector2(3000, 1200), edgePadding);
+        Vector2 muralSize = backgroundData != null ? TreePanorama.Size(backgroundData.GetPlacements()) : Vector2.zero;
+        if (muralSize.x > 0) TreeContentBounds.FitMural(cultureContent,new Vector2(muralSize.x,TreePanorama.LogicalHeight));
+        else TreeContentBounds.Fit(cultureContent,new Vector2(3000,TreePanorama.LogicalHeight),edgePadding);
         RefreshCultureButtonStates();
 
         _treeBuilt = true;
@@ -443,11 +445,11 @@ public class CultureUI : MonoBehaviour
 
     private void ConfigurePresentation()
     {
-        if (enableNavigation && cultureScrollRect != null)
+        if (cultureScrollRect != null)
         {
             if (navigation == null) navigation = cultureScrollRect.GetComponent<TreeNavigation>();
             if (navigation == null) navigation = cultureScrollRect.gameObject.AddComponent<TreeNavigation>();
-            if (navigation != null) navigation.Configure(cultureScrollRect);
+            if (navigation != null) navigation.Configure(cultureScrollRect, mural: true);
         }
         if (panelView == null) panelView = TreePanelView.GetOrCreateShell(this, culturePanel, cultureScrollRect, closeButton);
         else panelView.PrepareShell(this, culturePanel, cultureScrollRect, closeButton);

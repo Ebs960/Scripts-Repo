@@ -174,7 +174,7 @@ public partial class HexMapChunkManager
             if (tile.isHill || tile.elevationTier == ElevationTier.Hill)
                 y += Mathf.Max(0,p.hillHeightAboveSea - p.flatHeightAboveSea) +
                     p.hillHeightVariation * Mathf.Lerp(regional, tile.visualRelief01 * 2f - 1f, p.hillLocalReliefInfluence);
-            float apron = distance[i] == 0 ? 1f : distance[i] == 1 ? 0.52f : distance[i] == 2 ? 0.24f : distance[i] == 3 ? 0.08f : 0f;
+            float apron = distance[i] == 0 ? 0.84f : distance[i] == 1 ? 0.46f : distance[i] == 2 ? 0.19f : distance[i] == 3 ? 0.06f : 0f;
             heights[i] = Mathf.Lerp(y, Mathf.Max(y, p.foothillHeight + 0.22f * regional), apron);
         }
         return heights;
@@ -249,7 +249,7 @@ public partial class HexMapChunkManager
         float altitude = 0;
         if (t.elevationTier == ElevationTier.Mountain)
         {
-            float span = Mathf.Max(0.5f, _activeStyle.summitHigh + GetOceanWaterSurfaceY() - GetRenderedTerrainWorldY(tile));
+            float span = LocalSummitRelief(tile,t);
             altitude = Mathf.Clamp01((worldY - GetRenderedTerrainWorldY(tile) + 0.45f) / (span + 0.45f));
         }
         float occlusion = 0;

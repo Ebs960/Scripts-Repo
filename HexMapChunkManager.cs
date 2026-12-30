@@ -1138,7 +1138,8 @@ public partial class HexMapChunkManager : MonoBehaviour
     {
         campaignStyleGeneration++;
         campaignBiomeBaseColors = null;
-        if (!Style.profileActive || biomeVisualDatabase == null || biomeAlbedoArray == null) return;
+        if (!Style.profileActive || biomeVisualDatabase == null || !biomeAlbedoArray ||
+            biomeSurfaceMapArray == null || biomeMountainSurfaceMapArray == null) return;
 
         var visuals = biomeVisualDatabase.biomes;
         campaignBiomeBaseColors = new Vector4[64];
@@ -2172,17 +2173,14 @@ public partial class HexMapChunkManager : MonoBehaviour
     private void BuildBiomeTextureArrays()
     {
         // Build flattened surface library (families + variants) via BiomeVisualDatabase
-        var visuals = biomeVisualDatabase.biomes;
-        int count = visuals.Count;
+        var visuals = biomeVisualDatabase?.biomes;
+        int count = visuals?.Count ?? 0;
         if (count == 0) return;
 
         if (clearSurfaceLibraryCacheBeforeBuild)
             BiomeVisualDatabase.ClearAllCachedSurfaceLibraries();
 
-        // IMPORTANT:
-        // `textureWidth/textureHeight` are used for the equirect LUT + baked planet textures (often 2:1 like 2048x1024).
-        // Terrain surface Texture2DArrays should be square (e.g., 2048x2048). Do NOT tie them to the LUT height.
-        int surfaceSize = textureWidth;
+        const int surfaceSize = BiomeVisualDatabase.CampaignSurfaceResolution;
         var lib = biomeVisualDatabase.BuildSurfaceLibrary(surfaceSize, surfaceSize);
         if (lib != null)
         {
@@ -2190,7 +2188,7 @@ public partial class HexMapChunkManager : MonoBehaviour
             biomeAlbedoArray = lib.albedoArray;
             biomeNormalArray = lib.normalArray;
             biomeMaskArray = lib.maskArray;
-                biomeEmissiveArray = lib.emissiveArray;
+            biomeEmissiveArray = lib.emissiveArray;
             biomeHeightArray = lib.heightArray;
 
             // Build per-biome mapping vectors for base and optional mountain overrides.
@@ -2307,7 +2305,7 @@ public partial class HexMapChunkManager : MonoBehaviour
 
             // Build slice-to-biome reverse map: for each texture array slice, store which biome index owns it.
             // This lets the shader look up per-biome dynamic parameters from each surface slice.
-            int totalSlices = biomeAlbedoArray != null ? biomeAlbedoArray.depth : 1;
+            int totalSlices = biomeAlbedoArray != null ? biomeAlbedoArray.depth : 0;
             if (sliceToBiomeMap != null) DestroyImmediate(sliceToBiomeMap);
             sliceToBiomeMap = new Texture2D(totalSlices, 1, TextureFormat.RFloat, false, true)
             {
@@ -2352,11 +2350,11 @@ public partial class HexMapChunkManager : MonoBehaviour
         // STRICT MODE:
         // No per-biome RGBA32 fallback arrays. If the surface library failed to build, fix the SurfaceFamilyData assets
         // (size/format/mip consistency) rather than silently allocating uncompressed arrays at runtime.
-        Debug.LogError("[HexMapChunkManager] BuildSurfaceLibrary failed (strict). Terrain biome Texture2DArrays were NOT built. " +
-                       "Fix your SurfaceFamilyData arrays so they are consistent (e.g., BC7 2048x2048 with matching mips).");
+        // The database reports the specific invalid source once. Leave the terrain in its neutral fallback.
         biomeAlbedoArray = null;
         biomeNormalArray = null;
         biomeMaskArray = null;
+        biomeHeightArray = null;
         biomeEmissiveArray = null;
         biomeParamsArray = null;
         biomeSurfaceMapArray = null;
@@ -2851,6 +2849,21 @@ public partial class HexMapChunkManager : MonoBehaviour
         return stitchedY + micro + mountainPeak - SampleRiverCarve(tileIndex, WrapLocalX(local.x), local.y, stitchedY, out _);
     }
 
+    private float LocalSummitRelief(int tileIndex, HexTileData tile)
+    {
+        var profile = _activeStyle;
+        float prominence = Mathf.Clamp01(tile.mountainRangeId >= 0 ? tile.mountainRangeProfile01 : tile.visualRelief01);
+        if (!profile) return Mathf.Lerp(mountainPeakHeightShoulder,mountainPeakHeightSummit,prominence);
+        int seed = unchecked(tileIndex*19349663 ^ planetGenerator.seed ^ 869);
+        float variation = Mathf.Lerp(HashToUnitFloat(seed),prominence,profile.summitProminenceInfluence);
+        float relief = Mathf.Clamp(Mathf.Lerp(profile.summitLow,profile.summitHigh,variation) - profile.foothillHeight,0.7f,1.6f);
+        if (IsAlpineSummit(tile,seed)) relief += 0.32f * prominence;
+        return relief;
+    }
+
+    private static bool IsAlpineSummit(HexTileData tile, int seed) =>
+        tile.temperature < 0.3f && HashToUnitFloat(seed ^ 4267) > 0.73f;
+
     private float SampleMountainPeak(HexTileData tile, int tileIndex, Vector2 local, float innerRadius, float radial01)
     {
         if (mountainVisualRenderer != null && mountainVisualRenderer.HasPlacement(tileIndex)) return 0f;
@@ -2886,38 +2899,31 @@ public partial class HexMapChunkManager : MonoBehaviour
             float fine = 1f - Mathf.Abs(PeriodicRollingNoise(x,z,innerRadius * 0.12f,geology ^ 325));
             fault = (coarse * coarse * (0.65f + 0.35f * fine) - 0.55f) * _activeStyle.fractureStrength;
         }
-        float sharpness = Mathf.Lerp(mountainPeakSharpnessShoulder, mountainPeakSharpnessSummit, prominence);
-        if (_activeStyle && tile.temperature >= 0.27f) sharpness *= 0.76f;
-        float angular = Mathf.Abs(along) / Mathf.Max(0.1f, ridgeLength) * 0.55f + Mathf.Abs(perpendicular) / Mathf.Max(0.1f, ridgeWidth);
-        float ridgeCrest = Mathf.Pow(Mathf.Clamp01(1f - angular), Mathf.Max(0.6f, sharpness * 0.7f));
-        float shoulder = Mathf.Pow(Mathf.Clamp01(1f - radial01 * radial01), 1.25f);
-        float crest = shoulder * 0.55f + ridgeCrest * 0.45f;
-        float asymmetry = 1f + mountainShapeAsymmetry * Mathf.Sin((along * 2.1f + perpendicular * 3.7f) + tileIndex * 0.618f);
-        float boundaryFalloff = 1f - SmoothStep(mountainBoundaryFalloffStart, 1f, radial01);
-        float peakHeight = Mathf.Lerp(mountainPeakHeightShoulder, mountainPeakHeightSummit, prominence);
-        if (_activeStyle != null)
+        float xRidge = along / Mathf.Max(0.1f,ridgeLength);
+        float zRidge = perpendicular / Mathf.Max(0.1f,ridgeWidth);
+        float ridgeCrest = Mathf.Sqrt(Mathf.Max(0f,1f-xRidge*xRidge*0.68f-zRidge*zRidge));
+        float shoulder = 1f-SmoothStep(0.08f,1f,radial01);
+        float crest = 0.51f*shoulder+0.49f*ridgeCrest;
+        float asymmetry = 1f+mountainShapeAsymmetry*0.45f*Mathf.Sin(along*2f+perpendicular*3.5f+phase);
+        float boundaryFalloff = 1f-SmoothStep(Mathf.Max(0.48f,mountainBoundaryFalloffStart),1f,radial01);
+        if (_activeStyle)
         {
-            float spur = along + 0.57f * (Mathf.Cos(phase) > 0 ? 1 : -1);
-            float cross = perpendicular - 0.21f * Mathf.Sin(phase);
-            float secondary = Mathf.Pow(Mathf.Clamp01(1f - spur * spur * 4f - cross * cross * 7f), 1.7f);
-            crest = 0.47f * shoulder + 0.53f * ridgeCrest + secondary * _activeStyle.mountainSecondaryPeakStrength * 0.65f;
-            float summit = Mathf.Lerp(_activeStyle.summitLow, _activeStyle.summitHigh,
-                Mathf.Clamp01(Mathf.Lerp(HashToUnitFloat(shapeSeed ^ 869),prominence,_activeStyle.summitProminenceInfluence)));
-            peakHeight = Mathf.Max(0.5f, summit + GetOceanWaterSurfaceY() - GetRenderedTerrainWorldY(tileIndex));
-            float spurCrest = Mathf.Clamp01(1f - Mathf.Abs(spur + cross * 0.45f) * 1.9f - Mathf.Abs(cross) * 1.4f);
-            crest = Mathf.Max(crest, spurCrest * _activeStyle.mountainSecondaryPeakStrength);
+            float spur = along + (Mathf.Cos(phase)>0 ? 0.57f : -0.57f);
+            float cross = perpendicular - 0.19f*Mathf.Sin(phase);
+            float secondary = Mathf.Max(0f,1f-spur*spur*3f-cross*cross*4f);
+            crest += secondary*secondary*_activeStyle.mountainSecondaryPeakStrength*0.55f;
             if (tile.biome == Biome.Desert || tile.biome == Biome.MartianDunes)
-                crest = Mathf.Min(1f, crest * (1f + _activeStyle.sandstoneTerracing)) + 0.07f * _activeStyle.sandstoneTerracing * Mathf.Sin(crest * 40f);
+                crest = Mathf.Min(1f,crest*(1f+0.36f*_activeStyle.sandstoneTerracing)) +
+                    0.036f*_activeStyle.sandstoneTerracing*Mathf.Sin(crest*31f);
             else if (tile.biome == Biome.Tropical)
-                crest *= 1f - _activeStyle.tropicalShoulder * SmoothStep(0.78f, 1f, crest);
+                crest *= 1f-0.32f*_activeStyle.tropicalShoulder*SmoothStep(0.72f,1f,crest);
             else if (tile.biome == Biome.Volcanic)
-                crest = Mathf.Lerp(crest, Mathf.Clamp01(1f - radial01 + fault),_activeStyle.volcanicConicity);
-            else if (tile.biome == Biome.Arctic || tile.biome == Biome.Glacier || tile.temperature < 0.35f)
-                crest = Mathf.Lerp(crest, Mathf.Max(ridgeCrest,crest * (1f + fault)), _activeStyle.alpineRidgeStrength);
-            crest = Mathf.Max(0, crest * (1f + fault) + fault * shoulder * 0.5f);
+                crest = Mathf.Lerp(crest,Mathf.Max(0f,1f-radial01*radial01+fault),_activeStyle.volcanicConicity*0.55f);
+            else if (IsAlpineSummit(tile,shapeSeed ^ 869))
+                crest = Mathf.Lerp(crest,Mathf.Max(0f,1f-Mathf.Abs(zRidge)-Mathf.Abs(xRidge)*0.55f),
+                    _activeStyle.alpineRidgeStrength);
         }
-        float fractures = Mathf.Abs(Mathf.Sin(along * 10.2f + Mathf.Sin(perpendicular * 6f + phase) * 1.3f));
-        float peak = crest * asymmetry * boundaryFalloff * peakHeight * (0.87f + 0.13f * fractures);
+        float peak = Mathf.Clamp01(crest*asymmetry + fault) * boundaryFalloff * LocalSummitRelief(tileIndex,tile);
         if (radial01 <= 0.15f) return peak;
 
         int edge = 0;
@@ -3096,21 +3102,10 @@ public partial class HexMapChunkManager : MonoBehaviour
             (mountainVisualRenderer != null &&
                 (mountainVisualRenderer.HasPlacement(first) || mountainVisualRenderer.HasPlacement(second))))
             return 0f;
-        float aProminence = a.mountainRangeId >= 0 ? a.mountainRangeProfile01 : a.visualRelief01;
-        float bProminence = b.mountainRangeId >= 0 ? b.mountainRangeProfile01 : b.visualRelief01;
-        float aHeight = Mathf.Lerp(mountainPeakHeightShoulder, mountainPeakHeightSummit, Mathf.Clamp01(aProminence));
-        float bHeight = Mathf.Lerp(mountainPeakHeightShoulder, mountainPeakHeightSummit, Mathf.Clamp01(bProminence));
-        if (_activeStyle)
-        {
-            float sea = GetOceanWaterSurfaceY();
-            aHeight = Mathf.Lerp(_activeStyle.summitLow,_activeStyle.summitHigh,aProminence) + sea -
-                Mathf.Max(sea + _activeStyle.foothillHeight,GetRenderedTerrainWorldY(first));
-            bHeight = Mathf.Lerp(_activeStyle.summitLow,_activeStyle.summitHigh,bProminence) + sea -
-                Mathf.Max(sea + _activeStyle.foothillHeight,GetRenderedTerrainWorldY(second));
-            float saddle = Mathf.Lerp(0.32f,0.67f,HashToUnitFloat(unchecked(Mathf.Min(first,second)*397 ^ Mathf.Max(first,second))));
-            return Mathf.Max(0f, Mathf.Min(aHeight,bHeight)) * saddle;
-        }
-        return Mathf.Min(aHeight, bHeight) * 0.55f;
+        float aRelief = LocalSummitRelief(first,a);
+        float bRelief = LocalSummitRelief(second,b);
+        float saddle = Mathf.Lerp(0.33f,0.61f,HashToUnitFloat(unchecked(Mathf.Min(first,second)*397 ^ Mathf.Max(first,second))));
+        return Mathf.Min(aRelief,bRelief) * saddle;
     }
 
     internal float GetRenderedCornerSurfaceY(int tileIndex, int corner)
@@ -3801,7 +3796,7 @@ public partial class HexMapChunkManager : MonoBehaviour
         // These differ when multiple biomes share the same surface family.
         int biomeCount = (biomeParamsArray != null) ? biomeParamsArray.Length : 0;
         sharedMaterial.SetFloat("_BiomeCount", (float)biomeCount);
-        int totalSlices = (biomeAlbedoArray != null) ? biomeAlbedoArray.depth : 1;
+        int totalSlices = (biomeAlbedoArray != null) ? biomeAlbedoArray.depth : 0;
         sharedMaterial.SetFloat("_TotalSlices", (float)totalSlices);
 
         ApplyIceSurfaceSettingsToMaterial(sharedMaterial);

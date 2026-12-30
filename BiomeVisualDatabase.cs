@@ -5,6 +5,9 @@ using UnityEngine.Profiling;
 [CreateAssetMenu(menuName = "Terrain/Biome Visual Database")]
 public class BiomeVisualDatabase : ScriptableObject
 {
+    public const int CampaignSurfaceResolution = 1024;
+    public const int CampaignSurfaceMipCount = 11;
+    private static readonly HashSet<int> failedLibraries = new HashSet<int>();
     public List<BiomeVisualData> biomes = new List<BiomeVisualData>();
 
     private Dictionary<Biome, BiomeVisualData> lookup;
@@ -28,6 +31,7 @@ public class BiomeVisualDatabase : ScriptableObject
             ReleaseSurfaceLibrary(kvp.Value.library);
         }
         _surfaceLibraryCacheByDb.Clear();
+        failedLibraries.Clear();
     }
 
     private static void ReleaseSurfaceLibrary(SurfaceLibrary lib)
@@ -120,6 +124,26 @@ public class BiomeVisualDatabase : ScriptableObject
     /// <param name="overrideHeight">If &gt; 0, force texture array height (e.g. 2048). Otherwise inferred from first source.</param>
     public SurfaceLibrary BuildSurfaceLibrary(int overrideWidth = 0, int overrideHeight = 0)
     {
+        int id = GetInstanceID();
+        if (failedLibraries.Contains(id)) return null;
+        try
+        {
+            var library = BuildSurfaceLibraryCore(
+                overrideWidth > 0 ? overrideWidth : CampaignSurfaceResolution,
+                overrideHeight > 0 ? overrideHeight : CampaignSurfaceResolution);
+            if (library == null) failedLibraries.Add(id);
+            return library;
+        }
+        catch (System.Exception error)
+        {
+            failedLibraries.Add(id);
+            Debug.LogError($"[BiomeVisualDatabase] Surface array initialization failed for {name}. {error.Message}",this);
+            return null;
+        }
+    }
+
+    private SurfaceLibrary BuildSurfaceLibraryCore(int overrideWidth,int overrideHeight)
+    {
         if (biomes == null) return null;
 
         // Build flattened arrays via Graphics.CopyTexture from SurfaceFamilyData Texture2DArrays.\n        // This preserves compression (e.g., BC7) and prevents accidental RGBA32 blowups.
@@ -200,19 +224,20 @@ public class BiomeVisualDatabase : ScriptableObject
         TextureFormat albedoFmt = firstFamily.albedoArray.format;
         TextureFormat normalFmt = firstFamily.normalArray.format;
         TextureFormat maskFmt = firstFamily.maskArray.format;
-        int albedoMipCount = firstFamily.albedoArray.mipmapCount;
-        int normalMipCount = firstFamily.normalArray.mipmapCount;
-        int maskMipCount = firstFamily.maskArray.mipmapCount;
+        int mipCount = 1 + Mathf.FloorToInt(Mathf.Log(Mathf.Max(targetW,targetH),2f));
+        int albedoMipCount = mipCount;
+        int normalMipCount = mipCount;
+        int maskMipCount = mipCount;
 
-        bool includeEmissive = false;
-        TextureFormat emissiveFmt = TextureFormat.RGBAHalf;
-        int emissiveMipCount = 0;
-        if (firstFamily.emissiveArray != null)
+        Texture2DArray firstEmission = null;
+        foreach (var family in families)
         {
-            includeEmissive = true;
-            emissiveFmt = firstFamily.emissiveArray.format;
-            emissiveMipCount = firstFamily.emissiveArray.mipmapCount;
+            firstEmission = family.emissiveArray ? family.emissiveArray : family.mountainEmissiveArray;
+            if (firstEmission) break;
         }
+        bool includeEmissive = firstEmission;
+        TextureFormat emissiveFmt = firstEmission ? firstEmission.format : TextureFormat.BC7;
+        int emissiveMipCount = includeEmissive ? mipCount : 0;
         bool includeHeight = false;
         TextureFormat heightFmt = TextureFormat.RHalf;
         int heightMipCount = 0;
@@ -220,14 +245,9 @@ public class BiomeVisualDatabase : ScriptableObject
         {
             includeHeight = true;
             heightFmt = firstFamily.heightArray.format;
-            heightMipCount = firstFamily.heightArray.mipmapCount;
+            heightMipCount = mipCount;
         }
 
-        // If any other family has emissive, include it and enforce consistency.
-        foreach (var f in families)
-        {
-            if (f != null && f.emissiveArray != null) { includeEmissive = true; break; }
-        }
         foreach (var f in families)
         {
             if (f != null && f.heightArray != null) { includeHeight = true; break; }
@@ -329,22 +349,8 @@ public class BiomeVisualDatabase : ScriptableObject
                     CheckMountainArray("emissive", sf.mountainEmissiveArray, emissiveFmt, emissiveMipCount);
             }
 
-            if (includeEmissive)
-            {
-                if (sf.emissiveArray == null)
-                {
-                    errors.Add($"SurfaceFamily '{sf.name}' missing emissive Texture2DArray (strict: emissive is enabled because at least one family provides it).");
-                }
-                else
-                {
-                    if (emissiveMipCount == 0)
-                    {
-                        emissiveFmt = sf.emissiveArray.format;
-                        emissiveMipCount = sf.emissiveArray.mipmapCount;
-                    }
-                    CheckArray("emissive", sf.emissiveArray, emissiveFmt, emissiveMipCount);
-                }
-            }
+            if (sf.emissiveArray)
+                CheckArray("emissive", sf.emissiveArray, emissiveFmt, emissiveMipCount);
         }
 
         if (total <= 0)
@@ -451,6 +457,13 @@ public class BiomeVisualDatabase : ScriptableObject
             heightArray = new Texture2DArray(targetW, targetH, total, heightFmt, hasMipsH, linear: true);
         }
 
+        // Discard CPU backing storage before issuing GPU-to-GPU copies.
+        albedoArray.Apply(false,true);
+        normalArray.Apply(false,true);
+        maskArray.Apply(false,true);
+        if (emissiveArray) emissiveArray.Apply(false,true);
+        if (heightArray) heightArray.Apply(false,true);
+
         albedoArray.wrapMode = TextureWrapMode.Repeat;
         normalArray.wrapMode = TextureWrapMode.Repeat;
         maskArray.wrapMode = TextureWrapMode.Repeat;
@@ -476,7 +489,7 @@ public class BiomeVisualDatabase : ScriptableObject
                     Graphics.CopyTexture(sf.normalArray, v, mip, normalArray, writeSlice, mip);
                 for (int mip = 0; mip < maskMipCount; mip++)
                     Graphics.CopyTexture(sf.maskArray, v, mip, maskArray, writeSlice, mip);
-                if (includeEmissive && emissiveArray != null)
+                if (sf.emissiveArray && emissiveArray)
                 {
                     for (int mip = 0; mip < emissiveMipCount; mip++)
                         Graphics.CopyTexture(sf.emissiveArray, v, mip, emissiveArray, writeSlice, mip);
@@ -502,7 +515,7 @@ public class BiomeVisualDatabase : ScriptableObject
                     Graphics.CopyTexture(sf.mountainNormalArray, v, mip, normalArray, writeSlice, mip);
                 for (int mip = 0; mip < maskMipCount; mip++)
                     Graphics.CopyTexture(sf.mountainMaskArray, v, mip, maskArray, writeSlice, mip);
-                if (includeEmissive && emissiveArray != null)
+                if (emissiveArray && (sf.mountainEmissiveArray || sf.emissiveArray))
                 {
                     Texture2DArray emissiveSource = sf.mountainEmissiveArray != null ? sf.mountainEmissiveArray : sf.emissiveArray;
                     int emissiveSlice = emissiveSource != null && emissiveSource.depth > 0 ? (v % emissiveSource.depth) : 0;
@@ -538,36 +551,9 @@ public class BiomeVisualDatabase : ScriptableObject
 
         _surfaceLibraryCacheByDb[dbId] = new CachedSurfaceLibrary { signature = signature, library = lib };
 
-        // Unload source SurfaceFamilyData Texture2DArrays from GPU memory.
-        // After Graphics.CopyTexture, the flattened output arrays contain all the data the shader needs.
-        // The source arrays are Unity asset references that stay loaded by default, doubling VRAM usage.
-        UnloadSourceFamilyArrays(families);
 
         return lib;
     }
 
-    /// <summary>
-    /// After BuildSurfaceLibrary copies slices into flattened arrays, the per-family source
-    /// Texture2DArrays are no longer needed at runtime. Unload them to reclaim VRAM.
-    /// Uses Resources.UnloadAsset which releases the GPU copy while keeping the asset reference
-    /// valid (Unity will reload from disk if accessed again, e.g. in a subsequent BuildSurfaceLibrary call).
-    /// </summary>
-    private void UnloadSourceFamilyArrays(List<SurfaceFamilyData> families)
-    {
-        int unloaded = 0;
-        foreach (var sf in families)
-        {
-            if (sf == null) continue;
-            if (sf.albedoArray != null) { Resources.UnloadAsset(sf.albedoArray); unloaded++; }
-            if (sf.normalArray != null) { Resources.UnloadAsset(sf.normalArray); unloaded++; }
-            if (sf.maskArray != null) { Resources.UnloadAsset(sf.maskArray); unloaded++; }
-            if (sf.heightArray != null) { Resources.UnloadAsset(sf.heightArray); unloaded++; }
-            if (sf.emissiveArray != null) { Resources.UnloadAsset(sf.emissiveArray); unloaded++; }
-            if (sf.mountainAlbedoArray != null) { Resources.UnloadAsset(sf.mountainAlbedoArray); unloaded++; }
-            if (sf.mountainNormalArray != null) { Resources.UnloadAsset(sf.mountainNormalArray); unloaded++; }
-            if (sf.mountainMaskArray != null) { Resources.UnloadAsset(sf.mountainMaskArray); unloaded++; }
-            if (sf.mountainHeightArray != null) { Resources.UnloadAsset(sf.mountainHeightArray); unloaded++; }
-            if (sf.mountainEmissiveArray != null) { Resources.UnloadAsset(sf.mountainEmissiveArray); unloaded++; }
-        }
-    }
+
 }

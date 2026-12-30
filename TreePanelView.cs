@@ -185,7 +185,8 @@ public class TreePanelView : MonoBehaviour
                 viewport.anchorMin = Vector2.zero;
                 viewport.anchorMax = Vector2.one;
                 viewport.offsetMin = viewport.offsetMax = Vector2.zero;
-                scroll.horizontal = scroll.vertical = true;
+                scroll.horizontal = true;
+                scroll.vertical = !fullScreen;
             }
         }
         if (progressFillImage != null) { progressFillImage.color = progressFillColor; progressFillImage.raycastTarget = false; }
@@ -222,7 +223,7 @@ public class TreePanelView : MonoBehaviour
         Vector2 size = panelShell.rect.size;
         Vector2 artworkSize = mainShellSprite != null ? FitArtworkSize(size, mainShellSprite.rect.width / mainShellSprite.rect.height,
             mainShellSprite.border != Vector4.zero) : size;
-        Vector2 letterbox = (size - artworkSize) * 0.5f;
+        Vector2 letterbox = fullScreen ? Vector2.zero : (size - artworkSize) * 0.5f;
         Vector4 border = mainShellSprite != null && shellSurface != null ? mainShellSprite.border / Mathf.Max(0.001f, shellSurface.pixelsPerUnit) : Vector4.zero;
         float left = letterbox.x + Mathf.Max(frameInset, border.x);
         float right = letterbox.x + Mathf.Max(frameInset, border.z);
@@ -234,7 +235,9 @@ public class TreePanelView : MonoBehaviour
         float bottomInset = letterbox.y + Mathf.Max(frameInset, border.y);
         Place(header, new Vector2(0, 1), Vector2.one, new Vector2(left, -top - topInset), new Vector2(-right, -topInset));
         if (!hidePermanentDetails) Place(selectedNodeArea, Vector2.zero, new Vector2(1, 0), Vector2.zero, new Vector2(0, bottom));
-        Place(treeViewport, Vector2.zero, Vector2.one, new Vector2(left, bottom + bottomInset), new Vector2(-right, -top - topInset));
+        Place(treeViewport, Vector2.zero, Vector2.one, fullScreen ? Vector2.zero : new Vector2(left, bottom + bottomInset),
+            fullScreen ? new Vector2(0,-top) : new Vector2(-right,-top-topInset));
+        if (fullScreen && header && header.parent == panelShell) header.SetAsLastSibling();
         ArrangeHeader(width, top);
         if (progressChannel != null)
         {
