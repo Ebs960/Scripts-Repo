@@ -120,10 +120,11 @@ public static class EarthGeology
         }
         void Reach(int tile, float so, int owner)
         {
+            float slow = WorldLandShare.Reluctance(worldOf(owner));
             foreach (int n in grid.neighbors[tile])
             {
                 if (land[n] || closed[n] || Polar(n)) continue;
-                float next = so + Hold(n);
+                float next = so + Hold(n) * slow;
                 if (next >= cost[n]) continue;
                 if (cost[n] < float.MaxValue) open.Remove((cost[n], n));
                 cost[n] = next;

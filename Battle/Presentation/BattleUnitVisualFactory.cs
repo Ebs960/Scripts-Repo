@@ -81,7 +81,8 @@ public static class BattleUnitVisualFactory
         }
 
         Object.Destroy(staging);
-        Arrange(figures, snapshot.TacticalFormationType, snapshot.TacticalFormationSpacing);
+        if (snapshot.UnitData != null && snapshot.UnitData.looseCrowd && figures.Count > 1) ArrangeCrowd(figures, snapshot.TacticalFormationSpacing, random);
+        else Arrange(figures, snapshot.TacticalFormationType, snapshot.TacticalFormationSpacing);
     }
 
     // ---- plain models of people, such as the men and women of a Band ----
@@ -398,6 +399,21 @@ public static class BattleUnitVisualFactory
             if (TryGetBodyBounds(figure, reference, out Bounds bounds)) top = Mathf.Max(top, bounds.max.y);
         }
         return top;
+    }
+
+    // Fighters of the Stone Age know no rows.
+    private static void ArrangeCrowd(List<GameObject> figures, float authoredSpacing, System.Random random)
+    {
+        float spacing = Mathf.Max(.15f, authoredSpacing);
+        int columns = Mathf.CeilToInt(Mathf.Sqrt(figures.Count));
+        float side = Mathf.Min((columns + .5f) * spacing * 1.15f, MaximumFormationRadius * 1.9f);
+        var places = CampaignTroops.CrowdPlaces(figures.Count, Mathf.Min(spacing, side / columns), side, side * .9f, random);
+        for (int i = 0; i < figures.Count; i++)
+        {
+            if (figures[i] == null) continue;
+            figures[i].transform.localPosition += places[i];
+            figures[i].transform.localRotation = Quaternion.Euler(0f, ((float)random.NextDouble() * 2f - 1f) * 24f, 0f) * figures[i].transform.localRotation;
+        }
     }
 
     private static void Arrange(List<GameObject> figures, FormationType formation, float authoredSpacing)

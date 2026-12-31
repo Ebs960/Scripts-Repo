@@ -4006,6 +4006,7 @@ public abstract class BaseUnit : MonoBehaviour
         int move = GetStartingMovePoints() + GetStatusEffectMovementModifier();
         if (hasWinterPenalty && IsWinterOnUnitPlanet())
             move = Mathf.Max(1, move - 1);
+        move = InWeather(move);
         return ApplyResourceUpkeepToTurnPoints(Mathf.Max(0, move));
     }
 
@@ -4041,11 +4042,20 @@ public abstract class BaseUnit : MonoBehaviour
         {
             move = Mathf.Max(1, move - 1);
         }
+        move = InWeather(move);
         move = Mathf.Max(0, move);
         move = ApplyResourceUpkeepToTurnPoints(move);
         int old = currentMovePoints;
         currentMovePoints = move;
         try { GameEventManager.Instance?.RaiseMovePointsChanged(this, old, currentMovePoints); } catch { }
+    }
+
+    // Rain softens the ground for everyone who walks or drives on it.
+    private int InWeather(int move)
+    {
+        if (move <= 1 || currentLayer != TileLayer.Surface || Weather.On(Mathf.Max(0, planetIndex)) == WeatherKind.Clear) return move;
+        var tile = (TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance)?.GetTileData(currentTileIndex);
+        return Mathf.Max(1, move - Weather.MovementLoss(Mathf.Max(0, planetIndex), tile));
     }
 
     private bool IsWinterOnUnitPlanet()

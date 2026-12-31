@@ -141,7 +141,7 @@ public class AIPlanner
         }
     }
 
-    private static float ScoreEquipment(EquipmentData item) => item == null ? 0f :
+    internal static float ScoreEquipment(EquipmentData item) => item == null ? 0f :
         item.attackBonus + item.meleeAttackBonus + item.rangedAttackBonus + item.defenseBonus * 1.2f + item.weatherDamageReduction * 8f;
 
     /// <summary>Hunters set a trap where animals are close and no other trap already covers the ground.</summary>
@@ -241,8 +241,8 @@ public class AIPlanner
             bool foodDanger = IsBandFoodDanger(civ);
             bool nearbyThreat = IsBandThreatened(civ, band, ts, occupancy, dangerMap);
 
-            // Cover the empire's shortfall without consuming movement when reserves are healthy.
-            if (foodDanger && band.CanForage(out _)) band.Forage();
+            // The day begins with food: a forage costs one move and feeds the people for most of the turn.
+            if ((!nearbyThreat || foodDanger) && band.CanForage(out _)) band.Forage();
             foodDanger = IsBandFoodDanger(civ);
             if (foodDanger && band.CanFish(out _)) band.Fish();
             foodDanger = IsBandFoodDanger(civ);
@@ -253,6 +253,23 @@ public class AIPlanner
             bool mustHoldCamp = !nearbyThreat && band.State == BandState.Encamped && (band.IsProtectedEncampment || band.QueuedStructure != null) &&
                 (preparing || (CrisisManager.Instance != null &&
                     CrisisManager.Instance.IsPursuing(civ, MissionData.ObjectiveType.MaintainProtectedEncampment)));
+
+            // A tile that is picked clean feeds nobody. Go on to the next good ground, unless a camp for the winter or a
+            // building that is almost done is worth staying for.
+            if (!nearbyThreat && !band.HasForagedThisTurn && band.ForagesLeft <= 0 && ShouldSeekForage(civ, band, foodDanger, ref mustHoldCamp))
+            {
+                int camp = band.State == BandState.Encamped ? band.Data.packMovementCost : 0;
+                int ground = band.CurrentMovePoints > camp ? ChooseForagingGround(band, ts, occupancy, dangerMap, band.CurrentMovePoints - camp) : -1;
+                if (ground >= 0 && (band.State == BandState.Packed || band.Pack()))
+                {
+                    MoveBandTowards(band, ground);
+                    if (band.CanForage(out _)) band.Forage();
+                    if (band.CanFish(out _)) band.Fish();
+                    foodDanger = IsBandFoodDanger(civ);
+                    nearbyThreat = IsBandThreatened(civ, band, ts, occupancy, dangerMap);
+                    mustHoldCamp = false;
+                }
+            }
 
             int destination = -1;
             if (!nearbyThreat && !preparing && civ.CanFoundMoreCities() && band.Data.canFoundSettlement)
@@ -276,7 +293,7 @@ public class AIPlanner
 
             if (band.State == BandState.Packed)
             {
-                if (!nearbyThreat && !foodDanger && NeedsBandMaterials(band, band.CurrentTileIndex) &&
+                if (!nearbyThreat && (!foodDanger || band.HasForagedThisTurn) && NeedsBandMaterials(band, band.CurrentTileIndex) &&
                     band.CanGatherResources(out _))
                     band.GatherResources();
                 if (destination < 0 && !nearbyThreat && !foodDanger && !preparing &&
@@ -289,7 +306,8 @@ public class AIPlanner
                     if (materialDestination >= 0 && materialDestination != band.CurrentTileIndex)
                         destination = materialDestination;
                 }
-                if (destination < 0 || nearbyThreat)
+                // While there is something to gather here, there is no reason to wander off.
+                if ((destination < 0 && band.ForagesLeft <= 0) || nearbyThreat)
                 {
                     destination = ChooseBandDestination(band, ts, occupancy, dangerMap, nearbyThreat);
                     if (!nearbyThreat && destination >= 0 &&
@@ -310,7 +328,7 @@ public class AIPlanner
                     if (escape < 0 || !band.TryMove(escape)) break;
                     nearbyThreat = IsBandThreatened(civ, band, ts, occupancy, dangerMap);
                 }
-                if (!nearbyThreat && !foodDanger && NeedsBandMaterials(band, band.CurrentTileIndex) &&
+                if (!nearbyThreat && (!foodDanger || band.HasForagedThisTurn) && NeedsBandMaterials(band, band.CurrentTileIndex) &&
                     band.CanGatherResources(out _))
                     band.GatherResources();
                 // Tile food is not Band income: a safe camp can build its way out of a deficit.
@@ -323,7 +341,7 @@ public class AIPlanner
             {
                 // Account for the once-per-turn forage income before adding recurring unit upkeep.
                 int sustainableFood = civ.GetNetFoodPerTurn() +
-                    civ.bands.Where(x => x != null && x.CanForage(out _)).Sum(x => x.ForageTotal) -
+                    civ.bands.Where(x => x?.Data != null).Sum(x => x.Data.baseForageFood) -
                     civ.bands.Where(x => x != null && x.QueuedUnit != null).Sum(x => x.QueuedUnit.foodConsumptionPerTurn);
                 var recruit = band.Data.allowedMilitaryRecruitment
                     .Where(x => x != null && x.foodConsumptionPerTurn <= sustainableFood && band.CanQueueMilitaryUnit(x, out _))
@@ -337,9 +355,13 @@ public class AIPlanner
                 }
                 else
                 {
+                    // A roof has to stand before the snow comes, and it takes some turns to build.
+                    bool needsRoof = !band.HasShelterStructure && (preparing ||
+                        (ClimateManager.Instance != null && ClimateManager.Instance.GetTurnsUntilWinter(band.PlanetIndex) <= 5));
                     var structure = band.Data.allowedStructures
                         .Where(x => x != null && band.CanQueueStructure(x, out _))
-                        .OrderByDescending(x => ScoreBandStructure(x, foodDanger || civ.GetNetFoodPerTurn() < 0, band, preparing))
+                        .OrderByDescending(x => ScoreBandStructure(x, foodDanger || civ.GetNetFoodPerTurn() < 0, band, preparing) +
+                            (needsRoof && x.isShelterStructure ? 60f : 0f))
                         .FirstOrDefault();
                     if (structure != null) band.QueueStructure(structure);
                     else if (!foodDanger && recruit != null && (band.Garrison.Count < Mathf.Min(2, band.GarrisonCapacity) ||
@@ -357,6 +379,65 @@ public class AIPlanner
                 if (band.CanFish(out _)) band.Fish();
             }
         }
+    }
+
+    /// <summary>Whether to break camp for food. Winter quarters are only left when the people would starve in them.</summary>
+    private static bool ShouldSeekForage(Civilization civ, Band band, bool foodDanger, ref bool mustHoldCamp)
+    {
+        int deficit = Mathf.Max(1, -civ.GetNetFoodPerTurn());
+        if (civ.GetNetFoodPerTurn() >= 0) return false;
+        if (mustHoldCamp)
+        {
+            bool sworn = CrisisManager.Instance != null && CrisisManager.Instance.IsPursuing(civ, MissionData.ObjectiveType.MaintainProtectedEncampment);
+            return !sworn && civ.food < deficit;
+        }
+        if (band.State == BandState.Encamped && band.QueuedStructure != null)
+        {
+            int left = Mathf.Max(0, band.QueuedStructure.productionCost - band.ProductionProgress);
+            int turns = Mathf.CeilToInt(left / (float)Mathf.Max(1, band.GetCurrentYields().production));
+            if (turns <= 2 && civ.food >= deficit * (turns + 2)) return false; // it is nearly finished and there is enough to eat
+        }
+        return foodDanger || civ.food < deficit * 6;
+    }
+
+    /// <summary>The best ground to forage within a turn or two, counting the way there. -1 when staying is no worse.</summary>
+    private static int ChooseForagingGround(Band band, TileSystem ts, TileOccupancyManager occupancy, DangerMap dangerMap, int moves)
+    {
+        const int Reach = 5;
+        int forage = band.ForageMovementCost, best = -1;
+        float bestScore = 0.5f;
+        var costs = new Dictionary<int, int> { [band.CurrentTileIndex] = 0 };
+        var open = new List<int> { band.CurrentTileIndex };
+        while (open.Count > 0)
+        {
+            int nearest = 0;
+            for (int i = 1; i < open.Count; i++) if (costs[open[i]] < costs[open[nearest]]) nearest = i;
+            int tile = open[nearest];
+            open.RemoveAt(nearest);
+            int way = costs[tile];
+            if (tile != band.CurrentTileIndex)
+            {
+                int food = band.EstimateForage(tile, out int uses);
+                if (food > 0)
+                {
+                    int turnsLater = way + forage <= moves ? 0 : 1 + (way + forage - moves) / Mathf.Max(1, band.StartingMovePoints);
+                    int fresh = 0;
+                    foreach (int next in ts.GetNeighbors(tile))
+                        if (next != band.CurrentTileIndex && band.EstimateForage(next, out int more) > 0 && more > 1) fresh++;
+                    float score = food * (uses > 1 ? 1.6f : 1f) - turnsLater * 7f - way * 0.4f + fresh * 0.35f - (dangerMap?.GetDanger(tile) ?? 0f) * 3f;
+                    if (score > bestScore) { bestScore = score; best = tile; }
+                }
+            }
+            foreach (int next in ts.GetNeighbors(tile))
+            {
+                if (!HexEdgeTraversal.CanCross(ts, tile, next) || !IsAvailableBandTile(next, ts, occupancy)) continue;
+                int step = Band.GetMovementCost(ts.GetTileData(next));
+                if (step >= 99 || way + step > Reach || (costs.TryGetValue(next, out int known) && known <= way + step)) continue;
+                if (!costs.ContainsKey(next)) open.Add(next);
+                costs[next] = way + step;
+            }
+        }
+        return best;
     }
 
     private const int BandMaterialReserve = 3;
@@ -412,7 +493,7 @@ public class AIPlanner
     {
         int deficit = Mathf.Max(0, -civ.GetNetFoodPerTurn());
         // A long winter raises upkeep and cuts yields, so build a deeper reserve once it is foretold.
-        int turns = CrisisManager.Instance != null && CrisisManager.Instance.IsWinterCrisisLooming ? 4 : 2;
+        int turns = CrisisManager.Instance != null && CrisisManager.Instance.IsWinterCrisisLooming ? 5 : 2;
         return civ.food <= 0 || civ.food < deficit * turns;
     }
 
@@ -876,6 +957,37 @@ public class AIPlanner
         assignedUnits.Clear();
     }
 
+    /// <summary>
+    /// After everyone has moved: who now stands next to prey or a weaker enemy strikes in the same turn, as a player would.
+    /// Returns the number of attacks to execute.
+    /// </summary>
+    public int PlanFollowUps(Civilization civ)
+    {
+        plannedCommands.Clear();
+        assignedUnits.Clear();
+        if (civ?.combatUnits == null || currentContext == null) return 0;
+        bool hungry = civ.cities == null || civ.cities.Count == 0 || civ.food < 20;
+        foreach (var unit in civ.combatUnits.ToArray())
+        {
+            if (unit == null || unit.isStored || unit.IsInOrbit || unit.hasActedThisTurn || unit.currentHealth <= 0 || unit.planetIndex < 0 ||
+                !CampaignArmyService.IsRepresentative(unit) || CampaignArmyService.HasInitiatedBattleThisTurn(unit)) continue;
+            var danger = GetDangerMap(unit.planetIndex) ?? EmptyDangerMap;
+            AIAttackCommand best = null;
+            void Weigh(CombatUnit target)
+            {
+                if (target == null || target.currentHealth <= 0 || !unit.CanAttack(target) || AIScorer.Odds(unit, target) < 1f) return;
+                float score = AIScorer.ScoreAttack(unit, target, danger);
+                if (score > (best?.score ?? 5f)) best = new AIAttackCommand { unit = unit, target = target, planetIndex = unit.planetIndex, score = score };
+            }
+            foreach (var enemy in currentContext.GetEnemyCombatUnits(unit.planetIndex)) Weigh(enemy);
+            foreach (var animal in currentContext.GetAnimals(unit.planetIndex))
+                if (hungry || (animal != null && animal.data != null && animal.data.animalBehavior == AnimalBehaviorType.Predator)) Weigh(animal);
+            if (best != null) plannedCommands.Add(best);
+        }
+        plannedCommands.Sort((a, b) => b.score.CompareTo(a.score));
+        return plannedCommands.Count;
+    }
+
     private static string DescribeCommand(AICommand cmd)
     {
         if (cmd == null) return "<null cmd>";
@@ -1108,6 +1220,7 @@ public class AIPlanner
         if (unit == null || unit.hasActedThisTurn || unit.IsInOrbit) return false;
         if (assignedUnits.Contains(unit.GetRuntimeId())) return false;
         if (unit.isStored) return false;
+        if (unit.owner != null && !CampaignArmyService.IsRepresentative(unit)) return false; // an army gets one order, not one for every member
         if (unit.planetIndex < 0) return false;
 
         var dm = GetDangerMap(unit.planetIndex) ?? EmptyDangerMap;

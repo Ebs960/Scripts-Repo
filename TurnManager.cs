@@ -387,7 +387,7 @@ public class TurnManager : MonoBehaviour
             yield return null;
             AdvanceTurn();
         }
-        // else: wait for player to end turn
+        else AIStatecraft.ShowOffers(civ); // then wait for the player to end the turn
     }
 
     /// <summary>

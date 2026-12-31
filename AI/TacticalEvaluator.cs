@@ -71,6 +71,7 @@ public static class TacticalEvaluator
         AiBudget budget = null)
     {
         var candidates = GenerateAllCommands(unit, civ, dangerMap, groups, context, budget);
+        if (unit is CombatUnit soldier) AddMarch(soldier, assignment, dangerMap, candidates);
         if (candidates.Count == 0) return null;
 
         // Budget: cap candidates scored (Easy AI considers fewer options)
@@ -124,6 +125,36 @@ public static class TacticalEvaluator
     // ═══════════════════════════════════════════════════════════════════
     //  Top-K stochastic selection ("bounded randomness")
     // ═══════════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// The way to a post or to the enemy's city, however far it is. Without it soldiers only ever see what stands next to them.
+    /// </summary>
+    private static void AddMarch(CombatUnit unit, UnitAssignment assignment, DangerMap dangerMap, List<AICommand> commands)
+    {
+        if (assignment == null || assignment.TargetTile < 0 || (assignment.Role != UnitRole.Attacker && assignment.Role != UnitRole.Defender)) return;
+        if (assignment.Role == UnitRole.Attacker)
+        {
+            var enemy = CivilizationManager.Instance?.GetAllCivs()?.FirstOrDefault(c => c != null && c.GetRuntimeId() == assignment.TargetCivId);
+            if (enemy == null || !AircraftMissionManager.IsHostile(enemy, unit.owner)) return; // not before there is a war
+        }
+        var ts = TileSystem.GetForPlanet(unit.planetIndex) ?? TileSystem.Instance;
+        int distance = ts != null ? ts.GetTileDistance(unit.currentTileIndex, assignment.TargetTile) : -1;
+        if (distance <= (assignment.Role == UnitRole.Defender ? 2 : 1)) return;
+        int best = -1;
+        float bestScore = float.MinValue;
+        foreach (int tile in ts.GetNeighbors(assignment.TargetTile))
+        {
+            if (!unit.CanReachTile(tile)) continue;
+            float score = -ts.GetTileDistance(unit.currentTileIndex, tile) - dangerMap.GetDanger(tile) * 0.1f;
+            if (score > bestScore) { bestScore = score; best = tile; }
+        }
+        if (best < 0) return;
+        commands.Add(new AIMoveCommand { unit = unit, targetTileIndex = best, planetIndex = unit.planetIndex, score = assignment.Role == UnitRole.Defender ? 9f : 12f });
+    }
+
+    private static bool IsAnimal(BaseUnit unit) => unit is CombatUnit wild && wild.data != null && wild.data.unitType == CombatCategory.Animal;
+
+    private static bool IsHungry(Civilization civ) => civ != null && (civ.cities == null || civ.cities.Count == 0 || civ.food < 20);
 
     private const float TOP_K_THRESHOLD = 0.85f; // actions within 85% of best score are candidates
     private const int   TOP_K_MAX       = 4;      // max pool size
@@ -200,7 +231,8 @@ public static class TacticalEvaluator
             {
                 case UnitRole.Scout:
                     // Scouts shouldn't attack (except self-defense handled by retreat above)
-                    // or build. They explore and move.
+                    // or build. They explore and move. A hungry people hunts on the way.
+                    if (IsHungry(unit.owner) && ((cmd is AIAttackCommand hunt && IsAnimal(hunt.target)) || (cmd is AIApproachCommand stalk && IsAnimal(stalk.target)))) return false;
                     if (cmd is AIAttackCommand || cmd is AIBuildImprovementCommand ||
                         cmd is AISettleCityCommand || cmd is AIForageCommand)
                         return true;
@@ -239,7 +271,7 @@ public static class TacticalEvaluator
                     if (cmd is AIAttackCommand atkHg && atkHg.target != null)
                     {
                         if (atkHg.target is CombatUnit cuHg && cuHg.data != null && cuHg.data.unitType != CombatCategory.Animal)
-                            return true;
+                            return AIScorer.Odds(unit, atkHg.target) < 1.2f; // an easy victory near the camp is a safer camp
                     }
                     break;
 
@@ -597,7 +629,7 @@ public static class TacticalEvaluator
     private static void GenerateApproaches(CombatUnit cu, Civilization civ, DangerMap dangerMap, TileSystem ts, List<AICommand> commands, bool needFood, int approachRange, AIContext context, CandidateGenerationBudget budget)
     {
         BaseUnit bestTarget = null;
-        int bestDist = int.MaxValue;
+        float bestWorth = float.MinValue;
         bool bestIsMissionTarget = false;
         void Consider(BaseUnit target)
         {
@@ -605,10 +637,14 @@ public static class TacticalEvaluator
             int distance = ts.GetTileDistance(cu.currentTileIndex, target.currentTileIndex);
             if (distance <= 1 || distance > approachRange) return;
             bool missionTarget = CrisisManager.Instance != null && CrisisManager.Instance.IsMissionTarget(civ, target);
-            if ((!bestIsMissionTarget && missionTarget) || (bestIsMissionTarget == missionTarget && distance < bestDist))
+            float odds = AIScorer.Odds(cu, target);
+            if (!missionTarget && odds < 1f) return; // nobody walks into a fight he will lose
+            // A deer farther away is worth more than a hare around the corner.
+            float worth = (IsAnimal(target) ? ((CombatUnit)target).data.foodOnKill * 1.4f : 10f * Mathf.Min(2f, odds)) - distance * 2.5f;
+            if ((!bestIsMissionTarget && missionTarget) || (bestIsMissionTarget == missionTarget && worth > bestWorth))
             {
                 bestTarget = target;
-                bestDist = distance;
+                bestWorth = worth;
                 bestIsMissionTarget = missionTarget;
             }
         }
@@ -676,7 +712,7 @@ public static class TacticalEvaluator
         if (bestApproach >= 0)
         {
             var cmd = new AIApproachCommand { unit = cu, target = bestTarget, approachTileIndex = bestApproach, planetIndex = cu.planetIndex };
-            cmd.score = bestApproachScore + 3f + (bestIsMissionTarget ? AIScorer.W_KILL_BONUS : 0f);
+            cmd.score = bestApproachScore + 3f + (bestIsMissionTarget ? AIScorer.W_KILL_BONUS : 0f) + (needFood && IsAnimal(bestTarget) ? Mathf.Clamp(bestWorth, 0f, 22f) + 6f : 0f);
             budget.TryAdd(commands, cmd);
         }
     }

@@ -50,31 +50,43 @@ MonoBehaviour:
     spawnRate: 1
     maxCount: 10
     allowedBiomes: 0400000003000000
+    earliestSpawnTurn: 0
+    latestSpawnTurn: 0
   - unitData: {fileID: 11400000, guid: b55b6436c1222ba42893f8881c2164c3, type: 2}
-    initialCount: 3
-    spawnRate: 1
-    maxCount: 10
+    initialCount: 7
+    spawnRate: 2
+    maxCount: 14
     allowedBiomes: 04000000030000000900000005000000
+    earliestSpawnTurn: 0
+    latestSpawnTurn: 0
   - unitData: {fileID: 11400000, guid: cb5f6325b7f612240afec3401ae65710, type: 2}
     initialCount: 2
     spawnRate: 1
     maxCount: 10
     allowedBiomes: 130000000800000014000000
+    earliestSpawnTurn: 0
+    latestSpawnTurn: 0
   - unitData: {fileID: 11400000, guid: e53b1330c0b943849975be332b1d8835, type: 2}
     initialCount: 2
     spawnRate: 1
     maxCount: 10
     allowedBiomes: 040000000500000008000000
+    earliestSpawnTurn: 0
+    latestSpawnTurn: 0
   - unitData: {fileID: 11400000, guid: d9d2f2af255a9d34e9ccc54329cb7b22, type: 2}
-    initialCount: 2
+    initialCount: 5
     spawnRate: 1
     maxCount: 10
     allowedBiomes: 02000000
+    earliestSpawnTurn: 0
+    latestSpawnTurn: 0
   - unitData: {fileID: 11400000, guid: 833915041baa8db4ea6d2d01e1df614b, type: 2}
-    initialCount: 2
+    initialCount: 3
     spawnRate: 1
     maxCount: 10
     allowedBiomes: 08000000050000001300000014000000
+    earliestSpawnTurn: 0
+    latestSpawnTurn: 110
   - unitData: {fileID: 11400000, guid: 92f67b8ac6e8cd6419033fe19c304add, type: 2}
     initialCount: 4
     spawnRate: 1
@@ -83,12 +95,15 @@ MonoBehaviour:
     earliestSpawnTurn: 0
     latestSpawnTurn: 80
   - unitData: {fileID: 11400000, guid: ac8d9b3f859bb7546ab9ab590a7fef79, type: 2}
-    initialCount: 3
+    initialCount: 4
     spawnRate: 1
     maxCount: 10
     allowedBiomes: 050000000800000004000000
     earliestSpawnTurn: 0
     latestSpawnTurn: 0
+  crisisPreySpawnMultiplier: 1
+  crisisPredatorSpawnMultiplier: 1
   debugSpawning: 0
+  ecologyStates: []
   animalSpawnBatchSize: 10
   animalSpawnFramesBetweenBatches: 0

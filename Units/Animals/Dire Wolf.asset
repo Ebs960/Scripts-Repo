@@ -22,6 +22,8 @@ MonoBehaviour:
   tacticalUnitProfile: {fileID: 0}
   selectSound: {fileID: 8300000, guid: 8d8feec49cde36743b6ff3251ed9b064, type: 3}
   selectPitchVariation: 0.08
+  movementSound: 0
+  weaponAnimations: []
   _iconDirect: {fileID: 21300000, guid: 6497793e9ed1b054eaf78e977cd5065e, type: 3}
   addressableAddress: Assets/Units/Animals/Models/Dire Wolf.prefab
   requiresAirport: 0
@@ -194,7 +196,7 @@ MonoBehaviour:
   baseSpaceAttack: 0
   baseMovePoints: 2
   baseDefense: 2
-  baseHealth: 12
+  baseHealth: 15
   baseRange: 1
   baseMeleeArmorPenetration: 0
   baseRangedArmorPenetration: 0
@@ -225,7 +227,9 @@ MonoBehaviour:
   defaultMiscellaneous: {fileID: 0}
   defaultProjectileWeapon: {fileID: 0}
   foodOnKill: 7
-  resourcesOnKill: []
+  resourcesOnKill:
+  - resource: {fileID: 11400000, guid: e03ff09a67195654da64c608913f88b8, type: 2}
+    amount: 1
   huntingFoodBonusPct: 0
   buildableTraps: []
   trapMovementCost: 1
@@ -244,6 +248,7 @@ MonoBehaviour:
   captureSpecies: 4
   foodConsumptionPerTurn: 0
   soldierCount: 3
+  looseCrowd: 0
   formationType: 0
   soldierVariants: []
   formationSpacing: 1.01

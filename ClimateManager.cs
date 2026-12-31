@@ -26,7 +26,7 @@ public class BiomeSeasonResponse
     public Color tint = Color.white;
 }
 
-public class ClimateManager : MonoBehaviour
+public class ClimateManager : MonoBehaviour, ISaveGameParticipant
 {
     [Header("Biome Visual Database")]
     public BiomeVisualDatabase biomeVisualDatabase;
@@ -173,6 +173,8 @@ public class ClimateManager : MonoBehaviour
                 return;
             }
             Instance = this;
+            Weather.Clear();
+            SaveGameRegistry.Register(this);
         }
 
         BuildSeasonalTextureLookup();
@@ -277,6 +279,7 @@ public class ClimateManager : MonoBehaviour
 
         if (isGlobalClimateManager)
         {
+            SaveGameRegistry.Unregister(this);
             if (TurnManager.Instance != null)
             {
                 TurnManager.Instance.OnRoundStarted -= HandleRoundStarted;
@@ -355,6 +358,7 @@ public class ClimateManager : MonoBehaviour
         if (turnNumber == currentTurn) return;
         currentTurn = turnNumber;
         CheckSeasonChange();
+        Weather.BeginRound(turnNumber);
         ApplyPerTurnWinterAttrition();
         ApplyPerTurnMissilePollution();
         ApplyPerTurnSubjectProcessing(turnNumber);
@@ -617,6 +621,9 @@ public class ClimateManager : MonoBehaviour
             BeginThawTransition(planetIndex);
         }
 
+        if (season == Season.Spring && isGlobalClimateManager && HasRain(planetIndex))
+            Weather.PlanSpring(planetIndex, planetSeasonStartTurns.TryGetValue(planetIndex, out int springStart) ? springStart : currentTurn, turnsPerSeason);
+
         // Drought handling: if Summer begins on this planet, maybe trigger a drought.
         if (season == Season.Summer)
         {
@@ -628,6 +635,61 @@ public class ClimateManager : MonoBehaviour
             if (planetDroughtActive.ContainsKey(planetIndex)) planetDroughtActive[planetIndex] = false;
             if (planetDroughtSeverity.ContainsKey(planetIndex)) planetDroughtSeverity[planetIndex] = 0f;
         }
+    }
+
+    // Only worlds with seas and air know rain, and not those that burn.
+    private bool HasRain(int planetIndex)
+    {
+        var world = GetGeneratorForPlanet(planetIndex);
+        return world != null && world.planetType == PlanetType.Earth &&
+            !GameSetupData.isInfernalWorld && !GameSetupData.isDemonicWorld && !GameSetupData.isScorchedWorld;
+    }
+
+    // ---- saved games ----
+
+    [Serializable]
+    private class SaveState
+    {
+        [Serializable]
+        public struct Year { public int planet, season, since; }
+        public int round, winterDuration = -1;
+        public List<Year> years = new List<Year>();
+        public List<Weather.Spell> weather = new List<Weather.Spell>();
+    }
+
+    public string SaveKey => "climate";
+
+    public string CaptureStateJson()
+    {
+        var state = new SaveState { round = currentTurn, winterDuration = winterDurationOverride, weather = Weather.Capture() };
+        foreach (int planet in GetKnownPlanetIndices())
+        {
+            var year = new SaveState.Year { planet = planet, season = (int)GetSeasonForPlanet(planet), since = planetSeasonStartTurns.TryGetValue(planet, out int since) ? since : currentTurn };
+            // A winter that a crisis forces on the world ends with it. Its own season is the one to keep.
+            if (forceWinterOverrideActive && frozenSeasonSnapshots.TryGetValue(planet, out var before))
+            {
+                year.season = (int)before.season;
+                year.since = currentTurn - before.elapsedTurns;
+            }
+            state.years.Add(year);
+        }
+        return JsonUtility.ToJson(state);
+    }
+
+    public void RestoreStateJson(string json)
+    {
+        var state = string.IsNullOrEmpty(json) ? null : JsonUtility.FromJson<SaveState>(json);
+        if (state == null) return;
+        currentTurn = state.round;
+        winterDurationOverride = state.winterDuration;
+        Weather.Restore(state.weather, state.round);
+        foreach (var year in state.years)
+        {
+            planetSeasonStartTurns[year.planet] = year.since;
+            planetSeasons[year.planet] = (Season)year.season;
+        }
+        foreach (var year in state.years) ApplySeasonalEffects((Season)year.season, year.planet);
+        Weather.Restore(state.weather, state.round); // what a new spring would have planned does not count
     }
 
     private void MaybeTriggerSummerDrought(int planetIndex)

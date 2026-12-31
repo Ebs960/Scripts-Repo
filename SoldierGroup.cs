@@ -264,13 +264,14 @@ public class SoldierGroup : MonoBehaviour
                 figure.transform.SetParent(transform, false);
                 figure.transform.localPosition = Vector3.zero;
                 figure.transform.localRotation = Quaternion.identity;
-                float size = squad.size * (herd ? Young() : 0.96f + 0.08f * (float)variantRng.NextDouble());
+                float size = squad.size * (herd ? Young() : CampaignTroops.IsCrowd(squad.unit) ? 0.9f + 0.17f * (float)variantRng.NextDouble() : 0.96f + 0.08f * (float)variantRng.NextDouble());
                 Vector3 made = model.transform.lossyScale, parent = transform.lossyScale;
                 figure.transform.localScale = new Vector3(made.x * size / parent.x, made.y * size / parent.y, made.z * size / parent.z);
                 figure.SetActive(true);
                 var soldier = AddSoldier(figure, squad.unit);
-                soldier.restYaw = herd ? ((float)variantRng.NextDouble() * 2f - 1f) * 130f : ((float)variantRng.NextDouble() * 2f - 1f) * 5f;
-                soldier.marchYaw = soldier.restYaw * (herd ? 0.1f : 1f);
+                bool crowd = CampaignTroops.IsCrowd(squad.unit);
+                soldier.restYaw = ((float)variantRng.NextDouble() * 2f - 1f) * (herd ? 130f : crowd ? 55f : 5f);
+                soldier.marchYaw = soldier.restYaw * (herd ? 0.1f : crowd ? 0.25f : 1f);
                 figure.transform.localRotation = Quaternion.Euler(0f, soldier.restYaw, 0f);
                 foreach (var animator in figure.GetComponentsInChildren<Animator>(true))
                 {

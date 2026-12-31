@@ -22,6 +22,8 @@ MonoBehaviour:
   tacticalUnitProfile: {fileID: 0}
   selectSound: {fileID: 8300000, guid: 81d91ad806ab47f44b6d05a672814105, type: 3}
   selectPitchVariation: 0.08
+  movementSound: 0
+  weaponAnimations: []
   _iconDirect: {fileID: 21300000, guid: e3f84439a471bf246b613add08d38214, type: 3}
   addressableAddress: Assets/Units/Animals/Models/Wolf.prefab
   requiresAirport: 0
@@ -31,6 +33,7 @@ MonoBehaviour:
   spawnLayers: 0
   canTransitionSurfaceUnderwater: 0
   canTransitionSurfaceAtmosphere: 0
+  canCrossMountains: 0
   canAirJump: 0
   airJumpRange: 0
   airJumpConsumesAction: 1
@@ -184,7 +187,7 @@ MonoBehaviour:
     ignoresJungleMovementCost: 0
     immuneToDesertAttrition: 0
   baseAttack: 2
-  baseMeleeAttack: 3
+  baseMeleeAttack: 4
   baseRangedAttack: 0
   baseCityAttack: 0
   baseGroundAttack: 0
@@ -193,7 +196,7 @@ MonoBehaviour:
   baseSpaceAttack: 0
   baseMovePoints: 2
   baseDefense: 2
-  baseHealth: 8
+  baseHealth: 10
   baseRange: 1
   baseMeleeArmorPenetration: 0
   baseRangedArmorPenetration: 0
@@ -224,7 +227,9 @@ MonoBehaviour:
   defaultMiscellaneous: {fileID: 0}
   defaultProjectileWeapon: {fileID: 0}
   foodOnKill: 6
-  resourcesOnKill: []
+  resourcesOnKill:
+  - resource: {fileID: 11400000, guid: e03ff09a67195654da64c608913f88b8, type: 2}
+    amount: 1
   huntingFoodBonusPct: 0
   buildableTraps: []
   trapMovementCost: 1
@@ -243,6 +248,7 @@ MonoBehaviour:
   captureSpecies: 4
   foodConsumptionPerTurn: 0
   soldierCount: 5
+  looseCrowd: 0
   formationType: 0
   soldierVariants: []
   formationSpacing: 1.1

@@ -275,7 +275,8 @@ public class DiplomacyManager : MonoBehaviour
             return;
         }
 
-        // Otherwise, let UI listen for this event and pop up accept/decline
+        // The player is asked at the beginning of his next turn.
+        AIStatecraft.OfferToPlayer(from, to, deal);
         SimulationCacheEpoch.BumpWorld();
         OnDiplomacyChanged?.Invoke(from, to, (DiplomaticState)(-1)); 
         // -1 indicates "proposal pending" in UI logic
@@ -434,7 +435,7 @@ public class DiplomacyManager : MonoBehaviour
                 return ratio > 1.1f && !memory.HasRecentEvent(other, DiplomaticEventType.AcceptedAlliance, 15);
             case DealType.Peace:
                 // accept peace if losing or if reputation is very bad
-                return ratio < 0.9f || reputationModifier < -0.5f;
+                return ratio < 0.9f || reputationModifier < -0.5f || ai.warWeariness > 0.3f; // a tired people wants its sons back
             case DealType.Alliance:
                 // more likely if enemies of shared rivals and good reputation
                 return ratio >= 0.8f && reputationModifier > -0.3f && trustLevel >= 4;

@@ -71,7 +71,7 @@ public sealed class CampaignTroops : MonoBehaviour
             case CombatCategory.Cyborg:
                 return authored > 1 ? 8 : 2;
             default:
-                return 9;
+                return data.looseCrowd ? 11 : 9;
         }
     }
 
@@ -93,6 +93,35 @@ public sealed class CampaignTroops : MonoBehaviour
         CombatCategory.Artillery or CombatCategory.MachineGun or CombatCategory.AntiAircraft => Post.Rear,
         _ => Post.Front,
     };
+
+    /// <summary>Whether its people know no rows and ranks.</summary>
+    internal static bool IsCrowd(BaseUnit unit) => unit is CombatUnit fighter && fighter.data != null && fighter.data.looseCrowd;
+
+    /// <summary>
+    /// Places for a crowd: nobody stands in another, some stand close together, others apart. The crowd fills an oval of
+    /// this width and length around the origin.
+    /// </summary>
+    internal static List<Vector3> CrowdPlaces(int count, float space, float width, float length, System.Random random)
+    {
+        var places = new List<Vector3>(count);
+        for (int i = 0; i < count; i++)
+        {
+            Vector3 best = Vector3.zero;
+            float bestGap = -1f, wanted = space * Mathf.Lerp(0.72f, 1.25f, (float)random.NextDouble());
+            for (int attempt = 0; attempt < 40 && bestGap < wanted; attempt++)
+            {
+                // Denser in the middle, with a few stragglers.
+                float angle = (float)random.NextDouble() * Mathf.PI * 2f, reach = Mathf.Pow((float)random.NextDouble(), 0.62f) * 0.5f;
+                if (attempt > 24) reach *= 1.2f;
+                var place = new Vector3(Mathf.Cos(angle) * reach * width, 0f, Mathf.Sin(angle) * reach * length);
+                float gap = float.MaxValue;
+                foreach (var other in places) gap = Mathf.Min(gap, Vector3.Distance(place, other));
+                if (gap > bestGap) { bestGap = gap; best = place; }
+            }
+            places.Add(best);
+        }
+        return places;
+    }
 
     // ---- the unit this belongs to ----
 
@@ -252,12 +281,23 @@ public sealed class CampaignTroops : MonoBehaviour
             {
                 int count = 0;
                 float width = 0f, length = 0f;
+                bool crowd = squads.TrueForAll(squad => PostOf(squad.unit) != post || IsCrowd(squad.unit));
                 ForEach(post, (index, size, number) => { count++; width = Mathf.Max(width, size.x); length = Mathf.Max(length, size.y); });
                 if (count == 0) return;
                 // Wider than deep, and at least as wide as the ranks in front.
                 int columns = Mathf.Clamp(Mathf.CeilToInt(Mathf.Sqrt(count * 1.5f * length / width)), 1, count);
                 if (half > 0f) columns = Mathf.Clamp(Mathf.RoundToInt(half * 2f / width), columns, Mathf.Max(columns, count));
                 float start = depth;
+                if (crowd)
+                {
+                    int rows = Mathf.CeilToInt(count / (float)columns);
+                    float wide = (columns + 0.6f) * width * 1.12f, deep = (rows + 0.6f) * length * 1.12f;
+                    var free = CrowdPlaces(count, Mathf.Min(width, length), wide, deep, random);
+                    ForEach(post, (index, size, number) => places[index] = free[number] + Vector3.back * (start + deep * 0.5f));
+                    depth = start + deep;
+                    half = Mathf.Max(half, wide * 0.5f);
+                    return;
+                }
                 ForEach(post, (index, size, number) =>
                 {
                     int row = number / columns, column = number % columns, inRow = Mathf.Min(columns, count - row * columns);

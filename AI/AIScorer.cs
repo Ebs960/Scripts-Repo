@@ -187,6 +187,27 @@ public static class AIScorer
     /// Score an attack from attacker against defender. Higher = more desirable.
     /// Considers kill probability, food gain, focus fire, terrain, and risk.
     /// </summary>
+    private static readonly List<CombatUnit> ranks = new List<CombatUnit>();
+
+    /// <summary>How strong the army of a unit is, all of its members together.</summary>
+    public static float ArmyStrength(BaseUnit unit)
+    {
+        if (!(unit is CombatUnit fighter)) return 1f;
+        CampaignArmyService.GetMembers(fighter, ranks);
+        float attack = 0f, endurance = 0f;
+        foreach (var member in ranks)
+        {
+            if (member == null || member.currentHealth <= 0) continue;
+            attack += Mathf.Max(1f, member.CurrentAttack);
+            endurance += member.currentHealth * (1f + member.BaseDefense * 0.05f);
+        }
+        ranks.Clear();
+        return Mathf.Max(1f, Mathf.Sqrt(attack * endurance));
+    }
+
+    /// <summary>Strength of the attacker's army compared to the defender's. Above one the attacker is the stronger.</summary>
+    public static float Odds(BaseUnit attacker, BaseUnit defender) => ArmyStrength(attacker) / ArmyStrength(defender);
+
     public static float ScoreAttack(BaseUnit attacker, BaseUnit defender, DangerMap dangerMap)
     {
         if (attacker == null || defender == null) return float.MinValue;
@@ -195,6 +216,10 @@ public static class AIScorer
         int attackerDmg = attacker.CurrentAttack;
         int defenderHP = defender.currentHealth;
         int defenderMaxHP = defender.MaxHealth;
+
+        // Whole armies fight each other. A hopeless fight is no opportunity, however rich the prey.
+        float odds = Odds(attacker, defender);
+        score += odds < 0.95f ? (odds - 0.95f) * 90f : Mathf.Min(odds - 0.95f, 1.5f) * 4f;
 
         // Kill bonus: huge incentive to finish off wounded targets
         bool willKill = attackerDmg >= defenderHP;

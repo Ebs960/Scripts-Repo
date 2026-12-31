@@ -1398,6 +1398,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
             out DeferredContinentPlacementPlan secondaryDeferredPlan);
 
         System.Random deferredRand = new System.Random(unchecked(continentSeed ^ 0x51D5EA));
+        var plannedSpots = new Queue<ContinentLayout.Spot>(plannedNewWorlds ?? new List<ContinentLayout.Spot>());
         int deferredContinentIndex = continentDataList.Count + 1;
 
         IEnumerator StampDeferredContinent(DeferredContinentPlacementPlan plan)
@@ -1407,14 +1408,17 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
 
             for (int placementIndex = 0; placementIndex < plan.continentCount; placementIndex++)
             {
-                List<int> oldWorldSeaRing = BuildOuterSeaRingTiles(isLandTile, 3);
+                bool planned = plannedSpots.Count > 0;
+                var spot = planned ? plannedSpots.Dequeue() : default;
+                List<int> oldWorldSeaRing = planned ? null : BuildOuterSeaRingTiles(isLandTile, 3);
                 int widthCap = plan.preferredBandWidth > 0
                     ? Mathf.Max(1, plan.preferredBandWidth - Mathf.Max(2, plan.requiredSeaGapTiles))
                     : tilesX;
                 int widthTiles = RollDimensionWithCap(deferredRand, plan.minWidthTiles, plan.maxWidthTiles, widthCap);
                 int heightTiles = RollDimensionWithCap(deferredRand, plan.minHeightTiles, plan.maxHeightTiles, tilesZ);
 
-                Vector2Int center = FindFarthestSeedFromSeaRing(
+                if (planned) { widthTiles = spot.width; heightTiles = spot.height; }
+                Vector2Int center = planned ? spot.center : FindFarthestSeedFromSeaRing(
                     tilesX,
                     tilesZ,
                     oldWorldSeaRing,
@@ -4513,6 +4517,8 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
     /// Generate continent seeds with per-continent randomized sizes and rotations.
     /// Returns both positions and per-continent size data.
     /// </summary>
+    private List<ContinentLayout.Spot> plannedNewWorlds; // the New Worlds of the last layout, in the order they are raised
+
     private List<ContinentData> GenerateContinentData(
         int count,
         int rndSeed,
@@ -4525,6 +4531,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
         int minDistanceTiles
     ) {
         var continents = new List<ContinentData>();
+        plannedNewWorlds = null;
         if (count <= 0) return continents;
 
         bool isPangaeaPreset = GameSetupData.selectedLandPreset == 4;
@@ -4583,6 +4590,26 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                 });
             }
 
+            return continents;
+        }
+
+        if (planetType == PlanetType.Earth && ContinentLayout.Covers(GameSetupData.selectedLandPreset))
+        {
+            var names = new System.Random(rndSeed ^ 0x3A7);
+            int newWorlds = enableNewWorld ? Mathf.Clamp(GameSetupData.newWorldContinentCount > 0 ? GameSetupData.newWorldContinentCount : newWorldContinentCount, 1, 8) : 0;
+            plannedNewWorlds = new List<ContinentLayout.Spot>();
+            foreach (var spot in ContinentLayout.Plan(rndSeed, mapWidthTiles, mapHeightTiles, count, newWorlds, enableSecondNewWorld,
+                minContinentWidth, maxContinentWidth, minContinentHeight, maxContinentHeight, WorldLandShare.Of(GameSetupData.selectedLandPreset)))
+            {
+                if (spot.world != 0) { plannedNewWorlds.Add(spot); continue; }
+                continents.Add(new ContinentData {
+                    name = GenerateContinentName(names, continents.Count, false),
+                    center = spot.center,
+                    widthTiles = spot.width,
+                    heightTiles = spot.height,
+                    category = ContinentCategory.Main
+                });
+            }
             return continents;
         }
 

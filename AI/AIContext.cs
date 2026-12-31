@@ -239,7 +239,8 @@ public class AIContext
                 if (other == civ) continue;
                 if (other.combatUnits != null)
                     foreach (var u in other.combatUnits)
-                        if (u != null && u.planetIndex == planetIndex)
+                        // Only those one is at war with. Nobody is attacked, or feared, in peace.
+                        if (u != null && u.planetIndex == planetIndex && DangerMap.IsThreateningUnit(u, civ))
                         {
                             summary.EnemyCombatUnits++;
                             summary.TotalEnemyAttack += u.CurrentAttack;
@@ -247,7 +248,7 @@ public class AIContext
                         }
                 if (other.workerUnits != null)
                     foreach (var w in other.workerUnits)
-                        if (w != null && w.planetIndex == planetIndex)
+                        if (w != null && w.planetIndex == planetIndex && DangerMap.IsThreateningUnit(w, civ))
                         {
                             summary.EnemyWorkers++;
                             enemyWorkers.Add(w);

@@ -137,7 +137,7 @@ public class ArmyGroup
         for (int i = enemies.Count - 1; i >= 0; i--)
         {
             var e = enemies[i];
-            if (e == null || e.owner == null || e.owner == civ)
+            if (e == null || !AircraftMissionManager.IsHostile(e.owner, civ))
                 enemies.RemoveAt(i);
         }
 
@@ -170,7 +170,7 @@ public class ArmyGroup
 
         foreach (var other in allCivs)
         {
-            if (other == civ) continue;
+            if (!AircraftMissionManager.IsHostile(other, civ)) continue;
 
             if (other.combatUnits != null)
             {
@@ -722,7 +722,7 @@ public class ArmyGroup
 
         foreach (var civ in allCivs)
         {
-            if (civ == unit.owner) continue;
+            if (!AircraftMissionManager.IsHostile(civ, unit.owner)) continue;
             if (civ.combatUnits != null)
                 foreach (var e in civ.combatUnits)
                     if (e != null && e.planetIndex == unit.planetIndex && adjacent.Contains(e.currentTileIndex))
@@ -926,7 +926,7 @@ public class ArmyGroupManager
         var enemyCities = new List<City>();
         foreach (var other in allCivs)
         {
-            if (other == civ || other.cities == null) continue;
+            if (other == null || other.cities == null || !AircraftMissionManager.IsHostile(other, civ)) continue; // no armies gather before the towns of friends
             foreach (var city in other.cities)
             {
                 if (city != null && city.planetIndex == planetIndex) enemyCities.Add(city);

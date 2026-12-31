@@ -18,7 +18,10 @@ public static class WorldLandShare
     public static bool IsEnforced(int landPreset) => landPreset == Standard || landPreset == LargeContinents || landPreset == Terrestrial;
 
     /// <summary>Tiles of water that stay between two continents when land is grown. One leaves narrow straits with land bridges.</summary>
-    public static int Strait(int landPreset) => landPreset == Terrestrial ? 1 : 3;
+    public static int Strait(int landPreset) => landPreset == Terrestrial ? 1 : 5;
+
+    /// <summary>How slowly the land of a world grows. The second New World stays small.</summary>
+    public static float Reluctance(int world) => world == 2 ? 2.4f : 1f;
 
     /// <summary>Tiles of open water that stay between the Old World and a New World when land is grown.</summary>
     public static int Ocean(int landPreset) => landPreset == Terrestrial ? 3 : 7;

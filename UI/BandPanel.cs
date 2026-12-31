@@ -614,6 +614,7 @@ public sealed partial class BandPanel : MonoBehaviour
         if (wild != null)
             season = $"\n{wild.resourceName}: +{band.WildFoodAmount} food" + (wild.regrowthTime > 0 ? $". They grow back in {wild.regrowthTime} turns, but not in winter." : ".") + season;
         string land = band.ForageLandBonus != 0 ? $"\nLocal land: {band.ForageLandBonus:+0;-0} food." : string.Empty;
+        if (band.ForageWeatherBonus > 0) land += $"\nSpring rain: +{band.ForageWeatherBonus} food.";
         BindActionTooltip(forageButton, "Forage", (canForage
             ? $"Add {band.ForageTotal} food to civilization storage. Costs {band.ForageMovementCost} movement.\nThis tile: {band.ForagesLeft} of {data.foragesPerTile} forages left, then it rests for {data.forageRestTurns} turns."
             : forageReason) + land + season + climate);

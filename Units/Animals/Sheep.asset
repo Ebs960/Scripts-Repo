@@ -22,6 +22,8 @@ MonoBehaviour:
   tacticalUnitProfile: {fileID: 0}
   selectSound: {fileID: 8300000, guid: 10ae9533f0e3984459d90faad12b315d, type: 3}
   selectPitchVariation: 0.08
+  movementSound: 0
+  weaponAnimations: []
   _iconDirect: {fileID: 21300000, guid: 5278fa2d44d47274e9d4eb2ffaff92c2, type: 3}
   addressableAddress: Assets/Units/Animals/Models/Sheep 1.prefab
   requiresAirport: 0
@@ -31,6 +33,7 @@ MonoBehaviour:
   spawnLayers: 0
   canTransitionSurfaceUnderwater: 0
   canTransitionSurfaceAtmosphere: 0
+  canCrossMountains: 0
   canAirJump: 0
   airJumpRange: 0
   airJumpConsumesAction: 1
@@ -245,6 +248,7 @@ MonoBehaviour:
   captureSpecies: 3
   foodConsumptionPerTurn: 0
   soldierCount: 4
+  looseCrowd: 0
   formationType: 0
   soldierVariants: []
   formationSpacing: 1.1

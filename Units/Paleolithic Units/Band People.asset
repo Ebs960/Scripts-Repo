@@ -274,6 +274,7 @@ MonoBehaviour:
   captureSpecies: 7
   foodConsumptionPerTurn: 0
   soldierCount: 7
+  looseCrowd: 1
   formationType: 0
   soldierVariants: []
   formationSpacing: 1.2

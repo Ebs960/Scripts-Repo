@@ -290,7 +290,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!84 &1174982393
+--- !u!84 &1250854631
 RenderTexture:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1641,7 +1641,7 @@ PrefabInstance:
     - target: {fileID: 5433544173430284001, guid: 49ad300d259139945a574903fcefaa22, type: 3}
       propertyPath: m_TargetTexture
       value: 
-      objectReference: {fileID: 1174982393}
+      objectReference: {fileID: 1250854631}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

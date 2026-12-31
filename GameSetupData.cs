@@ -152,7 +152,7 @@ public static class GameSetupData
         isIceWorld = false;
         
         // Set default continent and island settings (Standard preset)
-        numberOfContinents = 4;
+        numberOfContinents = 2;
         numberOfIslands = 2;
         generateIslands = true;
         

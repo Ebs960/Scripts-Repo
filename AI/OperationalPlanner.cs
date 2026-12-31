@@ -101,6 +101,9 @@ public class OperationalPlanner
         var freeWorkers = new List<WorkerUnit>();
         CollectFreeUnits(civ, freeCombat, freeWorkers);
 
+        // A people without food needs hunters before it needs scouts.
+        if (ctx.NeedFood) AssignHunters(freeCombat, ctx, turn);
+
         // 3. Assign based on goal priority
         //    Higher-priority roles claim units first.
         switch (intent.Goal)
@@ -291,6 +294,21 @@ public class OperationalPlanner
                 pool.RemoveAt(0);
                 Assign(unit, UnitRole.Attacker, wt.PreferredCityTile, turn, wt.Priority, wt.CivInstanceId);
             }
+        }
+    }
+
+    // ──── Hunters ────
+
+    private void AssignHunters(List<CombatUnit> pool, AIContext ctx, int turn)
+    {
+        int wanted = ctx.HasCities ? Mathf.CeilToInt(pool.Count * 0.5f) : pool.Count;
+        for (int i = pool.Count - 1; i >= 0 && wanted > 0; i--)
+        {
+            var unit = pool[i];
+            if (ctx.GetAnimals(unit.planetIndex).Count == 0) continue;
+            pool.RemoveAt(i);
+            wanted--;
+            Assign(unit, UnitRole.HunterGatherer, -1, turn, 9f);
         }
     }
 
@@ -637,6 +655,7 @@ public class OperationalPlanner
                         if (atkHg.target is CombatUnit cuHg && cuHg.data != null && cuHg.data.unitType == CombatCategory.Animal)
                             bonus += 8f;
                     }
+                    else if (cmd is AIApproachCommand trail && trail.target is CombatUnit prey && prey.data != null && prey.data.unitType == CombatCategory.Animal) bonus += 8f;
                     else if (cmd is AIMoveCommand mvHg && assignment.TargetTile >= 0 && ts != null)
                     {
                         int distAfter = ts.GetTileDistance(mvHg.targetTileIndex, assignment.TargetTile);

@@ -101,8 +101,9 @@ public sealed partial class BattleEnvironmentRenderer : MonoBehaviour
         Vector2 shore=FeatureDirection(session.Map,cell,layout,c=>c.IsWater);
         Vector2 river=cell.HasRiver?RiverDirection(session.Map,cell,layout):Vector2.zero;
         float reeds=(rule!=null?rule.reeds:0f)+(cell.HasRiver||shore!=Vector2.zero?(vegetationDatabase!=null?vegetationDatabase.waterEdgeReeds:5f):0f);
-        float undergrowth=cell.IsForest?(rule!=null?rule.undergrowth:1f)+2f:0f;
-        float ferns=cell.IsForest?(rule!=null?rule.ferns:0.5f)+1f:0f;
+        reeds=Mathf.Min(3f,reeds*.4f);
+        float undergrowth=cell.IsForest?1.2f:0f;
+        float ferns=cell.IsForest?1.2f:0f;
         int stream=0;
         void Scatter(VegetationCategory category,float expected,System.Func<float,float,float,Vector2> offset)
         {
@@ -122,14 +123,15 @@ public sealed partial class BattleEnvironmentRenderer : MonoBehaviour
             }
         }
         Vector2 Disc(float a,float b,float spread){float r=Mathf.Sqrt(a)*spread*radius,t=b*Mathf.PI*2f;return new Vector2(Mathf.Cos(t)*r,Mathf.Sin(t)*r);}
+        Vector2 Rim(float a,float b){float r=Mathf.Lerp(.62f,.95f,a)*radius,t=b*Mathf.PI*2f;return new Vector2(Mathf.Cos(t)*r,Mathf.Sin(t)*r);}
         Scatter(VegetationCategory.Reed,reeds,(a,b,c)=>
         {
             if(river!=Vector2.zero){Vector2 side=new Vector2(-river.y,river.x)*(c<.5f?-1f:1f);return river*((a-.5f)*1.2f*radius)+side*Mathf.Lerp(.32f,.55f,b)*radius;}
             if(shore!=Vector2.zero){Vector2 side=new Vector2(-shore.y,shore.x);return shore*Mathf.Lerp(.5f,.8f,b)*radius+side*((a-.5f)*.9f*radius);}
             return Disc(a,b,.75f);
         });
-        Scatter(VegetationCategory.Undergrowth,undergrowth,(a,b,c)=>Disc(a,b,.8f));
-        Scatter(VegetationCategory.Fern,ferns,(a,b,c)=>Disc(a,b,.8f));
+        Scatter(VegetationCategory.Undergrowth,undergrowth,(a,b,c)=>Rim(a,b));
+        Scatter(VegetationCategory.Fern,ferns,(a,b,c)=>Rim(a,b));
     }
     private void CreateFortifications(BattleSession session,BattleBoardLayout layout)
     {
@@ -154,9 +156,9 @@ public sealed partial class BattleEnvironmentRenderer : MonoBehaviour
     }
     private static float ExtraHeight(VegetationCategory category)=>category switch
     {
-        VegetationCategory.Reed=>.42f,
-        VegetationCategory.Fern=>.24f,
-        _=>.3f,
+        VegetationCategory.Reed=>.26f,
+        VegetationCategory.Fern=>.13f,
+        _=>.16f,
     };
     private void Spawn(BattleBiomeVisualProfile profile,BattleDecorationPlacement placement,Vector3 center,Biome biome)
     {

@@ -266,7 +266,44 @@ public sealed partial class Band : MonoBehaviour
     public int ForageMovementCost => data == null ? 1 : Mathf.Max(1, data.forageMovementCost);
     public int ForageFood => data == null || data.baseForageFood <= 0 ? 0 : Mathf.Max(0, Mathf.RoundToInt(FoodMultiplier(SeasonalForagePenalty) *
         Mathf.Max(1, data.baseForageFood + builtStructures.Where(x => x != null).Sum(x => x.forageBonus) +
-            SumTech(x => x.bandForagingBonus) + ForageLandBonus)));
+            SumTech(x => x.bandForagingBonus) + ForageLandBonus + ForageWeatherBonus)));
+    /// <summary>Food a forage brings in on top because of the weather.</summary>
+    public int ForageWeatherBonus => Weather.ForageBonus(planetIndex, CurrentTile);
+    /// <summary>
+    /// What one forage on another tile would bring in at this time of the year, for planning. Uses says how often the tile can
+    /// still be foraged before it has to rest.
+    /// </summary>
+    public int EstimateForage(int tileIndex, out int uses)
+    {
+        uses = 0;
+        var ts = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
+        var tile = ts != null ? ts.GetTileData(tileIndex) : null;
+        if (tile == null || data == null || !tile.isLand || !tile.isPassable || GameManager.Instance == null) return 0;
+        uses = GameManager.Instance.BandGatheringSupplies.UsesLeft(planetIndex, tileIndex, ForageSupplyKey, CurrentTurn, data.foragesPerTile, data.forageRestTurns);
+        if (uses <= 0) return 0;
+        float food = 0f;
+        if (GetBiomeSupplyRule(tile.biome)?.canForage ?? true)
+        {
+            int bonus = 0;
+            switch (tile.biome)
+            {
+                case Biome.Temperate: case Biome.Tropical: case Biome.Swamp: case Biome.River: case Biome.Lake: bonus = 1; break;
+                case Biome.Desert: case Biome.Tundra: case Biome.Glacier: case Biome.Arctic: case Biome.IcicleField:
+                case Biome.Volcanic: case Biome.Ashlands: case Biome.Scorched: case Biome.Hellscape: bonus = -1; break;
+            }
+            foreach (int next in ts.GetNeighbors(tileIndex))
+                if (ts.GetTileData(next) is { } other && (other.isRiver || other.isLake)) { bonus++; break; }
+            food = FoodMultiplier(SeasonalForagePenalty) * Mathf.Max(1, data.baseForageFood + builtStructures.Where(x => x != null).Sum(x => x.forageBonus) +
+                SumTech(x => x.bandForagingBonus) + bonus + Weather.ForageBonus(planetIndex, tile));
+        }
+        var wild = tile.resource;
+        if (wild != null && owner != null && !tile.HasImprovement && wild.canBeForaged && wild.forageFood > 0 && !wild.hideCampaignVisual && !wild.requiresSpecialHarvester &&
+            (wild.requiredTech == null || owner.researchedTechs.Contains(wild.requiredTech)) &&
+            ResourceManager.Instance != null && ResourceManager.Instance.GetResourceInstanceAtTile(tileIndex, planetIndex) != null)
+            food += wild.forageFood * FoodMultiplier(0f);
+        return Mathf.RoundToInt(food);
+    }
+
     /// <summary>What grows on the Band's own tile and can be picked now, such as berries or honey. Null when there is nothing.</summary>
     public ResourceData WildFood
     {
@@ -423,10 +460,12 @@ public sealed partial class Band : MonoBehaviour
         hasForagedThisTurn = hasFishedThisTurn = hasGatheredThisTurn = false;
         hasPackedThisTurn = hasEncampedThisTurn = false;
         RestPeople();
+        int weather = Weather.MovementLoss(planetIndex, CurrentTile);
         if (owner != null)
             foreach (var delivery in ActiveStructures.Where(x => x.resourcesPerTurn != null).SelectMany(x => x.resourcesPerTurn))
                 if (delivery?.resource != null && delivery.amount > 0) owner.AddResource(delivery.resource, delivery.amount);
         currentMovePoints = Mathf.Max(0, data.movementPoints + builtStructures.Where(x => x != null).Sum(x => x.movementBonus));
+        if (currentMovePoints > 1) currentMovePoints = Mathf.Max(1, currentMovePoints - weather);
         if (this != null && state == BandState.Encamped) ProcessProduction(GetProductionYield());
         if (this != null) NotifyChanged();
     }

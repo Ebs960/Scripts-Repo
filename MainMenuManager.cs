@@ -205,8 +205,8 @@ public partial class MainMenuManager : MonoBehaviour
     private readonly LandPresetData[] landPresets = new[] {
         new LandPresetData { name = "Archipelago", continents = 0, islands = 25, continentSizeMultiplier = 1.0f, description = "Chains of volcanic islands in the deep sea, each like a Hawaii" },
         new LandPresetData { name = "Islands", continents = 2, islands = 15, continentSizeMultiplier = 1.0f, description = "Large and small islands crowded into shallow seas, like Indonesia" },
-        new LandPresetData { name = "Standard", continents = 3, islands = 6, continentSizeMultiplier = 1.00f, description = "Balanced continents and islands" },
-        new LandPresetData { name = "Large Continents", continents = 4, islands = 5, continentSizeMultiplier = 1.3f, description = "Multiple large continents" },
+        new LandPresetData { name = "Standard", continents = 2, islands = 6, continentSizeMultiplier = 1.00f, description = "Balanced continents and islands" },
+        new LandPresetData { name = "Large Continents", continents = 3, islands = 5, continentSizeMultiplier = 1.3f, description = "Multiple large continents" },
         new LandPresetData { name = "Pangaea", continents = 1, islands = 2, continentSizeMultiplier = 2.3f, description = "One massive supercontinent" },
         new LandPresetData { name = "Terrestrial", continents = 2, islands = 2, continentSizeMultiplier = 1.85f, description = "A world dominated by sprawling landmasses" }
     };

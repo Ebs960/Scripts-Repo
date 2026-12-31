@@ -911,6 +911,8 @@ public class CombatUnitData : ScriptableObject
     [Tooltip("Number of soldier figures displayed for this unit (1 = single model like today).")]
     [Range(1, 12)]
     public int soldierCount = 1;
+    [Tooltip("Its people stand and walk as a loose crowd instead of in rows, such as the fighters of the Stone Age.")]
+    public bool looseCrowd = false;
 
     [Tooltip("Formation arrangement for multiple soldiers.")]
     public FormationType formationType = FormationType.Square;

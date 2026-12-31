@@ -279,6 +279,7 @@ public sealed class BattleHUD : MonoBehaviour
 
     private void OnBattleStarted(BattleSession session)
     {
+        UIManager.Instance?.HideBandPanel(); // it belongs to the campaign map
         EnsureInput();
         showReserves = false;
         selectedReserveId = -1;

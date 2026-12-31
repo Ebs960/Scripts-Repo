@@ -4519,6 +4519,7 @@ public partial class HexMapChunkManager : MonoBehaviour
             if (!TryGetComponent(out TerritoryBorders _)) gameObject.AddComponent<TerritoryBorders>();
             if (!TryGetComponent(out AmbientBirds _)) gameObject.AddComponent<AmbientBirds>();
             if (!TryGetComponent(out DesertAmbience _)) gameObject.AddComponent<DesertAmbience>();
+            if (!TryGetComponent(out SpringRainEffect _)) gameObject.AddComponent<SpringRainEffect>();
         }
     }
 

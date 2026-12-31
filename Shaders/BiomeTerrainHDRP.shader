@@ -1603,17 +1603,23 @@ Shader "Custom/BiomeTerrainHDRP"
                 // Allow zero retention (no forced baseline). Previously used a hard 0.3 minimum
                 // which prevented per-biome zero-snow behavior. Use 0.0 -> 1.0 mapping so
                 // biome value of 0 produces no snow when other factors are zero.
-                float snowRetention = lerp(0.0, 1.0, biomeWinterSnow);
+                float snowRetention = biomeWinterSnow;
+                if (campaignStyle)
+                {   // Snow fades out over the border to a biome that keeps less of it, like the ground itself.
+                    int4 near = max(groundIds, 0);
+                    float4 kept = float4(_BiomeParams[near.x].y, _BiomeParams[near.y].y, _BiomeParams[near.z].y, _BiomeParams[near.w].y);
+                    snowRetention = saturate(dot(kept, groundWeights));
+                }
                 // Base snow mask based on slope/normal and global amount
-                float snowMask = _EnableSeasonalSnow * saturate(meshNormal.y) * _GlobalSnowAmount * snowRetention;
+                float snowMask = _EnableSeasonalSnow * saturate(meshNormal.y) * _GlobalSnowAmount * snowRetention * snowRetention;
                 snowMask *= smoothstep(0.4, 0.7, meshNormal.y);
                 snowMask *= (1.0 - isWaterBiome);
 
                 // Sample per-chunk season mask (if provided) to modulate snow/wet/dry per-tile.
                 float2 seasonUV = uv * _TileSeasonMask_ST.xy + _TileSeasonMask_ST.zw;
                 float4 seasonMaskSample = SAMPLE_TEXTURE2D(_TileSeasonMask, sampler_BiomeIndexMap, seasonUV);
-                // seasonMaskSample.r = snow, .g = wet, .b = dry
-                snowMask *= seasonMaskSample.r;
+                // .g = wet, .b = dry. Its snow (.r) is not used: the hexes at a chunk's rim reach beyond the texture of their
+                // chunk and would stay green there. _GlobalSnowAmount says whether it is winter, the biome how much snow stays.
                 if (campaignStyle && mountainMask > 0.5)
                 {
                     float lineHeight = _PeakMix.z + (input.relief.w - 0.5) * 0.68;

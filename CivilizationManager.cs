@@ -368,6 +368,24 @@ public class CivilizationManager : MonoBehaviour
         }
         if (GameManager.Instance?.IsMatchConcluded == true) yield break;
 
+        if (aiPlanner.PlanFollowUps(civ) > 0)
+        {
+            var strikes = aiPlanner.ExecuteCommandsBudgeted();
+            try
+            {
+                while (strikes.MoveNext())
+                {
+                    yield return strikes.Current;
+                    slice.Restart();
+                }
+            }
+            finally
+            {
+                (strikes as IDisposable)?.Dispose();
+            }
+            if (GameManager.Instance?.IsMatchConcluded == true) yield break;
+        }
+
         // Bands and herds are non-unit actors and deliberately run after tactical movement.
         // Keep this as one phase so every actor tier receives it exactly once per turn.
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -407,8 +425,24 @@ public class CivilizationManager : MonoBehaviour
         }
         if (GameManager.Instance?.IsMatchConcluded == true) yield break;
         PerformCulturalDecisions(civ);
+        if (AiSliceExpired(slice))
+        {
+            yield return null;
+            slice.Restart();
+        }
+        AIStatecraft.ChooseProduction(civ, aiPlanner);
         if (tier == AIActorTier.Tribe)
             yield break;
+
+        if (AiSliceExpired(slice))
+        {
+            yield return null;
+            slice.Restart();
+        }
+        int round = TurnManager.Instance != null ? TurnManager.Instance.round : 0;
+        AIStatecraft.Govern(civ);
+        AIStatecraft.Trade(civ, round);
+        AIStatecraft.ManageWars(civ, round);
 
         if (AiSliceExpired(slice))
         {
@@ -514,9 +548,7 @@ public class CivilizationManager : MonoBehaviour
                 float milThreshold = isSecondary ? 1.5f : 1.2f;
                 if (situation.militaryStrength < situation.averageMilitaryStrength * milThreshold)
                     PrioritizeMilitaryProduction(civ);
-                else if (!isSecondary)
-                    ConsiderWarDeclarations(civ);
-                break;
+                break; // wars are decided in AIStatecraft
                 
             case LeaderAgenda.Expansionist:
                 float expandThreshold = isSecondary ? 1.2f : 1.5f;
@@ -612,8 +644,6 @@ public class CivilizationManager : MonoBehaviour
             // Consider diplomatic actions based on agenda
             bool isDiplomaticLeader = leader.primaryAgenda == LeaderAgenda.Diplomatic 
                                      || leader.secondaryAgenda == LeaderAgenda.Diplomatic;
-            bool isMilitaristicLeader = leader.primaryAgenda == LeaderAgenda.Militaristic 
-                                       || leader.secondaryAgenda == LeaderAgenda.Militaristic;
 
             if (isDiplomaticLeader && currentRelation == DiplomaticState.Peace)
             {
@@ -624,19 +654,6 @@ public class CivilizationManager : MonoBehaviour
                 {
                     // Propose alliance
                     DiplomacyManager.Instance.ProposeDeal(civ, otherCiv, DealType.Alliance);
-                }
-            }
-            else if (isMilitaristicLeader && currentRelation == DiplomaticState.Peace)
-            {
-                if (adjustedReputation < -30f
-                    && ComputeMilitaryStrength(civ) > ComputeMilitaryStrength(otherCiv) * 1.3f
-                    && civ.GetDiplomaticWeight() >= otherCiv.GetDiplomaticWeight() * 0.8f)
-                {
-                    // Consider war declaration
-                    if (UnityEngine.Random.value < 0.2f)
-                    {
-                        DiplomacyManager.Instance.ProposeDeal(civ, otherCiv, DealType.War);
-                    }
                 }
             }
         }
@@ -1287,7 +1304,7 @@ public class CivilizationManager : MonoBehaviour
         
         foreach (var tech in availableTechs)
         {
-            float score = CalculateTechScore(civ, tech);
+            float score = AIStatecraft.ScoreResearch(civ, tech, CalculateTechScore(civ, tech), tech.scienceCost, civ.cachedSciencePerTurn);
             scoredTechs.Add((tech, score));
         }
         
@@ -1380,7 +1397,7 @@ public class CivilizationManager : MonoBehaviour
         var scoredCultures = new List<(CultureData culture, float score)>();
         foreach (var culture in availableCultures)
         {
-            float score = CalculateCultureScore(civ, culture);
+            float score = AIStatecraft.ScoreResearch(civ, culture, CalculateCultureScore(civ, culture), culture.cultureCost, civ.cachedCulturePerTurn);
             scoredCultures.Add((culture, score));
         }
 
@@ -1394,6 +1411,7 @@ public class CivilizationManager : MonoBehaviour
         var leader = civ.leader;
 
         score += 10f;
+        if (leader == null) return score;
 
         if (culture.goldModifier > 0 || culture.productionModifier > 0)
             score += leader.GetFocusPriority(FocusArea.Economic) * 5f;
@@ -1969,59 +1987,7 @@ public class CivilizationManager : MonoBehaviour
 }
         }
     }
-    
-    /// <summary>
-    /// Consider declaring war using the utility-scored war timing system.
-    /// Evaluates every potential target with AIScorer.ScoreWarDecision and only
-    /// declares war when the score is positive AND exceeds a threshold.
-    /// Replaces the old probability-based dice roll with deterministic scoring.
-    /// </summary>
-    private void ConsiderWarDeclarations(Civilization civ)
-    {
-        if (civ == null || civ.leader == null) return;
-        if (DiplomacyManager.Instance == null) return;
 
-        var allCivs = GetAllCivs();
-        Civilization bestTarget = null;
-        float bestScore = 5f; // minimum threshold to declare war
-
-        foreach (var target in allCivs)
-        {
-            if (target == civ || target == null) continue;
-            var rel = DiplomacyManager.Instance.GetRelationship(civ, target);
-            if (rel == DiplomaticState.War || rel == DiplomaticState.Alliance) continue;
-
-            float warScore = AIScorer.ScoreWarDecision(civ, target);
-
-            // Diplomatic memory modifiers
-            try
-            {
-                var reputation = DiplomacyManager.Instance.GetEffectiveReputation(civ, target);
-                var trustLevel = DiplomacyManager.Instance.GetEffectiveTrustLevel(civ, target);
-                if (trustLevel >= 7) warScore -= 15f;
-                if (reputation > 20f) warScore -= 8f;
-                if (reputation < -30f) warScore += 10f;
-            }
-            catch { }
-
-            if (warScore > bestScore)
-            {
-                bestScore = warScore;
-                bestTarget = target;
-            }
-        }
-
-        if (bestTarget != null)
-        {
-            DiplomacyManager.Instance.ProposeDeal(civ, bestTarget, DealType.War);
-            if (Debug.isDebugBuild)
-            {
-                string aName = civ.civData?.civName ?? "?";
-                string tName = bestTarget.civData?.civName ?? "?";
-                Debug.Log($"[AIWarTiming] {aName} declares war on {tName} (score={bestScore:F1})");
-            }
-        }
-    }
     
     /// <summary>
     /// Ask eligible Bands to expand, including civilizations without a city.

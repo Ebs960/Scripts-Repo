@@ -46,13 +46,14 @@ public sealed partial class BattleEnvironmentRenderer
                 {
                     // Trees and grass come from the campaign map's own plants below.
                     if (placement.Kind == BattleDecorationKind.Tree || placement.Kind == BattleDecorationKind.Grass) continue;
+                    if (placement.Kind == BattleDecorationKind.Bush && Mathf.Repeat(placement.Yaw * 3.71f, 1f) > .4f) continue;
                     float x = center.x + placement.LocalPosition.x, z = center.z + placement.LocalPosition.z;
                     if (!Dry(x, z)) continue;
                     Spawn(cellProfile, placement, new Vector3(center.x, land.Height(x, z) - placement.LocalPosition.y, center.z), cell.Biome);
                 }
             bool guarded = cell.HasHardCover || cell.IsObjective || cell.HasPort || cell.HasFeature(BattleTerrainFeature.Bridge);
-            if (cell.IsForest && !guarded) Wood(cell.Biome, center.x, center.z, 5, seed, i, .64f);
-            else if (!guarded && !cell.IsWater) Lone(cell.Biome, profile, center.x, center.z, seed, i);
+            if (cell.IsForest && !guarded) Wood(cell.Biome, center.x, center.z, Chance(seed, i, 197) < .4f ? 1 : 2, seed, i, .8f, 1f);
+            else if (!guarded && !cell.IsWater) Lone(cell.Biome, profile, center.x, center.z, seed, i, 1f);
             Meadow(cell.Biome, center.x, center.z, cell.IsForest ? .6f : 1f, seed, i);
             AddExtraVegetation(session, layout, cell);
         }
@@ -97,39 +98,42 @@ public sealed partial class BattleEnvironmentRenderer
     }
 
     // Trees stand around the edge of a cell, so whoever fights in the wood can still be seen.
-    private void Wood(Biome biome, float x, float z, int trees, int seed, int index, float clear)
+    // Few and small: the fight is what there is to see.
+    private void Wood(Biome biome, float x, float z, int trees, int seed, int index, float clear, float grown)
     {
         Color tint = TintOf(biome);
         for (int i = 0; i < trees; i++)
         {
             float angle = (i + .7f * Chance(seed, index, 211 + i)) * Mathf.PI * 2f / trees + Chance(seed, index, 199) * 6.28f;
-            float far = Mathf.Lerp(clear, 1.02f, Chance(seed, index, 223 + i)) * BattleBoardLayout.HexRadius;
+            // On the field they stand between two cells of a row, where they hide nobody from the camera.
+            if (clear > .5f) angle = ((Chance(seed, index, 199) < .5f ? 0f : 1f) + i) * Mathf.PI + (Chance(seed, index, 211 + i) - .5f) * .9f;
+            float far = Mathf.Lerp(clear, 1f, Chance(seed, index, 223 + i)) * BattleBoardLayout.HexRadius;
             float tx = x + Mathf.Cos(angle) * far, tz = z + Mathf.Sin(angle) * far;
             if (!Dry(tx, tz) || Steep(tx, tz) || OnTrack(tz)) continue;
-            Tree(biome, tx, tz, seed, index * 16 + i, tint);
+            Tree(biome, tx, tz, seed, index * 16 + i, tint, grown);
         }
     }
 
     private bool OnTrack(float z) => trackOnBoard && Mathf.Abs(z) < 2.2f;
     private bool trackOnBoard;
 
-    private void Tree(Biome biome, float x, float z, int seed, int number, Color tint)
+    private void Tree(Biome biome, float x, float z, int seed, int number, Color tint, float grown)
     {
         float size = Chance(seed, number, 241);
-        Plant(VegetationCategory.Tree, biome, x, z, Mathf.Lerp(4.4f, 6.4f, size), Chance(seed, number, 251), Chance(seed, number, 257), Chance(seed, number, 263) * .6f, tint * Mathf.Lerp(.9f, 1.08f, Chance(seed, number, 269)));
+        Plant(VegetationCategory.Tree, biome, x, z, Mathf.Lerp(2.3f, 3.2f, size) * grown, Chance(seed, number, 251), Chance(seed, number, 257), Chance(seed, number, 263) * .6f, tint * Mathf.Lerp(.9f, 1.08f, Chance(seed, number, 269)));
     }
 
     // Open cells hold a tree or a cactus here and there.
-    private void Lone(Biome biome, BattleBiomeVisualProfile profile, float x, float z, int seed, int index)
+    private void Lone(Biome biome, BattleBiomeVisualProfile profile, float x, float z, int seed, int index, float grown)
     {
         bool desert = biome == Biome.Desert;
-        float often = desert ? .22f : profile != null ? profile.treeDensity * profile.maximumTrees * .8f : 0f;
+        float often = desert ? .14f : profile != null ? Mathf.Min(.12f, profile.treeDensity * profile.maximumTrees * .25f) : 0f;
         if (Chance(seed, index, 307) >= often) return;
         float angle = Chance(seed, index, 311) * 6.2832f, far = Mathf.Lerp(.7f, .98f, Chance(seed, index, 313)) * BattleBoardLayout.HexRadius;
         float tx = x + Mathf.Cos(angle) * far, tz = z + Mathf.Sin(angle) * far;
         if (!Dry(tx, tz) || Steep(tx, tz) || OnTrack(tz)) return;
-        if (desert) Plant(VegetationCategory.Cactus, biome, tx, tz, Mathf.Lerp(1.3f, 2.6f, Chance(seed, index, 317)), Chance(seed, index, 331), Chance(seed, index, 337), .2f, Color.white);
-        else Tree(biome, tx, tz, seed, index * 16 + 9, TintOf(biome));
+        if (desert) Plant(VegetationCategory.Cactus, biome, tx, tz, Mathf.Lerp(1f, 1.9f, Chance(seed, index, 317)), Chance(seed, index, 331), Chance(seed, index, 337), .2f, Color.white);
+        else Tree(biome, tx, tz, seed, index * 16 + 9, TintOf(biome), grown);
     }
 
     private void Meadow(Biome biome, float x, float z, float amount, int seed, int index)
@@ -137,7 +141,7 @@ public sealed partial class BattleEnvironmentRenderer
         var rule = vegetationDatabase != null ? vegetationDatabase.GetRule(biome) : null;
         if (rule == null || rule.grass <= 0f) return;
         var quality = vegetationQuality != null ? vegetationQuality.ActivePreset?.Get(VegetationCategory.Grass) : null;
-        int tufts = Mathf.RoundToInt(30f * amount * Mathf.Min(1.2f, rule.grass / 12f + .35f) * (quality != null ? quality.densityMultiplier : 1f));
+        int tufts = Mathf.RoundToInt(9f * amount * Mathf.Min(1.2f, rule.grass / 12f + .35f) * (quality != null ? quality.densityMultiplier : 1f));
         Color tint = rule.tint;
         for (int i = 0; i < tufts; i++)
         {
@@ -147,16 +151,16 @@ public sealed partial class BattleEnvironmentRenderer
             float patch = Mathf.PerlinNoise(gx * .13f + (seed & 511), gz * .13f + ((seed >> 9) & 511));
             if (Chance(seed, index, 402 + i * 5) > Mathf.SmoothStep(.12f, 1f, Mathf.InverseLerp(.25f, .62f, patch))) continue;
             if (!Dry(gx, gz, .22f) || OnTrack(gz * 1.5f)) continue;
-            Plant(VegetationCategory.Grass, biome, gx, gz, Mathf.Lerp(.42f, .85f, Chance(seed, index, 403 + i * 5)), Chance(seed, index, 404 + i * 5), a, Chance(seed, index, 405 + i * 5), tint * Mathf.Lerp(.88f, 1.1f, patch));
+            Plant(VegetationCategory.Grass, biome, gx, gz, Mathf.Lerp(.16f, .32f, Chance(seed, index, 403 + i * 5)), Chance(seed, index, 404 + i * 5), a, Chance(seed, index, 405 + i * 5), tint * Mathf.Lerp(.88f, 1.1f, patch));
         }
     }
 
     private static float WoodShare(Biome biome) => biome switch
     {
-        Biome.Tropical => .56f, Biome.Temperate => .38f, Biome.Swamp => .22f, Biome.Tundra => .16f, Biome.Plains => .13f, Biome.Savannah => .1f, _ => 0f,
+        Biome.Tropical => .4f, Biome.Temperate => .3f, Biome.Swamp => .18f, Biome.Tundra => .14f, Biome.Plains => .1f, Biome.Savannah => .08f, _ => 0f,
     };
 
-    // The country around the board: dense close by, then groups of trees that thin out toward the horizon.
+    // The country around the board: open close by, so nothing stands between the camera and the fight, and groves farther out.
     private void Outskirts(Biome biome, BattleBiomeVisualProfile profile, int seed)
     {
         float share = WoodShare(biome), hex = BattleBoardLayout.HexRadius;
@@ -170,23 +174,25 @@ public sealed partial class BattleEnvironmentRenderer
                 float x = hex * 1.7320508f * (q + r * .5f), z = hex * 1.5f * r;
                 if (!Dry(x, z)) continue;
                 bool wood = Wooded(x, z, seed, share);
-                if (wood) Wood(biome, x, z, ring == board + 1 ? 3 : 6, seed, index, .25f);
-                else Lone(biome, profile, x, z, seed, index);
-                if (ring <= board + 5) Meadow(biome, x, z, wood ? .5f : .9f - .12f * (ring - board), seed, index);
+                int away = ring - board;
+                float grown = Mathf.Lerp(1f, 1.45f, (away - 2) / 6f);
+                if (wood && away > 2) Wood(biome, x, z, away > 5 ? 3 : 1, seed, index, .25f, grown);
+                else if (!wood && away > 1) Lone(biome, profile, x, z, seed, index, grown);
+                if (away <= 3) Meadow(biome, x, z, .8f - .2f * away, seed, index);
             }
         if (share <= 0f) return;
         Color tint = TintOf(biome);
         float near = (last + .5f) * hex * 1.5f;
-        for (int i = 0; i < 640; i++)
+        for (int i = 0; i < 380; i++)
         {
             float angle = Chance(seed, i, 601) * 6.2832f, far = near * 1.05f + Mathf.Pow(Chance(seed, i, 607), 1.4f) * 250f;
             float x = Mathf.Cos(angle) * far, z = Mathf.Sin(angle) * far;
             if (!Wooded(x, z, seed, share * 1.1f)) continue;
-            for (int k = 0; k < 7; k++)
+            for (int k = 0; k < 5; k++)
             {
                 float a = Chance(seed, i, 613 + k) * 6.2832f, d = 2f + 7f * Mathf.Sqrt(Chance(seed, i, 631 + k));
                 float tx = x + Mathf.Cos(a) * d, tz = z + Mathf.Sin(a) * d;
-                if (Dry(tx, tz) && !Steep(tx, tz)) Tree(biome, tx, tz, seed, 5000000 + i * 8 + k, tint);
+                if (Dry(tx, tz) && !Steep(tx, tz)) Tree(biome, tx, tz, seed, 5000000 + i * 8 + k, tint, 1.45f);
             }
         }
     }
