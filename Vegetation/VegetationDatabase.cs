@@ -140,10 +140,8 @@ public sealed class VegetationDatabase : ScriptableObject
     [Range(0f, 0.5f)] public float riverBankClearance = 0.05f;
 
     [Header("Seasons")]
-    public Color springTint = new Color(0.95f, 1.05f, 0.9f, 1f);
-    public Color summerTint = Color.white;
+    [Tooltip("Multiplied with temperate plants in autumn. No other biome or season is tinted.")]
     public Color autumnTint = new Color(1.18f, 0.88f, 0.55f, 1f);
-    public Color winterTint = new Color(0.82f, 0.82f, 0.78f, 1f);
 
     [Header("Wind")]
     public Vector2 windDirection = new Vector2(0.8f, 0.6f);
@@ -169,13 +167,9 @@ public sealed class VegetationDatabase : ScriptableObject
         _ => 1f,
     };
 
-    public Color GetSeasonTint(Season season) => season switch
-    {
-        Season.Spring => springTint,
-        Season.Autumn => autumnTint,
-        Season.Winter => winterTint,
-        _ => summerTint,
-    };
+    public Color GetSeasonTint(Season season) => season == Season.Autumn ? autumnTint : Color.white;
+
+    public static bool TurnsInAutumn(Biome biome) => biome == Biome.Temperate;
 
     public Vector2Int GetForestTreeRange(Biome biome) => biome switch
     {

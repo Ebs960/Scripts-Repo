@@ -32,7 +32,7 @@ MonoBehaviour:
   waterType: 0
   surfaceFamily: {fileID: 11400000, guid: 7f2ad27429079274d92be6a8a2ad4f65, type: 2}
   forcedVariant: -1
-  tiling: 0.8
+  tiling: 1
   tint: {r: 1, g: 1, b: 1, a: 0}
   emissiveTint: {r: 1, g: 1, b: 1, a: 0}
   emissiveIntensity: 0

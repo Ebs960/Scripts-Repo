@@ -31,6 +31,8 @@ Shader "Custom/SG_WaterTile"
         _ShoreWidth ("Foam Width (hex radii)", Range(0.01, 0.5)) = 0.11
         _ShoreStrength ("Foam Strength", Range(0, 1)) = 0.55
         _SwellStrength ("Shore Waves", Range(0, 1)) = 0.6
+        _SurfStrength ("Surf Against Cliffs", Range(0, 1)) = 0.85
+        _SprayHeight ("Cliff Spray Height (world units)", Range(0, 4)) = 1.5
         _Caustics ("Light On The Shallow Bed", Range(0, 1)) = 0.35
         [Toggle] _DebugWaterDepth ("Debug Shore Distance", Float) = 0
 
@@ -60,6 +62,7 @@ Shader "Custom/SG_WaterTile"
         // Bound per renderer by HexMapChunkManager.
         [HideInInspector] _ShoreDistanceTex ("Shore Distance", 2D) = "black" {}
         [HideInInspector] _OpenOceanTex ("Open Ocean", 2D) = "black" {}
+        [HideInInspector] _SeaCliffTex ("Sea Cliffs", 2D) = "black" {}
         [HideInInspector] _ShoreDistanceArea ("Shore Area (left, bottom, 1/width, 1/height)", Vector) = (0, 0, 0, 0)
     }
 
@@ -91,6 +94,19 @@ Shader "Custom/SG_WaterTile"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
 
+            // Same sun, sky, exposure and shadows as the land, plants, units and cities.
+            #define SHADERPASS SHADERPASS_FORWARD
+            #define SHADEROPTIONS_SHADOW_ALGORITHM SHADOW_ALGORITHM_CLASSIC
+            #define PUNCTUAL_SHADOW_MEDIUM
+            #define DIRECTIONAL_SHADOW_MEDIUM
+            #define AREA_SHADOW_MEDIUM
+            #include "Packages/com.unity.render-pipelines.high-definition-config/Runtime/ShaderConfig.cs.hlsl"
+            #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Material.hlsl"
+            #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Lighting/Lighting.hlsl"
+            #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Lighting/LightLoop/LightLoopDef.hlsl"
+            #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/Lit.hlsl"
+            #include "SceneLight.hlsl"
+
             struct Attributes
             {
                 float3 positionOS : POSITION;
@@ -98,7 +114,7 @@ Shader "Custom/SG_WaterTile"
                 float4 freezeData : TEXCOORD1;
                 // x: how far a river mouth has dissolved into the sea. Meshes without it read zero.
                 float2 mouthFade : TEXCOORD2;
-                // a: water type, 1/3 ocean, 2/3 lake, 1 river. rg: river flow direction. rgb: lava color.
+                // a: water type, 0 spray at a sea cliff, 1/3 ocean, 2/3 lake, 1 river. rg: river flow direction. rgb: lava color.
                 float4 color : COLOR;
                 float3 normalOS : NORMAL;
             };
@@ -119,6 +135,7 @@ Shader "Custom/SG_WaterTile"
             SAMPLER(sampler_ShoreDistanceTex);
             TEXTURE2D(_OpenOceanTex);
             SAMPLER(sampler_OpenOceanTex);
+            TEXTURE2D(_SeaCliffTex);
             TEXTURE2D_ARRAY(_IceAlbedoArray);
             SAMPLER(sampler_IceAlbedoArray);
             TEXTURE2D_ARRAY(_IceNormalArray);
@@ -146,6 +163,8 @@ Shader "Custom/SG_WaterTile"
             float _ShoreStrength;
             float _DebugWaterDepth;
             float _SwellStrength;
+            float _SurfStrength;
+            float _SprayHeight;
             float _Caustics;
             float _NormalStrength;
             float _RippleScale;
@@ -166,6 +185,7 @@ Shader "Custom/SG_WaterTile"
             float4 _ShoreDistanceArea;
             float4 _LandHaze;
             float4 _LandHazeColor;
+            float _VegShadowStrength; // shared shadow strength of the campaign map
 
             // Camera-relative positions would make every pattern slide along with the camera.
             // Tactical boards are offset far from the campaign, so they subtract a local origin.
@@ -189,6 +209,15 @@ Shader "Custom/SG_WaterTile"
                 f = f * f * (3.0 - 2.0 * f);
                 return lerp(lerp(Hash21(cell), Hash21(cell + float2(1, 0)), f.x),
                             lerp(Hash21(cell + float2(0, 1)), Hash21(cell + float2(1, 1)), f.x), f.y);
+            }
+
+            // Swells against a sea cliff, 0 to 1: a wave strikes at 0 and the next one rolls in until 1. Neighboring
+            // stretches are struck at different moments, and some waves are larger than others.
+            float SurfBeat(float2 position, out float size)
+            {
+                float time = _Time.y * 0.16 + ValueNoise(position * 0.06) * 1.1 + ValueNoise(position * 0.31 + 9.0) * 0.14;
+                size = lerp(0.45, 1.0, Hash21(float2(floor(time), 7.0)));
+                return frac(time);
             }
 
             // Slope of two drifting ripple layers. The second is finer and turned, which hides the tiling.
@@ -217,6 +246,17 @@ Shader "Custom/SG_WaterTile"
                     posOS.y += wave * _WaveAmplitude * (1.0 - freeze);
                 }
 
+                if (input.color.a < 0.1)
+                {
+                    // Spray leaps up when the wave strikes and falls back more slowly.
+                    float size;
+                    float2 foot = WaterPatternPosition(TransformObjectToWorld(posOS)).xz;
+                    float beat = SurfBeat(foot, size);
+                    float leap = smoothstep(0.0, 0.05, beat) * exp(-beat * 7.0) * 1.35;
+                    leap *= size * lerp(0.35, 1.0, ValueNoise(foot * 1.4 + 3.0));
+                    posOS.y += input.freezeData.x * _SprayHeight * leap;
+                }
+
                 output.positionWS = TransformObjectToWorld(posOS);
                 output.positionCS = TransformWorldToHClip(output.positionWS);
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
@@ -241,17 +281,40 @@ Shader "Custom/SG_WaterTile"
                     return float4(input.vertexColor.rgb * lerp(0.25, 1.5, smoothstep(0.3, 0.75, crust)), 1.0);
                 }
 
+                if (waterType < 0.5)
+                {
+                    // Torn sheets of spray: dense at the foot, breaking into drops toward the top.
+                    float size;
+                    float beat = SurfBeat(position, size);
+                    float up = input.freezeData.x;
+                    float drops = ValueNoise(float2(position.x + position.y, input.positionWS.y) * 3.1 + float2(0.0, -_Time.y * 1.7)) * 0.6
+                                + ValueNoise(float2(position.x - position.y, input.positionWS.y) * 7.3 + float2(3.0, -_Time.y * 2.6)) * 0.4;
+                    float spray = smoothstep(up * 0.75 + 0.12, up * 0.75 + 0.42, drops) * (1.0 - smoothstep(0.7, 1.0, up));
+                    spray *= smoothstep(0.0, 0.04, beat) * (1.0 - smoothstep(0.18, 0.5, beat)) * _SurfStrength * size;
+                    float3 sprayLight = 1.0;
+                    if (_DirectionalLightCount > 0)
+                    {
+                        float3 skyward = float3(0.0, 1.0, 0.0);
+                        sprayLight = min(SceneSky(skyward) + SceneSunColor() * saturate(SceneSunDirection().y)
+                            * SceneSunShadow(input.positionCS, input.positionWS, skyward, _VegShadowStrength), 2.5);
+                    }
+                    return float4(_ShoreColor.rgb * sprayLight, saturate(spray) * 0.9);
+                }
+
                 // Rivers and tactical boards carry their shore distance in the mesh. Campaign seas and
                 // lakes read the baked field.
                 float shoreDistance = max(input.freezeData.w, 0.0);
                 bool isCampaignSea = waterType < 1.5 && _ShoreDistanceArea.z > 0.0;
-                float openOcean = 0.0;
+                float openOcean = 0.0, cliff = 0.0;
                 if (!isRiver && _ShoreDistanceArea.z > 0.0)
                 {
                     float2 shoreUV = (position - _ShoreDistanceArea.xy) * _ShoreDistanceArea.zw;
                     shoreDistance = SAMPLE_TEXTURE2D_LOD(_ShoreDistanceTex, sampler_ShoreDistanceTex, shoreUV, 0).r;
                     if (isCampaignSea)
+                    {
                         openOcean = saturate(SAMPLE_TEXTURE2D_LOD(_OpenOceanTex, sampler_OpenOceanTex, shoreUV, 0).r);
+                        cliff = smoothstep(0.0, 0.45, SAMPLE_TEXTURE2D_LOD(_SeaCliffTex, sampler_OpenOceanTex, shoreUV, 0).r);
+                    }
                 }
                 if (_DebugWaterDepth > 0.5)
                     return float4(saturate(shoreDistance / 2.5).xxx, 1.0);
@@ -289,7 +352,16 @@ Shader "Custom/SG_WaterTile"
                 color *= 1.0 + (broad - 0.5) * 2.0 * _ColorVariation * depth;
                 float alpha = lerp(lerp(_ShallowAlpha, _DeepAlpha, depth), _OceanAlpha, openOcean);
 
-                float3 lightDirection = normalize(_SunDirection.xyz);
+                // Light on the water. Without a sun in the scene the authored colors show unchanged.
+                bool hasSun = _DirectionalLightCount > 0;
+                float3 lightDirection = hasSun ? normalize(SceneSunDirection()) : normalize(_SunDirection.xyz);
+                float3 sunLight = 1.0, light = 1.0;
+                if (hasSun)
+                {
+                    float3 up = float3(0.0, 1.0, 0.0);
+                    sunLight = SceneSunColor() * SceneSunShadow(input.positionCS, input.positionWS, up, _VegShadowStrength);
+                    light = min(SceneSky(up) + sunLight * saturate(lightDirection.y), 2.5);
+                }
                 float3 viewDirection = GetWorldSpaceNormalizeViewDir(input.positionWS);
                 color *= 1.0 + dot(slope, lightDirection.xz) * _RippleShading;
 
@@ -309,9 +381,27 @@ Shader "Custom/SG_WaterTile"
                     float crest = pow(0.5 + 0.5 * cos(6.2831853 * (shoreDistance * 2.6 + wander * 0.8 + _Time.y * 0.13)), 9.0);
                     crest *= (1.0 - smoothstep(0.2, 1.2, shoreDistance)) * smoothstep(0.02, 0.12, shoreDistance);
                     crest *= smoothstep(0.38, 0.68, ValueNoise(position * 0.2 + _Time.y * float2(0.03, 0.02)));
-                    crest *= _SwellStrength * (isCampaignSea ? 1.0 : 0.4);
+                    crest *= _SwellStrength * (isCampaignSea ? 1.0 : 0.4) * (1.0 - 0.8 * cliff);
                     color *= 1.0 + crest * 0.45;
                     foam = max(foam, crest * smoothstep(0.7, 0.1, shoreDistance) * smoothstep(0.25, 0.7, breakup));
+
+                    if (cliff > 0.001 && _SurfStrength > 0.0)
+                    {
+                        // Against a cliff the swell does not spill, it strikes: a steep roller runs in, bursts into
+                        // white water at the wall, and the foam slides back out in streaks before the next one.
+                        float size;
+                        float beat = SurfBeat(position, size);
+                        float bend = (ValueNoise(position * 0.8 + 21.0) - 0.5) * 0.16;
+                        float offset = (shoreDistance + bend - (1.0 - beat) * 0.95) / 0.075;
+                        float roller = exp(-offset * offset) * smoothstep(0.05, 0.45, beat);
+                        float burst = smoothstep(0.0, 0.04, beat) * exp(-beat * 4.5);
+                        float spread = lerp(0.07, 0.62 * size, smoothstep(0.0, 0.22, beat) * (1.0 - smoothstep(0.35, 0.9, beat)));
+                        float wash = 1.0 - smoothstep(spread * 0.35, spread, shoreDistance + (breakup - 0.5) * 0.22);
+                        float streaks = smoothstep(0.32, 0.72, breakup * 0.6 + ValueNoise(position * 4.6 + float2(0.0, _Time.y * 0.2)) * 0.4 + burst * 0.5);
+                        float surf = max(wash * streaks * lerp(0.4, 1.0, burst), roller * 0.75 * smoothstep(0.2, 0.6, breakup)) * size;
+                        color *= 1.0 + cliff * roller * 0.5;
+                        foam = max(foam, saturate(surf * cliff * _SurfStrength));
+                    }
                 }
 
                 // Clear shallows: the bed shows through at the edge, crossed by drifting threads of light.
@@ -328,7 +418,6 @@ Shader "Custom/SG_WaterTile"
                 float2 fine = RippleSlope(position * 3.3 + 5.0, float2(0.0, 0.0), positionDx * 3.3, positionDy * 3.3) * _NormalStrength;
                 float3 fineNormal = normalize(normal + float3(fine.x, 0.0, fine.y) * 0.7);
                 glint = glint * 0.35 + pow(saturate(dot(fineNormal, halfDirection)), 260.0) * 1.6;
-                color += _SunSpecularColor.rgb * (glint * _SunGlint);
                 color = lerp(color, _ShoreColor.rgb, foam);
                 alpha = max(alpha, foam);
 
@@ -345,6 +434,10 @@ Shader "Custom/SG_WaterTile"
                     // Frozen water turns opaque as it solidifies.
                     alpha = lerp(alpha, 1.0, saturate((freezeAmount - _FreezeOpaqueThreshold) / max(1.0 - _FreezeOpaqueThreshold, 0.001)));
                 }
+
+                // Water, foam and ice take the light of the scene. Sparkles come straight from the sun.
+                color *= light;
+                color += _SunSpecularColor.rgb * sunLight * (glint * _SunGlint * (1.0 - foam) * (1.0 - freezeAmount));
 
                 // Same distance haze as the land, so coast and sea fade into the horizon together.
                 if (_LandHaze.z > 0.0)

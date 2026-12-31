@@ -452,7 +452,7 @@ public class Herd : MonoBehaviour
                 {
                     if (!HexEdgeTraversal.CanCross(ts, currentTileIndex, n, unit)) continue;
                     var td = ts.GetTileData(n);
-                    if (td == null || !td.isPassable) continue;
+                    if (td == null || !td.isPassable || td.isMountain && !UnitLayerRules.CanCrossMountains(unit)) continue;
                     if (occ != null && occ.GetOccupantObject(n, TileLayer.Surface) != null) continue;
                     return UnstoreToTile(unit, n);
                 }

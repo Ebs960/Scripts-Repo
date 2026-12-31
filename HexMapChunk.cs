@@ -89,6 +89,8 @@ public class HexMapChunk : MonoBehaviour
         if (meshRenderer != null)
         {
             meshRenderer.allowOcclusionWhenDynamic = false;
+            // Wrapping shifts whole columns. That is not motion, and HDRP skips moving objects in its depth prepass.
+            meshRenderer.motionVectorGenerationMode = MotionVectorGenerationMode.Camera;
         }
         
         meshCollider = GetComponent<MeshCollider>();

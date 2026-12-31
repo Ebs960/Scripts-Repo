@@ -94,6 +94,8 @@ public class WorkerUnitData : ScriptableObject
     public bool canTransitionSurfaceUnderwater = false;
     [Tooltip("Allow explicit layer transitions between surface and atmosphere.")]
     public bool canTransitionSurfaceAtmosphere = false;
+    [Tooltip("Lets this worker walk on mountain tiles. Everyone else on the ground has to go around; aircraft and spaceships always pass.")]
+    public bool canCrossMountains = false;
 
     public int baseMovePoints;
     public int baseHealth;

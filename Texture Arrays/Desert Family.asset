@@ -13,10 +13,10 @@ MonoBehaviour:
   m_Name: Desert Family
   m_EditorClassIdentifier: Assembly-CSharp::SurfaceFamilyData
   familyName: Desert Family
-  albedoArray: {fileID: 18700000, guid: ce6e5543cd033dfb33c03ce8cb1793fb, type: 3}
-  normalArray: {fileID: 18700000, guid: 7195acaed68b4daa9225413466d8ce28, type: 3}
-  maskArray: {fileID: 18700000, guid: 3d9a3cf938fdce1d11f1075f8ba04af7, type: 3}
-  heightArray: {fileID: 18700000, guid: 73004e2bbfcf4b3d588e2432a786a38d, type: 3}
+  albedoArray: {fileID: 18700000, guid: dea42be21cfbc024a87477eed38f5efe, type: 3}
+  normalArray: {fileID: 18700000, guid: ecd7b89d8e97a8345a41de492f63ac19, type: 3}
+  maskArray: {fileID: 18700000, guid: 87903317973c1f643b55fca9469b33cf, type: 3}
+  heightArray: {fileID: 18700000, guid: d3897024d5a55b14b99b95ee21c957b2, type: 3}
   mountainAlbedoArray: {fileID: 18700000, guid: c3dda66594708214c8fd4981af199748, type: 3}
   mountainNormalArray: {fileID: 18700000, guid: 149349648fcff1241991f396e047dca1, type: 3}
   mountainMaskArray: {fileID: 18700000, guid: d68a4548b77805340bba958987488c8b, type: 3}

@@ -284,10 +284,7 @@ MonoBehaviour:
   resourceClearRadius: 0.3
   roadClearHalfWidth: 0.16
   riverBankClearance: 0.05
-  springTint: {r: 0.95, g: 1.05, b: 0.9, a: 1}
-  summerTint: {r: 1, g: 1, b: 1, a: 1}
   autumnTint: {r: 1.18, g: 0.88, b: 0.55, a: 1}
-  winterTint: {r: 0.82, g: 0.82, b: 0.78, a: 1}
   windDirection: {x: 0.8, y: 0.6}
   windSpeed: 1.2
   windIntensity: 0.35

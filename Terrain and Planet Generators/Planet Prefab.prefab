@@ -101,7 +101,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2456195774341594989}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 172515602e62fb746b5d573b38a5fe58, type: 3}
   m_Name: 
@@ -237,12 +237,12 @@ MonoBehaviour:
   mountainSpurChance: 0.28
   isolatedMountainFrequency: 0.035
   elevationFreq: 4
-  moistureFreq: 0.2
+  moistureFreq: 0.05
   moistureBias: 0
   temperatureBias: 0
   latitudeInfluence: 0.867
   latitudeExponent: 1
-  temperatureNoiseFrequency: 0.19
+  temperatureNoiseFrequency: 0.045
   temperatureDetailMultiplier: 0.8
   temperatureDetailStrength: 0.088
   usePeriodicClimateNoise: 1
@@ -250,8 +250,8 @@ MonoBehaviour:
   climateSmoothingStrength: 0.365
   enableIceWorldThermals: 1
   iceWorldThermalCount: 4
-  coastalMoistureBoost: 0.276
-  coastalMoistureRange: 2
+  coastalMoistureBoost: 0.14
+  coastalMoistureRange: 4
   flatElevationMin: 5
   flatElevationMax: 5.47
   hillElevationMin: 8.1

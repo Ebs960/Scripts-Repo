@@ -1071,16 +1071,12 @@ MonoBehaviour:
   zoomOutHitArea: {fileID: 5693648008668181242}
   zoomLevelText: {fileID: 3513231434145898316}
   positionIndicator: {fileID: 8306577482277223502}
-  minimapResolution: {x: 2048, y: 2048}
-  lutRowsPerFrame: 50
+  pictureWidth: 1024
   maxZoom: 4
   minZoom: 1
-  defaultZoom: 1.5
-  zoomSpeed: 0.25
+  defaultZoom: 1
+  zoomSpeed: 0.5
   buttonZoomStep: 1
-  baseTileOutlineWidthPixels: 4
-  useTileColorAtlas: 1
-  minimapComputeShader: {fileID: 7200000, guid: 4b8eb083ed10e0c4e85cc7cd6acbdd27, type: 3}
   uiCamera: {fileID: 0}
 --- !u!1 &3954854448434488205
 GameObject:

@@ -581,7 +581,11 @@ public sealed class Band : MonoBehaviour
         currentTileIndex = tileIndex; currentMovePoints = Mathf.Max(0, currentMovePoints - cost); PositionVisual();
         WorldSpatialIndex.Bands.Set(this, planetIndex, currentTileIndex);
         BeginPackedVisualMovement(visualStartWorldPosition);
-        occ?.SetOccupant(tileIndex, gameObject, TileLayer.Surface); BandMoved?.Invoke(this); RefreshOwnerVision(owner); NotifyChanged(); return true;
+        occ?.SetOccupant(tileIndex, gameObject, TileLayer.Surface); BandMoved?.Invoke(this); RefreshOwnerVision(owner);
+        // Bands explore ancient ruins for their civilization the same way units do.
+        if (owner != null && AncientRuinsManager.Instance != null)
+            AncientRuinsManager.Instance.CheckForRuinDiscovery(planetIndex, destinationWorldPosition, owner);
+        NotifyChanged(); return true;
     }
 
     public void SetMoveOrder(int destination, IEnumerable<int> path, int nextStep = 0)

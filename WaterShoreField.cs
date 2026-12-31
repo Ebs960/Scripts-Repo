@@ -152,6 +152,8 @@ public static class WaterShoreField
                 if (courses != null && courses.TrySample(index, local, out var river))
                 {
                     float channel = (river.distance - riverWaterlineRadius(river.waterY)) / radius;
+                    if (courses.TrySampleBrook(index, local, out var brook))
+                        channel = Mathf.Min(channel, (brook.distance - riverWaterlineRadius(brook.waterY)) * brook.width / radius + 0.3f * brook.trickle);
                     if (channel < distance)
                     {
                         distance = channel;

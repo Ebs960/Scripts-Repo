@@ -21,7 +21,7 @@ MonoBehaviour:
   selectPitchVariation: 0.1
   allowedBiomes: 05000000030000000900000011000000
   allowedUnderwaterBiomes: 
-  spawnChance: 0.33
+  spawnChance: 0.396
   biomeSpawnChances:
   - biome: 3
     chance: 0.08

@@ -153,10 +153,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlanetaryCameraManager
   panSpeed: 40
   zoomSpeed: 40
-  minHeight: 26
+  minHeight: 25
   maxHeight: 85
   rotateSpeed: 50
-  minPitchAngle: 48
+  minPitchAngle: 40
   maxPitchAngle: 85
   allowMouseDrag: 1
   mouseSensitivity: 2

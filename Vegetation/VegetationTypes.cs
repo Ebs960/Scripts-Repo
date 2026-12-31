@@ -72,11 +72,12 @@ public static class VegetationTileState
     public const uint Visible = 2u;
     public const uint FogMask = 3u;
     public const uint SnowBit = 4u;
+    public const uint SeasonTintBit = 8u;
 
-    public static uint Pack(int mergedFogState, bool snow)
+    public static uint Pack(int mergedFogState, bool snow, bool seasonTint = false)
     {
         uint fog = mergedFogState >= 2 ? Visible : mergedFogState == 1 ? Explored : Hidden;
-        return fog | (snow ? SnowBit : 0u);
+        return fog | (snow ? SnowBit : 0u) | (seasonTint ? SeasonTintBit : 0u);
     }
 }
 

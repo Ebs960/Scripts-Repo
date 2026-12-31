@@ -10,6 +10,7 @@ public static class CampaignCliffGenerator
     // Shortest line worth drawing on a real map, and the smallest natural step a line may follow there.
     // The renderer raises the upper side of a cliff to its full visual height.
     private const int MinimumLine = 5;
+    private const int MinimumSeaLine = 2;
     private const float MinimumStep = 0.75f;
     private const int LandingSearch = 8;
 
@@ -123,6 +124,8 @@ public static class CampaignCliffGenerator
         // An edge is stored as upper tile * 6 + direction of the lower tile.
         void Draw(bool sea, float share)
         {
+            // The sea side of a single hill is worth a cliff. Inland they only follow whole ranges.
+            int shortest = sea ? Mathf.Min(MinimumSeaLine, minimumLine) : minimumLine;
             var edges = new List<(int edge, float score)>();
             int tops = 0;
             for (int a = 0; a < tileCount; a++)
@@ -184,7 +187,7 @@ public static class CampaignCliffGenerator
                 line.Add(start.edge);
                 Follow(start.edge, 1, limit / 2, forward);
                 line.AddRange(forward);
-                if (line.Count < minimumLine) continue;
+                if (line.Count < shortest) continue;
 
                 int run = 0, runLimit = Mathf.RoundToInt(Mathf.Lerp(5f, 9f, continuity)) + random.Next(4);
                 for (int k = 0; k < line.Count; k++)
@@ -193,7 +196,7 @@ public static class CampaignCliffGenerator
                     if (run >= runLimit)
                     {
                         run = 0;
-                        if (line.Count - k - 1 < Mathf.Min(3, minimumLine)) break;
+                        if (line.Count - k - 1 < Mathf.Min(3, shortest)) break;
                         continue;
                     }
                     int a = line[k] / 6, d = line[k] % 6, b = around[a * 6 + d];

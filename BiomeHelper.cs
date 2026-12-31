@@ -284,6 +284,9 @@ public static class BiomeHelper {
             return Biome.MoonDunes; // Default moon
         }
 
+        if (planetType == PlanetType.Earth && mapType == MapType.Standard)
+            return EarthBiomes.Classify(temperature, moisture);
+
         // === EARTH-ONLY SPECIAL MAP TYPES ===
         
         // ICE WORLD: Exclusive biomes — thresholds pushed far toward the equator

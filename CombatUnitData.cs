@@ -240,6 +240,8 @@ public class CombatUnitData : ScriptableObject
     public bool canTransitionSurfaceUnderwater = false;
     [Tooltip("Allow explicit layer transitions between surface and atmosphere, e.g. aircraft launching/landing.")]
     public bool canTransitionSurfaceAtmosphere = false;
+    [Tooltip("Lets this unit walk on mountain tiles. Everyone else on the ground has to go around; aircraft and spaceships always pass.")]
+    public bool canCrossMountains = false;
 
     [Header("Air Jump Deployment")]
     [Tooltip("Allow this combat unit to redeploy by air drop to another surface tile on the same planet.")]

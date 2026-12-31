@@ -19,7 +19,7 @@ MonoBehaviour:
   summerResponse:
     snow: 0
     dry: 0
-    tint: {r: 0.7283019, g: 0.5186131, b: 0.22398713, a: 0.7176471}
+    tint: {r: 1, g: 1, b: 1, a: 0}
   autumnResponse:
     snow: 0
     dry: 0

@@ -254,6 +254,36 @@ public sealed class HudReadabilityTests
         }
     }
 
+    [TestCase(0f, 0f)]
+    [TestCase(.5f, .5f)]
+    [TestCase(1f, .25f)]
+    public void MinimapClicksLandUnderThePointerWhateverThePivot(float pivotX, float pivotY)
+    {
+        var image = new Rect(-pivotX * 326f, -pivotY * 163f, 326f, 163f);
+        Vector2 At(float x, float y) => new Vector2(image.xMin + x * image.width, image.yMin + y * image.height);
+        Vector2 whole = MinimapUI.MapPosition(At(.3f, .8f), image, new Rect(0f, 0f, 1f, 1f));
+        Assert.That(whole.x, Is.EqualTo(.3f).Within(.0001f));
+        Assert.That(whole.y, Is.EqualTo(.8f).Within(.0001f));
+        // Zoomed in and across the seam of the map.
+        Vector2 close = MinimapUI.MapPosition(At(.5f, .5f), image, new Rect(.9f, .25f, .5f, .5f));
+        Assert.That(close.x, Is.EqualTo(1.15f).Within(.0001f));
+        Assert.That(close.y, Is.EqualTo(.5f).Within(.0001f));
+    }
+
+    [Test]
+    public void ResearchPopupListsEachBonusOnceWithItsEffectOnIncome()
+    {
+        var info = new ResearchPopupInfo
+        {
+            description = "\"A quote.\"\n- Somebody", yields = "Yields: +1 Culture, +5% Food",
+            economicEffects = "Culture: 2 -> 3 (+1)", buildings = "Forge", status = ResearchPopupStatus.Available
+        };
+        string body = info.BuildPopupBody();
+        Assert.That(body, Does.Contain("+1 Culture").And.Contain("2 to 3 per turn").And.Contain("+5% Food")
+            .And.Contain("- Somebody").And.Contain("Forge").And.Not.Contain("Yields:").And.Not.Contain("->"));
+        Assert.That(body.IndexOf("+1 Culture"), Is.EqualTo(body.LastIndexOf("+1 Culture")));
+    }
+
     [TestCase("Ancestor", "cultureModifier", .1f, .15f)]
     [TestCase("Fertility", "foodModifier", .1f, .15f)]
     [TestCase("Hearth", "productionModifier", .05f, .1f)]

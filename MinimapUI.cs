@@ -7,12 +7,11 @@ using UnityEngine.EventSystems;
 using TMPro;
 
 /// <summary>
-/// Runtime minimap for multi-planet support.
-/// - Pre-generates all planet minimaps during game initialization.
-/// - Shows loading progress via LoadingPanelController.
-/// - Switch between planets instantly via dropdown.
-/// - Scroll wheel or buttons to zoom; click to move the camera to that spot.
-/// - TextMeshPro support for dropdown and zoom level display.
+/// The minimap of the current planet.
+/// - MinimapPainter draws the ground once while the game loads. Exploration, territory and map modes sit on a second
+///   layer that only repaints the tiles that changed. Cities, units and the camera view are drawn on top.
+/// - Click or drag moves the camera there. Scroll wheel and buttons zoom. At 1x the whole world stays put, closer in the
+///   map follows the camera.
 /// </summary>
 public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IDragHandler, IScrollHandler, IPointerClickHandler
 {
@@ -33,66 +32,56 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
     public RectTransform zoomInHitArea;
     [Tooltip("Clickable zoom-out region (RectTransform). This replaces legacy Button wiring.")]
     public RectTransform zoomOutHitArea;
-    [Tooltip("Optional text display showing current zoom level")]
+    [Tooltip("Optional text display showing the planet and the current zoom level")]
     public TextMeshProUGUI zoomLevelText;
-    [Tooltip("Position indicator (shows where camera is looking on minimap)")]
+    [Tooltip("Old position dot. Hidden: the camera view is outlined on the map instead.")]
     public RectTransform positionIndicator;
 
     [Header("Minimap Settings")]
-    [Tooltip("Resolution for minimap texture. Higher = better quality but more memory. Recommended: 1024x512 to 4096x2048")]
-    [SerializeField] private Vector2Int minimapResolution = new Vector2Int(1024, 512);
-    
-    [Tooltip("Number of rows to process per frame during LUT generation (higher = faster but more frame time)")]
-    [SerializeField] private int lutRowsPerFrame = 50; // Process 50 rows per frame for smooth generation
-    // Color source for minimap is intentionally fixed to default biome colors (BiomeColorHelper).
-    // This field was removed to avoid multiple "color mode" knobs fighting each other.
+    [Tooltip("Width of the minimap picture in pixels. The height follows the shape of the map.")]
+    [SerializeField, Range(512, 2048)] private int pictureWidth = 1024;
     [SerializeField] private float maxZoom = 4f;
-    [SerializeField] private float minZoom = 0.5f;
-    [SerializeField] private float defaultZoom = 1.5f;
+    [SerializeField] private float minZoom = 1f;
+    [SerializeField] private float defaultZoom = 1f;
     [SerializeField] private float zoomSpeed = 1f;
     [SerializeField] private float buttonZoomStep = 0.5f;
-    [SerializeField] private int baseTileOutlineWidthPixels = 4;
 
-    // Pre-generation is always on.
-    [Header("Atlas Settings")]
-    [Tooltip("When enabled, build a per-tile color atlas (array) and use it as a fast lookup during minimap generation.")]
-    [SerializeField] private bool useTileColorAtlas = true;
-    [Tooltip("Optional compute shader to accelerate minimap generation on GPU (uses LUT + tile atlas texture).")]
-    [SerializeField] private ComputeShader minimapComputeShader;
-    [Tooltip("When true, require a compute shader for atlas-only generation; minimap is GPU-only.")]
-    
+    [Header("Exploration")]
+    [Tooltip("How dark land you have never seen is. 1 hides it completely.")]
+    [SerializeField, Range(0f, 1f)] private float unexploredDarkness = 0.6f;
+    [Tooltip("How dark explored land is while nobody is watching it.")]
+    [SerializeField, Range(0f, 1f)] private float unwatchedDarkness = 0.18f;
 
-    // Private fields
-    // Planet minimap caches (moons are treated as separate planets)
-    private readonly Dictionary<int, Texture> _minimapTextures = new();
-    // Fast path: per-body (planet or moon) LUT cache mapping pixel -> tile index
-    // Key: P{planetIndex}_M{0|1}_W{w}_H{h}
-    private static readonly Dictionary<string, int[]> _bodyIndexLUT = new();
-    // Optional per-body tile color atlas cache. Key format matches LUT keys but without resolution.
-    private static readonly Dictionary<string, Color32[]> _tileAtlasCache = new();
-    // GPU resources cache (per-resolution key)
-    private static readonly Dictionary<string, ComputeBuffer> _lutComputeBufferCache = new();
-    private static readonly Dictionary<string, RenderTexture> _gpuResultCache = new();
-    private static readonly Dictionary<string, Texture2D> _gpuAtlasTextureCache = new();
-    // Removed CPU pixel/texture caches (GPU-only path)
+    private const float MarkerInterval = 0.25f, OverlayInterval = 0.15f, MapModeInterval = 2f;
+
+    private readonly Dictionary<int, Texture2D> _pictures = new();
+    private Texture2D _overlayTexture;
+    private RawImage _overlayImage;
+    private MinimapMarkers _markers;
+    private MinimapPainter _painter;
+    private int _painterPlanet = -1;
+    private Color32[] _overlayPixels;
+    private MinimapPainter.TileState[] _states;
+    private readonly HashSet<int> _changedTiles = new();
+    private readonly HashSet<int> _repaintTiles = new();
+    private readonly HashSet<int> _markedTiles = new();
+    private bool _overlayStale;
+    private float _nextOverlay, _nextMarkers, _nextMapMode;
+    private TileSystem _tiles;
+    private CampaignMapModeController _mapModes;
+    private Coroutine _painting;
+
     private float _currentZoom = 1f;
-    private Vector2 _panOffset = Vector2.zero; // For panning around the zoomed minimap
-    private bool _isDragging = false;
-    private Vector2 _lastDragPosition;
+    private Vector2 _windowCenter = new Vector2(0.5f, 0.5f);
+    private bool _pressed;
     private GameManager _gameManager;
     private bool _minimapsPreGenerated = false;
     private TileLayer currentMinimapLayer = TileLayer.Surface;
     private readonly List<TileLayer> layerDropdownMapping = new();
     private LoadingPanelController _loadingPanel;
-    // Moons are separate planets now; no "onMoon" camera mode tracking.
-    private PlanetaryCameraManager _cachedCameraManager; // Cached reference to avoid repeated FindAnyObjectByType calls
-    private HexMapChunkManager _cachedChunkManager; // Cached reference
-    private Vector3 _lastMinimapCamPos; // Track camera position to skip redundant indicator updates
-    
-    // UI mirroring cache
+    private PlanetaryCameraManager _cachedCameraManager;
+    private HexMapChunkManager _cachedChunkManager;
     [SerializeField] private Camera uiCamera; // leave null for Screen Space - Overlay
-    private bool _isHorizontallyMirrored;
-    private bool _isVerticallyMirrored;
     private bool isSubscribedToWorldView;
     private bool suppressLayerDropdownCallback;
 
@@ -101,405 +90,40 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
     // Backward compatibility: external code can still query this; always true
     public bool PreGenerateAll => true;
 
-    // Expose LUT + atlas (planet-only accessors for overlay system)
-    public int[] GetPlanetLUT(int planetIndex, out int width, out int height)
-    {
-        width = minimapResolution.x; height = minimapResolution.y;
-        string key = $"P{planetIndex}_M0_W{width}_H{height}";
-        if (_bodyIndexLUT.TryGetValue(key, out var lut))
-        {
-            Debug.Log($"[MinimapUI] LUT cache hit for planet {planetIndex} key={key}");
-            return lut;
-        }
-        // Attempt to build if planet exists
-            var planetGenRef = _gameManager != null ? _gameManager.GetPlanetGenerator(planetIndex) : null;
-        var grid = planetGenRef?.Grid;
-        if (grid == null) return null;
-        return EnsureIndexLUTForBody(planetIndex, false, grid, width, height);
-    }
-
-    public Color32[] GetTileAtlasColors(int planetIndex, bool isMoon)
-    {
-        return GetTileAtlasColors(planetIndex, isMoon, TileLayer.Surface);
-    }
-
-    // New overload: request atlas colors for a specific occupancy layer (Surface/Underwater/Atmosphere/Orbit)
-    public Color32[] GetTileAtlasColors(int planetIndex, bool isMoon, TileLayer layer)
-    {
-        string key = $"P{planetIndex}_M{(isMoon?1:0)}_L{(int)layer}";
-        if (_tileAtlasCache.TryGetValue(key, out var atlas)) return atlas;
-        // Moons are treated as separate planets now; ignore isMoon and use the planet generator for the given index.
-        PlanetGenerator planetGen = _gameManager != null ? _gameManager.GetPlanetGenerator(planetIndex) : null;
-        HexGrid grid = planetGen?.Grid;
-        if (grid == null) return null;
-        Debug.Log($"[MinimapUI] Requesting tile atlas for planet {planetIndex} layer={layer} (tileCount={grid.TileCount})");
-        return EnsureTileColorAtlas(planetIndex, isMoon, grid, layer);
-    }
-
-    public Texture GetPlanetMinimapTexture(int planetIndex)
-    {
-        _minimapTextures.TryGetValue(planetIndex, out var tex);
-        return tex;
-    }
-
-    // Removed CPU helpers (UploadPixels, GetOrCreatePixelBuffer, CreateCpuTexture)
-
-    // Build or fetch a LUT mapping each minimap pixel to a tile index for a specific body
-    // PERFORMANCE: Now uses batched coroutine generation to avoid blocking
-    private int[] EnsureIndexLUTForBody(int planetIndex, bool isMoon, HexGrid grid, int width, int height)
-    {
-        if (grid == null) return null;
-        string key = $"P{planetIndex}_M{(isMoon ? 1 : 0)}_W{width}_H{height}";
-        if (_bodyIndexLUT.TryGetValue(key, out var cached)) return cached;
-
-        Debug.Log($"[MinimapUI] Starting LUT generation for planet {planetIndex} isMoon={isMoon} key={key} ({width}x{height})");
-        // Start batched generation coroutine
-        StartCoroutine(GenerateLUTBatched(planetIndex, isMoon, grid, width, height, key));
-        
-        // Return null for now - caller should wait for coroutine to complete
-        // For immediate use, we'll need to wait for the coroutine
-        return null;
-    }
-    
-    // Batched LUT generation - processes rows per frame to avoid blocking
-    private IEnumerator GenerateLUTBatched(int planetIndex, bool isMoon, HexGrid grid, int width, int height, string key)
-    {
-        Debug.Log($"[MinimapUI] GenerateLUTBatched begin for planet {planetIndex} key={key}");
-        var lut = new int[width * height];
-        float mapWidth = grid.MapWidth;
-        float mapHeight = grid.MapHeight;
-
-        // Process rows in batches to avoid blocking
-        int rowsProcessed = 0;
-        while (rowsProcessed < height)
-        {
-            int rowsThisFrame = Mathf.Min(lutRowsPerFrame, height - rowsProcessed);
-            
-            for (int y = rowsProcessed; y < rowsProcessed + rowsThisFrame; y++)
-            {
-                int yBase = y * width;
-                float v = (y + 0.5f) / height;
-                float worldZ = (v - 0.5f) * mapHeight;
-                for (int x = 0; x < width; x++)
-                {
-                    float u = (x + 0.5f) / width;
-                    float worldX = (u - 0.5f) * mapWidth;
-                    int tileIndex = grid.GetTileAtPosition(new Vector3(worldX, 0f, worldZ));
-                    lut[yBase + x] = tileIndex;
-                }
-            }
-            
-            rowsProcessed += rowsThisFrame;
-            yield return null; // Yield after processing batch
-        }
-
-        _bodyIndexLUT[key] = lut;
-        Debug.Log($"[MinimapUI] GenerateLUTBatched complete for planet {planetIndex} key={key}");
-    }
-    
-    // Synchronous version for immediate use (fallback)
-    private int[] EnsureIndexLUTForBodySync(int planetIndex, bool isMoon, HexGrid grid, int width, int height)
-    {
-        if (grid == null) return null;
-        string key = $"P{planetIndex}_M{(isMoon ? 1 : 0)}_W{width}_H{height}";
-        if (_bodyIndexLUT.TryGetValue(key, out var cached)) return cached;
-
-        Debug.Log($"[MinimapUI] Synchronous LUT generation START for planet={planetIndex} key={key} ({width}x{height})");
-
-        var lut = new int[width * height];
-        float mapWidth = grid.MapWidth;
-        float mapHeight = grid.MapHeight;
-
-        // Process all rows (for immediate use cases)
-        for (int y = 0; y < height; y++)
-        {
-            int yBase = y * width;
-            float v = (y + 0.5f) / height;
-            float worldZ = (v - 0.5f) * mapHeight;
-            for (int x = 0; x < width; x++)
-            {
-                float u = (x + 0.5f) / width;
-                float worldX = (u - 0.5f) * mapWidth;
-                int tileIndex = grid.GetTileAtPosition(new Vector3(worldX, 0f, worldZ));
-                lut[yBase + x] = tileIndex;
-            }
-        }
-
-    _bodyIndexLUT[key] = lut;
-    Debug.Log($"[MinimapUI] Synchronous LUT generation COMPLETE for planet={planetIndex} key={key}");
-    return lut;
-    }
-
-    // Flip a Color32 pixel buffer vertically in-place (row swap) to convert from
-    // bottom-left origin (Texture2D) to a top-left display orientation.
-    private static void FlipPixelsVertically(Color32[] pixels, int width, int height)
-    {
-        if (pixels == null || pixels.Length != width * height) return;
-        int half = height / 2;
-        var rowBuffer = new Color32[width];
-        for (int y = 0; y < half; y++)
-        {
-            int topRowStart = (height - 1 - y) * width;
-            int bottomRowStart = y * width;
-
-            // Swap rows using a small buffer
-            System.Array.Copy(pixels, bottomRowStart, rowBuffer, 0, width);
-            System.Array.Copy(pixels, topRowStart, pixels, bottomRowStart, width);
-            System.Array.Copy(rowBuffer, 0, pixels, topRowStart, width);
-        }
-    }
-
-    // Flip a Color32 pixel buffer horizontally in-place (column swap) to fix horizontal orientation
-    private static void FlipPixelsHorizontally(Color32[] pixels, int width, int height)
-    {
-        if (pixels == null || pixels.Length != width * height) return;
-        int half = width / 2;
-        for (int y = 0; y < height; y++)
-        {
-            int rowStart = y * width;
-            for (int x = 0; x < half; x++)
-            {
-                int leftIndex = rowStart + x;
-                int rightIndex = rowStart + (width - 1 - x);
-                
-                // Swap pixels
-                Color32 temp = pixels[leftIndex];
-                pixels[leftIndex] = pixels[rightIndex];
-                pixels[rightIndex] = temp;
-            }
-        }
-    }
-
-    // Cached tile data arrays to avoid repeated lookups
-    private static readonly Dictionary<string, HexTileData[]> _cachedTileDataArrays = new();
-
-    // Build or fetch a compact per-tile color atlas for a body (planet or moon).
-    // PERFORMANCE: Pre-caches all tile data to avoid per-tile lookups
-    // Atlas layout: square texture array flattened to Color32[] where index -> tileIndex mapping is stored in parallel by tile order.
-    private Color32[] EnsureTileColorAtlas(int planetIndex, bool isMoon, HexGrid grid, TileLayer layer = TileLayer.Surface)
-    {
-        if (!useTileColorAtlas || grid == null) return null;
-        string key = $"P{planetIndex}_M{(isMoon ? 1 : 0)}_L{(int)layer}";
-        if (_tileAtlasCache.TryGetValue(key, out var cached))
-        {
-            Debug.Log($"[MinimapUI] Tile atlas cache hit for planet {planetIndex} key={key} layer={layer}");
-            return cached;
-        }
-
-        int tileCount = grid.TileCount;
-        var atlas = new Color32[tileCount];
-        
-        // PERFORMANCE: Pre-cache all tile data once to avoid repeated lookups
-        string tileDataKey = $"TILEDATA_P{planetIndex}_M{(isMoon ? 1 : 0)}";
-        HexTileData[] tileDataArray;
-        
-        if (!_cachedTileDataArrays.TryGetValue(tileDataKey, out tileDataArray))
-        {
-            // Pre-fetch all tile data in one pass
-            tileDataArray = new HexTileData[tileCount];
-            // Moons are treated as separate planets now; prefer per-index generator and fall back to legacy single generator.
-                PlanetGenerator planetGen = _gameManager != null ? (_gameManager.GetPlanetGenerator(planetIndex) ?? _gameManager.planetGenerator) : null;
-
-        for (int i = 0; i < tileCount; i++)
-                {
-                    tileDataArray[i] = planetGen?.GetHexTileData(i);
-                
-                // Fallback to TileSystem if needed
-                if (tileDataArray[i] == null && TileSystem.Instance != null && TileSystem.Instance.IsReady())
-            {
-                    tileDataArray[i] = TileSystem.Instance.GetTileDataFromPlanet(i, planetIndex);
-            }
-            }
-            
-            _cachedTileDataArrays[tileDataKey] = tileDataArray;
-        }
-
-        // Now build atlas using pre-cached tile data (much faster)
-        for (int i = 0; i < tileCount; i++)
-        {
-            var tileData = tileDataArray[i];
-            Color baseColor;
-
-            if (tileData == null)
-            {
-                baseColor = new Color(0.35f, 0.35f, 0.35f);
-            }
-            else
-            {
-                // When viewing the Underwater layer, show underwaterBiome colors for ocean tiles
-                if (layer == TileLayer.Underwater && tileData.IsUnderwaterTile)
-                    baseColor = GetDefaultBiomeColour(tileData.underwaterBiome);
-                else
-                    baseColor = GetDefaultBiomeColour(tileData.biome);
-
-                baseColor = GetReadableMinimapColor(tileData, layer, baseColor);
-            }
-
-            // If there is an occupant on this layer, tint/highlight the tile so the minimap shows units/resources/improvements
-            // Centralized, multi-planet-aware occupancy lookup (returns null when no occupant)
-            GameObject occupant = TileOccupancyManager.GetOccupantObjectForTileWithFallback(i, layer, planetIndex);
-
-            Color final = baseColor;
-            if (occupant != null)
-            {
-                // Choose overlay color by type
-                Color overlay = new Color(0.98f, 0.86f, 0.20f);
-                if (occupant.GetComponent<BaseUnit>() != null) overlay = new Color(0.90f, 0.28f, 0.20f);
-                else if (occupant.GetComponent<ResourceInstance>() != null) overlay = new Color(0.98f, 0.86f, 0.20f);
-                else if (occupant.GetComponent<ImprovementInstance>() != null) overlay = new Color(0.24f, 0.86f, 0.94f);
-                else overlay = Color.white;
-
-                // Blend overlay over base so biome still reads through
-                final = Color.Lerp(baseColor, overlay, 0.58f);
-            }
-
-            atlas[i] = (Color32)final;
-        }
-
-        _tileAtlasCache[key] = atlas;
-        Debug.Log($"[MinimapUI] Built tile atlas for planet {planetIndex} key={key} layer={layer} tiles={atlas.Length}");
-        return atlas;
-    }
-
-    // Convert a Color32[] atlas into a GPU Texture2D for the compute shader.
-    // Packs the atlas into 2D to avoid exceeding max texture width for large planets.
-    private Texture2D BuildAtlasTextureForGPU(Color32[] atlas, string cacheKey)
-    {
-        if (atlas == null || atlas.Length == 0) return null;
-        int maxSupported = Mathf.Max(1, SystemInfo.maxTextureSize);
-        int atlasWidth = Mathf.Min(atlas.Length, Mathf.Min(maxSupported, 8192));
-        int atlasHeight = 1 + (atlas.Length - 1) / atlasWidth;
-        if (_gpuAtlasTextureCache.TryGetValue(cacheKey, out var existing))
-        {
-            // Guard against destroyed Unity objects surviving in the static cache
-            // (e.g. after scene reload — the C# reference persists but the native object is gone)
-            if (existing == null)
-            {
-                _gpuAtlasTextureCache.Remove(cacheKey);
-            }
-            else if (existing.width == atlasWidth && existing.height == atlasHeight)
-            {
-                return existing;
-            }
-            else
-            {
-                Destroy(existing);
-                _gpuAtlasTextureCache.Remove(cacheKey);
-            }
-        }
-        var tex = new Texture2D(atlasWidth, atlasHeight, TextureFormat.RGBA32, false)
-        {
-            wrapMode = TextureWrapMode.Clamp,
-            filterMode = FilterMode.Point
-        };
-        // Safe upload: pad final row so SetPixels32 receives width*height pixels.
-        int pixelCount = atlasWidth * atlasHeight;
-        if (pixelCount == atlas.Length)
-            tex.SetPixels32(atlas);
-        else
-        {
-            var pixels = tex.GetRawTextureData<Color32>();
-            Unity.Collections.NativeArray<Color32>.Copy(atlas, 0, pixels, 0, atlas.Length);
-        }
-        tex.Apply(false, true);
-        _gpuAtlasTextureCache[cacheKey] = tex;
-        return tex;
-    }
-
-    // Create or fetch a compute buffer for a LUT array for given key
-    private ComputeBuffer EnsureLUTComputeBuffer(string key, int[] lut)
-    {
-        if (lut == null) return null;
-        if (_lutComputeBufferCache.TryGetValue(key, out var buf))
-        {
-            if (buf.count == lut.Length) return buf;
-            buf.Release();
-            _lutComputeBufferCache.Remove(key);
-        }
-        var newBuf = new ComputeBuffer(lut.Length, sizeof(int));
-        newBuf.SetData(lut);
-        _lutComputeBufferCache[key] = newBuf;
-        return newBuf;
-    }
-
-    // Dispatch compute shader to fill a RenderTexture result. Returns a Texture2D (CPU) ready to be used by UI.
-    // Run compute shader and return the RenderTexture result (no CPU readback).
-    private RenderTexture RunComputeMinimap(int planetIndex, bool isMoon, int width, int height, int[] lut, Color32[] atlas)
-    {
-        if (minimapComputeShader == null || lut == null || atlas == null) return null;
-
-        string key = $"P{planetIndex}_M{(isMoon?1:0)}_W{width}_H{height}";
-
-        // Ensure LUT compute buffer
-        var lutBuf = EnsureLUTComputeBuffer(key, lut);
-        if (lutBuf == null) return null;
-
-        // Build atlas texture (cached)
-        string atlasKey = $"P{planetIndex}_M{(isMoon?1:0)}_L{(int)currentMinimapLayer}_ATLAS_{atlas.Length}";
-        var atlasTex = BuildAtlasTextureForGPU(atlas, atlasKey);
-        if (atlasTex == null) return null;
-
-        // Ensure result render texture
-        RenderTexture rt;
-        if (!_gpuResultCache.TryGetValue(key, out rt) || rt == null || rt.width != width || rt.height != height)
-        {
-            if (rt != null) { rt.Release(); Destroy(rt); }
-            rt = new RenderTexture(width, height, 0, RenderTextureFormat.ARGB32)
-            {
-                enableRandomWrite = true,
-                filterMode = FilterMode.Point
-            };
-            rt.Create();
-            _gpuResultCache[key] = rt;
-        }
-
-        int kernel = minimapComputeShader.FindKernel("CSMain");
-        minimapComputeShader.SetBuffer(kernel, "_LUT", lutBuf);
-        minimapComputeShader.SetTexture(kernel, "_TileAtlas", atlasTex);
-        minimapComputeShader.SetTexture(kernel, "_Result", rt);
-        minimapComputeShader.SetInt("_Width", width);
-        minimapComputeShader.SetInt("_Height", height);
-        minimapComputeShader.SetInt("_TileCount", atlas.Length);
-        minimapComputeShader.SetInt("_TileAtlasWidth", atlasTex.width);
-
-        // Gridlines (tile borders) overlay.
-        minimapComputeShader.SetInt("_DrawGridLines", 1);
-        minimapComputeShader.SetInt("_GridLineWidthPixels", Mathf.Clamp(baseTileOutlineWidthPixels, 1, 4));
-        // Slightly cool border tint with restrained alpha so borders stay crisp without muddying fills.
-        minimapComputeShader.SetVector("_GridLineColor", new Vector4(0.06f, 0.10f, 0.15f, 0.28f));
-
-        int tx = Mathf.CeilToInt(width / 8f);
-        int ty = Mathf.CeilToInt(height / 8f);
-        minimapComputeShader.Dispatch(kernel, tx, ty, 1);
-
-        
-
-        return rt;
-    }
+    /// <summary>The painted ground of a planet, or null while it has none.</summary>
+    public Texture GetPlanetMinimapTexture(int planetIndex) => _pictures.TryGetValue(planetIndex, out var picture) ? picture : null;
 
     void Awake()
     {
         ConfigureCampaignMapPanel();
-        // Flush all static caches on scene load. These survive scene transitions because
-        // they are static, but the Unity objects they reference (Texture2D, RenderTexture,
-        // ComputeBuffer) get destroyed when the scene unloads. Accessing a destroyed
-        // native object via a stale C# reference causes MissingReferenceException and
-        // kills the generation coroutine, freezing the game.
-        ClearAllStaticCaches();
-
-        // Minimap color mode is centralized in MinimapColorProvider.
-        // BiomeColorHelper is now a pure default palette helper (no provider lookup / no global mode).
         BiomeColorHelper.ClearCache();
         _gameManager = GameManager.Instance;
         _loadingPanel = FindAnyObjectByType<LoadingPanelController>();
-        _cachedCameraManager = FindAnyObjectByType<PlanetaryCameraManager>(); // Cache camera manager reference
-
-    // if (minimapImage == null) { /* optional: assign via inspector */ }
-
-        // Hide individual UI elements during loading, but keep GameObject active for coroutines
-        // Hide UI while we generate minimaps (always pre-generation now)
+        _cachedCameraManager = FindAnyObjectByType<PlanetaryCameraManager>();
+        if (positionIndicator != null) positionIndicator.gameObject.SetActive(false);
+        BuildLayers();
+        // Hidden while loading. The object itself stays active for coroutines and so GameManager can find it.
         RefreshUIVisibility();
+    }
 
+    private void BuildLayers()
+    {
+        if (minimapImage == null || _markers != null) return;
+        if (minimapImage.GetComponent<RectMask2D>() == null) minimapImage.gameObject.AddComponent<RectMask2D>();
+        T Layer<T>(string layerName) where T : Graphic
+        {
+            var layer = new GameObject(layerName, typeof(RectTransform)).AddComponent<T>();
+            var rect = layer.rectTransform;
+            rect.SetParent(minimapImage.transform, false);
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            layer.raycastTarget = false;
+            return layer;
+        }
+        _overlayImage = Layer<RawImage>("Territory and Exploration");
+        _overlayImage.enabled = false;
+        _markers = Layer<MinimapMarkers>("Markers");
     }
 
     /// <summary>
@@ -542,14 +166,6 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
         {
             var canvasGroup = zoomLevelText.GetComponent<CanvasGroup>();
             if (canvasGroup == null) canvasGroup = zoomLevelText.gameObject.AddComponent<CanvasGroup>();
-            canvasGroup.alpha = 0;
-            canvasGroup.interactable = false;
-            canvasGroup.blocksRaycasts = false;
-        }
-        if (positionIndicator != null) 
-        {
-            var canvasGroup = positionIndicator.GetComponent<CanvasGroup>();
-            if (canvasGroup == null) canvasGroup = positionIndicator.gameObject.AddComponent<CanvasGroup>();
             canvasGroup.alpha = 0;
             canvasGroup.interactable = false;
             canvasGroup.blocksRaycasts = false;
@@ -603,16 +219,6 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
                 canvasGroup.blocksRaycasts = true;
             }
         }
-        if (positionIndicator != null) 
-        {
-            var canvasGroup = positionIndicator.GetComponent<CanvasGroup>();
-            if (canvasGroup != null)
-            {
-                canvasGroup.alpha = 1;
-                canvasGroup.interactable = true;
-                canvasGroup.blocksRaycasts = true;
-            }
-        }
     }
 
     private void ConfigureCampaignMapPanel()
@@ -626,7 +232,7 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
     private void FitCampaignMapPanel()
     {
         if (styledPanel == null || !(transform is RectTransform canvasRect) || canvasRect.rect.width <= 0f) return;
-        float scale = Mathf.Clamp(Mathf.Min(canvasRect.rect.width / 1366f, canvasRect.rect.height / 768f), .55f, 1f);
+        float scale = Mathf.Clamp(Mathf.Min(canvasRect.rect.width / 1366f, canvasRect.rect.height / 768f), .55f, 1.15f);
         styledPanel.localScale = new Vector3(scale, scale, 1f);
     }
 
@@ -666,25 +272,17 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
 
     void Update()
     {
-        if (!CanDisplayUIElements()) return;
-
-        // Only update position indicator when the camera has actually moved
-        var cam = Camera.main;
-        if (cam != null)
-        {
-            Vector3 camPos = cam.transform.position;
-            if ((camPos - _lastMinimapCamPos).sqrMagnitude > 0.01f)
-            {
-                _lastMinimapCamPos = camPos;
-                UpdatePositionIndicator();
-            }
-        }
+        if (!CanDisplayUIElements() || _painter == null) return;
+        MoveWindow(false);
+        UpdateView();
+        float now = Time.unscaledTime;
+        if (_mapModes != null && _mapModes.CurrentMode != CampaignMapMode.Normal && now >= _nextMapMode) _overlayStale = true;
+        if (now >= _nextOverlay && (_overlayStale || _changedTiles.Count > 0)) UpdateOverlay();
+        if (now >= _nextMarkers) UpdateMarkers();
     }
 
     private void OnEnable()
     {
-        RefreshMirrorFlags();
-
         // Subscribe to game completion event instead of individual planet events
         _gameManager = GameManager.Instance ?? _gameManager;
         if (_gameManager != null)
@@ -708,150 +306,81 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
             _gameManager.OnPlanetReady -= HandlePlanetSwitched;
         }
 
+        _painting = null;
+        _pressed = false;
+        BindTiles(null);
         UnsubscribeWorldViewContext();
     }
 
-    /// <summary>
-    /// Called when a planet becomes the active planet (including switches).
-    /// Automatically refreshes the minimap to show the new current planet.
-    /// </summary>
+    private void OnDestroy()
+    {
+        ForgetPictures();
+        if (_overlayTexture != null) Destroy(_overlayTexture);
+    }
+
+    /// <summary>Called when a planet becomes the active planet (including switches).</summary>
     private void HandlePlanetSwitched(int planetIndex)
     {
-        // Only update if the minimap is actually visible and ready
-        if (!gameObject.activeInHierarchy) return;
-        if (_gameManager == null) return;
-
-        // Don't trigger sync minimap generation during loading — PreGenerateAllMinimaps handles it.
-        // Without this guard, OnPlanetReady fires during planet generation, which calls
-        // ShowMinimapForPlanet → GenerateBodyMinimapImmediate → EnsureIndexLUTForBodySync,
-        // causing a full synchronous LUT build (500K+ calls) that stalls the main thread.
-        if (!_minimapsPreGenerated) return;
-
-        // Ensure we show the CURRENT planet (the one the player is on)
+        // During loading PreGenerateAllMinimaps does the work.
+        if (!gameObject.activeInHierarchy || _gameManager == null || !_minimapsPreGenerated) return;
         ShowMinimapForPlanet(GetViewedPlanetIndex());
     }
 
-    /// <summary>
-    /// Called when the game has finished startup. Initializes minimap UI and starts pre-generation if needed.
-    /// </summary>
+    /// <summary>Called when the game has finished startup.</summary>
     private void HandleGameStarted()
     {
         _gameManager = GameManager.Instance ?? _gameManager;
         _loadingPanel = LoadingPanelController.Instance ?? _loadingPanel;
-
-        // If minimaps were already generated, just show UI and display current planet
-        if (_minimapsPreGenerated)
+        if (!_minimapsPreGenerated)
         {
-            // Planet dropdown removed — minimap always tracks current planet
-            ShowMinimapForPlanet(GetViewedPlanetIndex());
-            SyncMinimapLayerFromWorldView();
-            BuildLayerDropdown();
-            RefreshUIVisibility();
+            StartCoroutine(PreGenerateAllMinimaps());
             return;
         }
-
-        // Otherwise start pre-generation
-        StartCoroutine(PreGenerateAllMinimaps());
+        SyncMinimapLayerFromWorldView();
+        ShowMinimapForPlanet(GetViewedPlanetIndex());
+        BuildLayerDropdown();
+        RefreshUIVisibility();
     }
 
-    void Start()
-    {
-        // Don't initialize minimap display until game is ready
-        // ShowMinimapForPlanet() will be called in HandleGameStarted()
-    }
-
-    // Keep flags fresh if layout / anchors / scaling changes
     protected void OnRectTransformDimensionsChange()
     {
         FitCampaignMapPanel();
-        if (isActiveAndEnabled) RefreshMirrorFlags();
     }
 
-    /// <summary>
-    /// Trigger minimap pre-generation (called by GameManager when planets are ready)
-    /// </summary>
+    /// <summary>Trigger minimap pre-generation (called by GameManager when planets are ready).</summary>
     public void StartMinimapGeneration()
     {
-        // Ensure the GameObject is active before starting coroutines
-        if (!gameObject.activeSelf)
-        {
-            gameObject.SetActive(true);
-        }
-        
+        if (!gameObject.activeSelf) gameObject.SetActive(true);
         StartCoroutine(PreGenerateAllMinimaps());
     }
 
-    /// <summary>
-    /// Pre-generate all minimaps with performance optimizations
-    /// </summary>
+    /// <summary>Paints the current planet. The others are painted when the player first switches to them.</summary>
     public IEnumerator PreGenerateAllMinimaps()
     {
-        if (_minimapsPreGenerated) yield break; // guard if called twice
-        _minimapsPreGenerated = false;
+        if (_minimapsPreGenerated) yield break;
         RefreshUIVisibility();
-
-        // Clear existing textures
-        ClearMinimapCache();
-
-        
-
-        int totalPlanets = 0;
-        if (_gameManager != null)
+        ForgetPictures();
+        SyncMinimapLayerFromWorldView();
+        int planetIndex = GetViewedPlanetIndex();
+        if (Planet(planetIndex) == null) yield break;
+        if (_loadingPanel != null)
         {
-            var planetData = _gameManager.GetPlanetData();
-            totalPlanets = planetData?.Count ?? 0;
-            if (totalPlanets == 0)
-            {
-                int generatorCount = 0;
-                for (int i = 0; i < 20; i++)
-                {
-                    var gen = _gameManager.GetPlanetGenerator(i);
-                    if (gen != null)
-                    {
-                        generatorCount = i + 1;
-                    }
-                }
-                totalPlanets = generatorCount;
-            }
-            if (totalPlanets == 0 && _gameManager.planetGenerator != null) totalPlanets = 1;
+            _loadingPanel.SetProgress(0.9f);
+            _loadingPanel.SetStatus($"Drawing the map of {GetPlanetName(planetIndex)}...");
         }
-
-        if (totalPlanets == 0)
-        {
-            _minimapsPreGenerated = false;
-            yield break;
-        }
-
-
-        // Only generate the minimap for the CURRENT planet to save memory.
-        // Other planets' minimaps are generated on-demand when the player switches to them.
-        // Previously this loop ran for ALL planets (up to 13), consuming ~78MB+ of LUTs,
-        // atlases, GPU buffers, and textures — causing out-of-memory on smaller systems.
-        int currentIdx = GetViewedPlanetIndex();
-        if (currentIdx < totalPlanets)
-        {
-            string planetName = GetPlanetName(currentIdx);
-            if (_loadingPanel != null)
-            {
-                _loadingPanel.SetProgress(0.9f);
-                _loadingPanel.SetStatus($"Generating minimap for {planetName}...");
-            }
-            yield return StartCoroutine(GenerateBodyMinimapCoroutine(currentIdx, false, minimapResolution));
-        }
-        
+        yield return PaintPlanet(planetIndex);
         _minimapsPreGenerated = true;
 
-        // Signal LoadingPanelController that minimap generation is complete
-        if (LoadingPanelController.Instance != null)
-        {
-            LoadingPanelController.Instance.OnMinimapGenerationComplete();
-        }
-
-        SyncMinimapLayerFromWorldView();
+        if (LoadingPanelController.Instance != null) LoadingPanelController.Instance.OnMinimapGenerationComplete();
         BuildLayerDropdown();
-        // Show the current planet's minimap
-        ShowMinimapForPlanet(currentIdx);
+        ShowMinimapForPlanet(planetIndex);
         RefreshUIVisibility();
+    }
+
+    private PlanetGenerator Planet(int planetIndex)
+    {
+        PlanetGenerator planet = _gameManager != null ? _gameManager.GetPlanetGenerator(planetIndex) ?? _gameManager.planetGenerator : null;
+        return planet != null && planet.Grid != null && planet.Grid.IsBuilt ? planet : null;
     }
 
     private string GetPlanetName(int planetIndex)
@@ -869,184 +398,51 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
         return "Planet";
     }
 
-    // Unified coroutine (GPU-only) for planet or moon
-    // PERFORMANCE: Batched generation with reduced yields
-    private IEnumerator GenerateBodyMinimapCoroutine(int planetIndex, bool isMoon, Vector2Int resolution)
+    private IEnumerator PaintPlanet(int planetIndex)
     {
-        PlanetGenerator planetGenRef = null;
-        // Moons are treated as separate planets now; ignore isMoon and use the planet generator for the given index.
-            planetGenRef = _gameManager != null ? (_gameManager.GetPlanetGenerator(planetIndex) ?? _gameManager.planetGenerator) : null;
-
-        var grid = planetGenRef?.Grid;
-        if (grid == null || grid.TileCount == 0) yield break;
-
-        int width = resolution.x;
-        int height = resolution.y;
-        
-        // PERFORMANCE: Generate LUT in batched coroutine and wait for it
-        string lutKey = $"P{planetIndex}_M{(isMoon ? 1 : 0)}_W{width}_H{height}";
-        int[] lut = null;
-        
-        // Check if already cached
-        if (!_bodyIndexLUT.TryGetValue(lutKey, out lut))
+        PlanetGenerator planet = Planet(planetIndex);
+        if (planet == null) yield break;
+        var painter = new MinimapPainter(planet.Grid, pictureWidth);
+        var pixels = new Color32[painter.width * painter.height];
+        foreach (float _ in painter.Paint(planet.GetHexTileData, currentMinimapLayer == TileLayer.Underwater, pixels)) yield return null;
+        var picture = new Texture2D(painter.width, painter.height, TextureFormat.RGBA32, true)
         {
-            // Start batched generation
-            yield return StartCoroutine(GenerateLUTBatched(planetIndex, isMoon, grid, width, height, lutKey));
-            
-            // Retrieve the generated LUT
-            if (!_bodyIndexLUT.TryGetValue(lutKey, out lut) || lut == null)
-            {
-                Debug.LogWarning($"[MinimapUI] Failed to generate LUT for {(isMoon ? "Moon" : "Planet")} {planetIndex}");
-                yield break;
-            }
-        }
+            name = "Minimap " + planetIndex, wrapModeU = TextureWrapMode.Repeat, wrapModeV = TextureWrapMode.Clamp,
+            filterMode = FilterMode.Trilinear, mipMapBias = -0.6f, hideFlags = HideFlags.DontSave
+        };
+        picture.SetPixels32(pixels);
+        picture.Apply(true, true);
+        if (_pictures.TryGetValue(planetIndex, out var old) && old != null) Destroy(old);
+        _pictures[planetIndex] = picture;
 
-        // PERFORMANCE: Pre-cache tile data and build atlas (batched) for selected layer
-        Color32[] tileAtlas = EnsureTileColorAtlas(planetIndex, isMoon, grid, currentMinimapLayer);
-        if (tileAtlas == null)
+        _painter = painter;
+        _painterPlanet = planetIndex;
+        _states = new MinimapPainter.TileState[planet.Grid.TileCount];
+        _overlayPixels = new Color32[pixels.Length];
+        if (_overlayTexture != null) Destroy(_overlayTexture);
+        _overlayTexture = new Texture2D(painter.width, painter.height, TextureFormat.RGBA32, true)
         {
-            Debug.LogWarning($"[MinimapUI] Failed to generate tile atlas for {(isMoon ? "Moon" : "Planet")} {planetIndex}");
-            yield break;
-        }
-        
-        // Yield once after atlas generation to allow frame update
-        yield return null;
-
-        // Try GPU path
-        if (minimapComputeShader != null && tileAtlas != null)
-        {
-            var gpuRT = RunComputeMinimap(planetIndex, isMoon, width, height, lut, tileAtlas);
-            if (gpuRT != null)
-            {
-                _minimapTextures[planetIndex] = gpuRT;
-                yield break;
-            }
-        }
-
-        // GPU unavailable or atlas missing: skip (no CPU fallback)
-        Debug.LogWarning($"[MinimapUI] {(isMoon ? "Moon" : "Planet")} {planetIndex} minimap skipped (GPU path unavailable).");
+            name = "Minimap Overlay", wrapModeU = TextureWrapMode.Repeat, wrapModeV = TextureWrapMode.Clamp,
+            filterMode = FilterMode.Trilinear, mipMapBias = -0.6f, hideFlags = HideFlags.DontSave
+        };
+        _overlayStale = true;
     }
 
-    // Immediate generation (no yielding) used only if something missing at display time
-    // PERFORMANCE: Uses synchronous LUT generation for immediate use
-    private Texture GenerateBodyMinimapImmediate(int planetIndex, bool isMoon)
+    private void ForgetPictures()
     {
-        PlanetGenerator planetGenRef = _gameManager != null ? (_gameManager.GetPlanetGenerator(planetIndex) ?? _gameManager.planetGenerator) : null;
-        var grid = planetGenRef?.Grid;
-        if (grid == null || grid.TileCount == 0) return null;
-        int width = minimapResolution.x; int height = minimapResolution.y;
-        
-        // Use synchronous LUT generation for immediate use
-        var lut = EnsureIndexLUTForBodySync(planetIndex, isMoon, grid, width, height);
-        if (lut == null) return null;
-        
-        var atlas = EnsureTileColorAtlas(planetIndex, isMoon, grid, currentMinimapLayer);
-        if (minimapComputeShader != null && atlas != null)
-        {
-            var gpuRT = RunComputeMinimap(planetIndex, isMoon, width, height, lut, atlas);
-            if (gpuRT != null)
-            {
-                _minimapTextures[planetIndex] = gpuRT;
-                return gpuRT;
-            }
-        }
-        return null; // no CPU fallback
+        foreach (var picture in _pictures.Values) if (picture != null) Destroy(picture);
+        _pictures.Clear();
+        _painter = null;
+        _painterPlanet = -1;
     }
 
-
-    /// <summary>
-    /// Clear the minimap cache (useful for debugging and forcing regeneration)
-    /// </summary>
     [ContextMenu("Clear Minimap Cache")]
     public void ClearMinimapCache()
     {
-        // Release and destroy CPU and GPU textures safely
-        foreach (var tex in _minimapTextures.Values)
-        {
-            if (tex == null) continue;
-            if (tex is RenderTexture rt)
-            {
-                rt.Release();
-                Destroy(rt);
-            }
-            else
-            {
-                Destroy(tex);
-            }
-        }
-        _minimapTextures.Clear();
-        _minimapsPreGenerated = false;
-    // Clear per-body tile atlas cache as it depends on tile data
-    _tileAtlasCache.Clear();
-        // Release GPU resources
-        foreach (var kv in _lutComputeBufferCache)
-        {
-            kv.Value?.Release();
-            kv.Value?.Dispose(); // CRITICAL: Dispose ComputeBuffers to prevent GPU memory leaks
-        }
-        _lutComputeBufferCache.Clear();
-        foreach (var kv in _gpuResultCache)
-        {
-            if (kv.Value != null)
-            {
-                kv.Value.Release();
-                Destroy(kv.Value);
-            }
-        }
-        _gpuResultCache.Clear();
-        foreach (var kv in _gpuAtlasTextureCache)
-        {
-            if (kv.Value != null) Destroy(kv.Value);
-        }
-        _gpuAtlasTextureCache.Clear();
+        ForgetPictures();
+        if (_minimapsPreGenerated && isActiveAndEnabled) ShowMinimapForPlanet(GetViewedPlanetIndex());
     }
 
-    /// <summary>
-    /// Flush every static cache unconditionally. Called in Awake() so that stale
-    /// references from a previous scene/game session can never survive into a new one.
-    /// Unlike ClearMinimapCache, this also wipes LUT and tile-data caches.
-    /// </summary>
-    private void ClearAllStaticCaches()
-    {
-        // Safely destroy any surviving Unity objects before clearing
-        foreach (var kv in _gpuAtlasTextureCache)
-        {
-            if (kv.Value != null) Destroy(kv.Value);
-        }
-        _gpuAtlasTextureCache.Clear();
-
-        foreach (var kv in _gpuResultCache)
-        {
-            if (kv.Value != null)
-            {
-                kv.Value.Release();
-                Destroy(kv.Value);
-            }
-        }
-        _gpuResultCache.Clear();
-
-        foreach (var kv in _lutComputeBufferCache)
-        {
-            try { kv.Value?.Release(); kv.Value?.Dispose(); } catch { /* already disposed */ }
-        }
-        _lutComputeBufferCache.Clear();
-
-        foreach (var tex in _minimapTextures.Values)
-        {
-            if (tex == null) continue;
-            if (tex is RenderTexture rt) { rt.Release(); Destroy(rt); }
-            else Destroy(tex);
-        }
-        _minimapTextures.Clear();
-
-        _tileAtlasCache.Clear();
-        _bodyIndexLUT.Clear();
-        _cachedTileDataArrays.Clear();
-        _minimapsPreGenerated = false;
-    }
-
-    // ...existing code...
-    
     /// <summary>
     /// Check if any loading panel is currently active
     /// </summary>
@@ -1059,54 +455,11 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
         return false;
     }
     
-    /// <summary>
-    /// Public method to trigger deferred initialization (called by LoadingPanelController)
-    /// </summary>
+    /// <summary>Public method to trigger deferred initialization (called by LoadingPanelController).</summary>
     public void TriggerDeferredInitialization()
     {
         RefreshUIVisibility();
-
-        if (CanDisplayUIElements())
-        {
-            ShowMinimapForPlanet(GetViewedPlanetIndex());
-        }
-    }
-
-    // Remove the old planet-specific event handlers - no longer needed
-    // Minimaps will be generated when OnGameStarted fires
-
-    /// <summary>
-    /// Detect if the RawImage is mirrored by the UI transform stack.
-    /// </summary>
-    private void RefreshMirrorFlags()
-    {
-        if (minimapImage == null) return;
-
-        // Auto-pick UI camera when not set
-        if (uiCamera == null)
-        {
-            var canvas = minimapImage.canvas;
-            if (canvas && canvas.renderMode != RenderMode.ScreenSpaceOverlay)
-                uiCamera = canvas.worldCamera;
-        }
-
-        var rt = minimapImage.rectTransform;
-
-        // Get four world corners (bl, tl, tr, br)
-        Vector3[] wc = new Vector3[4];
-        rt.GetWorldCorners(wc);
-
-        // Project to screen space (camera can be null for Overlay)
-        Vector2 bl = RectTransformUtility.WorldToScreenPoint(uiCamera, wc[0]);
-        Vector2 tl = RectTransformUtility.WorldToScreenPoint(uiCamera, wc[1]);
-        Vector2 tr = RectTransformUtility.WorldToScreenPoint(uiCamera, wc[2]);
-        Vector2 br = RectTransformUtility.WorldToScreenPoint(uiCamera, wc[3]);
-
-        // If the right edge is to the left of the left edge, it's mirrored on X
-        _isHorizontallyMirrored = (br.x < bl.x) || (tr.x < tl.x);
-        // If the top edge is below the bottom edge, it's mirrored on Y
-        _isVerticallyMirrored   = (tl.y < bl.y) || (tr.y < br.y);
-
+        if (CanDisplayUIElements()) ShowMinimapForPlanet(GetViewedPlanetIndex());
     }
 
     private void BuildLayerDropdown()
@@ -1152,13 +505,8 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
         if (layerManager != null)
             layerManager.SetOnlyLayerVisible(ToPlanetLayer(currentMinimapLayer));
 
-        // Clear cached atlases and textures so the minimap regenerates for new layer
-        _tileAtlasCache.Clear();
-        _minimapTextures.Clear();
-        _minimapsPreGenerated = false;
-        // Show currently selected planet minimap (regenerates on demand)
-        int planetIndex = GetViewedPlanetIndex();
-        ShowMinimapForPlanet(planetIndex);
+        ForgetPictures();
+        ShowMinimapForPlanet(GetViewedPlanetIndex());
     }
 
     private void AddLayerOption(LayerManager layerManager, GameManager.PlanetLayerType planetLayer, string label, TileLayer tileLayer, List<TMP_Dropdown.OptionData> options)
@@ -1212,8 +560,13 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
         if (!gameObject.activeInHierarchy)
             return;
 
-        if (state.PlanetLayer.HasValue)
+        if (state.PlanetLayer.HasValue && currentMinimapLayer != ToTileLayer(state.PlanetLayer.Value))
+        {
+            // Only the seabed looks different from above.
+            bool repaint = currentMinimapLayer == TileLayer.Underwater || state.PlanetLayer.Value == GameManager.PlanetLayerType.Underwater;
             currentMinimapLayer = ToTileLayer(state.PlanetLayer.Value);
+            if (repaint) ForgetPictures();
+        }
 
         BuildLayerDropdown();
 
@@ -1258,277 +611,282 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
 
     private void ShowMinimapForPlanet(int planetIndex)
     {
-        // Single minimap generation path:
-        // - Default biome colors only (BiomeColorHelper)
-        // - GPU compute path (with gridlines) when available
-        // - No reuse of chunk-manager map textures (prevents duplicated caches & divergent outputs)
-        if (_minimapsPreGenerated)
+        if (minimapImage == null || !isActiveAndEnabled) return;
+        if (_painterPlanet != planetIndex || _painter == null || !_pictures.ContainsKey(planetIndex))
         {
-            // Use pre-generated texture when present; otherwise, generate on-demand
-                if (_minimapTextures.TryGetValue(planetIndex, out var tex) && tex != null)
-                {
-                    if (minimapImage != null)
-                    {
-                        // If the cached texture is a GPU RenderTexture, assign it directly to the RawImage
-                        if (tex is RenderTexture rt)
-                            minimapImage.texture = rt;
-                        else
-                            minimapImage.texture = tex;
-                    }
-                    ResetZoom();
-                }
-                else
-                {
-                    var generated = GenerateBodyMinimapImmediate(planetIndex, false);
-                    if (generated != null && minimapImage != null) minimapImage.texture = generated;
-                    ResetZoom();
-            }
+            if (_painting != null) StopCoroutine(_painting);
+            _painting = StartCoroutine(PaintAndShow(planetIndex));
+            return;
+        }
+        minimapImage.texture = _pictures[planetIndex];
+        _overlayImage.texture = _overlayTexture;
+        _overlayImage.enabled = true;
+        BindTiles(TileSystem.GetForPlanet(planetIndex));
+        ResetZoom();
+        MoveWindow(true);
+        UpdateOverlay();
+        UpdateMarkers();
+    }
+
+    private IEnumerator PaintAndShow(int planetIndex)
+    {
+        yield return PaintPlanet(planetIndex);
+        _painting = null;
+        if (_painterPlanet == planetIndex) ShowMinimapForPlanet(planetIndex);
+    }
+
+    // ---------------------------------------------------------------- territory and exploration
+
+    private void BindTiles(TileSystem tiles)
+    {
+        if (_tiles != null)
+        {
+            _tiles.OnTileOwnerChanged -= HandleOwnerChanged;
+            _tiles.OnFogChanged -= HandleFogChanged;
+            _tiles.OnMergedFogRebuilt -= HandleEverythingChanged;
+        }
+        if (_mapModes != null)
+        {
+            _mapModes.MapModeChanged -= HandleMapModeChanged;
+            _mapModes.LegendChanged -= HandleEverythingChanged;
+        }
+        _tiles = tiles;
+        _mapModes = tiles != null ? CampaignMapModeController.Instance : null;
+        if (_tiles != null)
+        {
+            _tiles.OnTileOwnerChanged += HandleOwnerChanged;
+            _tiles.OnFogChanged += HandleFogChanged;
+            _tiles.OnMergedFogRebuilt += HandleEverythingChanged;
+        }
+        if (_mapModes != null)
+        {
+            _mapModes.MapModeChanged += HandleMapModeChanged;
+            _mapModes.LegendChanged += HandleEverythingChanged;
+        }
+        _overlayStale = true;
+    }
+
+    private void HandleOwnerChanged(int tile, int oldOwner, int newOwner) => _changedTiles.Add(tile);
+    private void HandleFogChanged(int civ, List<int> tiles)
+    {
+        if (civ == _tiles.localPlayerCivId || _tiles.alliedCivs.Contains(civ)) _changedTiles.UnionWith(tiles);
+    }
+    private void HandleEverythingChanged() => _overlayStale = true;
+    private void HandleMapModeChanged(CampaignMapMode mode) => _overlayStale = true;
+
+    private void UpdateOverlay()
+    {
+        _nextOverlay = Time.unscaledTime + OverlayInterval;
+        _nextMapMode = Time.unscaledTime + MapModeInterval;
+        if (_tiles == null || !_tiles.IsReady() || _painter == null || _overlayTexture == null) return;
+        byte[] fog = _tiles.enableFogOfWar ? _tiles.GetMergedFogArray() : null;
+        var grid = Planet(_painterPlanet)?.Grid;
+        if (grid == null || grid.TileCount != _states.Length) return;
+        if (_overlayStale)
+        {
+            for (int i = 0; i < _states.Length; i++) _states[i] = Look(i, fog);
+            _painter.PaintOverlay(_states, _overlayPixels);
         }
         else
         {
-            // Fallback to on-demand generation
-                if (!_minimapTextures.TryGetValue(planetIndex, out var tex) || tex == null)
-                    tex = GenerateBodyMinimapImmediate(planetIndex, false) as Texture;
-                if (minimapImage != null && tex != null) minimapImage.texture = tex;
-                ResetZoom();
-        }
-    }
-
-
-    private Color GetDefaultBiomeColour(Biome biome)
-    {
-        return BiomeColorHelper.GetMinimapColor(biome);
-    }
-
-    private Color GetReadableMinimapColor(HexTileData tileData, TileLayer layer, Color baseColor)
-    {
-        if (tileData == null)
-            return baseColor;
-
-        Biome displayBiome = layer == TileLayer.Underwater && tileData.IsUnderwaterTile
-            ? tileData.underwaterBiome
-            : tileData.biome;
-
-        bool isWaterLike = layer == TileLayer.Underwater || !tileData.isLand || IsFluidBiome(displayBiome);
-
-        Color.RGBToHSV(baseColor, out float hue, out float saturation, out float value);
-
-        if (isWaterLike)
-        {
-            saturation = Mathf.Clamp01(Mathf.Lerp(saturation, 0.82f, 0.20f));
-            value = Mathf.Clamp01(Mathf.Lerp(value, 0.72f, 0.18f));
-        }
-        else
-        {
-            saturation = Mathf.Clamp01(Mathf.Lerp(saturation, 0.78f, 0.14f));
-            value = Mathf.Clamp01(Mathf.Lerp(value, 0.84f, 0.20f));
-        }
-
-        return Color.HSVToRGB(hue, saturation, value);
-    }
-
-    private bool IsFluidBiome(Biome biome)
-    {
-        switch (biome)
-        {
-            case Biome.Ocean:
-            case Biome.Seas:
-            case Biome.River:
-            case Biome.Lake:
-            case Biome.Lava:
-            case Biome.TitanLakes:
-                return true;
-            default:
-                return false;
-        }
-    }
-    
-    // Legacy method kept for backward compatibility (now delegates to BiomeColorHelper)
-    private Color GetDefaultBiomeColourLegacy(Biome biome)
-    {
-        return biome switch
-        {
-            Biome.Ocean => new Color(0.2f, 0.4f, 0.8f, 1f),
-            Biome.Temperate => new Color(0.2f, 0.6f, 0.2f, 1f),
-            Biome.Desert => new Color(0.8f, 0.7f, 0.3f, 1f),
-            Biome.Plains => new Color(0.4f, 0.7f, 0.3f, 1f),
-            Biome.Arctic => new Color(0.9f, 0.9f, 0.9f, 1f),
-            Biome.Tundra => new Color(0.6f, 0.7f, 0.8f, 1f),
-            Biome.Tropical => new Color(0.1f, 0.5f, 0.1f, 1f),
-            Biome.Swamp => new Color(0.3f, 0.5f, 0.4f, 1f),
-            Biome.Savannah => new Color(0.7f, 0.6f, 0.3f, 1f),
-            Biome.Coast => new Color(0.4f, 0.6f, 0.8f, 1f),
-            Biome.Volcanic => new Color(0.8f, 0.3f, 0.2f, 1f),
-            Biome.Steamlands => new Color(0.7f, 0.7f, 0.8f, 1f),
-            
-            // Real Solar System Planet Biomes
-            Biome.MartianRegolith => new Color(0.6f, 0.3f, 0.2f, 1f),
-            Biome.MartianPolarIce => new Color(0.8f, 0.8f, 0.9f, 1f),
-            Biome.MartianDunes => new Color(0.7f, 0.4f, 0.2f, 1f),
-            
-            Biome.VenusLava => new Color(1.0f, 0.4f, 0.1f, 1f),
-            Biome.VenusianPlains => new Color(0.7f, 0.5f, 0.3f, 1f),
-            
-            Biome.MercuryPlains => new Color(0.5f, 0.5f, 0.5f, 1f),
-            Biome.MercurianIce => new Color(0.7f, 0.7f, 0.8f, 1f),
-            
-            Biome.JovianClouds => new Color(0.8f, 0.7f, 0.5f, 1f),
-            Biome.SaturnSurface => new Color(0.8f, 0.7f, 0.5f, 1f),
-            
-            Biome.UranusSurface => new Color(0.7f, 0.8f, 0.9f, 1f),
-            Biome.NeptuneSurface => new Color(0.5f, 0.6f, 0.8f, 1f),
-            
-            Biome.PlutoCryo => new Color(0.8f, 0.8f, 0.9f, 1f),
-            
-            Biome.TitanLakes => new Color(0.3f, 0.4f, 0.6f, 1f),
-            Biome.TitanDunes => new Color(0.6f, 0.5f, 0.4f, 1f),
-            Biome.TitanIce => new Color(0.8f, 0.8f, 0.9f, 1f),
-            
-            Biome.EuropaIce => new Color(0.9f, 0.9f, 1.0f, 1f),
-            Biome.EuropaRidges => new Color(0.8f, 0.8f, 0.9f, 1f),
-            
-            Biome.MoonDunes => new Color(0.7f, 0.7f, 0.7f, 1f),
-            
-            _ => new Color(0.5f, 0.5f, 0.5f, 1f)
-        };
-    }
-
-    public void OnPointerDown(PointerEventData eventData)
-    {
-        if (!InputManager.CampaignInputAllowed) { eventData.Use(); return; }
-        if (!IsPointerOnMinimapImage(eventData)) return;
-        if (minimapImage == null || minimapImage.texture == null) return;
-
-        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
-                minimapImage.rectTransform, eventData.position, eventData.pressEventCamera, out var local))
-            return;
-
-        // Start drag tracking
-        _isDragging = true;
-        _lastDragPosition = eventData.position;
-
-        eventData.Use();
-
-        // If not zoomed in, this will be a click-to-move
-        if (_currentZoom <= 1.1f)
-        {
-            HandleClickToMove(local);
-        }
-        // If zoomed in, prepare for drag-to-pan
-    }
-
-    public void OnPointerUp(PointerEventData eventData)
-    {
-        if (!InputManager.CampaignInputAllowed) { _isDragging = false; eventData.Use(); return; }
-        if (!IsPointerOnMinimapImage(eventData))
-        {
-            _isDragging = false;
-            return;
-        }
-
-        if (_isDragging)
-        {
-            _isDragging = false;
-            eventData.Use();
-
-            // If it was a short click (not much dragging), treat as click-to-move even when zoomed
-            float dragDistance = Vector2.Distance(eventData.position, eventData.pressPosition);
-            if (dragDistance < 10f && _currentZoom > 1.1f) // 10 pixels threshold
+            _repaintTiles.Clear();
+            foreach (int tile in _changedTiles)
             {
-                if (RectTransformUtility.ScreenPointToLocalPointInRectangle(
-                        minimapImage.rectTransform, eventData.position, eventData.pressEventCamera, out var local))
-                {
-                    HandleClickToMove(local);
-                }
+                if (tile < 0 || tile >= _states.Length) continue;
+                _states[tile] = Look(tile, fog);
+                _repaintTiles.Add(tile);
+                foreach (int n in grid.neighbors[tile]) _repaintTiles.Add(n);
             }
+            _painter.PaintOverlay(_states, _overlayPixels, _repaintTiles);
         }
+        _overlayStale = false;
+        _changedTiles.Clear();
+        _overlayTexture.SetPixels32(_overlayPixels);
+        _overlayTexture.Apply(true);
     }
 
-    public void OnDrag(PointerEventData eventData)
+    private MinimapPainter.TileState Look(int tile, byte[] fog)
     {
-        if (!InputManager.CampaignInputAllowed) { _isDragging = false; eventData.Use(); return; }
-        if (!IsPointerOnMinimapImage(eventData)) return;
-        if (!_isDragging || minimapImage == null || _currentZoom <= 1.1f) return;
-        eventData.Use();
-
-        // Calculate drag delta in screen space
-        RectTransformUtility.ScreenPointToLocalPointInRectangle(minimapImage.rectTransform, eventData.position, eventData.pressEventCamera, out var now);
-        RectTransformUtility.ScreenPointToLocalPointInRectangle(minimapImage.rectTransform, _lastDragPosition, eventData.pressEventCamera, out var before);
-        Vector2 dragDelta = now - before;
-        if (_isHorizontallyMirrored) dragDelta.x *= -1;
-        if (_isVerticallyMirrored) dragDelta.y *= -1;
-        _lastDragPosition = eventData.position;
-
-        // Convert drag delta to UV space
-        Vector2 size = minimapImage.rectTransform.rect.size;
-        Vector2 uvDelta = new Vector2(
-            -dragDelta.x / size.x * minimapImage.uvRect.width,
-            -dragDelta.y / size.y * minimapImage.uvRect.height
-        );
-
-        // Apply drag to pan offset
-        _panOffset += uvDelta;
-        _panOffset.x = Mathf.Repeat(_panOffset.x, 1f);
-        _panOffset.y = Mathf.Clamp01(_panOffset.y);
-
-        Navigate(_panOffset.x, _panOffset.y);
-        SetZoom(_currentZoom);
+        int seen = fog != null && tile < fog.Length ? fog[tile] : 2;
+        var state = new MinimapPainter.TileState
+        {
+            group = -1,
+            veil = seen == 0 ? unexploredDarkness : seen == 1 ? unwatchedDarkness : 0f
+        };
+        if (seen == 0) return state;
+        if (_mapModes != null && _mapModes.CurrentMode != CampaignMapMode.Normal && _mapModes.ActivePlanetIndex == _painterPlanet)
+        {
+            MapModeTileVisual visual = _mapModes.GetTileVisual(tile);
+            if (visual.Strength <= 0f) return state;
+            Color tint = visual.Color;
+            tint.a = 0.72f * Mathf.Clamp01(visual.Strength);
+            state.color = tint;
+            state.group = visual.CategoryId;
+            return state;
+        }
+        int owner = _tiles.GetOwner(tile);
+        if (owner < 0) return state;
+        Color color = OwnerColor(owner);
+        color.a = 0.34f;
+        state.color = color;
+        state.group = owner;
+        return state;
     }
 
-    private void HandleClickToMove(Vector2 localPoint)
+    private Color OwnerColor(int slot)
     {
-        if (!InputManager.CampaignInputAllowed) return;
-        // RawImage pixel size in local space
-        var rawSize = minimapImage.rectTransform.rect.size;
-
-        // Local (0,0) is rect center -> convert to 0..1
-        float normX = (localPoint.x + rawSize.x * 0.5f) / rawSize.x;
-        float normY = (localPoint.y + rawSize.y * 0.5f) / rawSize.y;
-
-        // Un-mirror the click to match what is actually drawn
-        if (_isHorizontallyMirrored) normX = 1f - normX;
-        if (_isVerticallyMirrored)   normY = 1f - normY;
-
-        normX = Mathf.Clamp01(normX);
-        normY = Mathf.Clamp01(normY);
-
-        // Apply current zoom/pan window
-        var uvRect = minimapImage.uvRect;           // (x,y,width,height) in 0..1
-        float worldU = uvRect.x + normX * uvRect.width;
-        float worldV = uvRect.y + normY * uvRect.height;
-
-        Navigate(worldU, worldV);
+        Color[] colors = _tiles != null ? _tiles.GetOwnerColors() : null;
+        return colors != null && slot >= 0 && slot < colors.Length ? colors[slot] : Color.white;
     }
 
-    Transform MapFrame(PlanetGenerator planet)
+    // ---------------------------------------------------------------- cities, units and the camera view
+
+    private void UpdateMarkers()
+    {
+        _nextMarkers = Time.unscaledTime + MarkerInterval;
+        PlanetGenerator planet = Planet(_painterPlanet);
+        var civs = CivilizationManager.Instance != null ? CivilizationManager.Instance.GetAllCivs() : null;
+        if (_markers == null || planet == null || civs == null) return;
+        HexGrid grid = planet.Grid;
+        byte[] fog = _tiles != null && _tiles.enableFogOfWar ? _tiles.GetMergedFogArray() : null;
+        int Seen(int tile) => fog != null && tile < fog.Length ? fog[tile] : 2;
+        Civilization player = CivilizationManager.Instance.playerCiv;
+        var selection = UnitSelectionManager.Instance;
+        BaseUnit selectedUnit = selection != null ? selection.GetSelectedUnit() : null;
+        Band selectedBand = selection != null ? selection.GetSelectedBand() : null;
+        _markers.markers.Clear();
+        _markedTiles.Clear();
+
+        void Mark(int tile, int planetIndex, MinimapMarkers.Shape shape, Civilization civ, int neededSight, bool selected)
+        {
+            if (planetIndex != _painterPlanet || tile < 0 || tile >= grid.TileCount || civ != player && Seen(tile) < neededSight) return;
+            // One marker per tile. The selected unit comes first.
+            if (!_markedTiles.Add(tile)) return;
+            Vector3 at = grid.tileCenters[tile];
+            _markers.markers.Add(new MinimapMarkers.Marker
+            {
+                at = new Vector2(at.x / grid.HorizontalPeriod + 0.5f, at.z / grid.MapHeight + 0.5f),
+                shape = shape, color = OwnerColor(civ.MapActorSlot), selected = selected,
+                rim = civ == player ? new Color32(255, 255, 255, 255) : new Color32(38, 42, 54, 255)
+            });
+        }
+
+        // Cities stay on the map once found. Units only show while somebody sees them.
+        foreach (var civ in civs)
+            if (civ != null)
+                foreach (var city in civ.cities)
+                    if (city != null) Mark(city.centerTileIndex, city.planetIndex, city.isCapital ? MinimapMarkers.Shape.Capital : MinimapMarkers.Shape.City, civ, 1, false);
+        foreach (var civ in civs)
+        {
+            if (civ == null) continue;
+            foreach (var band in civ.bands)
+                if (band != null) Mark(band.CurrentTileIndex, band.PlanetIndex, MinimapMarkers.Shape.Band, civ, 2, band == selectedBand);
+        }
+        if (selectedUnit != null && player != null && IsOwnUnit(player, selectedUnit))
+            Mark(selectedUnit.currentTileIndex, selectedUnit.planetIndex, MinimapMarkers.Shape.Unit, player, 2, true);
+        foreach (var civ in civs)
+        {
+            if (civ == null) continue;
+            foreach (var unit in civ.combatUnits) if (unit != null) Mark(unit.currentTileIndex, unit.planetIndex, MinimapMarkers.Shape.Unit, civ, 2, false);
+            foreach (var unit in civ.workerUnits) if (unit != null) Mark(unit.currentTileIndex, unit.planetIndex, MinimapMarkers.Shape.Unit, civ, 2, false);
+        }
+        _markers.SetVerticesDirty();
+    }
+
+    private static bool IsOwnUnit(Civilization civ, BaseUnit unit) =>
+        unit is CombatUnit combat && civ.combatUnits.Contains(combat) || unit is WorkerUnit worker && civ.workerUnits.Contains(worker);
+
+    /// <summary>Outlines the ground that the main camera shows.</summary>
+    private void UpdateView()
+    {
+        var camera = Camera.main;
+        PlanetGenerator planet = Planet(_painterPlanet);
+        if (_markers == null || camera == null || planet == null || !TryGetCameraSpot(planet, out Vector2 spot)) return;
+        HexGrid grid = planet.Grid;
+        Transform frame = MapFrame(planet);
+        float ground = planet.SeaLevelWorldY + 1f;
+        bool changed = !_markers.showView;
+        for (int i = 0; i < 4; i++)
+        {
+            Ray ray = camera.ViewportPointToRay(new Vector3(i == 0 || i == 3 ? 0f : 1f, i < 2 ? 0f : 1f, 0f));
+            // A view over the horizon ends somewhere in the distance.
+            float down = Mathf.Min(ray.direction.y, -0.12f);
+            Vector3 point = ray.origin + ray.direction * Mathf.Max(0f, (ground - ray.origin.y) / down);
+            point = frame.InverseTransformPoint(point);
+            var at = new Vector2(point.x / grid.HorizontalPeriod + 0.5f, point.z / grid.MapHeight + 0.5f);
+            at.x += Mathf.Round(spot.x - at.x);
+            changed |= (at - _markers.view[i]).sqrMagnitude > 1e-9f;
+            _markers.view[i] = at;
+        }
+        _markers.showView = true;
+        if (changed) _markers.SetVerticesDirty();
+    }
+
+    /// <summary>Where the camera looks, as a map position from 0 to 1.</summary>
+    private bool TryGetCameraSpot(PlanetGenerator planet, out Vector2 spot)
+    {
+        spot = default;
+        if (_cachedCameraManager == null) _cachedCameraManager = FindAnyObjectByType<PlanetaryCameraManager>();
+        if (_cachedCameraManager == null) return false;
+        Vector3 local = MapFrame(planet).InverseTransformPoint(_cachedCameraManager.ViewCenter);
+        spot = new Vector2(Mathf.Repeat(local.x / planet.Grid.HorizontalPeriod + 0.5f, 1f), Mathf.Clamp01(local.z / planet.Grid.MapHeight + 0.5f));
+        return true;
+    }
+
+    private Transform MapFrame(PlanetGenerator planet)
     {
         if (!_cachedChunkManager || _cachedChunkManager.PlanetGenerator != planet)
             _cachedChunkManager = TileSystem.GetForPlanet(planet.planetIndex)?.ResolveTerrainRenderer();
         return _cachedChunkManager ? _cachedChunkManager.transform : planet.transform;
     }
 
-    void Navigate(float worldU, float worldV)
+    // ---------------------------------------------------------------- moving the camera
+
+    public void OnPointerDown(PointerEventData eventData)
     {
-        var currentPlanetGen = _gameManager?.GetCurrentPlanetGenerator();
-        var grid = currentPlanetGen != null ? currentPlanetGen.Grid : null;
-        if (grid == null) return;
+        if (!InputManager.CampaignInputAllowed) { eventData.Use(); return; }
+        if (eventData.button != PointerEventData.InputButton.Left || !IsPointerOnMinimapImage(eventData)) return;
+        _pressed = true;
+        eventData.Use();
+        GoTo(eventData);
+    }
 
-        float worldX = (worldU - 0.5f) * grid.HorizontalPeriod;
-        float worldZ = (worldV - 0.5f) * grid.MapHeight;
-        var frame = MapFrame(currentPlanetGen);
-        Vector3 worldTarget = frame.TransformPoint(new Vector3(worldX, 0f, worldZ));
+    public void OnDrag(PointerEventData eventData)
+    {
+        if (!_pressed) return;
+        eventData.Use();
+        if (InputManager.CampaignInputAllowed) GoTo(eventData);
+    }
 
-        // Use cached reference to avoid expensive FindAnyObjectByType call
-        if (_cachedCameraManager == null)
-            _cachedCameraManager = FindAnyObjectByType<PlanetaryCameraManager>();
-        if (_cachedCameraManager != null)
-        {
-            Vector3 localFocus = frame.InverseTransformPoint(_cachedCameraManager.FocusPoint);
-            Vector3 localTarget = frame.InverseTransformPoint(worldTarget);
-            localTarget.x += Mathf.Round((localFocus.x - localTarget.x) / grid.HorizontalPeriod) * grid.HorizontalPeriod;
-            worldTarget = frame.TransformPoint(localTarget);
-            _cachedCameraManager.JumpToWorldPoint(worldTarget);
-        }
+    public void OnPointerUp(PointerEventData eventData)
+    {
+        if (!_pressed) return;
+        _pressed = false;
+        eventData.Use();
+    }
+
+    private void GoTo(PointerEventData eventData)
+    {
+        PlanetGenerator planet = Planet(_painterPlanet);
+        if (planet == null || minimapImage == null || !RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                minimapImage.rectTransform, eventData.position, eventData.pressEventCamera, out var local)) return;
+        if (_cachedCameraManager == null) _cachedCameraManager = FindAnyObjectByType<PlanetaryCameraManager>();
+        if (_cachedCameraManager == null) return;
+        Vector2 at = MapPosition(local, minimapImage.rectTransform.rect, minimapImage.uvRect);
+        HexGrid grid = planet.Grid;
+        Transform frame = MapFrame(planet);
+        var target = new Vector3((at.x - 0.5f) * grid.HorizontalPeriod, 0f, (at.y - 0.5f) * grid.MapHeight);
+        // Take the short way round the world.
+        float current = frame.InverseTransformPoint(_cachedCameraManager.ViewCenter).x;
+        target.x += Mathf.Round((current - target.x) / grid.HorizontalPeriod) * grid.HorizontalPeriod;
+        _cachedCameraManager.LookAtWorldPoint(frame.TransformPoint(target));
+    }
+
+    /// <summary>Map position under a point of the minimap. The point is relative to the pivot of the image, wherever that is.</summary>
+    public static Vector2 MapPosition(Vector2 local, Rect image, Rect window)
+    {
+        float x = Mathf.Clamp01((local.x - image.xMin) / image.width), y = Mathf.Clamp01((local.y - image.yMin) / image.height);
+        return new Vector2(window.x + x * window.width, window.y + y * window.height);
     }
 
     public void OnScroll(PointerEventData eventData)
@@ -1536,9 +894,7 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
         if (!InputManager.CampaignInputAllowed) { eventData.Use(); return; }
         if (!IsPointerOnMinimapImage(eventData)) return;
         eventData.Use();
-        float delta = eventData.scrollDelta.y;
-        if (Mathf.Approximately(delta, 0f)) return;
-        SetZoom(Mathf.Clamp(_currentZoom + delta * zoomSpeed, minZoom, maxZoom));
+        if (!Mathf.Approximately(eventData.scrollDelta.y, 0f)) SetZoom(_currentZoom + Mathf.Sign(eventData.scrollDelta.y) * zoomSpeed);
     }
 
     public void OnPointerClick(PointerEventData eventData)
@@ -1589,70 +945,61 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
         return RectTransformUtility.RectangleContainsScreenPoint(rect, eventData.position, cam);
     }
 
+    // ---------------------------------------------------------------- zoom
+
     private void SetZoom(float zoom)
     {
-        _currentZoom = Mathf.Clamp(zoom, minZoom, maxZoom);
-        
-        // Use UV rect to zoom into specific areas instead of scaling the whole image
-        if (minimapImage != null)
-        {
-            float uvSize = 1f / Mathf.Max(1f,_currentZoom);
-            
-            // Center the UV rect around the pan offset, clamped to valid bounds
-            float uvX = _panOffset.x - uvSize * 0.5f;
-            float uvY = Mathf.Clamp(_panOffset.y - uvSize * 0.5f, 0f, 1f - uvSize);
-            
-            minimapImage.uvRect = new Rect(uvX, uvY, uvSize, uvSize); // Fixed typo: was uvY instead of uvSize
-        }
-        
+        _currentZoom = Mathf.Clamp(zoom, Mathf.Max(1f, minZoom), Mathf.Max(1f, maxZoom));
         UpdateZoomLevelText();
         UpdateZoomButtonStates();
-        UpdatePositionIndicator();
+        MoveWindow(false);
     }
-    
-    /// <summary>
-    /// Zoom in using button click
-    /// </summary>
-    public void ZoomIn()
+
+    /// <summary>At 1x the whole world is on display and never moves. Closer in, the map follows the camera.</summary>
+    private void MoveWindow(bool atOnce)
     {
-        SetZoom(_currentZoom + buttonZoomStep);
+        if (minimapImage == null) return;
+        float size = 1f / Mathf.Max(1f, _currentZoom);
+        Vector2 target = new Vector2(0.5f, 0.5f);
+        PlanetGenerator planet = Planet(_painterPlanet);
+        if (size < 0.999f && planet != null && TryGetCameraSpot(planet, out Vector2 spot)) target = spot;
+        // The map holds still under the pointer until the button is released.
+        if (!_pressed)
+        {
+            float step = atOnce ? 1f : 1f - Mathf.Exp(-9f * Time.unscaledDeltaTime);
+            float across = target.x - _windowCenter.x;
+            across -= Mathf.Round(across);
+            if (Mathf.Abs(across) + Mathf.Abs(target.y - _windowCenter.y) < 0.0005f) step = 1f;
+            _windowCenter.x = Mathf.Repeat(_windowCenter.x + across * step, 1f);
+            _windowCenter.y = Mathf.Lerp(_windowCenter.y, target.y, step);
+        }
+        var window = new Rect(size < 0.999f ? _windowCenter.x - size * 0.5f : 0f, Mathf.Clamp(_windowCenter.y - size * 0.5f, 0f, 1f - size), size, size);
+        if (minimapImage.uvRect == window) return;
+        minimapImage.uvRect = window;
+        if (_overlayImage != null) _overlayImage.uvRect = window;
+        if (_markers == null) return;
+        _markers.window = window;
+        _markers.SetVerticesDirty();
     }
-    
-    /// <summary>
-    /// Zoom out using button click
-    /// </summary>
-    public void ZoomOut()
-    {
-        SetZoom(_currentZoom - buttonZoomStep);
-    }
-    
-    /// <summary>
-    /// Reset zoom to the default minimap framing.
-    /// </summary>
-    public void ResetZoom()
-    {
-        _panOffset = new Vector2(0.5f, 0.5f); // Center the view
-        SetZoom(defaultZoom);
-    }
-    
-    /// <summary>
-    /// Update the zoom level text display
-    /// </summary>
+
+    public void ZoomIn() => SetZoom(_currentZoom + buttonZoomStep);
+    public void ZoomOut() => SetZoom(_currentZoom - buttonZoomStep);
+    public void ResetZoom() => SetZoom(defaultZoom);
+
     private void UpdateZoomLevelText()
     {
-        if (zoomLevelText != null)
-        {
-            zoomLevelText.text = $"{(_currentZoom * 100):F0}%";
-        }
+        if (zoomLevelText == null) return;
+        string planetName = GetPlanetName(_painterPlanet >= 0 ? _painterPlanet : GetViewedPlanetIndex());
+        zoomLevelText.text = _currentZoom > 1.01f ? $"{planetName}  {_currentZoom:0.#}x" : planetName;
     }
-    
+
     /// <summary>
     /// Update zoom button interactability based on current zoom level
     /// </summary>
     private void UpdateZoomButtonStates()
     {
         if (styledZoomIn != null) styledZoomIn.interactable = _currentZoom < maxZoom;
-        if (styledZoomOut != null) styledZoomOut.interactable = _currentZoom > minZoom;
+        if (styledZoomOut != null) styledZoomOut.interactable = _currentZoom > Mathf.Max(1f, minZoom);
         if (zoomInHitArea != null)
         {
             bool canZoomIn = _currentZoom < maxZoom;
@@ -1661,67 +1008,9 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
         }
         if (zoomOutHitArea != null)
         {
-            bool canZoomOut = _currentZoom > minZoom;
+            bool canZoomOut = _currentZoom > Mathf.Max(1f, minZoom);
             var cg = zoomOutHitArea.GetComponent<CanvasGroup>();
             if (cg != null) cg.interactable = canZoomOut;
         }
-    }
-
-    /// <summary>
-    /// Update the position indicator to show where the camera is positioned on the planet,
-    /// and auto-scroll the minimap viewport to keep the camera centred.
-    /// </summary>
-    private void UpdatePositionIndicator()
-    {
-        if (minimapImage == null) return;
-        if (minimapImage.texture != null && (minimapImage.texture.wrapModeU != TextureWrapMode.Repeat || minimapImage.texture.wrapModeV != TextureWrapMode.Clamp))
-        {
-            minimapImage.texture.wrapModeU = TextureWrapMode.Repeat;
-            minimapImage.texture.wrapModeV = TextureWrapMode.Clamp;
-        }
-
-        var camera = Camera.main;
-        if (camera == null) return;
-
-        // Moons are separate planets now; indicator always tracks the current planet.
-        var currentPlanetGen = _gameManager?.GetCurrentPlanetGenerator();
-        if (currentPlanetGen == null) return;
-        var frame = MapFrame(currentPlanetGen);
-        var grid = currentPlanetGen.Grid;
-        if (grid == null) return;
-
-        // Camera UV position in 0-1 minimap space
-        if (_cachedCameraManager == null) _cachedCameraManager = FindAnyObjectByType<PlanetaryCameraManager>();
-        Vector3 relativePos = frame.InverseTransformPoint(_cachedCameraManager != null ? _cachedCameraManager.FocusPoint : camera.transform.position);
-        float u = Mathf.Repeat((relativePos.x / grid.HorizontalPeriod) + 0.5f, 1f);
-        float v = Mathf.Clamp01((relativePos.z / grid.MapHeight) + 0.5f);
-
-        // Auto-scroll the viewport so the camera stays centred (skip when the player is manually dragging)
-        if (!_isDragging)
-        {
-            _panOffset = new Vector2(u, v);
-            float uvSize = 1f / Mathf.Max(1f,_currentZoom);
-            float uvX = _panOffset.x - uvSize * 0.5f;
-            float uvY = Mathf.Clamp(_panOffset.y - uvSize * 0.5f, 0f, 1f - uvSize);
-            minimapImage.uvRect = new Rect(uvX, uvY, uvSize, uvSize);
-        }
-
-        if (!positionIndicator) return;
-        // Place the dot relative to the currently visible UV window (respects zoom & pan)
-        var uvRect = minimapImage.uvRect;
-        float localU = 0.5f;
-        float localV = (v - uvRect.y) / Mathf.Max(uvRect.height, 0.001f);
-        if (_isVerticallyMirrored) localV = 1f - localV;
-
-        var rect = minimapImage.rectTransform.rect;
-        Vector2 localPos = new Vector2(
-            (localU - 0.5f) * rect.width,
-            (localV - 0.5f) * rect.height
-        );
-        localPos.x = Mathf.Clamp(localPos.x, -rect.width  * 0.5f, rect.width  * 0.5f);
-        localPos.y = Mathf.Clamp(localPos.y, -rect.height * 0.5f, rect.height * 0.5f);
-
-        positionIndicator.anchoredPosition = localPos;
-        positionIndicator.gameObject.SetActive(true);
     }
 }

@@ -107,6 +107,16 @@ public static class UnitLayerRules
         return from == to && from == TileLayer.Surface;
     }
 
+    /// <summary>Mountains stop everyone on the ground whose data does not say otherwise. Flyers pass over them.</summary>
+    public static bool CanCrossMountains(BaseUnit unit)
+    {
+        if (unit is CombatUnit combatUnit && combatUnit.data != null)
+            return combatUnit.data.canCrossMountains
+                   || CombatUnitData.IsAirCategory(combatUnit.data.unitType)
+                   || CombatUnitData.IsSpaceCategory(combatUnit.data.unitType);
+        return unit is WorkerUnit workerUnit && workerUnit.data != null && workerUnit.data.canCrossMountains;
+    }
+
     public static bool CanUnitUseTileOnCurrentLayer(BaseUnit unit, HexTileData tileData)
     {
         return unit != null && CanUnitUseTileOnLayer(unit, tileData, unit.currentLayer);
@@ -126,7 +136,7 @@ public static class UnitLayerRules
                 return !tileData.isLand;
             case TileLayer.Surface:
             default:
-                if (tileData.isLand) return true;
+                if (tileData.isLand) return !tileData.isMountain || CanCrossMountains(unit);
                 if (unit is CombatUnit combatUnit && combatUnit.data != null)
                 {
                     var category = combatUnit.data.unitType;

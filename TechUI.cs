@@ -30,6 +30,8 @@ public class TechUI : MonoBehaviour
     [SerializeField] private Sprite researchProgressSprite;
     [Tooltip("Technology/Culture Hover Popup Background: tall blue/gold panel with title divider.")]
     [SerializeField] private Sprite hoverPopupSprite;
+    [SerializeField] private TMPro.TMP_FontAsset hoverPopupFont;
+    [SerializeField] private TMPro.TMP_FontAsset hoverPopupTitleFont;
     [Tooltip("Horizontal scrollbar track and handle artwork.")]
     [SerializeField] private Sprite scrollbarTrackSprite;
     [SerializeField] private Sprite scrollbarHandleSprite;
@@ -398,6 +400,8 @@ public class TechUI : MonoBehaviour
         }
             hoverPopup = ResearchHoverPopup.GetOrCreate(this, hoverPopup);
             if (hoverPopup != null && hoverPopupSprite != null) hoverPopup.backgroundSprite = hoverPopupSprite;
+            if (hoverPopup != null && hoverPopupFont != null) hoverPopup.font = hoverPopupFont;
+            if (hoverPopup != null && hoverPopupTitleFont != null) hoverPopup.titleFont = hoverPopupTitleFont;
     }
 
     public void ResearchSelectedTech()
@@ -574,7 +578,7 @@ public class TechUI : MonoBehaviour
 
                             string upgradeLabel = string.IsNullOrWhiteSpace(upgrade.upgradeName)
                                 ? $"{imp.improvementName} Upgrade"
-                                : $"{imp.improvementName}: {upgrade.upgradeName}";
+                                : $"{upgrade.upgradeName} (upgrades {imp.improvementName})";
                             AddUniqueUnlock(improvementUnlocks, upgradeLabel);
                             AddUniqueUnlock(unlockItems, upgradeLabel);
                         }

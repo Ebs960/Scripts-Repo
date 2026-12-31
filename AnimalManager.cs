@@ -562,7 +562,7 @@ public class AnimalManager : MonoBehaviour
 
         var tiles = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
         var tile = tiles != null ? tiles.GetTileData(tileIndex) : null;
-        if (tile == null || !tile.isLand || !tile.isPassable) return false;
+        if (tile == null || !tile.isLand || !tile.isPassable || tile.isMountain && !data.canCrossMountains) return false;
         if (rule.allowedBiomes != null && rule.allowedBiomes.Length > 0 &&
             !System.Array.Exists(rule.allowedBiomes, biome => biome == tile.biome))
             return false;
@@ -1229,6 +1229,7 @@ public class AnimalManager : MonoBehaviour
 
             if (!tile.isLand && !allowsWater) continue;
             if (!tile.isPassable && tile.isLand) continue;
+            if (tile.isMountain && (rule.unitData == null || !rule.unitData.canCrossMountains)) continue;
             if (rule.allowedBiomes != null && rule.allowedBiomes.Length > 0 &&
                 !System.Array.Exists(rule.allowedBiomes, b => b == tile.biome)) continue;
             if (continentManager != null && !continentManager.CanAnimalSpawnOnTile(rule.unitData, i)) continue;

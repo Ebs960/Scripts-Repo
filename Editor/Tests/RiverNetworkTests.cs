@@ -340,35 +340,49 @@ public sealed class RiverNetworkTests
     }
 
     [Test]
-    public void NewMountainRangesAvoidExistingCoresAndCrowdedNeighborsAcrossWrap()
+    public void ContinentsKeepTheirSizeAndMountainCrestsStayInsideThem()
     {
-        var host = new GameObject("Mountain range clearance"); host.SetActive(false);
-        try
+        var grid = BuildGrid();
+        var noise = new NoiseSampler(7);
+        // Wraps around the seam of the map.
+        var center = new Vector2Int(0, 8);
+        var stamp = new bool[grid.TileCount];
+        for (int i = 0; i < stamp.Length; i++)
         {
-            var grid = BuildGrid();
-            var generator = host.AddComponent<PlanetGenerator>();
-            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
-            typeof(PlanetGenerator).GetField("grid", flags).SetValue(generator, grid);
-            var clearance = typeof(PlanetGenerator).GetMethod("HasMountainRangeClearance", flags);
-            var existing = new bool[grid.TileCount];
-            int core = Tile(0, 7);
-            int acrossWrap = -1;
-            foreach (int neighbor in grid.neighbors[core])
-                if (neighbor >= 0 && neighbor % Columns == Columns - 1) { acrossWrap = neighbor; break; }
-            Assert.That(acrossWrap, Is.GreaterThanOrEqualTo(0));
-            existing[core] = true;
-            bool Allowed(int tile) => (bool)clearance.Invoke(generator, new object[] { tile, existing });
-            Assert.That(Allowed(core), Is.False);
-            Assert.That(Allowed(acrossWrap), Is.True);
-            int common = -1;
-            foreach (int neighbor in grid.neighbors[acrossWrap])
-                if (neighbor >= 0 && grid.neighbors[core].Contains(neighbor)) { common = neighbor; break; }
-            Assert.That(common, Is.GreaterThanOrEqualTo(0));
-            existing[common] = true;
-            Assert.That(Allowed(acrossWrap), Is.False);
-            Assert.That(Allowed(Tile(10, 7)), Is.True);
+            int dx = Mathf.Min(i % Columns, Columns - i % Columns), dy = Mathf.Abs(i / Columns - center.y);
+            stamp[i] = dx * dx + dy * dy <= 36;
         }
-        finally { Object.DestroyImmediate(host); }
+        int Inner(bool[] land)
+        {
+            int count = 0;
+            for (int i = 0; i < land.Length; i++)
+                if (land[i] && grid.neighbors[i].Count == 6 && grid.neighbors[i].TrueForAll(n => land[n])) count++;
+            return count;
+        }
+        bool[] shaped = EarthGeology.Reshape(grid, noise, stamp, center, 6f, 6f, new System.Random(3));
+        Assert.That(Inner(shaped), Is.InRange(Inner(stamp), Inner(stamp) + 14)); // filled ponds may add a little
+        Assert.That(shaped, Is.Not.EqualTo(stamp));
+
+        var landmass = new List<int>();
+        var shore = new int[grid.TileCount];
+        for (int i = 0; i < shaped.Length; i++)
+        {
+            if (!shaped[i]) continue;
+            landmass.Add(i);
+            shore[i] = grid.neighbors[i].TrueForAll(n => shaped[n]) ? 2 : 1;
+        }
+        var leading = new float[grid.TileCount];
+        var random = new System.Random(5);
+        Vector2 drift = EarthGeology.Drift(grid, landmass, random, leading);
+        List<int> crest = EarthGeology.Crest(grid, noise, EarthGeology.RangeKind.Leading, landmass, tile => true, shore, leading,
+            new int[grid.TileCount], drift, 8, random);
+        Assert.That(crest, Is.Not.Null);
+        Assert.That(crest.Count, Is.LessThanOrEqualTo(8));
+        for (int i = 0; i < crest.Count; i++)
+        {
+            Assert.That(shore[crest[i]], Is.GreaterThanOrEqualTo(2));
+            if (i > 0) Assert.That(grid.neighbors[crest[i]].Contains(crest[i - 1]), Is.True);
+        }
     }
 
     [TestCase(10, 3)]

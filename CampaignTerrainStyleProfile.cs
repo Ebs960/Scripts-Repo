@@ -318,6 +318,10 @@ public class CampaignTerrainStyleProfile : ScriptableObject
     [Min(0.05f), Tooltip("World size of one ground texture repeat, in hexes.")]
     public float groundTextureSizeHexes = 0.55f;
     [Range(0f, 2f)] public float groundNormalStrength = 0.6f;
+    [Range(0f, 1f), Tooltip("Darkens the low spots of ground textures.")]
+    public float groundCreviceDarkening = 0.5f;
+    [Tooltip("Shifts ground textures from patch to patch so their repeats do not show as a grid.")]
+    public bool hideGroundRepeats = true;
 
     [Header("Environmental Control Map")]
     [Range(2, 8), Tooltip("Control texels per hex. R moisture, G forest, B exposed earth, A rock.")]

@@ -1209,6 +1209,10 @@ PrefabInstance:
       propertyPath: m_Value
       value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: 4111445005101548593, guid: 87bc00d886f931949acf1cb56b3dc5f3, type: 3}
+      propertyPath: m_fontSize
+      value: 24.75
+      objectReference: {fileID: 0}
     - target: {fileID: 4309779838906589301, guid: 87bc00d886f931949acf1cb56b3dc5f3, type: 3}
       propertyPath: m_AnchorMax.x
       value: 0

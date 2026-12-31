@@ -111,14 +111,14 @@ MonoBehaviour:
   cliffRockColor: {r: 0.5, g: 0.46, b: 0.4, a: 1}
   cliffBiomeColorInfluence: 0.35
   groundTextureContribution: 0.95
-  groundNormalContribution: 0.85
+  groundNormalContribution: 1
   mountainTextureContribution: 0.6
   mountainNormalContribution: 0.85
   detailRatioMin: 0.35
   detailRatioMax: 1.85
   groundSmoothness: 0.08
   groundMetallic: 0
-  seasonalColorStrength: 0.04
+  seasonalColorStrength: 0
   maximumWetnessDarkening: 0.04
   detailFadeStartHexes: 22
   detailFadeEndHexes: 60
@@ -145,14 +145,14 @@ MonoBehaviour:
   surfaceScaleHexes: 0.8
   surfaceElevationStrength: 0.055
   terrainQuality: 2
-  flatlandDetail: {x: 4, y: 2, z: 1}
-  plainsDetail: {x: 4, y: 2, z: 1}
-  hillDetail: {x: 6, y: 4, z: 2}
-  highlandDetail: {x: 6, y: 4, z: 2}
-  foothillDetail: {x: 6, y: 4, z: 2}
-  mountainDetail: {x: 10, y: 6, z: 3}
+  flatlandDetail: {x: 4, y: 3, z: 1}
+  plainsDetail: {x: 4, y: 3, z: 1}
+  hillDetail: {x: 8, y: 5, z: 3}
+  highlandDetail: {x: 6, y: 5, z: 2}
+  foothillDetail: {x: 6, y: 5, z: 2}
+  mountainDetail: {x: 12, y: 8, z: 4}
   coastDetail: {x: 8, y: 4, z: 2}
-  riverDetail: {x: 8, y: 4, z: 2}
+  riverDetail: {x: 12, y: 6, z: 2}
   oceanDetail: {x: 2, y: 1, z: 1}
   cliffHorizontalDetail: {x: 8, y: 4, z: 2}
   cliffVerticalDetail: {x: 6, y: 4, z: 2}
@@ -432,6 +432,8 @@ MonoBehaviour:
   groundMaterialColorInfluence: 0.8
   groundTextureSizeHexes: 0.55
   groundNormalStrength: 1.05
+  groundCreviceDarkening: 0.5
+  hideGroundRepeats: 1
   environmentTexelsPerHex: 4
   forestFloorDarkening: 0.2
   moistureDarkening: 0.08
@@ -494,8 +496,8 @@ MonoBehaviour:
   mountainNormalMapContribution: 0.5
   mountainBiomeMaterialBlending: 0.3
   dynamicMountainSnow: 1
-  campaignAmbientFloor: 0.29
-  campaignDirectionalStrength: 1.2
+  campaignAmbientFloor: 0.567
+  campaignDirectionalStrength: 1.485
   campaignAOStrength: 0.7
   skyAmbientColor: {r: 0.72, g: 0.84, b: 1, a: 1}
   groundAmbientColor: {r: 0.56, g: 0.47, b: 0.4, a: 1}

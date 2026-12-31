@@ -192,7 +192,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
         [Range(0f, 1f)] public float continuity = 0.65f;
         [Range(1, 6)] public int maxEdges = 4;
         [Range(0f, 1f)] public float plateau = 0.20f;
-        [Range(0f, 1f)] public float coastal = 0.08f;
+        [Range(0f, 1f)] public float coastal = 1f;
     }
     [Header("Campaign Cliff Generation")]
     public List<PlanetCliffSettings> planetCliffOverrides = new List<PlanetCliffSettings>();
@@ -201,7 +201,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
     [Range(0f, 1f)] public float cliffFormationContinuity = 0.65f;
     [Range(1, 6)] public int cliffMaximumEdgesPerTile = 4;
     [Range(0f, 1f)] public float cliffPlateauFrequency = 0.20f;
-    [Range(0f, 1f)] public float coastalCliffFrequency = 0.08f;
+    [Range(0f, 1f)] public float coastalCliffFrequency = 1f;
 
     // Public property to access the seed
     public int Seed => seed;
@@ -416,7 +416,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
     [SerializeField] private int iceWorldThermalCount = 4;
 
     [Header("Coastal Moisture")]
-    [Tooltip("Maximum moisture boost applied to tiles near the coast. Falls off linearly with distance from ocean.")]
+    [Tooltip("Not used on Earth maps, where the wind carries sea air inland (EarthClimate). Maximum moisture boost applied to tiles near the coast. Falls off linearly with distance from ocean.")]
     [Range(0f, 0.4f)]
     public float coastalMoistureBoost = 0.15f;
     [Tooltip("How many tiles inland the coastal moisture boost reaches.")]
@@ -944,6 +944,12 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
         bool[] isLandTile = ArrayPoolUtils.RentBool(tileCount);
         bool[] isLakeTile = ArrayPoolUtils.RentBool(tileCount);
         bool[] isRiverTile = ArrayPoolUtils.RentBool(tileCount);
+        // Which continent each tile was built from. Where two of them meet, they have collided.
+        var plateOfTile = new int[tileCount];
+        Array.Fill(plateOfTile, -1);
+        int platesStamped = 0;
+        var landShapeRandom = new System.Random(unchecked(seed ^ 0x504C4154));
+        var volcanicIslands = new List<int>();
 
         int WrappedDelta(int a, int b, int width) {
             int delta = a - b;
@@ -967,11 +973,10 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
             float minorRadius = Mathf.Max(1.0f, radius * Mathf.Lerp(0.72f, 1.05f, 1f - lakeElongationStrength * 0.75f));
             float lobeOffset = majorRadius * Mathf.Lerp(0.12f, 0.38f, lakeElongationStrength);
             float phase = (float)(lakeRand.NextDouble() * Mathf.PI * 2f);
-            int targetLakeTiles = Mathf.Clamp(
-                Mathf.RoundToInt((1 + 3 * radius * (radius + 1)) * Mathf.Lerp(0.7f, 1.02f, (float)lakeRand.NextDouble())),
-                minLakeTiles,
-                maxLakeTiles);
-            int hardMaxTiles = Mathf.Max(targetLakeTiles + 2, Mathf.RoundToInt(targetLakeTiles * 1.2f));
+            // Many ponds, few large lakes.
+            float size = (float)lakeRand.NextDouble();
+            int targetLakeTiles = Mathf.RoundToInt(Mathf.Lerp(minLakeTiles, maxLakeTiles, size * size));
+            int hardMaxTiles = targetLakeTiles;
 
             var lakeSet = new HashSet<int> { centerIdx };
             var frontier = new HashSet<int>();
@@ -1064,6 +1069,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
             float halfH = Mathf.Max(0.5f, continent.heightTiles * 0.5f);
             int counter = 0;
             int batch = Mathf.Max(1, stampingBatchSize);
+            var stamp = new bool[tileCount];
             for (int i = 0; i < tileCount; i++)
             {
                 Vector2Int coord = tileCoords[i];
@@ -1079,14 +1085,14 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                     radiusScale = Mathf.Max(0.2f, radiusScale);
                     if (distSq <= radiusScale * radiusScale)
                     {
-                        isLandTile[i] = true;
+                        stamp[i] = true;
                     }
                 }
                 else
                 {
                     if (distSq <= 1f)
                     {
-                        isLandTile[i] = true;
+                        stamp[i] = true;
                     }
                 }
                 counter++;
@@ -1096,6 +1102,15 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                     yield return null; // Yield after each batch to keep UI responsive
                 }
             }
+            if (planetType == PlanetType.Earth && noise != null)
+                stamp = EarthGeology.Reshape(grid, noise, stamp, continent.center, halfW, halfH, landShapeRandom);
+            for (int i = 0; i < tileCount; i++)
+            {
+                if (!stamp[i]) continue;
+                if (!isLandTile[i]) plateOfTile[i] = platesStamped;
+                isLandTile[i] = true;
+            }
+            platesStamped++;
         }
 
         System.Collections.IEnumerator StampCircleBatched(Vector2Int center, int radius, bool makeLand, bool makeLake)
@@ -1104,6 +1119,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
             int counter = 0;
             int batch = Mathf.Max(1, stampingBatchSize);
             int changedCount = 0;
+            var stamp = makeLand ? new bool[tileCount] : null;
             for (int i = 0; i < tileCount; i++)
             {
                 // Use a noise-perturbed continuous radius to avoid perfect circular stamps.
@@ -1122,14 +1138,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
 
                 if (distApprox <= maxRadius * radiusScale)
                 {
-                    if (makeLand)
-                    {
-                        if (!isLandTile[i])
-                        {
-                            isLandTile[i] = true;
-                            changedCount++;
-                        }
-                    }
+                    if (makeLand) stamp[i] = true;
                     if (makeLake)
                     {
                         if (isLandTile[i] || !isLakeTile[i])
@@ -1145,6 +1154,17 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                 {
                     counter = 0;
                     yield return null; // Yield after each batch to keep UI responsive
+                }
+            }
+            if (makeLand)
+            {
+                if (planetType == PlanetType.Earth && noise != null)
+                    stamp = EarthGeology.Reshape(grid, noise, stamp, center, maxRadius, maxRadius, landShapeRandom);
+                for (int i = 0; i < tileCount; i++)
+                {
+                    if (!stamp[i] || isLandTile[i]) continue;
+                    isLandTile[i] = true;
+                    changedCount++;
                 }
             }
             if (ShouldLogDiagnostics())
@@ -1218,6 +1238,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                             int radius = islandRand.Next(islandMinRadius, islandMaxRadius + 1);
                             var stamp = StampCircleBatched(tileCoords[idx], radius, true, false);
                             while (stamp.MoveNext()) yield return null;
+                            volcanicIslands.Add(idx);
                             islandsStamped++;
                             islandsRemaining--;
                         }
@@ -1449,6 +1470,9 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
         if (deferredContinentsStamped)
             BuildAdvancedGeologyFramework(tileCoords, isLandTile, isLakeTile, tilesX, mapWidth, mapHeight, elevFreqPeriodic);
 
+        // Small gaps left between continents and islands are not seas.
+        if (planetType == PlanetType.Earth) EarthGeology.FillPonds(grid, isLandTile, 20);
+
         // ---------- 3. Generate Lakes (Stamping) ----------
         int lakesStamped = 0;
         List<Vector2Int> lakeCenters = new List<Vector2Int>();
@@ -1494,10 +1518,29 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
             System.Random lakeRand = new System.Random(unchecked((int)(seed ^ 0x1A4E)));
             int attempts = 0;
             int maxAttempts = numberOfLakes * 50;
-            int minLakeTiles = 1 + 3 * lakeMinRadius * (lakeMinRadius + 1);
-            int maxLakeTiles = 1 + 3 * lakeMaxRadius * (lakeMaxRadius + 1);
+            // From ponds of a couple of tiles to the odd great lake.
+            int minLakeTiles = 1 + lakeMinRadius;
+            int maxLakeTiles = 3 + 3 * lakeMaxRadius;
+            int lakesWanted = numberOfLakes;
+            if (planetType == PlanetType.Earth && mapType == MapType.Standard)
+            {
+                // The setting is meant for ordinary continents. More land holds more lakes.
+                int landTiles = 0;
+                for (int i = 0; i < tileCount; i++) if (isLandTile[i]) landTiles++;
+                lakesWanted = Mathf.Max(numberOfLakes, Mathf.RoundToInt(numberOfLakes * landTiles / 1450f));
+                maxAttempts = lakesWanted * 50;
+            }
+            // Lakes keep apart, and few lie in the belts where the great deserts are.
+            bool SuitsLake(int tile)
+            {
+                if (planetType != PlanetType.Earth) return true;
+                Vector2Int at = tileCoords[tile];
+                foreach (Vector2Int other in lakeCenters) if (HexDistanceWrapped(at, other, tilesX) < 6) return false;
+                float latitude = Mathf.Abs(at.y / Mathf.Max(1f, tilesZ - 1f) - 0.5f) * 2f;
+                return latitude < 0.24f || latitude > 0.44f || lakeRand.NextDouble() < 0.35;
+            }
 
-            while (lakesStamped < numberOfLakes && attempts < maxAttempts)
+            while (lakesStamped < lakesWanted && attempts < maxAttempts)
             {
                 attempts++;
                 if (candidateCenters.Count == 0) break;
@@ -1505,7 +1548,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                 int pickIndex = lakeRand.Next(candidateCenters.Count);
                 int centerIdx = candidateCenters[pickIndex];
                 candidateCenters.RemoveAt(pickIndex);
-                if (!isLandTile[centerIdx]) continue;
+                if (!isLandTile[centerIdx] || !SuitsLake(centerIdx)) continue;
 
                 int radius = lakeRand.Next(lakeMinRadius, lakeMaxRadius + 1);
                 List<int> lakeTiles = BuildOrganicLakeTiles(centerIdx, radius, lakeRand, minLakeTiles, maxLakeTiles);
@@ -1523,16 +1566,18 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
 
             if (lakesStamped < numberOfLakes)
             {
+                // Better a lake less than one that opens onto the beach.
+                int[] fallbackDistance = lakeCoastTiles.Count > 0 ? BuildDistanceMap(lakeCoastTiles) : null;
                 List<int> fallbackCenters = new List<int>();
                 for (int i = 0; i < tileCount; i++) {
-                    if (isLandTile[i]) fallbackCenters.Add(i);
+                    if (isLandTile[i] && (fallbackDistance == null || fallbackDistance[i] >= 2)) fallbackCenters.Add(i);
                 }
                 while (lakesStamped < numberOfLakes && fallbackCenters.Count > 0)
                 {
                     int pickIndex = lakeRand.Next(fallbackCenters.Count);
                     int centerIdx = fallbackCenters[pickIndex];
                     fallbackCenters.RemoveAt(pickIndex);
-                    if (!isLandTile[centerIdx]) continue;
+                    if (!isLandTile[centerIdx] || !SuitsLake(centerIdx)) continue;
 
                     int radius = lakeRand.Next(lakeMinRadius, lakeMaxRadius + 1);
                     List<int> lakeTiles = BuildOrganicLakeTiles(centerIdx, radius, lakeRand, minLakeTiles, maxLakeTiles);
@@ -1546,23 +1591,6 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                     lakeCenters.Add(tileCoords[centerIdx]);
                     lakesStamped++;
                 }
-            }
-        }
-
-        if (mapType != MapType.Demonic && enableRivers && allowOceansThisRun && GameSetupData.riverCount > 0 && enableLakes && lakeCenters.Count == 0)
-        {
-            int fallbackRadius = Mathf.Max(1, lakeMinRadiusTiles);
-            for (int i = 0; i < tileCount; i++)
-            {
-                if (!isLandTile[i]) continue;
-                var stamp = StampCircleBatched(tileCoords[i], fallbackRadius, false, true);
-                while (stamp.MoveNext())
-                {
-                    yield return null;
-                }
-                lakeCenters.Add(tileCoords[i]);
-                lakesStamped++;
-                break;
             }
         }
 
@@ -1709,6 +1737,19 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
         if (ShouldLogDiagnostics())
             Debug.Log($"[PlanetGenerator] Noise pre-pass: raw shaped range [{noiseMin:F4}..{noiseMax:F4}], normalized to [0..1]");
 
+        // The outermost row of land becomes shallow water once the biomes are set, so the shore the player sees runs one
+        // tile further in. Everything that depends on the sea has to measure from there.
+        bool earthClimate = planetType == PlanetType.Earth && mapType == MapType.Standard;
+        var dryLand = new bool[tileCount];
+        for (int i = 0; i < tileCount; i++)
+        {
+            dryLand[i] = isLandTile[i] && !isLakeTile[i];
+            if (!dryLand[i] || mapType == MapType.IceWorld) continue;
+            foreach (int n in grid.neighbors[i]) if (!isLandTile[n] && !isLakeTile[n]) { dryLand[i] = false; break; }
+        }
+        int[] shoreDistance = ShoreDistances(dryLand, isLakeTile, tileCount);
+        var leadingEdge = new float[tileCount];
+
         // --- Mountain Range Ridgeline Generation ---
         // Build ranges independently for each connected landmass. The masks produced here are
         // authoritative during tier classification; noise supplies local character, not existence.
@@ -1718,7 +1759,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
             var coastQueue = new Queue<int>();
             for (int i = 0; i < tileCount; i++)
             {
-                if (!isLandTile[i] || isLakeTile[i])
+                if (!dryLand[i])
                 {
                     coastDistance[i] = 0;
                     coastQueue.Enqueue(i);
@@ -1735,20 +1776,6 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                 }
             }
 
-            float GeologyRangeWeight(int tile)
-            {
-                if (!enableAdvancedGeologyFramework || geologyProvinceMap == null || geologyStressMap == null)
-                    return 0f;
-                float weight = geologyStressMap[tile] * 1.25f;
-                var province = (TectonicProvinceType)geologyProvinceMap[tile];
-                if (province == TectonicProvinceType.FoldBelt) weight += 1.2f;
-                else if (province == TectonicProvinceType.VolcanicArc) weight += 1.05f;
-                else if (province == TectonicProvinceType.RiftZone) weight += 0.2f;
-                if (geologyMarginTypeMap != null && (CoastalMarginType)geologyMarginTypeMap[tile] == CoastalMarginType.Active)
-                    weight += 0.45f;
-                return weight * Mathf.Clamp01(geologyFrameworkStrength + 0.35f);
-            }
-
             List<List<int>> DiscoverLandmasses()
             {
                 var result = new List<List<int>>();
@@ -1756,7 +1783,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                 var queue = new Queue<int>();
                 for (int root = 0; root < tileCount; root++)
                 {
-                    if (seen[root] || !isLandTile[root] || isLakeTile[root]) continue;
+                    if (seen[root] || !dryLand[root]) continue;
                     var component = new List<int>();
                     seen[root] = true;
                     queue.Enqueue(root);
@@ -1766,7 +1793,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                         component.Add(current);
                         foreach (int neighbor in grid.neighbors[current])
                         {
-                            if (neighbor < 0 || neighbor >= tileCount || seen[neighbor] || !isLandTile[neighbor] || isLakeTile[neighbor]) continue;
+                            if (neighbor < 0 || neighbor >= tileCount || seen[neighbor] || !dryLand[neighbor]) continue;
                             seen[neighbor] = true;
                             queue.Enqueue(neighbor);
                         }
@@ -1776,26 +1803,8 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                 return result;
             }
 
-            int[] DistancesWithinLandmass(int origin, bool[] membership)
-            {
-                var distances = new int[tileCount];
-                Array.Fill(distances, -1);
-                var queue = new Queue<int>();
-                distances[origin] = 0;
-                queue.Enqueue(origin);
-                while (queue.Count > 0)
-                {
-                    int current = queue.Dequeue();
-                    foreach (int neighbor in grid.neighbors[current])
-                    {
-                        if (neighbor < 0 || neighbor >= tileCount || !membership[neighbor] || distances[neighbor] >= 0) continue;
-                        distances[neighbor] = distances[current] + 1;
-                        queue.Enqueue(neighbor);
-                    }
-                }
-                return distances;
-            }
-
+            // 0.25 on Flat, 1 on Standard, 2.5 on Alpine.
+            float mountainShare = Mathf.Clamp((1f - mountainNoiseCutoff) * 10f, 0.25f, 2.5f);
             var rangeRandom = new System.Random(unchecked((int)(seed ^ 0x4D52414E))); // "MRAN"
             var landmasses = DiscoverLandmasses();
             var perContinentCounts = new List<string>();
@@ -1804,91 +1813,61 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                 List<int> component = landmasses[componentIndex];
                 int deepest = 0;
                 foreach (int tile in component) deepest = Mathf.Max(deepest, coastDistance[tile]);
-                if (component.Count < mountainRangeMinimumLandmassTiles || deepest < 3) continue;
+                // Sizes count the land that stays dry, which is about two thirds of the stamped tiles.
+                if (component.Count < mountainRangeMinimumLandmassTiles * 0.65f || deepest < 3) continue;
 
                 mountainEligibleContinents++;
                 var membership = new bool[tileCount];
                 foreach (int tile in component) membership[tile] = true;
+                Vector2 drift = EarthGeology.Drift(grid, component, rangeRandom, leadingEdge);
 
                 float roughness = Mathf.Clamp(motifFoldedRanges * motifRuggedness, 0.7f, 1.55f);
-                int rangeCount = 1 + Mathf.FloorToInt(component.Count / Mathf.Lerp(360f, 220f, Mathf.InverseLerp(0.7f, 1.55f, roughness)));
-                if (deepest >= 9 && component.Count >= mountainRangeMinimumLandmassTiles * 3) rangeCount++;
-                rangeCount = Mathf.Clamp(rangeCount, 1, mountainRangesPerLandmassMaximum);
+                // Ranges come with the land: about one more for every 200 tiles on small continents and 330 on vast ones.
+                // The terrain preset decides how many of them there are, from a rare few on Flat to crowded on Alpine.
+                float ranges = 1f + Mathf.Min(component.Count / Mathf.Lerp(250f, 155f, Mathf.InverseLerp(0.7f, 1.55f, roughness)),
+                    Mathf.Max(mountainRangesPerLandmassMaximum - 1, component.Count / 330f));
+                int rangeCount = Mathf.FloorToInt(ranges * mountainShare + (float)rangeRandom.NextDouble() * Mathf.Min(1f, 1f / mountainShare) * 0.5f);
+                int longest = Mathf.Max(mountainRangeMaximumLength, Mathf.RoundToInt(0.65f * Mathf.Sqrt(component.Count)));
                 int madeHere = 0;
+                bool collided = false;
 
                 for (int rangeIndex = 0; rangeIndex < rangeCount; rangeIndex++)
                 {
-                    var rangeMembership = (bool[])membership.Clone();
-                    foreach (int tile in component)
-                        rangeMembership[tile] = mountainRangeStrength[tile] <= 0f &&
-                            HasMountainRangeClearance(tile, mountainRangeCore);
-                    var inland = component.FindAll(tile => coastDistance[tile] >= Mathf.Max(2, Mathf.Min(4, deepest / 3)) && rangeMembership[tile]);
-                    if (inland.Count < 6) break;
+                    // Room is left between ranges, so they read as separate chains with land in between.
+                    int[] rangeDistance = ShoreDistances(Array.ConvertAll(mountainRangeCore, core => !core), new bool[tileCount], tileCount);
+                    var rangeMembership = new bool[tileCount];
+                    foreach (int tile in component) rangeMembership[tile] = rangeDistance[tile] > 1;
 
-                    // Several deterministic candidates let geology and inland depth influence placement
-                    // without making either one an absolute prerequisite.
-                    int start = inland[rangeRandom.Next(inland.Count)];
-                    float startScore = float.NegativeInfinity;
-                    int trials = Mathf.Min(32, inland.Count);
-                    for (int trial = 0; trial < trials; trial++)
-                    {
-                        int candidate = inland[rangeRandom.Next(inland.Count)];
-                        float score = coastDistance[candidate] * 0.35f + GeologyRangeWeight(candidate) + (float)rangeRandom.NextDouble() * 0.65f;
-                        if (score > startScore) { startScore = score; start = candidate; }
-                    }
+                    int preferredLength = Mathf.RoundToInt((Mathf.Sqrt(component.Count) * 0.95f + deepest * 0.5f) * Mathf.Lerp(0.85f, 1.15f, (float)rangeRandom.NextDouble()) * roughness);
+                    preferredLength = Mathf.Clamp(preferredLength, mountainRangeMinimumLength, longest);
+                    // On great continents most ranges are far shorter than the land is wide.
+                    if (rangeIndex > 0) preferredLength = Mathf.Max(mountainRangeMinimumLength, Mathf.RoundToInt(preferredLength * Mathf.Lerp(Mathf.Min(1f, 12f / preferredLength), 1f, (float)rangeRandom.NextDouble())));
+                    preferredLength = Mathf.Max(mountainRangeMinimumLength, Mathf.RoundToInt(preferredLength * Mathf.Pow(mountainShare, 0.3f)));
 
-                    int preferredLength = Mathf.RoundToInt(Mathf.Sqrt(component.Count) * 0.85f * roughness + deepest * 0.45f);
-                    preferredLength = Mathf.Clamp(preferredLength, mountainRangeMinimumLength, mountainRangeMaximumLength);
-                    int[] fromStart = DistancesWithinLandmass(start, rangeMembership);
-                    int anchor = -1;
-                    float anchorScore = float.NegativeInfinity;
-                    foreach (int candidate in component)
+                    // First the young range behind the leading coast, then a fold where continents collided, then old uplands.
+                    List<int> Build(EarthGeology.RangeKind crestKind, int room) => EarthGeology.Crest(grid, noise, crestKind, component,
+                        tile => rangeDistance[tile] > room, shoreDistance, leadingEdge, plateOfTile, drift, preferredLength, rangeRandom);
+                    var kind = EarthGeology.RangeKind.Leading;
+                    List<int> spine = null;
+                    if (rangeIndex == 0) spine = Build(kind, 4);
+                    if (spine == null && !collided)
                     {
-                        int distance = fromStart[candidate];
-                        if (!rangeMembership[candidate] || distance < Mathf.Max(6, preferredLength / 2) || coastDistance[candidate] < 2) continue;
-                        float lengthFit = -Mathf.Abs(distance - preferredLength) * 0.13f;
-                        float score = lengthFit + coastDistance[candidate] * 0.18f + GeologyRangeWeight(candidate) + (float)rangeRandom.NextDouble() * 0.35f;
-                        if (score > anchorScore) { anchorScore = score; anchor = candidate; }
+                        collided = true;
+                        kind = EarthGeology.RangeKind.Collision;
+                        spine = Build(kind, 2);
                     }
-                    if (anchor < 0) continue;
-
-                    int[] toAnchor = DistancesWithinLandmass(anchor, rangeMembership);
-                    var spine = new List<int> { start };
-                    var visited = new HashSet<int> { start };
-                    int current = start;
-                    Vector2 previousDirection = Vector2.zero;
-                    int safety = mountainRangeMaximumLength * 2;
-                    while (current != anchor && spine.Count < preferredLength + 2 && safety-- > 0)
+                    if (spine == null)
                     {
-                        int best = -1;
-                        float bestScore = float.NegativeInfinity;
-                        foreach (int neighbor in grid.neighbors[current])
-                        {
-                            if (neighbor < 0 || neighbor >= tileCount || !rangeMembership[neighbor] || visited.Contains(neighbor) || toAnchor[neighbor] < 0) continue;
-                            Vector3 delta3 = grid.tileCenters[neighbor] - grid.tileCenters[current];
-                            // Correct the horizontal seam before measuring direction.
-                            if (delta3.x > mapWidth * 0.5f) delta3.x -= mapWidth;
-                            else if (delta3.x < -mapWidth * 0.5f) delta3.x += mapWidth;
-                            Vector2 direction = new Vector2(delta3.x, delta3.z).normalized;
-                            float forward = previousDirection.sqrMagnitude > 0f ? Vector2.Dot(previousDirection, direction) : 0f;
-                            float progress = toAnchor[current] - toAnchor[neighbor];
-                            float curveNoise = noise.GetElevationPeriodic(new Vector2(tileCoords[neighbor].x + 3711f, tileCoords[neighbor].y + 1193f), mapWidth, mapHeight, elevFreqPeriodic * 0.65f);
-                            float score = progress * 2.4f + forward * 1.15f + Mathf.Min(coastDistance[neighbor], 6) * 0.12f + GeologyRangeWeight(neighbor) * 0.7f + curveNoise * 0.35f;
-                            if (score > bestScore) { bestScore = score; best = neighbor; }
-                        }
-                        if (best < 0) break;
-                        Vector3 chosenDelta = grid.tileCenters[best] - grid.tileCenters[current];
-                        if (chosenDelta.x > mapWidth * 0.5f) chosenDelta.x -= mapWidth;
-                        else if (chosenDelta.x < -mapWidth * 0.5f) chosenDelta.x += mapWidth;
-                        Vector2 chosenDirection = new Vector2(chosenDelta.x, chosenDelta.z).normalized;
-                        previousDirection = previousDirection.sqrMagnitude > 0f ? (previousDirection * 0.72f + chosenDirection * 0.28f).normalized : chosenDirection;
-                        current = best;
-                        visited.Add(current);
-                        spine.Add(current);
+                        kind = EarthGeology.RangeKind.Old;
+                        preferredLength = Mathf.Max(mountainRangeMinimumLength, Mathf.RoundToInt(preferredLength * 0.75f));
+                        spine = Build(kind, mountainShare > 1.3f ? 3 : 4);
                     }
+                    if (spine == null) continue;
+                    bool worn = kind == EarthGeology.RangeKind.Old;
+                    var visited = new HashSet<int>(spine);
                     if (spine.Count < 7) continue;
 
-                    // Keep most of the range one tile wide, with occasional irregular shoulders.
+                    // Young ranges swell toward the middle. Old ones are thin and broken.
                     foreach (int tile in spine)
                     {
                         mountainRangeCore[tile] = true;
@@ -1897,10 +1876,11 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                     var widenedOwners = new List<KeyValuePair<int, int>>();
                     for (int step = 1; step < spine.Count - 1; step++)
                     {
-                        if (rangeRandom.NextDouble() >= Mathf.Clamp01(0.12f * roughness)) continue;
+                        float swell = Mathf.Sin(Mathf.PI * step / (spine.Count - 1));
+                        if (rangeRandom.NextDouble() >= Mathf.Clamp01((worn ? 0.05f : 0.08f + 0.4f * swell) * roughness * mountainShare)) continue;
                         var options = new List<int>();
                         foreach (int neighbor in grid.neighbors[spine[step]])
-                            if (neighbor >= 0 && neighbor < tileCount && rangeMembership[neighbor] && coastDistance[neighbor] >= 1 && !mountainRangeCore[neighbor]) options.Add(neighbor);
+                            if (neighbor >= 0 && neighbor < tileCount && rangeMembership[neighbor] && coastDistance[neighbor] >= 2 && !mountainRangeCore[neighbor]) options.Add(neighbor);
                         if (options.Count == 0) continue;
                         int widened = options[rangeRandom.Next(options.Count)];
                         mountainRangeCore[widened] = true;
@@ -1923,6 +1903,25 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                         mountainRangeStrength[passTile] = 0.72f;
                         mountainPassCount++;
                         lastPassStep = passStep;
+                    }
+
+                    if (worn)
+                    {
+                        // Ages of rain have ground an old range down to hills with a few summits left standing.
+                        int run = rangeRandom.Next(1, 3);
+                        bool summit = false;
+                        for (int step = 0; step < spine.Count; step++)
+                        {
+                            if (run-- == 0)
+                            {
+                                summit = !summit;
+                                run = summit ? rangeRandom.Next(1, 4) : rangeRandom.Next(0, 3);
+                            }
+                            if (summit) continue;
+                            mountainPass[spine[step]] = true;
+                            mountainRangeCore[spine[step]] = false;
+                            mountainRangeStrength[spine[step]] = 0.72f;
+                        }
                     }
 
                     int rangeId = mountainRangesGenerated;
@@ -2008,7 +2007,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                         {
                             var options = new List<int>();
                             foreach (int neighbor in grid.neighbors[spurCurrent])
-                                if (neighbor >= 0 && neighbor < tileCount && rangeMembership[neighbor] && neighbor != previous && !visited.Contains(neighbor) && coastDistance[neighbor] >= 1) options.Add(neighbor);
+                                if (neighbor >= 0 && neighbor < tileCount && rangeMembership[neighbor] && neighbor != previous && !visited.Contains(neighbor) && coastDistance[neighbor] >= 2) options.Add(neighbor);
                             if (options.Count == 0) break;
                             int next = options[rangeRandom.Next(options.Count)];
                             previous = spurCurrent;
@@ -2073,6 +2072,26 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
             }
             mountainRangesByContinent = string.Join(",", perContinentCounts);
         }
+
+        // Island chains are the tops of volcanoes that stand on the sea floor.
+        var volcanicPeak = new bool[tileCount];
+        if (planetType == PlanetType.Earth)
+            foreach (int island in volcanicIslands)
+            {
+                if (landShapeRandom.NextDouble() < 0.35) continue;
+                int peak = -1;
+                foreach (int n in grid.neighbors[island]) if (dryLand[n] && (peak < 0 || shoreDistance[n] > shoreDistance[peak])) peak = n;
+                if (dryLand[island] && (peak < 0 || shoreDistance[island] >= shoreDistance[peak])) peak = island;
+                if (peak < 0 || shoreDistance[peak] < 2) continue;
+                volcanicPeak[peak] = true;
+                foreach (int n in grid.neighbors[peak]) mountainRangeStrength[n] = Mathf.Max(mountainRangeStrength[n], 0.68f);
+            }
+
+        // Hills are the most suitable share of the land, not every tile that ends up above a fixed height.
+        // Smoothing lifts flat land beside uplands past hillElevationMin, which used to turn most of it into hills.
+        bool[] selectedHill = SelectHillTiles(dryLand, isLakeTile, mountainRangeCore, mountainPass, mountainRangeStrength,
+            shapedNoisePerTile, hillSignalPerTile, shoreDistance, leadingEdge, tileCount);
+        int Relief(int tile) => mountainRangeCore[tile] || volcanicPeak[tile] ? 2 : mountainPass[tile] || selectedHill[tile] ? 1 : 0;
 
         // Convert a normalized 0-1 noise value into a world-space elevation using
         // the discrete tier system: Flat / Hill / Mountain.
@@ -2195,6 +2214,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
         // 2) Smooth climate arrays (passes)
         // 3) Assign biomes using smoothed climate values and already-computed elevation
 
+        float[] earthRain = earthClimate ? EarthClimate.Rain(grid, dryLand, isLakeTile, Relief) : null;
         float[] sampledTemp = ArrayPoolUtils.RentFloat(tileCount);
         float[] sampledMoist = ArrayPoolUtils.RentFloat(tileCount);
         float[] sampledElev = ArrayPoolUtils.RentFloat(tileCount);
@@ -2220,7 +2240,11 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
             float noiseTemp;
             if (usePeriodicClimateNoise)
             {
-                moisture = noise.GetMoisturePeriodic(tilePos, mapWidth, mapHeight, moistureFreq);
+                moisture = earthClimate
+                    // Wind and latitude decide where it rains. The noise keeps the borders of the zones from running straight.
+                    ? 0.5f + 0.8f * (EarthGeology.Field(noise, grid, i, 17f, 5200f) - 0.5f) + 0.5f * (EarthGeology.Field(noise, grid, i, 6f, 6100f) - 0.5f)
+                        + 0.55f * (earthRain[i] - EarthClimate.Typical)
+                    : noise.GetMoisturePeriodic(tilePos, mapWidth, mapHeight, moistureFreq);
                 float baseTemp = noise.GetTemperaturePeriodic(tilePos, mapWidth, mapHeight, temperatureNoiseFrequency);
                 float detailTemp = noise.GetTemperaturePeriodic(tilePos, mapWidth, mapHeight, temperatureNoiseFrequency * temperatureDetailMultiplier);
                 noiseTemp = Mathf.Lerp(baseTemp, detailTemp, temperatureDetailStrength);
@@ -2231,7 +2255,8 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                 noiseTemp = noise.GetTemperatureFromNoise(noisePoint);
             }
 
-            moisture = Mathf.Clamp01(moisture + moistureBias);
+            moisture += moistureBias;
+            if (!earthClimate) moisture = Mathf.Clamp01(moisture);
             float normalizedY = mapHeight > 1f ? coord.y / Mathf.Max(1f, mapHeight - 1f) : 0f;
             // Step 1: latitude as distance from equator (0 at equator, 1 at poles)
             float lat = Mathf.Abs(normalizedY - 0.5f) * 2f;
@@ -2244,7 +2269,11 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
             float latEffect = Mathf.Sign(latCurve) * Mathf.Pow(Mathf.Abs(latCurve), latitudeExponent) * effectiveLatInfluence;
             // Step 4: combine with base temperature
             float temperature = noiseTemp + latEffect + temperatureBias;
-            temperature = Mathf.Clamp01(temperature);
+            temperature = earthClimate
+                ? EarthBiomes.Temperature(lat, noiseTemp, effectiveLatInfluence, temperatureBias)
+                : Mathf.Clamp01(temperature);
+
+            if (earthClimate) temperature = Mathf.Clamp01(temperature - (isLand ? EarthClimate.Cooling(Relief(i)) : 0f));
 
             // Step 5: Latitude-based moisture modulation (Hadley cell pattern)
             // Equator (~lat 0.0): wet (ITCZ convergence zone)
@@ -2273,7 +2302,8 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                     float t = (lat - midLat) / (1f - midLat);
                     latMoistureShift = Mathf.Lerp(0.05f, -0.10f, t);
                 }
-                moisture = Mathf.Clamp01(moisture + latMoistureShift);
+                if (earthClimate) latMoistureShift = EarthClimate.Belt(lat);
+                moisture = earthClimate ? EarthClimate.Soften(moisture + latMoistureShift) : Mathf.Clamp01(moisture + latMoistureShift);
             }
 
             // Compute final elevation using discrete tier system
@@ -2355,7 +2385,8 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
         }
 
         // --- Coastal moisture boost: BFS from ocean tiles, boost moisture near coasts ---
-        if (coastalMoistureBoost > 0.001f && coastalMoistureRange > 0)
+        // (on Earth the wind already carries sea air to the windward coasts)
+        if (!earthClimate && coastalMoistureBoost > 0.001f && coastalMoistureRange > 0)
         {
             int[] distFromCoast = new int[tileCount];
             for (int i = 0; i < tileCount; i++) distFromCoast[i] = int.MaxValue;
@@ -2391,7 +2422,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                 if (distFromCoast[i] > 0 && distFromCoast[i] <= coastalMoistureRange)
                 {
                     float t = 1f - (float)distFromCoast[i] / coastalMoistureRange;
-                    sampledMoist[i] = Mathf.Clamp01(sampledMoist[i] + coastalMoistureBoost * t);
+                    sampledMoist[i] = EarthBiomes.CoastalMoisture(sampledMoist[i], coastalMoistureBoost * t);
                 }
             }
 
@@ -2518,7 +2549,8 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
 
         // --- Rain Shadow ---
         // Mountains block moisture from the prevailing wind direction.
-        // Windward slopes get a moisture boost; leeward slopes get dried out.
+        // Windward slopes get a moisture boost; leeward slopes get dried out. EarthClimate does this on Earth maps.
+        if (!earthClimate)
         {
             // Prevailing wind: seeded noise picks a per-map direction (mostly west-to-east with variation)
             var windRand = new System.Random(unchecked((int)(seed ^ 0xC1052)));
@@ -2747,13 +2779,16 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
             Array.Copy(adjustedMoist, sampledMoist, tileCount);
         }
 
+        Biome[] earthBiomes = null;
+        if (earthClimate)
+        {
+            EarthBiomes.KeepDeserts(sampledTemp, sampledMoist, dryLand, tileCount, moistureBias);
+            earthBiomes = EarthBiomes.Assign(sampledTemp, sampledMoist, dryLand, tileCount, i => grid.neighbors[i]);
+        }
+
         int isolatedMountainCount = 0;
         var isolatedPeakRandom = new System.Random(unchecked((int)(seed ^ 0x49534F50))); // "ISOP"
 
-        // Hills are the most suitable share of the land, not every tile that ends up above a fixed height.
-        // Smoothing lifts flat land beside uplands past hillElevationMin, which used to turn most of it into hills.
-        bool[] selectedHill = SelectHillTiles(isLandTile, isLakeTile, mountainRangeCore, mountainPass, mountainRangeStrength,
-            shapedNoisePerTile, hillSignalPerTile, tileCount);
         float flatCeiling = Mathf.Max(flatElevationMin, Mathf.Min(flatElevationMax, hillElevationMin - 0.01f));
 
         // Second pass: assign biomes and build HexTileData using smoothed climate
@@ -2778,6 +2813,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
             {
                 biome = thermalBiomeOverride[i] >= 0
                     ? (Biome)thermalBiomeOverride[i]
+                    : earthBiomes != null ? earthBiomes[i]
                     : GetBiomeForTile(i, true, temperature, moisture);
 
                 float mountainSignal = mountainSignalPerTile[i];
@@ -2802,17 +2838,19 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                     finalElevation >= hillElevationMin + (hillElevationMax - hillElevationMin) * 0.9f &&
                     isolatedPeakRandom.NextDouble() < isolatedChance;
 
-                if (mountainPass[i])
+                // Land slopes gently down to the sea, except along the few cliff coasts.
+                bool lowShore = shoreDistance[i] == 1 && !selectedHill[i];
+                if (mountainPass[i] && !lowShore)
                 {
                     isHill = true;
                     finalElevation = Mathf.Clamp(finalElevation, hillElevationMin, hillElevationMax);
                 }
-                else if (mountainRangeCore[i])
+                else if (mountainRangeCore[i] || volcanicPeak[i])
                 {
                     isMountain = true;
                     finalElevation = Mathf.Max(finalElevation, mountainElevationMin);
                 }
-                else if (separateMountainSignal)
+                else if (separateMountainSignal && !lowShore)
                 {
                     isMountain = true;
                     isolatedMountainCount++;
@@ -2974,7 +3012,8 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
             var td = data[i];
 
             // Protect Arctic and Glacier tiles from ever becoming a coast or sea
-            if (td.biome == Biome.Arctic || td.biome == Biome.Glacier) {
+            // (frozen coasts of a normal Earth map have a shallow shelf like any other)
+            if (!earthClimate && (td.biome == Biome.Arctic || td.biome == Biome.Glacier)) {
                 postProcessProtectedTiles.Add(i);
                 continue;
             }
@@ -3426,14 +3465,13 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
 
                     if (td.temperature > 0.78f)
                     {
-                        if (fertility > 0.46f) newBiome = Biome.Plains;
-                        else if (fertility > 0.2f) newBiome = Biome.Savannah;
+                        // Rivers green the margins of a desert. Jungle and savannah keep their own banks.
+                        if (td.biome == Biome.Desert && fertility > 0.45f) newBiome = Biome.Savannah;
                     }
                     else if (td.temperature > 0.38f)
                     {
-                        if (fertility > 0.72f) newBiome = Biome.Swamp;
-                        else if (fertility > 0.42f) newBiome = Biome.Temperate;
-                        else newBiome = Biome.Plains;
+                        if (td.biome == Biome.Temperate && fertility > 0.86f) newBiome = Biome.Swamp;
+                        else if (td.biome == Biome.Plains && fertility > 0.5f) newBiome = Biome.Temperate;
                     }
                     else if (td.temperature > 0.22f && fertility > 0.35f)
                     {
@@ -3462,6 +3500,37 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                 Debug.Log($"[PlanetGenerator] Floodplains applied to {floodplainTiles} river-adjacent tiles (range={range}, moistureBoost={floodplainMoistureBoost:F2}).");
         }
 
+        // Great rivers drop their silt where they meet the sea and spread out into marsh.
+        void GrowDeltas()
+        {
+            if (!earthClimate) return;
+            var delta = new HashSet<int>();
+            for (int i = 0; i < tileCount; i++)
+            {
+                if (!data[i].isRiver || data[i].riverWidth < 0.95f || data[i].riverDownstreamTile < 0 ||
+                    !RiverRouter.IsSea(data[data[i].riverDownstreamTile])) continue;
+                delta.UnionWith(grid.neighbors[i]);
+                foreach (int n in grid.neighbors[i])
+                    if (data[n].isRiver && data[n].riverDownstreamTile == i) delta.UnionWith(grid.neighbors[n]);
+            }
+            foreach (int i in delta)
+            {
+                var td = data[i];
+                if (!td.isLand || td.isLake || td.isRiver || td.isHill || td.isMountain || shoreDistance[i] > 2 ||
+                    td.temperature < EarthBiomes.Mild || td.moisture < EarthBiomes.DeltaMoisture || td.biome == Biome.Desert) continue;
+                td.biome = Biome.Swamp;
+                var y = BiomeHelper.Yields(Biome.Swamp);
+                td.food = y.food;
+                td.production = y.prod;
+                td.gold = y.gold;
+                td.science = y.sci;
+                td.culture = y.cult;
+                td.movementCost = BiomeHelper.GetMovementCost(Biome.Swamp);
+                data[i] = td;
+                baseData[i] = td;
+            }
+        }
+
         void AssignRiverBankBiomes()
         {
             var counts = new Dictionary<Biome, int>();
@@ -3487,6 +3556,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
             yield return StartCoroutine(GenerateRivers(isLandTile, data));
 
         ApplyFloodplainBehavior();
+        GrowDeltas();
         AssignRiverBankBiomes();
 
         // ---------- 6.55 Compute Water Metadata for chunk-based water mesh system ----------
@@ -3581,52 +3651,59 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
         // --------------------------- River Generation ----------------------------
         IEnumerator GenerateRivers(bool[] isLandTile, Dictionary<int, HexTileData> tileData)
         {
-            System.Random riverRand = new System.Random(unchecked((int)(seed ^ 0xBADF00D)));
             long sliceStart = System.Diagnostics.Stopwatch.GetTimestamp();
             double sliceBudget = System.Diagnostics.Stopwatch.Frequency * (Mathf.Max(1f, riverGenerationBudgetMs) / 1000.0);
             bool SliceExpired() => System.Diagnostics.Stopwatch.GetTimestamp() - sliceStart >= sliceBudget;
             float riverGenerationStart = Time.realtimeSinceStartup;
 
-            float meanderFrequency = elevFreqPeriodic * 5f * riverMeanderFrequency;
-            var router = new RiverRouter(grid, tileData, tileIdx =>
+            // Water follows the ground the player sees. Finer noise bends the valleys and makes basins of uneven size.
+            float[] relief = null;
+            var reliefSource = terrainRenderer != null ? terrainRenderer :
+                UnityEngine.Object.FindAnyObjectByType<HexMapChunkManager>(FindObjectsInactive.Include);
+            if (reliefSource != null && reliefSource.SupportsCliffs(planetType)) relief = reliefSource.BuildDrainageRelief(this, grid);
+            var coastDistance = ShoreDistances(isLandTile, isLakeTile, tileCount);
+            float bends = 0.15f * riverMeanderFrequency, sway = riverMeanderAmplitude * 5f;
+            float Ground(int tileIdx)
             {
                 Vector2Int coord = tileCoords[tileIdx];
-                float bend = noise.GetElevationPeriodic(new Vector2(coord.x + 1000f, coord.y + 1000f), mapWidth, mapHeight, meanderFrequency);
-                return Mathf.Clamp01((bend - 0.3f) * 2.5f) * riverMeanderAmplitude * 10f;
-            });
+                float Noise(float offset, float frequency) =>
+                    noise.GetElevationPeriodic(new Vector2(coord.x + offset, coord.y + offset), mapWidth, mapHeight, frequency) - 0.5f;
+                float height = Noise(1000f, bends) * sway * 1.6f + Noise(2300f, bends * 2.7f) * sway * 0.6f
+                    + 0.05f * Mathf.Min(coastDistance[tileIdx], 12);
+                if (relief != null) height += 0.45f * relief[tileIdx];
+                return height;
+            }
+            var router = new RiverRouter(grid, tileData, Ground);
             yield return null;
             sliceStart = System.Diagnostics.Stopwatch.GetTimestamp();
 
-            // Every lake overflows through one river, which overrides the preset count.
-            // Without lakes, the preset number of rivers rises in the remote interior.
-            const int minimumHeadwaterRiverLength = 4;
-            var sources = new List<RiverRouter.LakeOutlet>(router.LakeOutlets);
-            int targetRiverCount = sources.Count;
-            if (sources.Count == 0)
+            int riverLand = 0;
+            for (int i = 0; i < tileCount; i++) if (tileData[i].isLand && !tileData[i].isLake) riverLand++;
+            // The waterways preset sets how much of the land carries a river: about 5%, 9% or 13%.
+            float riverShare = Mathf.Lerp(0.05f, 0.13f, Mathf.InverseLerp(2f, 10f, GameSetupData.riverCount));
+            float Rain(int tileIdx)
             {
-                targetRiverCount = Mathf.Clamp(GameSetupData.riverCount, 0, 200);
-                List<int> headwaters = router.GetHeadwaters();
-                for (int remaining = Mathf.CeilToInt(headwaters.Count * 0.4f); remaining > 0; remaining--)
-                {
-                    int pick = riverRand.Next(remaining);
-                    sources.Add(new RiverRouter.LakeOutlet(headwaters[pick], -1));
-                    headwaters[pick] = headwaters[remaining - 1];
-                }
+                var td = tileData[tileIdx];
+                float water = 0.25f + 1.3f * td.moisture;
+                if (td.biome == Biome.Desert) water *= 0.3f;
+                return water + (td.isMountain ? 1.1f : td.isHill ? 0.4f : 0f); // snow and mountain rain feed the springs
             }
+            List<RiverNetwork.Course> planned = RiverNetwork.Plan(grid, tileData, router, Rain, Mathf.RoundToInt(riverLand * riverShare));
+            int targetRiverCount = planned.Count;
+            yield return null;
+            sliceStart = System.Diagnostics.Stopwatch.GetTimestamp();
 
             int riversGenerated = 0;
-            var stampedPath = new List<int>(); // ordered from source to mouth
-            foreach (RiverRouter.LakeOutlet source in sources)
+            foreach (RiverNetwork.Course source in planned)
             {
-                if (riversGenerated >= targetRiverCount) break;
                 if (SliceExpired())
                 {
                     yield return null;
                     sliceStart = System.Diagnostics.Stopwatch.GetTimestamp();
                 }
 
-                if (!router.TryTrace(source.riverTile, stampedPath, out int terminal)) continue;
-                if (source.lakeTile < 0 && stampedPath.Count < minimumHeadwaterRiverLength) continue;
+                List<int> stampedPath = source.path; // ordered from source to mouth
+                int terminal = source.terminal;
                 riversGenerated++;
 
                 bool reachesSea = RiverRouter.IsSea(tileData[terminal]);
@@ -3646,6 +3723,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                     td.elevationTier = ElevationTier.Flat;
                     td.riverDownstreamTile = si + 1 < stampedPath.Count ? stampedPath[si + 1] : terminal;
                     td.riverSourceLakeTile = si == 0 ? source.lakeTile : -1;
+                    td.riverWidth = source.widths[si];
                     td.renderedRiverSurface01 = Mathf.Lerp(1f, terminalLevel, (si + 0.5f) / stampedPath.Count);
                     // Don't carve yet: the erosion pass sets the final elevations.
                     tileData[tileIdx] = td;
@@ -3940,18 +4018,6 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
         }
     }
 
-    private bool HasMountainRangeClearance(int tile, bool[] existingCore)
-    {
-        if (existingCore[tile]) return false;
-        int adjacentCore = 0;
-        foreach (int neighbor in grid.neighbors[tile])
-        {
-            if (neighbor >= 0 && neighbor < existingCore.Length && existingCore[neighbor] && ++adjacentCore >= 2)
-                return false;
-        }
-        return true;
-    }
-
     // Method to set the current map type from a name string
     public void SetMapTypeName(string mapTypeName)
     {
@@ -3967,18 +4033,71 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
     /// share of the land set by hillNoiseCutoff (about 8% on Flat, 24% on Standard, 38% on Alpine).
     /// </summary>
     private bool[] SelectHillTiles(bool[] land, bool[] lake, bool[] rangeCore, bool[] pass, float[] rangeStrength,
-        float[] height, float[] rolling, int tileCount)
+        float[] height, float[] rolling, int[] shore, float[] leading, int tileCount)
     {
         var selected = new bool[tileCount];
+        SelectCliffCoasts(land, lake, rangeCore, shore, leading, tileCount, selected);
         var candidates = new List<(int tile, float score)>();
         for (int i = 0; i < tileCount; i++)
-            if (land[i] && !lake[i] && !rangeCore[i] && !pass[i])
-                candidates.Add((i, height[i] + 0.3f * rangeStrength[i] + 0.35f * (rolling[i] - 0.5f)));
+            // Coasts stay low, and uplands only begin to rise in the second row behind them.
+            if (land[i] && !lake[i] && !rangeCore[i] && !pass[i] && !selected[i] && shore[i] != 1)
+                candidates.Add((i, height[i] + 0.5f * rangeStrength[i] + 0.35f * (rolling[i] - 0.5f) - (shore[i] == 2 ? 0.12f : 0f)));
         candidates.Sort((a, b) => a.score == b.score ? a.tile.CompareTo(b.tile) : b.score.CompareTo(a.score));
         float share = Mathf.Lerp(0.05f, 0.38f, Mathf.InverseLerp(0.9f, 0.55f, hillNoiseCutoff));
         int count = Mathf.Min(candidates.Count, Mathf.RoundToInt(candidates.Count * share));
         for (int k = 0; k < count; k++) selected[candidates[k].tile] = true;
         return selected;
+    }
+
+    // Share of the coast that stands as sea cliffs.
+    private const float CliffCoastShare = 0.2f;
+
+    /// <summary>
+    /// Raises some long stretches of coast, with the land just behind them, into highland that meets the sea in cliffs.
+    /// Most lie on the leading side of a continent, where the mountains stand close to the water.
+    /// </summary>
+    private void SelectCliffCoasts(bool[] land, bool[] lake, bool[] rangeCore, int[] shore, float[] leading, int tileCount, bool[] selected)
+    {
+        var coast = new List<(int tile, float score)>();
+        for (int i = 0; i < tileCount; i++)
+        {
+            if (!land[i] || lake[i] || rangeCore[i] || shore[i] != 1) continue;
+            int inland = 0;
+            foreach (int n in grid.neighbors[i]) if (land[n] && !lake[n]) inland++;
+            if (inland < 2) continue; // headlands of a single tile and tiny islands stay beaches
+            // Slow noise keeps the chosen tiles together in stretches.
+            coast.Add((i, EarthGeology.Field(noise, grid, i, 13f, 4100f) + 0.12f * leading[i]));
+        }
+        coast.Sort((a, b) => a.score == b.score ? a.tile.CompareTo(b.tile) : b.score.CompareTo(a.score));
+        int count = Mathf.RoundToInt(coast.Count * CliffCoastShare);
+        for (int k = 0; k < count; k++) selected[coast[k].tile] = true;
+        for (int k = 0; k < count; k++)
+        {
+            bool alone = true;
+            foreach (int n in grid.neighbors[coast[k].tile]) if (selected[n] && shore[n] == 1) alone = false;
+            if (alone) { selected[coast[k].tile] = false; continue; }
+            foreach (int n in grid.neighbors[coast[k].tile]) if (land[n] && !lake[n] && !rangeCore[n] && shore[n] == 2) selected[n] = true;
+        }
+    }
+
+    /// <summary>Steps from the sea for every land tile: 1 on the coast. Water is 0, landlocked maps stay at a large value.</summary>
+    private int[] ShoreDistances(bool[] land, bool[] lake, int tileCount)
+    {
+        var distance = new int[tileCount];
+        var queue = new Queue<int>();
+        for (int i = 0; i < tileCount; i++)
+        {
+            bool sea = !land[i] && !lake[i];
+            distance[i] = sea ? 0 : int.MaxValue / 2;
+            if (sea) queue.Enqueue(i);
+        }
+        while (queue.Count > 0)
+        {
+            int current = queue.Dequeue();
+            foreach (int n in grid.neighbors[current])
+                if (distance[n] > distance[current] + 1) { distance[n] = distance[current] + 1; queue.Enqueue(n); }
+        }
+        return distance;
     }
 
     /// <summary>

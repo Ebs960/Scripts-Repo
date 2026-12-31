@@ -1311,7 +1311,7 @@ public class ImprovementManager : MonoBehaviour
             var occObj = occ != null ? occ.GetOccupantObjectWithFallback(n, TileLayer.Surface) : null;
             free = occObj == null;
 
-            if (td != null && td.isLand && free && HexEdgeTraversal.CanCross(ts, centerIndex, n))
+            if (td != null && td.isLand && !td.isMountain && free && HexEdgeTraversal.CanCross(ts, centerIndex, n))
                 return n;
         }
 

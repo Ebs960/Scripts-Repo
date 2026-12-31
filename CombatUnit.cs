@@ -235,6 +235,7 @@ public class CombatUnit : BaseUnit
         var tile = ts.GetTileData(targetTileIndex);
         if (tile == null || !tile.isPassable) { reason = "target tile is not passable"; return false; }
         if (!tile.isLand) { reason = "air jump must land on land"; return false; }
+        if (tile.isMountain && !UnitLayerRules.CanCrossMountains(this)) { reason = "cannot land on a mountain"; return false; }
 
         int range = Mathf.Max(0, data.airJumpRange);
         int distance = Mathf.RoundToInt(ts.GetTileDistance(currentTileIndex, targetTileIndex));

@@ -178,10 +178,8 @@ public class PlanetSandbox : MonoBehaviour
             {
                 try
                 {
-                    int w, h;
-                    minimapUI.GetPlanetLUT(planetGenerator.planetIndex, out w, out h);
-                    minimapUI.GetTileAtlasColors(planetGenerator.planetIndex, false);
-                    Debug.Log("PlanetSandbox: Requested minimap LUT and tile atlas generation.");
+                    minimapUI.StartMinimapGeneration();
+                    Debug.Log("PlanetSandbox: Requested the minimap.");
                 }
                 catch (System.Exception ex)
                 {
@@ -300,10 +298,8 @@ public class PlanetSandbox : MonoBehaviour
         {
             try
             {
-                int w, h;
-                minimapUI.GetPlanetLUT(planetGenerator.planetIndex, out w, out h);
-                minimapUI.GetTileAtlasColors(planetGenerator.planetIndex, false);
-                Debug.Log("PlanetSandbox: Requested minimap LUT and tile atlas generation (post-generation).");
+                minimapUI.StartMinimapGeneration();
+                Debug.Log("PlanetSandbox: Requested the minimap (post-generation).");
             }
             catch (System.Exception ex)
             {

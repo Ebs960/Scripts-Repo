@@ -92,6 +92,8 @@ public class UnitLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
     private string GetTooltipString()
     {
         string unitName = string.IsNullOrEmpty(cachedUnitName) ? "Unknown Unit" : cachedUnitName;
+        // Wild animals belong to nobody and march in no army.
+        if (combatUnit != null && combatUnit.owner == null) return unitName;
         string owner = string.IsNullOrEmpty(cachedOwnerName) ? string.Empty : $" • {cachedOwnerName}";
         string unitInfo = $"{unitName}{owner}";
         if (combatUnit == null)
@@ -104,7 +106,9 @@ public class UnitLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
     }
 
     Vector3 authoredScale;
-    internal static void FaceCamera(Transform label, Camera cam, ref Vector3 basis)
+    // smallest and largest: pixels one unit of the label may cover on screen. The defaults suit canvases laid out in
+    // hundreds of units, such as the Band marker.
+    internal static void FaceCamera(Transform label, Camera cam, ref Vector3 basis, float smallest = 0.42f, float largest = 1.25f)
     {
         if (basis == Vector3.zero) basis = label.localScale;
         label.rotation = cam.transform.rotation;
@@ -113,7 +117,7 @@ public class UnitLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         float pixels = cam.pixelHeight / Mathf.Max(height, 0.001f);
         float scale = Mathf.Abs(basis.y * (label.parent ? label.parent.lossyScale.y : 1f));
         float px = Mathf.Max(0.0001f, pixels * scale);
-        label.localScale = basis * (Mathf.Clamp(px, 0.42f, 1.25f) / px);
+        label.localScale = basis * (Mathf.Clamp(px, smallest, largest) / px);
     }
 
     void LateUpdate()
@@ -126,7 +130,9 @@ public class UnitLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         if (mainCam == null) return;
 
         transform.position = target.position + offset;
-        FaceCamera(transform, mainCam, ref authoredScale);
+        // This label is laid out in world units, so its limits follow from readable text heights in pixels.
+        float font = tooltipText != null ? Mathf.Max(0.01f, tooltipText.fontSize) : 0.19f;
+        FaceCamera(transform, mainCam, ref authoredScale, 14f / font, 30f / font);
         if (alwaysShowText && combatUnit != null
             && (displayedFormationName != combatUnit.MilitaryFormationName || displayedFormationType != combatUnit.MilitaryFormationType))
             RefreshText();

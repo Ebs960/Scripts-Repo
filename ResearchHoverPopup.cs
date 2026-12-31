@@ -18,20 +18,25 @@ public class ResearchHoverPopup : MonoBehaviour
     [SerializeField] private TMP_Text bodyText;
     [SerializeField] private ScrollRect detailsScroll;
     [SerializeField] private CanvasGroup popupGroup;
+    [Tooltip("Text font. The game's body font when unassigned.")]
     public TMP_FontAsset font;
+    [Tooltip("Font of the name. The game's heading font when unassigned.")]
+    public TMP_FontAsset titleFont;
+    [Tooltip("Size of the details. Headings and quotes scale with it.")]
+    [Range(14f, 34f)] public float bodySize = 22f;
     [Tooltip("Technology/Culture Hover Popup Background. For nine-slicing, include the entire title band and divider in the top border.")]
     public Sprite backgroundSprite;
     public Color backgroundColor = new Color(0.035f, 0.085f, 0.16f, 0.98f);
     public Color borderColor = new Color(0.48f, 0.43f, 0.30f);
     public Color headingColor = new Color(0.94f, 0.94f, 0.91f);
-    public Color secondaryColor = new Color(0.68f, 0.71f, 0.73f);
+    public Color secondaryColor = new Color(0.80f, 0.84f, 0.88f);
     [Tooltip("Unused at runtime: the Options > Interface tooltip delay preference is applied instead.")]
     [Min(0)] public float showDelay = 0.15f;
     [Min(0)] public float hideDelay = 0.15f;
-    [Min(120)] public float preferredWidth = 540f;
-    [Range(0.2f, 0.95f)] public float maximumHeightFraction = 0.85f;
-    [Tooltip("Largest size of the portrait icon. It shrinks on small screens so the details stay readable.")]
-    [Min(48)] public float heroIconSize = 240f;
+    [Min(120)] public float preferredWidth = 780f;
+    [Range(0.2f, 0.95f)] public float maximumHeightFraction = 0.92f;
+    [Tooltip("Largest size of the icon beside the age and progress. It shrinks on small screens so the details stay readable.")]
+    [Min(48)] public float heroIconSize = 132f;
     public Color progressTrackColor = new Color(0.01f, 0.03f, 0.07f, 1f);
     public Color progressFillColor = new Color(0.66f, 0.48f, 0.13f, 1f);
     [Min(0)] public float screenMargin = 8f;
@@ -43,8 +48,8 @@ public class ResearchHoverPopup : MonoBehaviour
     public Vector4 unslicedContentInsets = new Vector4(0.125f, 0.1f, 0.125f, 0.09f);
     public bool pinOnNavigationSelection = true;
     private static ResearchHoverPopup activePopup;
-    // Summary, progress bar and divider rows beneath the icon, including their gaps.
-    private const float HeaderRowsHeight = 80f;
+    // Room for age, status and progress beside the icon, and the gap below them.
+    private const float HeaderTextHeight = 104f, HeaderGap = 16f;
     private MonoBehaviour owner;
     private RectTransform node;
     private Func<ResearchPopupInfo> infoProvider;
@@ -56,7 +61,7 @@ public class ResearchHoverPopup : MonoBehaviour
     private Image scrollTrack;
     private Image scrollHandle;
     private const float ScrollBarWidth = 6f;
-    private const float MinimumIconSize = 110f;
+    private const float MinimumIconSize = 72f;
     private bool pinned;
     private bool visible;
     private float showAt;
@@ -233,8 +238,8 @@ public class ResearchHoverPopup : MonoBehaviour
         visible = true;
         transform.SetAsLastSibling();
         nameText.text = info.name;
-        summaryText.text = info.age + "  |  " + (info.status == ResearchPopupStatus.Active && !string.IsNullOrEmpty(info.actionLabel) ? info.actionLabel : info.status.ToString());
-        bodyText.text = info.BuildBody();
+        summaryText.text = info.age + "\n" + DescribeStatus(info);
+        bodyText.text = info.BuildPopupBody();
         iconImage.gameObject.SetActive(info.icon != null);
         iconImage.sprite = info.icon;
         progressFill.rectTransform.anchorMax = new Vector2(info.ProgressFraction, 1);
@@ -245,6 +250,14 @@ public class ResearchHoverPopup : MonoBehaviour
         Position();
     }
 
+    private static string DescribeStatus(ResearchPopupInfo info)
+    {
+        string text = info.status == ResearchPopupStatus.Active && !string.IsNullOrEmpty(info.actionLabel) ? info.actionLabel : info.status.ToString();
+        string color = info.status == ResearchPopupStatus.Available ? "#9FD67A" : info.status == ResearchPopupStatus.Active ? "#F5CF5A"
+            : info.status == ResearchPopupStatus.Locked ? "#E08A78" : "#8FC3EA";
+        return $"<color={color}><b>{text}</b></color>";
+    }
+
     private bool EnsureView()
     {
         if (canvas == null)
@@ -253,6 +266,8 @@ public class ResearchHoverPopup : MonoBehaviour
             if (parent == null) return false;
             canvas = parent.rootCanvas;
         }
+        if (font == null) font = MenuUiTypography.Body();
+        if (titleFont == null) titleFont = MenuUiTypography.Heading();
         if (font == null) font = TMP_Settings.defaultFontAsset;
         if (font == null)
             foreach (var text in canvas.GetComponentsInChildren<TMP_Text>(true))
@@ -289,23 +304,23 @@ public class ResearchHoverPopup : MonoBehaviour
         iconImage.preserveAspect = true;
         if (nameText == null)
         {
-            nameText = CreateText("Name", popupRect, 28, headingColor);
+            nameText = CreateText("Name", popupRect, 38, headingColor);
+            if (titleFont != null) nameText.font = titleFont;
             nameText.enableAutoSizing = true;
-            nameText.fontSizeMin = 24;
-            nameText.fontSizeMax = 28;
+            nameText.fontSizeMin = 22;
+            nameText.fontSizeMax = 38;
             nameText.textWrappingMode = TextWrappingModes.NoWrap;
             nameText.overflowMode = TextOverflowModes.Ellipsis;
             nameText.alignment = TextAlignmentOptions.Center;
         }
         if (summaryText == null)
         {
-            summaryText = CreateText("Age and Status", popupRect, 16, secondaryColor);
+            summaryText = CreateText("Age and Status", popupRect, 23, secondaryColor);
             summaryText.enableAutoSizing = true;
-            summaryText.fontSizeMin = 15;
-            summaryText.fontSizeMax = 16;
+            summaryText.fontSizeMin = 16;
+            summaryText.fontSizeMax = 23;
             summaryText.textWrappingMode = TextWrappingModes.NoWrap;
             summaryText.overflowMode = TextOverflowModes.Ellipsis;
-            summaryText.alignment = TextAlignmentOptions.Center;
         }
         if (progressTrack == null)
         {
@@ -313,10 +328,10 @@ public class ResearchHoverPopup : MonoBehaviour
             progressFill = CreateImage("Fill", progressTrack.transform, progressFillColor);
             progressFill.rectTransform.anchorMin = Vector2.zero;
             progressFill.rectTransform.offsetMin = progressFill.rectTransform.offsetMax = Vector2.zero;
-            progressText = CreateText("Label", progressTrack.transform, 14, headingColor);
+            progressText = CreateText("Label", progressTrack.transform, 19, headingColor);
             progressText.enableAutoSizing = true;
             progressText.fontSizeMin = 13;
-            progressText.fontSizeMax = 14;
+            progressText.fontSizeMax = 19;
             progressText.textWrappingMode = TextWrappingModes.NoWrap;
             progressText.alignment = TextAlignmentOptions.Center;
             progressText.rectTransform.anchorMin = Vector2.zero;
@@ -339,7 +354,8 @@ public class ResearchHoverPopup : MonoBehaviour
         }
         if (bodyText == null)
         {
-            bodyText = CreateText("Details", detailsScroll.viewport, 16, headingColor);
+            bodyText = CreateText("Details", detailsScroll.viewport, bodySize, headingColor);
+            bodyText.lineSpacing = 8f;
             bodyText.rectTransform.anchorMin = new Vector2(0, 1);
             bodyText.rectTransform.anchorMax = Vector2.one;
             bodyText.rectTransform.pivot = new Vector2(0, 1);
@@ -358,7 +374,7 @@ public class ResearchHoverPopup : MonoBehaviour
         detailsScroll.horizontal = false;
         detailsScroll.vertical = true;
         detailsScroll.movementType = ScrollRect.MovementType.Clamped;
-        detailsScroll.scrollSensitivity = 28;
+        detailsScroll.scrollSensitivity = 36;
         return true;
     }
 
@@ -442,28 +458,28 @@ public class ResearchHoverPopup : MonoBehaviour
             bool grows = backgroundSprite.border != Vector4.zero;
             float limit = grows ? maximumHeight : natural;
             float room = limit - titleHeight - bottom;
-            iconSize = !iconImage.gameObject.activeSelf ? 0 : Mathf.Min(heroIconSize, inner,
-                Mathf.Max(Mathf.Min(MinimumIconSize, room * 0.4f), room - HeaderRowsHeight - text));
-            height = grows ? Mathf.Min(limit, titleHeight + iconSize + HeaderRowsHeight + text + bottom) : natural;
+            iconSize = !iconImage.gameObject.activeSelf ? 0 : Mathf.Min(heroIconSize, inner * 0.3f,
+                Mathf.Max(MinimumIconSize, room - HeaderGap * 2 - text));
+            height = grows ? Mathf.Min(limit, titleHeight + HeaderHeight(iconSize) + text + bottom) : natural;
             if (grows) backgroundImage.pixelsPerUnitMultiplier = backgroundSprite.rect.width / Mathf.Max(1, width) *
                 backgroundImage.canvas.referencePixelsPerUnit / backgroundSprite.pixelsPerUnit;
         }
         else
         {
-            iconSize = FitIconSize(Mathf.Max(1, width - left - right), maximumHeight - titleHeight - bottom);
+            iconSize = !iconImage.gameObject.activeSelf ? 0 : Mathf.Min(heroIconSize, Mathf.Max(1, width - left - right) * 0.3f);
             float fittedBody = bodyText.GetPreferredValues(bodyText.text, Mathf.Max(1, width - left - right), Mathf.Infinity).y;
-            height = Mathf.Min(fittedBody + titleHeight + iconSize + HeaderRowsHeight + bottom, maximumHeight);
+            height = Mathf.Min(fittedBody + titleHeight + HeaderHeight(iconSize) + bottom, maximumHeight);
         }
         float innerWidth = Mathf.Max(1, width - left - right);
         float bodyHeight = bodyText.GetPreferredValues(bodyText.text, innerWidth, Mathf.Infinity).y;
         popupRect.sizeDelta = new Vector2(width, height);
         detailsScroll.viewport.offsetMin = new Vector2(left, bottom);
-        detailsScroll.viewport.offsetMax = new Vector2(-right, -(titleHeight + iconSize + HeaderRowsHeight));
+        detailsScroll.viewport.offsetMax = new Vector2(-right, -(titleHeight + HeaderHeight(iconSize)));
         bodyText.rectTransform.sizeDelta = new Vector2(0, bodyHeight);
         ArrangeHeader(left, right, titleTop, titleBottom, titleHeight, iconSize, innerWidth);
         previousAvailableSize = available.size;
-        SetTopRect(scrollTrack.rectTransform, new Vector2(width - right + 4, -(titleHeight + iconSize + HeaderRowsHeight)),
-            new Vector2(ScrollBarWidth, Mathf.Max(1, height - titleHeight - iconSize - HeaderRowsHeight - bottom)));
+        SetTopRect(scrollTrack.rectTransform, new Vector2(width - right + 4, -(titleHeight + HeaderHeight(iconSize))),
+            new Vector2(ScrollBarWidth, Mathf.Max(1, height - titleHeight - HeaderHeight(iconSize) - bottom)));
         UpdateScrollBar();
     }
 
@@ -482,15 +498,16 @@ public class ResearchHoverPopup : MonoBehaviour
     private void ArrangeHeader(float left, float right, float titleTop, float titleBottom, float heroTop, float iconSize, float innerWidth)
     {
         SetBand(nameText.rectTransform, left, right, titleTop, Mathf.Max(32, titleBottom - titleTop));
-        float y = heroTop;
-        SetTopRect(iconImage.rectTransform, new Vector2(left + (innerWidth - iconSize) * 0.5f, -y), new Vector2(iconSize, iconSize));
-        y += iconSize + 6;
-        SetBand(summaryText.rectTransform, left, right, y, 22);
-        y += 30;
-        SetBand(progressTrack.rectTransform, left, right, y, 24);
-        y += 34;
-        SetBand(heroDivider.rectTransform, left, right, y, 2);
+        // The icon on the left, age, status and progress beside it.
+        float row = HeaderHeight(iconSize) - HeaderGap * 2, top = heroTop + HeaderGap * 0.5f;
+        SetTopRect(iconImage.rectTransform, new Vector2(left, -(top + (row - iconSize) * 0.5f)), new Vector2(iconSize, iconSize));
+        float text = iconSize > 0 ? left + iconSize + 20 : left, start = top + (row - HeaderTextHeight) * 0.5f;
+        SetBand(summaryText.rectTransform, text, right, start, 62);
+        SetBand(progressTrack.rectTransform, text, right, start + 72, 32);
+        SetBand(heroDivider.rectTransform, left, right, top + row + HeaderGap * 0.5f, 2);
     }
+
+    private static float HeaderHeight(float iconSize) => Mathf.Max(iconSize, HeaderTextHeight) + HeaderGap * 2;
 
     private static void SetBand(RectTransform rect, float left, float right, float top, float height)
     {
@@ -498,13 +515,6 @@ public class ResearchHoverPopup : MonoBehaviour
         rect.anchorMax = Vector2.one;
         rect.offsetMin = new Vector2(left, -(top + height));
         rect.offsetMax = new Vector2(-right, -top);
-    }
-
-    private float FitIconSize(float innerWidth, float room)
-    {
-        if (!iconImage.gameObject.activeSelf) return 0;
-        // Leave a good share of the space below the title for the scrollable details.
-        return Mathf.Min(heroIconSize, innerWidth, Mathf.Max(48, (room - HeaderRowsHeight) * 0.62f));
     }
 
     private void Position()

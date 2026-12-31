@@ -81,6 +81,107 @@ public class ResearchPopupInfo
         return body.ToString();
     }
 
+    private const string Gold = "#EBBE55", Muted = "#A5B6CB", Parchment = "#F0E2BC";
+
+    /// <summary>The same details laid out for the hover popup: quote, unlocks in two columns, then effects one per line.</summary>
+    public string BuildPopupBody()
+    {
+        var body = new StringBuilder();
+        Paragraph(body, FormatDescription(description));
+        Section(body, "Cost", Lines(costs));
+        Section(body, status == ResearchPopupStatus.Locked ? "Still needs" : "Requires", Lines(prerequisites));
+
+        var unlocks = new StringBuilder();
+        Row(unlocks, "Units", units);
+        Row(unlocks, "Equipment", equipment);
+        Row(unlocks, "Buildings", buildings);
+        Row(unlocks, "Improvements", improvements);
+        Row(unlocks, "Government", governments);
+        Row(unlocks, "Policies", policies);
+        Row(unlocks, "Reveals", reveals);
+        Row(unlocks, "Also", otherUnlocks);
+        Section(body, "Unlocks", unlocks.ToString());
+
+        var effects = new StringBuilder();
+        AppendYields(effects);
+        AppendLine(effects, Lines(bonuses));
+        Section(body, "Effects", effects.ToString());
+        Section(body, "Upgrade", Lines(upgrades));
+        Section(body, "Leads to", Lines(leadsTo));
+        return body.ToString();
+    }
+
+    private static string FormatDescription(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return null;
+        text = text.Trim();
+        int line = text.LastIndexOf('\n');
+        string source = line >= 0 ? text.Substring(line + 1).Trim() : string.Empty;
+        bool quoted = source.Length > 1 && (source[0] == '-' || source[0] == '\u2013' || source[0] == '\u2014');
+        if (quoted) text = text.Substring(0, line).Trim();
+        string result = $"<size=108%><color={Parchment}><i>{text}</i></color></size>";
+        return quoted ? $"{result}\n<size=88%><color={Muted}>- {source.Substring(1).Trim()}</color></size>" : result;
+    }
+
+    // "+1 Culture" with what it does to the income of the player, which used to be a second list of the same bonuses.
+    private void AppendYields(StringBuilder effects)
+    {
+        if (string.IsNullOrWhiteSpace(yields)) return;
+        string list = yields.StartsWith("Yields:") ? yields.Substring(7) : yields;
+        foreach (string part in list.Split(new[] { ", " }, System.StringSplitOptions.RemoveEmptyEntries))
+        {
+            string text = part.Trim();
+            int space = text.IndexOf(' ');
+            string label = space > 0 ? text.Substring(space + 1) : text;
+            string line = $"<color={YieldColor(label)}><b>{text}</b></color>";
+            foreach (string impact in (economicEffects ?? string.Empty).Split('\n'))
+            {
+                int colon = impact.IndexOf(':'), arrow = impact.IndexOf("->"), change = impact.LastIndexOf('(');
+                if (colon <= 0 || arrow < colon || change < arrow || !label.StartsWith(impact.Substring(0, colon).Trim())) continue;
+                line += $"   <color={Muted}>{impact.Substring(colon + 1, arrow - colon - 1).Trim()} to {impact.Substring(arrow + 2, change - arrow - 2).Trim()} per turn</color>";
+                break;
+            }
+            AppendLine(effects, line);
+        }
+    }
+
+    private static string YieldColor(string label)
+    {
+        if (label.StartsWith("Food")) return "#9FD67A";
+        if (label.StartsWith("Production")) return "#E39A5C";
+        if (label.StartsWith("Gold")) return "#F5CF5A";
+        if (label.StartsWith("Science")) return "#7CC4F5";
+        if (label.StartsWith("Culture")) return "#CE9BF0";
+        if (label.StartsWith("Faith")) return "#F4F0D8";
+        return "#8FE0CF";
+    }
+
+    private static string Lines(string text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+    private static void Row(StringBuilder rows, string label, string value)
+    {
+        if (!string.IsNullOrWhiteSpace(value)) AppendLine(rows, $"<color={Muted}>{label}</color><indent=30%>{value.Trim()}</indent>");
+    }
+
+    private static void AppendLine(StringBuilder lines, string line)
+    {
+        if (string.IsNullOrWhiteSpace(line)) return;
+        if (lines.Length > 0) lines.Append('\n');
+        lines.Append(line);
+    }
+
+    private static void Section(StringBuilder body, string title, string content)
+    {
+        if (!string.IsNullOrWhiteSpace(content)) Paragraph(body, $"<color={Gold}><b>{title.ToUpperInvariant()}</b></color>\n{content}");
+    }
+
+    private static void Paragraph(StringBuilder body, string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+        if (body.Length > 0) body.Append("\n<size=55%> \n</size>");
+        body.Append(text);
+    }
+
     /// <summary>Lists the unlocks the node shows as icons, each under its own heading.</summary>
     public void SetIndexedUnlocks(ResearchUnlockIndex index, UnityEngine.Object research, List<string> remaining)
     {

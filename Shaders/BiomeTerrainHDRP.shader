@@ -691,6 +691,14 @@ Shader "Custom/BiomeTerrainHDRP"
         return saturate(tierDetail * _CampaignBiomeDetailScale[biomeIdx].xy) * CampaignDetailFade(cameraDistance);
     }
 
+    // Bump of flat ground laid over the mesh. Ground bumps use the style's ground normal strength.
+    float3 GroundNormal(float2 bump, float3 meshNormal)
+    {
+        float up = sqrt(saturate(1.0 - dot(bump, bump)));
+        bump *= _GroundMix.w;
+        return normalize(float3(meshNormal.x + bump.x, meshNormal.y * up, meshNormal.z + bump.y));
+    }
+
     // The base color carries the biome; the texture only contributes bounded variation
     // around its own average color. All values are linear.
     float3 CampaignStylizeAlbedo(float3 sampledAlbedo, float3 baseColor, float4 averageColor, float textureStrength)
@@ -765,6 +773,7 @@ Shader "Custom/BiomeTerrainHDRP"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Lighting/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Lighting/LightLoop/LightLoopDef.hlsl"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/Lit.hlsl"
+            #include "SceneLight.hlsl"
 
 
 
@@ -1014,80 +1023,122 @@ Shader "Custom/BiomeTerrainHDRP"
                 return s;
             }
 
-            // Blend the visible color only. Tile identity, normals, cliffs, and overlays
-            // still come from the owning tile.
-            float3 BlendGroundBiomes(float3 baseAlbedo, int centerBiome, float2 uv, float2 worldXZ,
-                float2 worldDx, float2 worldDy, float camDist, out int4 ids, out float4 weights)
+            // xy = bump, z = height above the ground right around it.
+            float3 GroundRelief(float slice, float2 st, float2 dx, float2 dy, out float height)
             {
+                float2 bump = UnpackNormal(SampleGround(TEXTURE2D_ARRAY_ARGS(_BiomeNormalArray, sampler_BiomeNormalArray), st, slice, dx, dy)).xy;
+                height = SampleGround(TEXTURE2D_ARRAY_ARGS(_BiomeHeightArray, sampler_BiomeHeightArray), st, slice, dx, dy).r;
+                return float3(bump, height - SampleGroundSoft(TEXTURE2D_ARRAY_ARGS(_BiomeHeightArray, sampler_BiomeHeightArray), st, slice).r);
+            }
+
+            // Land seen from above. The caller lays the relief over the mesh, together with that of nearby biomes.
+            BiomeSample SampleGroundBiome(float slice, int biomeIdx, float2 worldXZ, float2 worldDx, float2 worldDy, out float3 relief)
+            {
+                BiomeSample s = (BiomeSample)0;
+                float tiling = _TriTiling * max(_BiomeParams[biomeIdx].x, 0.01);
+                float2 st = worldXZ * tiling, dx = worldDx * tiling, dy = worldDy * tiling;
+                relief = GroundRelief(slice, st, dx, dy, s.height);
+                s.mask = SampleGround(TEXTURE2D_ARRAY_ARGS(_BiomeMaskArray, sampler_BiomeMaskArray), st, slice, dx, dy);
+                if (s.mask.b < 0.004) s.mask.b = s.height > 0.004 ? s.height : 0.5;
+                float4 glow = SAMPLE_TEXTURE2D_LOD(_BiomeEmissiveMapTex, sampler_BiomeIndexMap,
+                    float2((biomeIdx + 0.5) / max(_BiomeCount, 1.0), 0.5), 0);
+                [branch] if (glow.a > 0.0)
+                    s.emission = SampleGround(TEXTURE2D_ARRAY_ARGS(_SurfaceEmissiveArray, sampler_SurfaceEmissiveArray), st, slice, dx, dy).rgb * glow.rgb * glow.a;
+                return s;
+            }
+
+            // Blend the visible color, and return the share of the bumps that nearby biomes add. Tile identity,
+            // cliffs, and overlays still come from the owning tile.
+            float3 BlendGroundBiomes(float3 baseAlbedo, int centerBiome, float2 uv, float2 worldXZ,
+                float2 worldDx, float2 worldDy, float camDist, out int4 ids, out float4 weights, out float3 nearbyRelief)
+            {
+                nearbyRelief = 0;
                 ids = centerBiome;
                 weights = float4(1, 0, 0, 0);
                 float radius = _HexLattice.z;
                 if (radius <= 0.0) return baseAlbedo;
-                // Blend between the centers of the three nearest hexes. Broad and fine noise bend the borders,
-                // so they wander like natural edges and never show the hexes or a square sampling grid.
+                // Every biome fades over about two hexes: the nearest hex and its ring all add to the ground here, less
+                // with distance. Noise bends the borders, so they wander like natural edges and never show the hexes.
                 float2 mapSize = float2(_MapWidth, _MapHeight);
                 float2 hexes = float2(_HexLattice.w, _MapHeight / (1.5 * radius));
                 float2 warp = 0.62 * float2(CampaignMacroNoise(uv, hexes * 0.9, 13.0), CampaignMacroNoise(uv, hexes * 0.9, 37.0))
                             + 0.30 * float2(CampaignMacroNoise(uv, hexes * 3.1, 61.0), CampaignMacroNoise(uv, hexes * 3.1, 89.0));
                 float2 p = ((uv - 0.5) * mapSize - _HexLattice.xy) / radius + warp;
                 float2 axial = float2(p.x / 1.7320508 - p.y / 3.0, p.y / 1.5);
-                float2 cell = floor(axial);
-                float2 f = axial - cell;
-                bool upper = f.x + f.y > 1.0;
-                float3 bary = upper ? float3(f.x + f.y - 1.0, 1.0 - f.x, 1.0 - f.y) : float3(1.0 - f.x - f.y, f.x, f.y);
-                float3 colors[3];
-                float3 shares;
-                const float3 luma = float3(0.2126, 0.7152, 0.0722);
-                float ownGrain = dot(baseAlbedo, luma);
+                float3 cube = float3(axial, -axial.x - axial.y);
+                float3 cell = round(cube);
+                float3 off = abs(cell - cube);
+                if (off.x > off.y && off.x > off.z) cell.x = -cell.y - cell.z;
+                else if (off.y > off.z) cell.y = -cell.x - cell.z;
+                static const float2 ring[7] = { float2(0, 0), float2(1, 0), float2(0, 1), float2(-1, 1), float2(-1, 0), float2(0, -1), float2(1, -1) };
+                ids = int4(centerBiome, -1, -1, -1);
+                weights = 0.0;
+                float4 slices = 0.0;
                 [unroll]
-                for (int i = 0; i < 3; i++)
+                for (int i = 0; i < 7; i++)
                 {
-                    float2 corner = upper ? (i == 0 ? float2(1, 1) : i == 1 ? float2(0, 1) : float2(1, 0))
-                                          : (i == 0 ? float2(0, 0) : i == 1 ? float2(1, 0) : float2(0, 1));
-                    float2 tile = cell + corner;
-                    float2 center = _HexLattice.xy + float2((tile.x + 0.5 * tile.y) * 1.7320508, tile.y * 1.5) * radius;
-                    float2 sampleUV = center / mapSize + 0.5;
+                    float2 tile = cell.xy + ring[i];
+                    float2 center = float2((tile.x + 0.5 * tile.y) * 1.7320508, tile.y * 1.5);
+                    float2 away = p - center;
+                    // Reaches zero before the second ring could matter, so nothing jumps between hexes.
+                    float share = saturate(1.0 - dot(away, away) / 4.0);
+                    share *= share;
+                    float2 sampleUV = (_HexLattice.xy + center * radius) / mapSize + 0.5;
                     sampleUV.x = _BiomeBlendWrap > 0.5 ? frac(sampleUV.x) : clamp(
                         sampleUV.x, 0.5 * _BiomeIndexMap_TexelSize.x, 1.0 - 0.5 * _BiomeIndexMap_TexelSize.x);
                     sampleUV.y = clamp(sampleUV.y, 0.5 * _BiomeIndexMap_TexelSize.y, 1.0 - 0.5 * _BiomeIndexMap_TexelSize.y);
                     float4 neighbor = SAMPLE_TEXTURE2D_LOD(_BiomeIndexMap, sampler_BiomeIndexMap, sampleUV, 0);
                     int biome = clamp((int)(neighbor.g + 0.5), 0, 63);
-                    float slice = round(neighbor.r);
-                    weights[i] = bary[i] * bary[i] * bary[i];
-                    colors[i] = baseAlbedo;
-                    float grain = ownGrain;
+                    // Mountains take part with the ground that covers their foot, so their hexes blend like the rest.
+                    float4 family = _BiomeSurfaceMap[biome];
+                    float slice = neighbor.b > 0.5
+                        ? family.x + clamp(family.w, 0.0, max(0.0, family.y - 1.0)) : round(neighbor.r);
+                    // Water has no ground of its own: the shore keeps the color of its land.
+                    if (_BiomeParams[biome].w >= 0.5 || slice < 0.0 || slice >= _TotalSlices) biome = centerBiome;
+                    if (biome == ids.x) weights.x += share;
+                    else if (biome == ids.y || ids.y < 0) { ids.y = biome; slices.y = weights.y > 0.0 ? slices.y : slice; weights.y += share; }
+                    else if (biome == ids.z || ids.z < 0) { ids.z = biome; slices.z = weights.z > 0.0 ? slices.z : slice; weights.z += share; }
+                    else if (biome == ids.w || ids.w < 0) { ids.w = biome; slices.w = weights.w > 0.0 ? slices.w : slice; weights.w += share; }
+                }
+                weights /= max(dot(weights, 1.0), 1e-5);
+                const float3 luma = float3(0.2126, 0.7152, 0.0722);
+                float ownGrain = dot(baseAlbedo, luma);
+                float3 colors[4];
+                float4 grains = ownGrain;
+                float3 reliefs[4];
+                reliefs[0] = 0;
+                colors[0] = baseAlbedo;
+                [unroll]
+                for (int k = 1; k < 4; k++)
+                {
+                    colors[k] = baseAlbedo;
+                    reliefs[k] = 0;
                     [branch]
-                    if (biome != centerBiome && neighbor.b < 0.5 && _BiomeParams[biome].w < 0.5 &&
-                        slice >= 0.0 && slice < _TotalSlices && weights[i] > 0.001)
+                    if (ids[k] >= 0 && weights[k] > 0.002)
                     {
-                        ids[i] = biome;
-                        float tiling = _TriTiling * max(_BiomeParams[biome].x, 0.01);
-                        float3 sampled = SAMPLE_TEXTURE2D_ARRAY_GRAD(_BiomeAlbedoArray, sampler_BiomeAlbedoArray,
-                            worldXZ * tiling, slice, worldDx * tiling, worldDy * tiling).rgb;
-                        float4 average = CampaignSliceAverage(slice);
-                        float3 color = CampaignBiomeColor(biome, 0.0, average, sampled);
-                        colors[i] = average.a > 0.5
-                            ? CampaignStylizeAlbedo(sampled, color, average, CampaignDetailStrength(biome, 0.0, camDist).x)
+                        float tiling = _TriTiling * max(_BiomeParams[ids[k]].x, 0.01);
+                        float3 sampled = SampleGround(TEXTURE2D_ARRAY_ARGS(_BiomeAlbedoArray, sampler_BiomeAlbedoArray),
+                            worldXZ * tiling, slices[k], worldDx * tiling, worldDy * tiling).rgb;
+                        float unused;
+                        reliefs[k] = GroundRelief(slices[k], worldXZ * tiling, worldDx * tiling, worldDy * tiling, unused);
+                        float4 average = CampaignSliceAverage(slices[k]);
+                        float3 color = CampaignBiomeColor(ids[k], 0.0, average, sampled);
+                        colors[k] = average.a > 0.5
+                            ? CampaignStylizeAlbedo(sampled, color, average, CampaignDetailStrength(ids[k], 0.0, camDist).x)
                             : sampled;
                         // Compare grain, not brightness: a pale ground must not push over a dark one.
-                        grain = ownGrain * dot(colors[i], luma) / max(dot(color, luma), 0.02);
+                        grains[k] = ownGrain * dot(colors[k], luma) / max(dot(color, luma), 0.02);
                     }
-                    shares[i] = grain;
+                    ids[k] = ids[k] < 0 ? centerBiome : ids[k];
                 }
                 // A little texture grain breaks up the edge itself: sand settles between stones and grass
                 // thins out over dirt. Distant mips have no grain left, so far borders stay smooth.
-                float mean = max(0.02, dot(weights.xyz, shares) / max(1e-5, weights.x + weights.y + weights.z));
-                float3 result = 0.0;
-                float total = 0.0;
-                [unroll]
-                for (int j = 0; j < 3; j++)
-                {
-                    weights[j] *= exp2(clamp((shares[j] / mean - 1.0) * 3.0, -1.2, 1.2));
-                    total += weights[j];
-                    result += colors[j] * weights[j];
-                }
-                weights.w = 0.0;
+                float mean = max(0.02, dot(weights, grains));
+                weights *= exp2(clamp((grains / mean - 1.0) * 3.0, -1.2, 1.2));
+                float total = dot(weights, 1.0);
+                float3 result = colors[0] * weights.x + colors[1] * weights.y + colors[2] * weights.z + colors[3] * weights.w;
                 weights /= max(total, 1e-5);
+                nearbyRelief = reliefs[1] * weights.y + reliefs[2] * weights.z + reliefs[3] * weights.w;
                 return saturate(result / max(total, 1e-5));
             }
 
@@ -1136,6 +1187,10 @@ Shader "Custom/BiomeTerrainHDRP"
                 if (_CampaignStyleEnabled > 0.5 && _EnvironmentArea.z > 0)
                     worldPos.x -= round((worldPos.x - (uv.x - 0.5) * _MapWidth) * _EnvironmentArea.z) / _EnvironmentArea.z;
 
+                bool planarGround = _CampaignStyleEnabled > 0.5 && _UseTriplanar < 0.5;
+                if (planarGround) ScatterGround(uv, float2(_MapWidth, _MapHeight));
+                bool ownGround = planarGround && centerSample.b < 0.5 && biomeParams.w < 0.5;
+
                 // Flat stepped tops use one predictable XZ planar lookup. Bevels/walls retain
                 // triplanar sampling for projection continuity, always from centerSlice.
                 float3 baseAlbedo = isTopFace
@@ -1143,6 +1198,9 @@ Shader "Custom/BiomeTerrainHDRP"
                         worldPos.xz * effectiveTiling, centerSlice).rgb
                     : SampleBiomeTexture(TEXTURE2D_ARRAY_ARGS(_BiomeAlbedoArray, sampler_BiomeAlbedoArray),
                         worldPos, triWeights, centerSlice, effectiveTiling, camDist, uv).rgb;
+                [branch] if (ownGround)
+                    baseAlbedo = SampleGround(TEXTURE2D_ARRAY_ARGS(_BiomeAlbedoArray, sampler_BiomeAlbedoArray),
+                        worldPos.xz * effectiveTiling, centerSlice, groundDx * effectiveTiling, groundDy * effectiveTiling).rgb;
                 float3 rawBiomeAlbedo = baseAlbedo;
 
                 // This switch proves the array content and selected slice without any other
@@ -1159,6 +1217,9 @@ Shader "Custom/BiomeTerrainHDRP"
                 int4 groundIds = centerBiome;
                 float4 groundWeights = float4(1,0,0,0);
                 float3 styleBiomeColor = baseAlbedo;
+                float3 nearbyRelief = 0.0;
+                float groundSlice = centerSlice;
+                float groundShare = ownGround ? 1.0 : 0.0; // how much of this pixel is land rather than mountain rock, cliff or water
                 float mountainFoot = 0.0; // 1 where the surrounding biome covers a mountain's lower slopes
                 if (campaignStyle)
                 {
@@ -1171,25 +1232,29 @@ Shader "Custom/BiomeTerrainHDRP"
                         baseAlbedo = CampaignStylizeAlbedo(baseAlbedo, styleBiomeColor, sliceAverage, styleDetail.x);
                     [branch]
                     if (_BiomeBlendRadius > 0.0 && styleMountainMask < 0.5 && biomeParams.w < 0.5 && meshNormal.y > 0.1 && input.relief.x < 0.01)
-                        baseAlbedo = BlendGroundBiomes(baseAlbedo, centerBiome, uv, worldPos.xz, groundDx, groundDy, camDist, groundIds, groundWeights);
+                        baseAlbedo = BlendGroundBiomes(baseAlbedo, centerBiome, uv, worldPos.xz, groundDx, groundDy, camDist, groundIds, groundWeights, nearbyRelief);
                     [branch]
                     if (styleMountainMask > 0.5 && input.relief.x < 0.01)
                     {
                         // Ragged edge: ground climbs gentle slopes and gullies, rock starts lower on steep faces.
+                        // Ground covers the very foot everywhere, so it meets the neighboring tiles without a seam.
                         float ragged = CampaignMacroNoise(uv, max(1.0, round(float2(_MapWidth, _MapHeight) / 1.7)), 53.0);
-                        float climb = input.relief.z + 0.13 * ragged + 0.22 * (1.0 - saturate(meshNormal.y));
-                        mountainFoot = 1.0 - smoothstep(_PeakMix.x * 0.6, _PeakMix.x * 1.5, climb);
+                        float climb = input.relief.z + (0.14 * ragged + 0.16 * (1.0 - saturate(meshNormal.y))) * saturate(input.relief.z * 12.0);
+                        mountainFoot = 1.0 - smoothstep(_PeakMix.x * 0.25, _PeakMix.x * 0.75, climb);
                         float4 family = _BiomeSurfaceMap[centerBiome];
-                        float groundSlice = family.x + clamp(family.w, 0.0, max(0.0, family.y - 1.0));
+                        groundSlice = family.x + clamp(family.w, 0.0, max(0.0, family.y - 1.0));
                         [branch]
                         if (mountainFoot > 0.001 && groundSlice >= 0.0 && groundSlice < _TotalSlices)
                         {
-                            float3 ground = SAMPLE_TEXTURE2D_ARRAY_GRAD(_BiomeAlbedoArray, sampler_BiomeAlbedoArray,
+                            groundShare = planarGround && biomeParams.w < 0.5 ? mountainFoot : 0.0;
+                            float3 ground = SampleGround(TEXTURE2D_ARRAY_ARGS(_BiomeAlbedoArray, sampler_BiomeAlbedoArray),
                                 worldPos.xz * effectiveTiling, groundSlice, groundDx * effectiveTiling, groundDy * effectiveTiling).rgb;
                             float4 groundAverage = CampaignSliceAverage(groundSlice);
                             float3 groundColor = CampaignBiomeColor(centerBiome, 0.0, groundAverage, ground);
                             if (groundAverage.a > 0.5)
                                 ground = CampaignStylizeAlbedo(ground, groundColor, groundAverage, CampaignDetailStrength(centerBiome, 0.0, camDist).x);
+                            if (_BiomeBlendRadius > 0.0 && meshNormal.y > 0.1)
+                                ground = BlendGroundBiomes(ground, centerBiome, uv, worldPos.xz, groundDx, groundDy, camDist, groundIds, groundWeights, nearbyRelief);
                             baseAlbedo = lerp(baseAlbedo, ground, mountainFoot);
                         }
                     }
@@ -1200,7 +1265,8 @@ Shader "Custom/BiomeTerrainHDRP"
                 BiomeSample owningSurface = (BiomeSample)0;
                 owningSurface.normalWS = meshNormal;
                 owningSurface.mask = float4(0, 1, 0.5, _CampaignGroundDetail.z);
-                [branch] if (!campaignStyle || styleFade > 0.001 || biomeParams.w > 0.5)
+                groundShare *= saturate(1.0 - 5.0 * input.relief.x);
+                [branch] if (groundShare < 0.999)
                     owningSurface = SampleFullBiome(centerSlice, centerBiome, worldPos, meshNormal, triWeights, camDist, uv);
                 float3 normalWS = owningSurface.normalWS;
                 if (campaignStyle)
@@ -1208,6 +1274,20 @@ Shader "Custom/BiomeTerrainHDRP"
                 float4 mask = owningSurface.mask;
                 float3 emission = owningSurface.emission;
                 float blendedHeight = owningSurface.height;
+                float crevice = 0.0; // height above the ground right around it
+                [branch] if (groundShare > 0.001)
+                {
+                    float3 relief;
+                    BiomeSample ground = SampleGroundBiome(groundSlice, centerBiome, worldPos.xz, groundDx, groundDy, relief);
+                    relief = relief * groundWeights.x + nearbyRelief;
+                    float3 groundNormal = lerp(meshNormal, GroundNormal(relief.xy, meshNormal),
+                        CampaignDetailStrength(centerBiome, 0.0, camDist).y);
+                    normalWS = normalize(lerp(normalWS, groundNormal, groundShare));
+                    mask = lerp(mask, ground.mask, groundShare);
+                    emission = lerp(emission, ground.emission, groundShare);
+                    blendedHeight = lerp(blendedHeight, ground.height, groundShare);
+                    crevice = relief.z;
+                }
 
                 // ==========================================================
                 // GEOMETRY LAYER: cliffs belong only to mesh-authored sides.
@@ -1227,12 +1307,14 @@ Shader "Custom/BiomeTerrainHDRP"
                 {
                     float2 controlUV = (worldPos.xz - _EnvironmentArea.xy) * _EnvironmentArea.zw;
                     env = SAMPLE_TEXTURE2D_LOD(_EnvironmentMap, sampler_LandBankDistanceTex, controlUV, 0);
-                    float mixAmount = (face < 0.01 ? _GroundMix.x : 0.0) * lod * (1.0 - saturate(centerSample.b) * smoothstep(0, 0.38, input.relief.z));
+                    float mixAmount = (face < 0.01 ? _GroundMix.x : 0.0) * lod * lerp(1.0, mountainFoot, saturate(centerSample.b));
                     [branch] if (mixAmount > 0.001)
                         ContinuousGround(controlUV, worldPos, groundDx, groundDy, groundIds, groundWeights, env, lod, meshNormal, baseAlbedo,
-                            mixAmount, materialAlbedo, normalWS, mask);
+                            mixAmount, materialAlbedo, normalWS, mask, crevice);
                     materialAlbedo *= (1.0 - env.g * _GroundResponse.x) * (1.0 - env.r * _GroundResponse.y);
                 }
+                // Low spots in the ground catch less light than the grains and tufts around them.
+                materialAlbedo *= 1.0 + _GroundFinish.x * clamp(crevice, -0.4, 0.2) * groundShare * styleFade;
                 if (campaignStyle) sideBlend *= face > 0.01 ? 1.0 : 0.18;
 
                 // Mountain rock is an independent, Mountain-only slope response. The
@@ -1634,39 +1716,24 @@ Shader "Custom/BiomeTerrainHDRP"
                 // reserved for geometry/material classification such as the cliff overlay.
                 float3 finalSurfaceNormalWS = normalize(normalWS);
 
-                // Texture-authoritative production lighting. Both shade and light tint are
-                // bounded to one, so ordinary lighting can darken authored terrain but can
-                // never wash it brighter than its material color.
-                float3 campaignLightDir = normalize(_CampaignLightDirectionWS.xyz);
+                // The land takes the same sun, sky and exposure as units and cities (see SceneLight.hlsl).
+                float3 campaignLightDir = normalize(SceneSunDirection());
                 // Wrapped diffuse softens the terminator so relief reads as rounded volume.
                 float campaignWrap = saturate(_CampaignWrapLighting);
                 float campaignNdotL = saturate((dot(finalSurfaceNormalWS, campaignLightDir) + campaignWrap)
                     / (1.0 + campaignWrap));
-                // Hemispherical ambient: sky light from above, warmer and darker ground bounce on
-                // walls and shaded slopes. Directional light carries the sun tint.
-                if (campaignStyle) campaignNdotL = lerp(campaignNdotL, saturate(dot(meshNormal, campaignLightDir)), _ReliefMix.z);
-                float campaignHemi = saturate(finalSurfaceNormalWS.y * 0.5 + 0.5);
-                float3 campaignAmbient = saturate(_CampaignAmbientFloor)
-                    * lerp(saturate(_CampaignGroundAmbientColor.rgb), saturate(_CampaignSkyAmbientColor.rgb), campaignHemi);
+                if (campaignStyle) campaignNdotL = lerp(campaignNdotL, saturate(dot(meshNormal, campaignLightDir)), _ReliefMix.z * (1.0 - groundShare));
+                float3 campaignAmbient = SceneSky(finalSurfaceNormalWS);
                 // Real HDRP cascaded sun shadows: hills, trees, units and buildings shade the ground.
                 // Only the direct term is shadowed, so shaded ground keeps the sky/bounce fill.
-                float campaignShadow = 1.0;
-                if (_CampaignShadowStrength > 0.0001 && _DirectionalShadowIndex >= 0)
-                {
-                    DirectionalLightData shadowSun = _DirectionalLightDatas[_DirectionalShadowIndex];
-                    HDShadowContext campaignShadowContext = InitShadowContext();
-                    float sunShadow = GetDirectionalShadowAttenuation(campaignShadowContext,
-                        input.positionCS.xy, input.positionWS, normalize(meshNormal),
-                        shadowSun.shadowIndex, -shadowSun.forward);
-                    campaignShadow = lerp(1.0, sunShadow, saturate(_CampaignShadowStrength));
-                }
+                float campaignShadow = SceneSunShadow(input.positionCS, input.positionWS, normalize(meshNormal), _CampaignShadowStrength);
                 [branch] if (campaignStyle && _CloudShade > 0.001)
                 {
                     float cloud = CampaignWrappedValueNoise(float2(uv.x * 9.0 + _Time.y * 0.014,uv.y * 6.0 + _Time.y * 0.005),9);
                     campaignShadow *= 1 - _CloudShade * smoothstep(0.32,0.76,cloud);
                 }
-                float3 campaignDirect = campaignNdotL * campaignShadow * max(_CampaignDirectionalStrength, 0.0)
-                    * saturate(_CampaignLightColor.rgb);
+                float3 sceneSun = SceneSunColor();
+                float3 campaignDirect = campaignNdotL * campaignShadow * sceneSun;
                 // Slopes that face the sun may exceed the texture brightness; the tonemapper rolls them off.
                 // Add restrained geometry occlusion to the authored AO. This makes stepped
                 // bevels and walls readable even when a surface family's AO map is white.
@@ -1683,11 +1750,9 @@ Shader "Custom/BiomeTerrainHDRP"
                     1.0 - heightStrength, 1.0 + heightStrength * 0.6);
                 // Contact shading from the screen: ground darkens under trees, cliffs, units and buildings.
                 float contactAO = 1.0 - LOAD_TEXTURE2D_X(_AmbientOcclusionTexture, uint2(input.positionCS.xy)).x;
-                // Hollows in the surface texture hide from a low sun (micro shadows).
-                float microShadow = campaignStyle ? saturate(campaignNdotL + 2.0 * ao * ao - 1.0) : 1.0;
                 float3 campaignShade = campaignAmbient * campaignAO * contactAO
-                    + campaignDirect * lerp(1.0, campaignAO, 0.4) * lerp(1.0, contactAO, 0.4) * microShadow;
-                campaignShade = min(campaignShade, campaignStyle ? 2.5 : 1.0);
+                    + campaignDirect * lerp(1.0, campaignAO, 0.4) * lerp(1.0, contactAO, 0.4);
+                campaignShade = min(campaignShade, 2.5);
                 float3 simpleCampaignLit = materialColor * campaignShade * heightShade;
 
                 // Bumps smaller than a pixel widen the highlight instead of making it sparkle.
@@ -1705,8 +1770,8 @@ Shader "Custom/BiomeTerrainHDRP"
                         * (0.04 + 0.96 * pow(1.0 - saturate(dot(campaignLightDir, campaignH)), 5.0)) * PI * specNdotL;
                     float skyShine = (0.04 + max(smoothness - 0.04, 0.0) * pow(1.0 - saturate(specNdotV), 5.0)) * smoothness;
                     simpleCampaignLit += saturate(_CampaignSpecularStrength) * campaignAO * contactAO *
-                        (min(highlight, 2.0) * campaignShadow * microShadow * max(_CampaignDirectionalStrength, 0.0) * saturate(_CampaignLightColor.rgb)
-                         + skyShine * saturate(_CampaignSkyAmbientColor.rgb));
+                        (min(highlight, 2.0) * campaignShadow * sceneSun
+                         + skyShine * 2.0 * SceneSky(float3(0.0, 1.0, 0.0)));
                 }
 
                 if (terrainDebugMode == 4)
@@ -2229,6 +2294,7 @@ Shader "Custom/BiomeTerrainHDRP"
                 float4 biomeParams = _BiomeParams[centerBiome];
                 float biomeTiling = max(biomeParams.x, 0.01);
                 float effectiveTiling = _TriTiling * biomeTiling;
+                float2 groundDx = ddx(worldPos.xz) * effectiveTiling, groundDy = ddy(worldPos.xz) * effectiveTiling;
 
                 // Sample biome normal (same path as ForwardOnly)
                 float3 biomeNormal = SampleBiomeNormal(
@@ -2251,6 +2317,12 @@ Shader "Custom/BiomeTerrainHDRP"
                 if (_CampaignStyleEnabled > 0.5)
                 {
                     float2 styleDetail = CampaignDetailStrength(centerBiome, saturate(centerSample.b), camDist);
+                    [branch] if (_UseTriplanar < 0.5 && centerSample.b < 0.5 && biomeParams.w < 0.5)
+                    {
+                        ScatterGround(uv, float2(_MapWidth, _MapHeight));
+                        finalNormal = GroundNormal(UnpackNormal(SampleGround(TEXTURE2D_ARRAY_ARGS(_BiomeNormalArray, sampler_BiomeNormalArray),
+                            worldPos.xz * effectiveTiling, centerSlice, groundDx, groundDy)).xy, meshNormal);
+                    }
                     finalNormal = normalize(lerp(meshNormal, finalNormal, styleDetail.y));
                     perceptualRoughness = 1.0 - saturate(_CampaignGroundDetail.z);
                 }
@@ -2265,126 +2337,8 @@ Shader "Custom/BiomeTerrainHDRP"
             ENDHLSL
         }
 
-        // =============================================================
-        // PASS 5: MOTION VECTORS
-        // =============================================================
-        Pass
-        {
-            Name "MotionVectors"
-            Tags { "LightMode" = "MotionVectors" }
-
-            Cull Back
-            ZWrite On
-            ZTest LEqual
-
-            HLSLPROGRAM
-            #pragma target 4.5
-
-            #pragma vertex vert
-            #pragma fragment frag
-
-            #include "Packages/com.unity.render-pipelines.high-definition-config/Runtime/ShaderConfig.cs.hlsl"
-            #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Material.hlsl"
-
-            // Distance-adaptive tessellation factor
-            float CalcTessellationFactor(float3 positionWS)
-            {
-                // HDRP often uses camera-relative rendering for "world space" positions.
-                // For world-anchored texturing / distances we must operate in absolute WS,
-                // otherwise textures appear to "swim" as the camera moves.
-                float3 absPosWS = GetAbsolutePositionWS(positionWS);
-                float dist = distance(absPosWS, _WorldSpaceCameraPos);
-                float f = 1.0 - saturate((dist - _TessellationFadeStart) /
-                    max(_TessellationFadeEnd - _TessellationFadeStart, 0.01));
-                return max(f * _TessellationFactor, 1.0);
-            }
-
-            struct Attributes
-            {
-                float3 positionOS : POSITION;
-                float2 uv : TEXCOORD0;
-            };
-
-            struct Varyings
-            {
-                float4 positionCS : SV_POSITION;
-            };
-
-            #ifdef _TESSELLATION_ON
-
-            struct HullCP
-            {
-                float3 positionOS : INTERNALTESSPOS;
-                float2 uv : TEXCOORD0;
-            };
-
-            struct TessFactors
-            {
-                float edge[3] : SV_TessFactor;
-                float inside : SV_InsideTessFactor;
-            };
-
-            HullCP vert(Attributes input)
-            {
-                HullCP o;
-                o.positionOS = input.positionOS;
-                o.uv = input.uv;
-                return o;
-            }
-
-            TessFactors PatchConst(InputPatch<HullCP, 3> patch)
-            {
-                TessFactors f;
-                float3 p0 = TransformObjectToWorld(patch[0].positionOS);
-                float3 p1 = TransformObjectToWorld(patch[1].positionOS);
-                float3 p2 = TransformObjectToWorld(patch[2].positionOS);
-                f.edge[0] = CalcTessellationFactor((p1 + p2) * 0.5);
-                f.edge[1] = CalcTessellationFactor((p2 + p0) * 0.5);
-                f.edge[2] = CalcTessellationFactor((p0 + p1) * 0.5);
-                f.inside = (f.edge[0] + f.edge[1] + f.edge[2]) / 3.0;
-                return f;
-            }
-
-            [domain("tri")]
-            [partitioning("fractional_odd")]
-            [outputtopology("triangle_cw")]
-            [outputcontrolpoints(3)]
-            [patchconstantfunc("PatchConst")]
-            [maxtessfactor(64.0)]
-            HullCP hull(InputPatch<HullCP, 3> patch, uint id : SV_OutputControlPointID)
-            {
-                return patch[id];
-            }
-
-            [domain("tri")]
-            Varyings domain(TessFactors factors, OutputPatch<HullCP, 3> patch, float3 bary : SV_DomainLocation)
-            {
-                float3 posOS = bary.x * patch[0].positionOS + bary.y * patch[1].positionOS + bary.z * patch[2].positionOS;
-                float2 uv = bary.x * patch[0].uv + bary.y * patch[1].uv + bary.z * patch[2].uv;
-
-                Varyings o;
-                o.positionCS = TransformWorldToHClip(TransformObjectToWorld(posOS));
-                return o;
-            }
-
-            #else
-
-            Varyings vert(Attributes input)
-            {
-                Varyings o;
-                float3 posOS = input.positionOS;
-                o.positionCS = TransformWorldToHClip(TransformObjectToWorld(posOS));
-                return o;
-            }
-
-            #endif
-
-            float4 frag(Varyings input) : SV_Target
-            {
-                return float4(0, 0, 0, 1);
-            }
-            ENDHLSL
-        }
+        // No MotionVectors pass: HDRP would then leave the land out of DepthForwardOnly, and the normals of
+        // whatever stood there in earlier frames would stay in the normal buffer and show in the contact shading.
     }
 
     FallBack "Hidden/InternalErrorShader"

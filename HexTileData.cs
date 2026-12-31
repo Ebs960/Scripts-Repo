@@ -87,6 +87,8 @@ public class HexTileData
     /// The campaign renderer maps this onto its allowed water depth below the river bank.
     /// </summary>
     [Range(0f, 1f)] public float renderedRiverSurface01 = 0f;
+    /// <summary>Width of the river here, relative to an ordinary one. Grows with the land it drains.</summary>
+    public float riverWidth = 1f;
     /// <summary>The river, lake or sea tile this river tile flows into. -1 when it is not a generated river.</summary>
     public int riverDownstreamTile = -1;
     /// <summary>The lake tile that feeds this river tile, set only where a river leaves a lake.</summary>

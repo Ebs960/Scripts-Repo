@@ -14,6 +14,9 @@ public sealed class ShorelineMap
     /// <summary>The field flattens out here; callers fade back to ordinary terrain before it.</summary>
     public const float Reach = 0.433f;
     private const float FadeStart = 0.09f, FadeEnd = 0.38f;
+    // Land bridges one tile wide keep nearly the full width of a hex where two tiles meet, and tiles the sea almost
+    // surrounds keep more of their corners. Otherwise a strip of land would turn into a string of round islands.
+    private const float BridgeWidth = 2.5f, HeadlandCorners = 0.5f;
 
     private static readonly float[] NormalX = { 1f, 0.5f, -0.5f, -1f, -0.5f, 0.5f };
     private static readonly float[] NormalZ = { 0f, 0.8660254f, 0.8660254f, 0f, -0.8660254f, -0.8660254f };
@@ -44,7 +47,8 @@ public sealed class ShorelineMap
     private readonly CampaignTerrainStyleProfile profile;
     private readonly float spacing;
     private readonly int[] neighbors;
-    private readonly bool[] still, rocky, boundary;
+    private readonly bool[] still, rocky, boundary, exposed;
+    private readonly bool[] bridge; // by tile and edge: land on both sides, water at both ends
 
     public ShorelineMap(HexGrid grid, IReadOnlyDictionary<int, HexTileData> tiles, CampaignTerrainStyleProfile profile)
     {
@@ -56,6 +60,8 @@ public sealed class ShorelineMap
         still = new bool[count];
         rocky = new bool[count];
         boundary = new bool[count];
+        exposed = new bool[count];
+        bridge = new bool[count * 6];
         for (int i = 0; i < neighbors.Length; i++) neighbors[i] = -1;
         for (int i = 0; i < count; i++)
         {
@@ -67,7 +73,22 @@ public sealed class ShorelineMap
         }
         for (int i = 0; i < count; i++)
             foreach (int n in grid.neighbors[i]) boundary[i] |= still[n] != still[i];
+        for (int i = 0; i < count; i++)
+        {
+            if (still[i]) continue;
+            int wet = 0;
+            for (int e = 0; e < 6; e++)
+            {
+                int across = neighbors[i * 6 + e], before = neighbors[i * 6 + (e + 5) % 6], after = neighbors[i * 6 + (e + 1) % 6];
+                if (IsStill(across)) wet++;
+                else if (across >= 0) bridge[i * 6 + e] = IsStill(before) && IsStill(after);
+            }
+            exposed[i] = wet >= 4;
+        }
     }
+
+    /// <summary>True where two land tiles meet with water at both ends of their shared edge.</summary>
+    public bool IsBridge(int tile, int edge) => tile >= 0 && bridge[tile * 6 + edge];
 
     /// <summary>Tile across an edge, or -1 beyond the top and bottom of the map.</summary>
     public int Neighbor(int tile, int edge) => neighbors[tile * 6 + edge];
@@ -123,6 +144,24 @@ public sealed class ShorelineMap
         Add(tile, own, ref sample);
         Add(sample.firstTile, first, ref sample);
         Add(sample.secondTile, second, ref sample);
+        Sample corners = sample; // local functions cannot capture an out parameter
+        // Products of two weights vanish on the lines between tile centers, so neighboring corners still agree.
+        if (land > 0f && land < 1f)
+        {
+            float held = 0f, freed = 0f;
+            void Hold(int tileA, float a, int tileB, float b, int edge)
+            {
+                if (a <= 0f || b <= 0f) return;
+                if (!still[tileA] && !still[tileB]) { if (bridge[tileA * 6 + edge]) held += BridgeWidth * a * b; }
+                else if (still[tileA] && still[tileB] && exposed[LandAt(tileA, tileB)]) freed += HeadlandCorners * a * b;
+            }
+            int LandAt(int waterA, int waterB) => tile != waterA && tile != waterB ? tile
+                : corners.firstTile != waterA && corners.firstTile != waterB ? corners.firstTile : corners.secondTile;
+            Hold(tile, own, corners.firstTile, first, previous);
+            Hold(tile, own, corners.secondTile, second, corner);
+            Hold(corners.firstTile, first, corners.secondTile, second, (corner + 1) % 6);
+            land = (land + held) / (1f + held - freed);
+        }
         sample.smooth = (2f * land - 1f) * Reach;
         sample.distance = sample.smooth;
         if (land > 0f && land < 1f)

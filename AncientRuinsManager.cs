@@ -374,7 +374,7 @@ public class AncientRuinsManager : MonoBehaviour
             }
             else
             {
-                if (data.canSpawnInWater) continue;
+                if (data.canSpawnInWater || tile.isMountain) continue; // ruins must be reachable on foot
             }
 
             if (occ != null && occ.GetOccupantObject(i, targetLayer) != null) continue;

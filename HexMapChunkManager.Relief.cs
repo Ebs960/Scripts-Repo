@@ -7,6 +7,9 @@ public partial class HexMapChunkManager
     internal float[] BuildCampaignHeights(PlanetGenerator planet, HexGrid map) =>
         BuildCampaignHeights(planet,map,0f,out _,out _,out _,out _);
 
+    /// <summary>Broad shape of the land before any river exists. Rivers are routed over it.</summary>
+    internal float[] BuildDrainageRelief(PlanetGenerator planet, HexGrid map) => BuildRegionalHeights(planet, map);
+
     float[] BuildCampaignHeights(PlanetGenerator planet, HexGrid map,float sea,
         out float[] water, out int[] coast, out int[] river, out int[] lake)
     {

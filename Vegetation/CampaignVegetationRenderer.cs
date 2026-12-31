@@ -17,6 +17,7 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
     private const float BuildBudgetMilliseconds = 4f;
     // Radius of a grass clump, in hex radii of the original map.
     private const float GrassClumpReach = 0.13f;
+    private const float BeachWidth = 0.38f; // bare sand along seas and lakes, in hex radii
 
     /// <summary>Raised for tile changes without a dedicated manager event (city founding).</summary>
     private static event Action<int, int> TilesChanged;
@@ -39,6 +40,10 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
         public Vector2[] roadDirections;
         public int waterEdgeCount;
         public Vector2[] waterDirections;
+        public int fadeCount; // neighbors of another biome, whose grass mixes in toward them
+        public Vector2[] fadeDirections;
+        public VegetationBiomeRule[] fadeRules;
+        public Biome[] fadeBiomes;
         public int placed;
         public int cap;
     }
@@ -50,6 +55,9 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
     private readonly List<Transform> _renderTransforms = new List<Transform>(4);
     private readonly Vector2[] _roadDirections = new Vector2[6];
     private readonly Vector2[] _waterDirections = new Vector2[6];
+    private readonly Vector2[] _fadeDirections = new Vector2[6];
+    private readonly VegetationBiomeRule[] _fadeRules = new VegetationBiomeRule[6];
+    private readonly Biome[] _fadeBiomes = new Biome[6];
     private readonly Stopwatch _stopwatch = new Stopwatch();
 
     private HexMapChunkManager _manager;
@@ -63,6 +71,7 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
     private Action<int, List<Matrix4x4>> _getRoots;
     private uint[] _tileStates = Array.Empty<uint>();
     private bool[] _snow = Array.Empty<bool>();
+    private bool[] _turnsInAutumn = Array.Empty<bool>();
     private bool _tileStatesDirty;
     private bool _snowDirty;
     private bool _rebuildPending;
@@ -186,6 +195,7 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
         {
             _tileStates = new uint[tileCount];
             _snow = new bool[tileCount];
+            _turnsInAutumn = new bool[tileCount];
         }
         _snowDirty = true;
         _tileStatesDirty = true;
@@ -306,7 +316,11 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
     {
         HexTileData tile = _tileSystem.GetTileDataFromPlanet(tileIndex, _planet.planetIndex);
         if (tile == null) return;
-        if ((uint)tileIndex < (uint)_snow.Length) _snow[tileIndex] = tile.hasSnow;
+        if ((uint)tileIndex < (uint)_snow.Length)
+        {
+            _snow[tileIndex] = tile.hasSnow;
+            _turnsInAutumn[tileIndex] = VegetationDatabase.TurnsInAutumn(tile.biome);
+        }
         if (!tile.isLand || tile.isLake) return;
         if (!tile.isPassable && !tile.isMountain && !tile.isRiver) return;
 
@@ -329,6 +343,9 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
             cap = preset.maximumInstancesPerTile,
             roadDirections = _roadDirections,
             waterDirections = _waterDirections,
+            fadeDirections = _fadeDirections,
+            fadeRules = _fadeRules,
+            fadeBiomes = _fadeBiomes,
         };
 
         bool hasImprovement = tile.improvement != null && !tile.improvement.isRoad;
@@ -355,6 +372,12 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
                 _roadDirections[context.roadNeighborCount++] = offset.normalized;
             if ((!other.isLand || other.isLake) && context.waterEdgeCount < 6)
                 _waterDirections[context.waterEdgeCount++] = offset.normalized;
+            else if (other.isLand && !other.isLake && !other.isRiver && other.biome != tile.biome && context.fadeCount < 6)
+            {
+                _fadeBiomes[context.fadeCount] = other.biome;
+                _fadeRules[context.fadeCount] = _database.GetRule(other.biome);
+                _fadeDirections[context.fadeCount++] = offset.normalized;
+            }
         }
         if (tile.isRiver) context.nearRiver = true;
 
@@ -384,7 +407,33 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
                 burnt ? 13 : 1, biome, uncapped: true, clustered: false);
         }
 
-        Place(ref context, chunkIndex, chunk, VegetationCategory.Grass, Rule(r => r.grass) * plants * (1f - 0.7f * env.y) * (1f - 0.55f * env.w), 9, biome);
+        // Sow for the lushest ground around. Place() thins the clumps to what each spot carries.
+        float grass = Rule(r => r.grass);
+        for (int i = 0; i < context.fadeCount; i++)
+            if (_fadeRules[i] != null) grass = Mathf.Max(grass, _fadeRules[i].grass);
+        Place(ref context, chunkIndex, chunk, VegetationCategory.Grass, grass * plants * (1f - 0.7f * env.y) * (1f - 0.55f * env.w), 9, biome);
+    }
+
+    /// <summary>
+    /// Mixes the grass of bordering biomes in toward them, half and half at the shared edge. One roll decides both
+    /// whether a sown clump grows at this spot and which neighbor it belongs to (-1 for the tile's own biome).
+    /// </summary>
+    private static bool GrassGrows(in TileContext context, Vector2 offset, float roll, out int from)
+    {
+        from = -1;
+        float own = context.rule != null ? context.rule.grass : 0f, most = own, foreign = 0f, sum = 0f;
+        for (int i = 0; i < context.fadeCount; i++)
+            if (context.fadeRules[i] != null) most = Mathf.Max(most, context.fadeRules[i].grass);
+        roll *= most;
+        for (int i = 0; i < context.fadeCount; i++)
+        {
+            float reach = Mathf.Clamp01(Vector2.Dot(offset, context.fadeDirections[i]) / (0.8660254f * context.hexRadius));
+            float share = Mathf.Min(0.5f * reach * reach * (3f - 2f * reach), 1f - foreign);
+            foreign += share;
+            sum += share * (context.fadeRules[i] != null ? context.fadeRules[i].grass : 0f);
+            if (from < 0 && roll < sum) from = i;
+        }
+        return from >= 0 || roll < sum + (1f - foreign) * own;
     }
 
     private void Place(ref TileContext context, int chunkIndex, HexMapChunk chunk, VegetationCategory category,
@@ -431,6 +480,17 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
                 }
                 if (!IsClear(ref context, category, offset, out float riverDistance, out float channel)) continue;
 
+                VegetationBiomeRule ground = context.rule;
+                if (category == VegetationCategory.Grass && context.fadeCount > 0)
+                {
+                    if (!GrassGrows(in context, offset, ForestDistribution.UnitValue(seed ^ 0x51ED270B, context.index, i), out int from)) break;
+                    if (from >= 0)
+                    {
+                        ground = context.fadeRules[from];
+                        model = _library.Pick(category, context.fadeBiomes[from], ForestDistribution.UnitValue(seed ^ 0x68E31DA4, context.index, i)) ?? model;
+                    }
+                }
+
                 Vector3 world = context.center + new Vector3(offset.x, 0f, offset.y);
                 if (_manager.EnvironmentMap != null && (category == VegetationCategory.Tree || category == VegetationCategory.Grass))
                 {
@@ -456,6 +516,11 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
                         _manager.SampleRenderedTerrainSurfaceY(context.index, world.x, world.z + reach) - groundY) / reach;
                     float steepness = slope.magnitude;
                     if (steepness > 0.95f || groundY - steepness * reach < seaLevel + 0.03f) continue;
+                    // Beaches stay bare, and no part of a clump may hang over water: check its full width.
+                    float clump = 0.61f * model.nativeFootprint * model.ScaleForHeight(model.heightRange.y * authoredRadius);
+                    if (_manager.Shoreline != null && _manager.Shoreline.TrySample(context.index, offset.x, offset.y, out var shore) &&
+                        (shore.distance < BeachWidth || shore.distance - clump / context.hexRadius < 0.1f)) continue;
+                    if (riverDistance < channel + clump) continue;
                 }
                 if (context.tile.isMountain && category != VegetationCategory.Rock)
                 {
@@ -484,7 +549,7 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
                     ? Mathf.Clamp01(0.92f - size * 0.75f + jitter * 0.08f) // small rocks thin out first
                     : ForestDistribution.UnitValue(seed ^ 0x165667B1, context.index, item);
 
-                Color tint = model.tint * (context.rule != null ? context.rule.tint : Color.white) * Mathf.Lerp(0.88f, 1.1f, jitter);
+                Color tint = model.tint * (ground != null ? ground.tint : Color.white) * Mathf.Lerp(0.88f, 1.1f, jitter);
                 if (style != null && (category == VegetationCategory.Tree || category == VegetationCategory.Bush))
                 {
                     float warmth = (jitter * 2f - 1f) * style.leafTintVariation;
@@ -627,6 +692,7 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
         {
             HexTileData tile = _tileSystem.GetTileDataFromPlanet(i, _planet.planetIndex);
             _snow[i] = tile != null && tile.hasSnow;
+            _turnsInAutumn[i] = tile != null && VegetationDatabase.TurnsInAutumn(tile.biome);
         }
         _tileStatesDirty = true;
     }
@@ -639,7 +705,7 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
         for (int i = 0; i < _tileStates.Length; i++)
         {
             int state = fog != null && i < fog.Length ? fog[i] : 2;
-            _tileStates[i] = VegetationTileState.Pack(state, _snow[i]);
+            _tileStates[i] = VegetationTileState.Pack(state, _snow[i], _turnsInAutumn[i]);
         }
         _renderer.SetTileStates(_tileStates, _tileStates.Length);
     }

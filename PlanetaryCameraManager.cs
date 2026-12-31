@@ -416,12 +416,32 @@ public class PlanetaryCameraManager : MonoBehaviour
             _cameraHeight = Mathf.Clamp(_cameraHeight - scroll * zoomSpeed * _optionsZoomMultiplier, minHeight, maxHeight);
     }
 
+    // The pitch follows the zoom level.
+    private float PitchAngle => Mathf.Clamp(Mathf.Lerp(minPitchAngle, maxPitchAngle,
+        Mathf.InverseLerp(minHeight, maxHeight, _cameraHeight)), 10f, 85f);
+
+    /// <summary>The spot on the ground in the middle of the view. The camera stands behind it, above FocusPoint.</summary>
+    public Vector3 ViewCenter => _focusPoint + ViewOffset();
+
+    private Vector3 ViewOffset()
+    {
+        float ground = chunkManager != null && chunkManager.PlanetGenerator != null ? chunkManager.PlanetGenerator.SeaLevelWorldY : 0f;
+        Vector3 forward = Quaternion.Euler(0f, transform.eulerAngles.y, 0f) * Vector3.forward;
+        return forward * (Mathf.Max(0f, _cameraHeight - ground) / Mathf.Tan(PitchAngle * Mathf.Deg2Rad));
+    }
+
+    /// <summary>Moves the camera so that a spot on the ground lies in the middle of the view.</summary>
+    public void LookAtWorldPoint(Vector3 worldPoint)
+    {
+        _focusPoint = new Vector3(worldPoint.x, 0f, worldPoint.z) - ViewOffset();
+        ApplyWrap();
+        UpdateCameraPosition();
+    }
+
     void UpdateCameraPosition()
     {
         // Only update height (zoom) and pitch (look up/down), not yaw or orbit
-        float zoomT = Mathf.InverseLerp(minHeight, maxHeight, _cameraHeight);
-        float pitchAngle = Mathf.Lerp(minPitchAngle, maxPitchAngle, zoomT);
-        pitchAngle = Mathf.Clamp(pitchAngle, 10f, 85f);
+        float pitchAngle = PitchAngle;
         Vector3 euler = transform.eulerAngles;
         euler.x = pitchAngle;
         transform.eulerAngles = euler;
@@ -471,11 +491,10 @@ public class PlanetaryCameraManager : MonoBehaviour
         if (mapHeight > 0.0001f)
         {
             float halfH = mapHeight * 0.5f;
-            // Add padding based on zoom level to prevent seeing past edges
-            float viewPadding = Mathf.Min(halfH, _cameraHeight * 0.3f); // Adjust based on camera angle
-            float minZ = -halfH + viewPadding;
-            float maxZ = halfH - viewPadding;
-            local.z = Mathf.Clamp(local.z, minZ, maxZ);
+            // The middle of the view stays on the map. Padding by zoom level keeps most of what lies past the edge out of sight.
+            float ahead = chunkManager.transform.InverseTransformVector(ViewOffset()).z;
+            float viewPadding = Mathf.Min(halfH, _cameraHeight * 0.12f);
+            local.z = Mathf.Clamp(local.z + ahead, -halfH + viewPadding, halfH - viewPadding) - ahead;
         }
         _focusPoint = chunkManager.transform.TransformPoint(local);
     }

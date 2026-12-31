@@ -128,6 +128,7 @@ public static class CivilianAttachmentService
             if (tile != representative.currentTileIndex && !HexEdgeTraversal.CanCross(tiles, representative.currentTileIndex, tile, civilian)) continue;
             var tileData = tiles.GetTileData(tile);
             if (tile < 0 || tileData == null || !tileData.isPassable) continue;
+            if (tile != representative.currentTileIndex && tileData.isMountain && !UnitLayerRules.CanCrossMountains(civilian)) continue;
             int slot = occupancy.TryAddToStack(tile, representative.currentLayer, civilian.gameObject,
                 TileOccupancyManager.MAX_STACK_SLOTS);
             if (slot < 0) continue;

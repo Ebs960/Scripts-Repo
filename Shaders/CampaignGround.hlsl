@@ -11,8 +11,40 @@ float4 _ShoreMix, _PeakMix, _ReliefMix, _Haze, _HazeColor, _LedgeColor;
 float4 _GroundLayers[64];
 float4 _ShorePalette[7], _ShoreSlices[7];
 float _GroundSeed, _CloudShade;
+float4 _GroundFinish; // x=crevice darkening, y=hide texture repeats
 float4 _RangeGrid;
 float _RangeRadius;
+
+// Each patch of ground reads another part of its texture, so the repeats never line up into a grid.
+static float2 ScatterA = 0, ScatterB = 0;
+static float ScatterMix = 0;
+
+void ScatterGround(float2 mapUV, float2 mapSize)
+{
+    if (_GroundFinish.y < 0.5) return;
+    float2 cells = mapSize / max(0.01, _GroundScales.w * 5.0);
+    float level = (CampaignMacroNoise(mapUV, cells, 211.0 + _GroundSeed) + 0.5) * 8.0;
+    float i = floor(level);
+    ScatterA = float2(CampaignHash21(float2(i, 3.7)), CampaignHash21(float2(i, 9.1)));
+    ScatterB = float2(CampaignHash21(float2(i + 1.0, 3.7)), CampaignHash21(float2(i + 1.0, 9.1)));
+    // A narrow blend: a wide one would average the two samples into a smear.
+    ScatterMix = smoothstep(0.42, 0.58, level - i);
+}
+
+float4 SampleGround(TEXTURE2D_ARRAY_PARAM(tex, samp), float2 st, float slice, float2 dx, float2 dy)
+{
+    float4 color = 0;
+    [branch] if (ScatterMix < 1.0) color = SAMPLE_TEXTURE2D_ARRAY_GRAD(tex, samp, st + ScatterA, slice, dx, dy);
+    [branch] if (ScatterMix > 0.0) color = lerp(color, SAMPLE_TEXTURE2D_ARRAY_GRAD(tex, samp, st + ScatterB, slice, dx, dy), ScatterMix);
+    return color;
+}
+
+// The same ground without its fine grain. Comparing against it finds small crevices and skips broad hollows.
+float4 SampleGroundSoft(TEXTURE2D_ARRAY_PARAM(tex, samp), float2 st, float slice)
+{
+    return lerp(SAMPLE_TEXTURE2D_ARRAY_LOD(tex, samp, st + ScatterA, slice, 7),
+        SAMPLE_TEXTURE2D_ARRAY_LOD(tex, samp, st + ScatterB, slice, 7), ScatterMix);
+}
 
 struct GroundSample
 {
@@ -47,7 +79,7 @@ float2 PeriodicTiling(float size)
 }
 
 void ContinuousGround(float2 areaUV, float3 pos, float2 dx, float2 dy, int4 ids, float4 weights, float4 env,
-    float fade, float3 meshN, float3 palette, float strength, inout float3 rgb, inout float3 normal, inout float4 mask)
+    float fade, float3 meshN, float3 palette, float strength, inout float3 rgb, inout float3 normal, inout float4 mask, inout float height)
 {
     float2 cells = rcp(max(_EnvironmentArea.zw, 1e-6));
     float broad = CampaignMacroNoise(areaUV, cells / _GroundScales.x, _GroundSeed);
@@ -97,19 +129,26 @@ void ContinuousGround(float2 areaUV, float3 pos, float2 dx, float2 dy, int4 ids,
     float total = shares[9];
     float3 colorSum = rgb * total, normalSum = normal * total;
     float4 maskSum = mask * total;
+    float heightSum = height * total;
     [loop] for (int layer = 0; layer < 9; ++layer)
     {
         [branch] if (shares[layer] < 0.002) continue;
         GroundSample s;
         float2 st = pos.xz * scale;
-        s.rgb = SAMPLE_TEXTURE2D_ARRAY_GRAD(_GroundAlbedo, sampler_BiomeAlbedoArray, st, layer, dx * scale, dy * scale).rgb;
+        s.rgb = SampleGround(TEXTURE2D_ARRAY_ARGS(_GroundAlbedo, sampler_BiomeAlbedoArray), st, layer, dx * scale, dy * scale).rgb;
         s.mask = mask;
         s.bump = 0;
+        float layerHeight = 0;
         [branch] if (fade > 0.32)
-            s.mask = lerp(mask, SAMPLE_TEXTURE2D_ARRAY_GRAD(_GroundMask, sampler_BiomeAlbedoArray, st, layer, dx * scale, dy * scale), smoothstep(0.32, 0.54, fade));
+        {
+            float4 own = SampleGround(TEXTURE2D_ARRAY_ARGS(_GroundMask, sampler_BiomeAlbedoArray), st, layer, dx * scale, dy * scale);
+            float share = smoothstep(0.32, 0.54, fade);
+            s.mask = lerp(mask, own, share);
+            layerHeight = (own.b - SampleGroundSoft(TEXTURE2D_ARRAY_ARGS(_GroundMask, sampler_BiomeAlbedoArray), st, layer).b) * share;
+        }
         [branch] if (fade > 0.08)
         {
-            float2 xy = SAMPLE_TEXTURE2D_ARRAY_GRAD(_GroundNormal, sampler_BiomeAlbedoArray, st, layer, dx * scale, dy * scale).rg * 2 - 1;
+            float2 xy = SampleGround(TEXTURE2D_ARRAY_ARGS(_GroundNormal, sampler_BiomeAlbedoArray), st, layer, dx * scale, dy * scale).rg * 2 - 1;
             s.bump = float3(xy.x,0,xy.y) * smoothstep(0.08,0.2,fade);
         }
         float grain = dot(s.rgb, float3(0.3,0.59,0.11));
@@ -118,12 +157,14 @@ void ContinuousGround(float2 areaUV, float3 pos, float2 dx, float2 dy, int4 ids,
         float3 bump = s.bump - meshN * dot(meshN, s.bump);
         normalSum += w * normalize(meshN + bump * fade * _GroundMix.w);
         maskSum += w * s.mask;
+        heightSum += w * layerHeight;
         total += w;
     }
     float inv = rcp(max(total, 1e-5));
     rgb = lerp(rgb, colorSum * inv, strength);
     normal = normalize(lerp(normal, normalSum * inv, strength));
     mask = lerp(mask, maskSum * inv, strength);
+    height = lerp(height, heightSum * inv, strength);
 }
 
 void RockFace(float3 pos, float3 dx, float3 dy, float3 meshN, float3 weights, float amount,

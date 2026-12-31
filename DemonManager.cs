@@ -158,7 +158,7 @@ public class DemonManager : MonoBehaviour
         {
             if (!HexEdgeTraversal.CanCross(ts, demon.currentTileIndex, neighbor, demon)) continue;
             var tileData = ts.GetTileData(neighbor);
-            if (tileData == null || !CanDemonEnterTile(tileData, neighbor, demon.planetIndex)) continue;
+            if (tileData == null || !CanDemonEnterTile(tileData, neighbor, demon)) continue;
 
             float dist = ts.GetTileDistance(neighbor, targetTile);
             if (dist < bestDistance)
@@ -257,7 +257,7 @@ public class DemonManager : MonoBehaviour
         {
             if (!HexEdgeTraversal.CanCross(ts, demon.currentTileIndex, neighbor, demon)) continue;
             var tileData = ts.GetTileData(neighbor);
-            if (tileData != null && CanDemonEnterTile(tileData, neighbor, demon.planetIndex))
+            if (tileData != null && CanDemonEnterTile(tileData, neighbor, demon))
             {
                 validNeighborTiles.Add(neighbor);
             }
@@ -276,17 +276,17 @@ public class DemonManager : MonoBehaviour
     /// <summary>
     /// Check if a demon can enter a tile (passability + occupancy)
     /// </summary>
-    private bool CanDemonEnterTile(HexTileData tileData, int tileIndex, int planetIndex)
+    private bool CanDemonEnterTile(HexTileData tileData, int tileIndex, CombatUnit demon)
     {
         if (tileData == null) return false;
-        if (!tileData.isPassable) return false;
+        if (!tileData.isPassable || tileData.isMountain && !UnitLayerRules.CanCrossMountains(demon)) return false;
 
         // Demons can cross lava freely, but not arbitrary water.
         if (!tileData.isLand && tileData.biome != Biome.Hellscape && tileData.biome != Biome.Lava)
             return false;
 
         // Civ5-style: one unit per tile — check occupancy
-        bool occupied = TileOccupancyManager.GetOccupantObjectForTileWithFallback(tileIndex, TileLayer.Surface, planetIndex) != null;
+        bool occupied = TileOccupancyManager.GetOccupantObjectForTileWithFallback(tileIndex, TileLayer.Surface, demon.planetIndex) != null;
         if (occupied) return false;
 
         return true;
@@ -396,7 +396,7 @@ public class DemonManager : MonoBehaviour
                 var tileData = tsPlanet != null ? tsPlanet.GetTileDataFromPlanet(i, planetIndex) : null;
                 if (tileData == null) continue;
 
-                if (!spawnableBiomes.Contains(tileData.biome)) continue;
+                if (!spawnableBiomes.Contains(tileData.biome) || tileData.isMountain) continue;
 
                 bool occupied = TileOccupancyManager.GetOccupantObjectForTileWithFallback(i, TileLayer.Surface, planetIndex) != null;
                 if (occupied) continue;

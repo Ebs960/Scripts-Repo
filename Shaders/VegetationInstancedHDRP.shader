@@ -203,6 +203,7 @@ Shader "Custom/VegetationInstancedHDRP"
         // Vertex colors are authored in sRGB like the ground colors; without this grass is three times too bright.
         float3 vertexColor = _UseVertexColor > 0.5 ? SRGBToLinear(input.color.rgb) : float3(1.0, 1.0, 1.0);
         vertexColor *= 1.0 - _VegWindParams.z * (1.0 - smoothstep(0.0, 0.26, positionMS.y / max(0.0001, _VegModel.x)));
+        if ((state & 8u) != 0u) vertexColor *= _VegSeasonTint.rgb;
         o.color = float4(vertexColor * UnpackTint(instance.tint).rgb, saturate(positionMS.y / max(0.0001, _VegModel.x)));
         float hazeDistance = max(0.0, distance(positionWS, _VegCameraPositionWS.xyz) - 1.15 * abs(_VegCameraPositionWS.y - positionWS.y));
         o.haze = _LandHaze.z > 0.0 ? smoothstep(_LandHaze.x, max(_LandHaze.x + 0.01, _LandHaze.y), hazeDistance) : 0.0;
@@ -268,33 +269,24 @@ Shader "Custom/VegetationInstancedHDRP"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Lighting/LightLoop/LightLoopDef.hlsl"
             #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/Lit.hlsl"
 
-            float VegSunShadow(float4 positionCS, float3 positionRWS)
-            {
-                if (_VegShadowStrength <= 0.0001 || _DirectionalShadowIndex < 0) return 1.0;
-                DirectionalLightData sun = _DirectionalLightDatas[_DirectionalShadowIndex];
-                HDShadowContext shadowContext = InitShadowContext();
-                // Biasing along up instead of the leaf normal keeps thin blades from shadowing themselves.
-                float shadow = GetDirectionalShadowAttenuation(shadowContext, positionCS.xy, positionRWS, float3(0.0, 1.0, 0.0),
-                    sun.shadowIndex, -sun.forward);
-                return lerp(1.0, shadow, saturate(_VegShadowStrength));
-            }
+            #include "SceneLight.hlsl"
 
             float4 frag(Varyings input, bool isFrontFace : SV_IsFrontFace) : SV_Target
             {
                 float4 texel = SAMPLE_TEXTURE2D(_BaseColorMap, sampler_BaseColorMap, input.uv);
                 VegClip(input, texel.a * _BaseColor.a);
 
-                float3 albedo = texel.rgb * _BaseColor.rgb * input.color.rgb * _VegSeasonTint.rgb;
+                float3 albedo = texel.rgb * _BaseColor.rgb * input.color.rgb;
                 float3 n = normalize(input.normalWS);
                 if (!isFrontFace) n = -n;
 
-                float3 lightDir = normalize(_VegLightDirWS.xyz);
+                // Same sun, sky and exposure as the ground, units and cities (see SceneLight.hlsl).
+                float3 lightDir = normalize(SceneSunDirection());
                 float wrap = saturate(_VegGroundAmbient.a);
                 float ndotl = saturate((dot(n, lightDir) + wrap) / (1.0 + wrap));
-                float hemi = saturate(n.y * 0.5 + 0.5);
-                float3 ambient = saturate(_VegSkyAmbient.a)
-                    * lerp(saturate(_VegGroundAmbient.rgb), saturate(_VegSkyAmbient.rgb), hemi);
-                float3 lightColor = saturate(_VegLightColor.rgb) * max(_VegLightColor.a, 0.0) * VegSunShadow(input.positionCS, input.positionRWS);
+                float3 ambient = SceneSky(n);
+                // Biasing along up instead of the leaf normal keeps thin blades from shadowing themselves.
+                float3 lightColor = SceneSunColor() * SceneSunShadow(input.positionCS, input.positionRWS, float3(0.0, 1.0, 0.0), _VegShadowStrength);
                 float3 direct = ndotl * lightColor;
                 // Leaves let light through: a soft glow on the far side, strongest when looking toward the sun.
                 float leaf = saturate((albedo.g - max(albedo.r * 0.85, albedo.b)) * 14.0);
@@ -302,10 +294,10 @@ Shader "Custom/VegetationInstancedHDRP"
                 float through = saturate(dot(-n, lightDir)) * 0.6 + pow(saturate(dot(viewDir, -normalize(lightDir + n * 0.4))), 3.0);
                 float3 transmitted = through * (_Translucency + 0.35 * leaf) * float3(1.15, 1.1, 0.6) * lightColor;
                 // Crowns are darker inside and below, and everything darkens where it touches something.
-                float crown = _UseVertexColor > 0.5 ? 1.0 : lerp(0.6, 1.0, smoothstep(0.2, 0.95, input.color.a));
+                float crown = _UseVertexColor > 0.5 ? 1.0 : lerp(0.75, 1.0, smoothstep(0.2, 0.95, input.color.a));
                 float contactAO = 1.0 - LOAD_TEXTURE2D_X(_AmbientOcclusionTexture, uint2(input.positionCS.xy)).x;
                 float3 shade = ambient * crown * contactAO + (direct * lerp(1.0, crown, 0.5) + transmitted) * lerp(1.0, contactAO, 0.4);
-                shade = min(shade, max(1.1, 2.0 * _VegLightColor.a));
+                shade = min(shade, 2.5);
                 float3 color = albedo * shade;
 
                 if (input.fade.w > 0.5 && _VegModel.w > 0.5)

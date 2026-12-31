@@ -103,6 +103,7 @@ public partial class HexMapChunkManager
             p.groundMediumScaleHexes * hex, p.groundSmallScaleHexes * hex, p.groundTextureSizeHexes * textureHex));
         material.SetVector("_GroundMix", new Vector4(p.groundVariantMode == CampaignSurfaceVariantMode.ContinuousBlend &&
             available != 0 ? p.groundBlendStrength : 0, p.groundTransitionSoftness, p.groundHeightBlendContrast, p.groundNormalStrength));
+        material.SetVector("_GroundFinish", new Vector4(p.groundCreviceDarkening, p.hideGroundRepeats ? 1f : 0f, 0f, 0f));
         material.SetVector("_GroundResponse", new Vector4(p.forestFloorDarkening, p.moistureDarkening, p.exposedEarthStrength, p.rockExposureStrength));
         material.SetVector("_GroundOptional", new Vector4(Slice(CampaignGroundMaterial.ForestFloor), Slice(CampaignGroundMaterial.Gravel),
             Slice(CampaignGroundMaterial.CliffRock), p.groundMaterialColorInfluence));

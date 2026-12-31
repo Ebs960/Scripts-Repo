@@ -769,7 +769,7 @@ public partial class HexMapChunkManager : MonoBehaviour
         get
         {
             if (_riverCourses == null && grid != null && grid.IsBuilt && planetGenerator != null && planetGenerator.data != null)
-                _riverCourses = new RiverCourseMap(grid, planetGenerator.data, (index, tile) => GetTileWaterSurfaceY(index, tile), enableWrap);
+                _riverCourses = new RiverCourseMap(grid, planetGenerator.data, (index, tile) => GetTileWaterSurfaceY(index, tile), enableWrap, RiverChannelRadius * 0.72f);
             return _riverCourses;
         }
     }
@@ -942,6 +942,7 @@ public partial class HexMapChunkManager : MonoBehaviour
         if (!RiverCourses.TrySample(tileIndex, local, out RiverCourseMap.Sample river))
             return false;
         distance = river.distance;
+        if (RiverCourses.TrySampleBrook(tileIndex, local, out RiverCourseMap.Sample brook)) distance = Mathf.Min(distance, brook.distance);
         channelRadius = RiverChannelRadius;
         return true;
     }
@@ -1011,8 +1012,25 @@ public partial class HexMapChunkManager : MonoBehaviour
         // The edge tangent runs from corner `edge` to corner `edge + 1`.
         float along = -localX * EdgeNormalZ[edge] + localZ * EdgeNormalX[edge];
         float edgeT = edgeDistance > 0.0001f ? Mathf.Clamp01(0.5f + 0.5f * along / (edgeDistance * 0.5773503f)) : 0.5f;
-        float edgeY = Mathf.Lerp(GetSharedCornerWorldY(tileIndex, edge), GetSharedCornerWorldY(tileIndex, (edge + 1) % 6), edgeT);
         bool hasTile = TryGetTile(tileIndex, out HexTileData tile);
+        // Ground rises in rounded slopes. Straight lines from the center to each hex edge would turn a hill into a
+        // pyramid of six flat triangles. Everything meets the exact shared edge again at the rim.
+        bool rounded = hasTile && tile.isLand && tile.elevationTier != ElevationTier.Mountain && !tile.isRiver && !tile.isLake;
+        float slope01 = radial01;
+        if (rounded)
+        {
+            float circle = Mathf.Sqrt(localX * localX + localZ * localZ) / (innerRadius * 0.93f);
+            slope01 = Mathf.Clamp01(Mathf.Lerp(circle, radial01, SmoothStep(0.4f, 1f, radial01)));
+        }
+        float edgeY = Mathf.Lerp(GetSharedCornerWorldY(tileIndex, edge), GetSharedCornerWorldY(tileIndex, (edge + 1) % 6), SmoothStep(0f, 1f, edgeT));
+        if (hasTile && UsesGeographicalElevation && Shoreline != null && Shoreline.IsBridge(tileIndex, edge) && !HexEdgeTraversal.HasCliff(tile, edge))
+        {
+            // Both ends of this edge lie at the water. The ground between two tiles of a land bridge stays up all the
+            // same, or every tile of it would be a separate hump.
+            int across = NeighborAtEdge(tileIndex, edge);
+            float saddle = 0.5f * (GetRenderedTerrainWorldY(tileIndex) + GetRenderedTerrainWorldY(across));
+            edgeY = Mathf.Lerp(edgeY, Mathf.Max(edgeY, saddle), SmoothStep(0.04f, 0.4f, Mathf.Min(edgeT, 1f - edgeT)));
+        }
         if (hasTile && HexEdgeTraversal.HasCliff(tile, edge))
         {
             // Both sides compute the same datum. Isolated ends taper to their shared corner.
@@ -1031,19 +1049,31 @@ public partial class HexMapChunkManager : MonoBehaviour
             edgeY = Mathf.Lerp(edgeY, target, lip);
         }
         float edgeBlend = hasTile && UsesSoftTerraceForTile(tileIndex, tile)
-            ? SmoothStep(s.softTerraceTransitionStart, 1f, radial01)
-            : radial01;
+            ? SmoothStep(s.softTerraceTransitionStart, 1f, slope01)
+            : rounded ? SmoothStep(0.12f, 1f, slope01) : radial01;
         float landY = Mathf.Lerp(baseY, edgeY, edgeBlend);
 
         if (hasTile && tile.isLand && UsesGeographicalElevation && RiverCourses != null &&
             RiverCourses.TrySample(tileIndex, new Vector2(localX, localZ), out var nearbyRiver))
         {
-            float riverBlend = SmoothStep(RiverChannelRadius * 0.8f, RiverChannelRadius * 2f, nearbyRiver.distance);
+            float riverBlend = SmoothStep(RiverChannelRadius * 0.08f, RiverChannelRadius * 1.28f, nearbyRiver.edge);
             float bank = nearbyRiver.waterY + Mathf.Lerp(0.25f, 0.6f, riverBlend);
-            landY = Mathf.Lerp(bank, Mathf.Max(landY, bank), riverBlend);
+            float unbanked = landY;
+            // The banks end before the first tile that knows nothing of this river, or a step would mark that border.
+            landY = Mathf.Lerp(Mathf.Lerp(bank, Mathf.Max(landY, bank), riverBlend), landY,
+                SmoothStep(_hexRadius * 0.9f, _hexRadius * 1.34f, nearbyRiver.actualDistance));
+            landY = Mathf.Lerp(landY, unbanked, CliffFootAtSea(tileIndex, tile, localX, localZ));
+            // A brook lies level with the ground it wets. The ground dips gently toward it.
+            if (RiverCourses.TrySampleBrook(tileIndex, new Vector2(localX, localZ), out var brook))
+            {
+                float dip = (1f - brook.trickle) * (1f - SmoothStep(0f, RiverChannelRadius, brook.edge));
+                // The river it joins has a bed of its own.
+                dip *= SmoothStep(RiverChannelRadius * 0.55f, RiverChannelRadius * 1.1f, nearbyRiver.distance);
+                landY = Mathf.Lerp(landY, Mathf.Min(landY, brook.waterY + 0.07f), dip);
+            }
         }
         if (s.hillCrown && hasTile && tile.isLand && tile.elevationTier == ElevationTier.Hill && !tile.isRiver && !tile.isLake)
-            landY += Mathf.Pow(Mathf.Clamp01(1f - radial01 * radial01), s.hillCrownSharpness)
+            landY += Mathf.Pow(1f - SmoothStep(0.12f, 1f, slope01), s.hillCrownSharpness)
                 * s.hillCrownHeight * (0.52f + 0.35f * GetHillMacroSignal(tileIndex));
 
         float bevelSpan = outerRadius / innerRadius - 1f;
@@ -1088,8 +1118,15 @@ public partial class HexMapChunkManager : MonoBehaviour
             return 0f;
         float radius = RiverChannelRadius;
         influence = 1f - SmoothStep(radius * (1f - riverBankSoftness), radius, river.distance);
-        if (influence <= 0f) return 0f;
-        return Mathf.Max(riverChannelCarveDepth, landY - river.waterY + 0.08f) * influence;
+        float carve = influence > 0f ? Mathf.Max(riverChannelCarveDepth, landY - river.waterY + 0.08f) * influence : 0f;
+        if (RiverCourses.TrySampleBrook(tileIndex, new Vector2(localX, localZ), out RiverCourseMap.Sample brook))
+        {
+            // Its bed rises out of the water toward the source.
+            float wet = 1f - SmoothStep(radius * (1f - riverBankSoftness), radius, brook.distance);
+            carve = Mathf.Max(carve, Mathf.Max(0f, landY - brook.waterY + 0.17f) * wet * (1f - brook.trickle));
+            influence = Mathf.Max(influence, wet);
+        }
+        return carve;
     }
 
     /// <summary>
@@ -1128,8 +1165,8 @@ public partial class HexMapChunkManager : MonoBehaviour
         else if (neighbor >= 0 && neighbor != tileIndex && IsSameTerrainTier(tileIndex, neighbor))
             acrossSlope = (GetRenderedTerrainWorldY(neighbor) - baseY) / (_hexRadius * 1.7320508f);
         else
-            acrossSlope = (Mathf.Lerp(cornerA, cornerB, edgeT) - baseY) / (_hexRadius * 0.8660254f);
-        float alongSlope = (cornerB - cornerA) / Mathf.Max(0.0001f, _hexRadius);
+            acrossSlope = (Mathf.Lerp(cornerA, cornerB, SmoothStep(0f, 1f, edgeT)) - baseY) / (_hexRadius * 0.8660254f);
+        float alongSlope = (cornerB - cornerA) * 6f * edgeT * (1f - edgeT) / Mathf.Max(0.0001f, _hexRadius);
         alongSlope += MountainCornerConnection(tileIndex, neighbor) * 0.4f * Mathf.PI *
             Mathf.Sin(2f * Mathf.PI * edgeT) / Mathf.Max(0.0001f, _hexRadius * Style.hexTopScale);
         return (Vector3.up - outward * acrossSlope - tangent * alongSlope).normalized;
@@ -1502,6 +1539,7 @@ public partial class HexMapChunkManager : MonoBehaviour
             // The space map blanks the main camera instead of disabling it.
             var view = Camera.main;
             ShowSceneLighting(view == null || view.cullingMask != 0);
+            if (_lightCheckAt > 0f && Time.unscaledTime >= _lightCheckAt && _sceneLighting.enabled) LogSceneLighting(view);
         }
         _environment?.Flush();
         bool applied = false;
@@ -2798,6 +2836,26 @@ public partial class HexMapChunkManager : MonoBehaviour
     }
 
     /// <summary>
+    /// 1 near a corner where cliffs come down to the sea. No beach joins land and seabed there, so a river bank must
+    /// not lift the land above the height both sides agreed on.
+    /// </summary>
+    private float CliffFootAtSea(int tileIndex, HexTileData tile, float localX, float localZ)
+    {
+        if (!UsesGeographicalElevation || _geographicalCoastDistance == null || _geographicalCoastDistance[tileIndex] != 1) return 0f;
+        float nearest = float.MaxValue;
+        for (int corner = 0; corner < 6; corner++)
+        {
+            bool sea = TryGetTile(NeighborAtEdge(tileIndex, corner), out var after) && IsStillWater(after) ||
+                TryGetTile(NeighborAtEdge(tileIndex, (corner + 5) % 6), out var before) && IsStillWater(before);
+            if (!sea || ShoreReachesCorner(tileIndex, tile, corner)) continue;
+            float angle = Mathf.Deg2Rad * (corner * 60f - 30f);
+            float x = localX - Mathf.Cos(angle) * _hexRadius, z = localZ - Mathf.Sin(angle) * _hexRadius;
+            nearest = Mathf.Min(nearest, x * x + z * z);
+        }
+        return nearest < float.MaxValue ? 1f - SmoothStep(_hexRadius * 0.5f, _hexRadius, Mathf.Sqrt(nearest)) : 0f;
+    }
+
+    /// <summary>
     /// Samples one deterministic, wrap-periodic macro offset at the Hill tile center. It is
     /// deliberately tile-stable: top vertices only receive the separate surface undulation.
     /// </summary>
@@ -3088,7 +3146,8 @@ public partial class HexMapChunkManager : MonoBehaviour
         {
             int index = i == 0 ? tileIndex : i == 1 ? firstNeighbor : secondNeighbor;
             if (index < 0) continue;
-            if (!TryGetTile(index, out var tile) || !tile.isLand || tile.IsWaterTile ||
+            // Rivers run along the foot of a range like any other low ground.
+            if (!TryGetTile(index, out var tile) || !tile.isLand || tile.IsWaterTile && !tile.isRiver ||
                 (mountainVisualRenderer != null && mountainVisualRenderer.HasPlacement(index)))
                 return false;
             if (tile.elevationTier == ElevationTier.Mountain)
@@ -3946,8 +4005,9 @@ public partial class HexMapChunkManager : MonoBehaviour
         }
     }
 
-    // Units, cities and improvements use HDRP's own lighting, which knows nothing about the terrain style.
-    // While the surface map is shown, the scene sun and sky fill are set to what the ground shader uses.
+    // Land, plants, units and cities all read the scene's own sun, sky and exposure (Shaders/SceneLight.hlsl).
+    // The terrain style decides how strong that one light is while the surface map is shown.
+    private const float MapExposure = 7.55f; // fixed camera exposure (EV100) of the surface map, same as the Game Volume
     private const float SkyBrightness = 0.9f; // brightness of the visible sky behind the map
     private Volume _sceneLighting;
     private VolumeProfile _sceneLightingProfile;
@@ -3955,6 +4015,8 @@ public partial class HexMapChunkManager : MonoBehaviour
     private float _matchedIntensity, _authoredIntensity;
     private Color _matchedColor, _authoredColor;
     private bool _authoredTemperature;
+    private float _lightCheckAt = -1f;
+    private bool _lightChecked;
 
     private void MatchSceneLighting(Light sun, Color sunColor)
     {
@@ -3971,13 +4033,8 @@ public partial class HexMapChunkManager : MonoBehaviour
             }
         }
 
-        float exposure = 7.55f;
-        foreach (var volume in FindObjectsByType<Volume>(FindObjectsInactive.Exclude))
-            if (volume != _sceneLighting && volume.isGlobal && volume.sharedProfile != null &&
-                volume.sharedProfile.TryGet(out HD.Exposure camera) && camera.fixedExposure.overrideState)
-                exposure = camera.fixedExposure.value;
         // Scene light that the camera exposure turns into a displayed brightness of one.
-        float white = 1f / ColorUtils.ConvertEV100ToExposure(exposure);
+        float white = 1f / ColorUtils.ConvertEV100ToExposure(MapExposure);
         ref readonly TerrainStyleValues s = ref Style;
         _matchedIntensity = Mathf.Max(0f, s.directionalStrength) * Mathf.PI * white;
         _matchedColor = sunColor;
@@ -3991,11 +4048,19 @@ public partial class HexMapChunkManager : MonoBehaviour
             _sceneLighting.priority = 1f; // above the game volume, below the space and battle volumes
             _sceneLightingProfile = ScriptableObject.CreateInstance<VolumeProfile>();
             _sceneLightingProfile.hideFlags = HideFlags.DontSave;
+            _sceneLightingProfile.Add<HD.Exposure>();
             _sceneLightingProfile.Add<HD.VisualEnvironment>();
             _sceneLightingProfile.Add<HD.GradientSky>();
             _sceneLightingProfile.Add<HD.IndirectLightingController>();
             _sceneLighting.sharedProfile = _sceneLightingProfile;
             _sceneLighting.enabled = false;
+        }
+        // The light below is scaled for exactly this exposure, so the two are always set together.
+        if (_sceneLightingProfile.TryGet(out HD.Exposure camera))
+        {
+            camera.mode.Override(HD.ExposureMode.Fixed);
+            camera.fixedExposure.Override(MapExposure);
+            camera.compensation.Override(0f);
         }
         if (_sceneLightingProfile.TryGet(out HD.VisualEnvironment environment))
         {
@@ -4018,9 +4083,35 @@ public partial class HexMapChunkManager : MonoBehaviour
         }
     }
 
+    /// <summary>Writes the exposure, sun and sky the renderer really used to the Console once. Changes nothing.</summary>
+    private void LogSceneLighting(Camera view)
+    {
+        _lightCheckAt = -1f;
+        var exposureTexture = Shader.GetGlobalTexture("_ExposureTexture");
+        if (exposureTexture == null || view == null || !SystemInfo.supportsAsyncGPUReadback) return;
+        _lightChecked = true;
+        AsyncGPUReadback.Request(exposureTexture, 0, TextureFormat.RGBAFloat, request =>
+        {
+            if (this == null || request.hasError || view == null) return;
+            float exposure = request.GetData<Vector4>()[0].x;
+            var stack = HD.HDCamera.GetOrCreate(view).volumeStack;
+            var indirect = stack?.GetComponent<HD.IndirectLightingController>();
+            var grading = stack?.GetComponent<HD.ColorAdjustments>();
+            float multiplier = indirect != null ? indirect.indirectDiffuseLightingMultiplier.value : 1f;
+            var up = new Color[1];
+            RenderSettings.ambientProbe.Evaluate(new[] { Vector3.up }, up);
+            float sky = (0.2126f * up[0].r + 0.7152f * up[0].g + 0.0722f * up[0].b) * exposure * multiplier;
+            float sun = _matchedSun != null ? _matchedSun.intensity * exposure / Mathf.PI : 0f;
+            Debug.Log($"[Campaign light] exposure {exposure:G4} (expected {ColorUtils.ConvertEV100ToExposure(MapExposure):G4}), " +
+                      $"sun {sun:F2} (wanted {Style.directionalStrength:F2}), sky {sky:F2}, " +
+                      $"post exposure {(grading != null ? grading.postExposure.value : 0f):F2}", this);
+        });
+    }
+
     private void ShowSceneLighting(bool show)
     {
         if (_sceneLighting == null) return;
+        if (show && !_sceneLighting.enabled && !_lightChecked) _lightCheckAt = Time.unscaledTime + 5f;
         if (_sceneLighting.enabled != show) _sceneLighting.enabled = show;
         if (_matchedSun == null) return;
         float intensity = show ? _matchedIntensity : _authoredIntensity;
@@ -4691,6 +4782,9 @@ public partial class HexMapChunkManager : MonoBehaviour
         waterSurfaceOverlayMaterial.name = "WaterSurfaceHighlightOverlay_Mat";
         if (lutTexture != null)
             waterSurfaceOverlayMaterial.SetTexture("_LUT", lutTexture);
+        var lattice = grid.GetLookupData();
+        waterSurfaceOverlayMaterial.SetVector("_HexLattice", new Vector4(lattice.offsetX, lattice.offsetZ, lattice.s, grid.Width));
+        waterSurfaceOverlayMaterial.SetVector("_MapSize", new Vector4(mapWidth, mapHeight, 0f, 0f));
         waterSurfaceOverlayMaterial.SetFloat("_HighlightTileIndex", -1f);
 
         var mr = waterSurfaceOverlayObj.AddComponent<MeshRenderer>();
@@ -5288,7 +5382,12 @@ public partial class HexMapChunkManager : MonoBehaviour
             float across = river.distance / riverRadius;
             result.field = river.distance - riverRadius;
             result.waterY = river.waterY;
-            result.shoreDistance = Mathf.Max(0f, GetRiverWaterlineRadius(river.waterY) - river.distance) / grid.GetLookupData().s;
+            // Small rivers are shallow and clear, great ones deep.
+            float waterline = GetRiverWaterlineRadius(river.waterY), scale = grid.GetLookupData().s;
+            result.shoreDistance = Mathf.Max(0f, waterline - river.distance) * river.width / scale;
+            // No foam across the mouth of a brook.
+            if (RiverCourses.TrySampleBrook(tileIndex, local, out RiverCourseMap.Sample brook))
+                result.shoreDistance = Mathf.Max(result.shoreDistance, (waterline - brook.distance) * brook.width / scale);
             result.flow = river.flow;
             result.tileIndex = river.riverTile;
             result.type = TileWaterType.River;
@@ -5638,6 +5737,12 @@ public partial class HexMapChunkManager : MonoBehaviour
 
         yield return null;
 
+        if (!extrudeInlandWaterToVolume)
+        {
+            AddBrooks(verts, cols, freezeVerts, fadeVerts, norms, tris, mgrPos, visibleWater, riverRadius);
+            AddCliffSpray(verts, cols, freezeVerts, fadeVerts, norms, tris, mgrPos);
+        }
+
         // Optionally extrude the top surface into a closed 3D volume (walls + bottom).
         if (extrudeInlandWaterToVolume)
         {
@@ -5824,10 +5929,12 @@ public partial class HexMapChunkManager : MonoBehaviour
     private Texture2D _shoreDistanceTex;
     private Texture2D _landBankDistanceTex;
     private Texture2D _openOceanTex;
+    private Texture2D _seaCliffTex;
     private MaterialPropertyBlock _waterProperties;
     private static readonly int ShoreDistanceTexId = Shader.PropertyToID("_ShoreDistanceTex");
     private static readonly int ShoreDistanceAreaId = Shader.PropertyToID("_ShoreDistanceArea");
     private static readonly int OpenOceanTexId = Shader.PropertyToID("_OpenOceanTex");
+    private static readonly int SeaCliffTexId = Shader.PropertyToID("_SeaCliffTex");
     private static readonly int WaterOceanColorId = Shader.PropertyToID("_OceanColor");
     private static readonly int WaterSunDirectionId = Shader.PropertyToID("_SunDirection");
     private static readonly int WaterShallowColorId = Shader.PropertyToID("_ShallowColor");
@@ -5860,6 +5967,7 @@ public partial class HexMapChunkManager : MonoBehaviour
         int oceanWidth = Mathf.Max(64, width / 4), oceanHeight = Mathf.Max(32, height / 4);
         _openOceanTex = CreateField("WaterOpenOcean",
             WaterShoreField.BuildOpenOcean(grid, planetGenerator.data, oceanWidth, oceanHeight), oceanWidth, oceanHeight);
+        _seaCliffTex = CreateField("WaterSeaCliffs", BuildSeaCliffField(width / 2, height / 2), width / 2, height / 2);
         ApplyWaterProperties();
         ApplyLandBankProperties();
 
@@ -5878,6 +5986,140 @@ public partial class HexMapChunkManager : MonoBehaviour
         }
     }
 
+    /// <summary>True when a tile stands above the sea in a cliff on this edge.</summary>
+    private bool IsSeaCliff(int tile, int edge) =>
+        IsCliffTop(tile, edge) && TryGetTile(NeighborAtEdge(tile, edge), out var below) && below.waterType == TileWaterType.Ocean;
+
+    private const float SurfReach = 1.15f; // hex radii from a cliff over which its surf replaces the gentle beach swell
+
+    /// <summary>1 at the foot of every sea cliff, fading to 0 out at sea. Covers the same area as the shore distance.</summary>
+    private float[] BuildSeaCliffField(int width, int height)
+    {
+        var field = new float[width * height];
+        if (!_activeStyle) return field;
+        HexGridLookupData lookup = grid.GetLookupData();
+        float radius = lookup.s, reach = radius * SurfReach;
+        float left = lookup.offsetX - radius * 0.8660254f, bottom = lookup.minZCorner;
+        float stepX = grid.HorizontalPeriod / width, stepZ = (lookup.maxZCorner - lookup.minZCorner) / height;
+        for (int tile = 0; tile < grid.TileCount; tile++)
+        {
+            if (!TryGetTile(tile, out var data) || data.cliffHigherSideMask == 0) continue;
+            for (int edge = 0; edge < 6; edge++)
+            {
+                if (!IsSeaCliff(tile, edge)) continue;
+                Vector3 center = grid.tileCenters[tile];
+                var middle = new Vector2(center.x + EdgeNormalX[edge] * radius * 0.8660254f, center.z + EdgeNormalZ[edge] * radius * 0.8660254f);
+                var along = new Vector2(-EdgeNormalZ[edge], EdgeNormalX[edge]);
+                float span = reach + radius * 0.5f;
+                int fromX = Mathf.FloorToInt((middle.x - span - left) / stepX), toX = Mathf.CeilToInt((middle.x + span - left) / stepX);
+                int fromY = Mathf.Max(0, Mathf.FloorToInt((middle.y - span - bottom) / stepZ)), toY = Mathf.Min(height - 1, Mathf.CeilToInt((middle.y + span - bottom) / stepZ));
+                for (int y = fromY; y <= toY; y++)
+                for (int x = fromX; x <= toX; x++)
+                {
+                    var offset = new Vector2(left + (x + 0.5f) * stepX, bottom + (y + 0.5f) * stepZ) - middle;
+                    float side = Mathf.Clamp(Vector2.Dot(offset, along), -radius * 0.5f, radius * 0.5f);
+                    float near = 1f - (offset - along * side).magnitude / reach;
+                    if (near <= 0f) continue;
+                    int index = y * width + (x % width + width) % width;
+                    field[index] = Mathf.Max(field[index], near);
+                }
+            }
+        }
+        return field;
+    }
+
+    /// <summary>Ribbons of water for the brooks, which are too narrow for the grid of the water mesh.</summary>
+    private void AddBrooks(System.Collections.Generic.List<Vector3> verts, System.Collections.Generic.List<Color> cols,
+        System.Collections.Generic.List<Vector4> data, System.Collections.Generic.List<Vector2> fade,
+        System.Collections.Generic.List<Vector3> norms, System.Collections.Generic.List<int> tris, Vector3 origin,
+        TileWaterType[] visibleWater, float riverRadius)
+    {
+        float hexRadius = grid.GetLookupData().s;
+        for (int tile = 0; tile < grid.TileCount; tile++)
+        {
+            if (visibleWater[tile] != TileWaterType.River) continue;
+            Vector3 center = grid.tileCenters[tile];
+            foreach (RiverCourseMap.Brook brook in RiverCourses.BrooksOf(tile))
+            {
+                int first = verts.Count, last = brook.points.Length - 1;
+                for (int i = 0; i <= last; i++)
+                {
+                    Vector2 point = brook.points[i], flow = (brook.points[Mathf.Min(last, i + 1)] - brook.points[Mathf.Max(0, i - 1)]).normalized;
+                    Vector2 side = new Vector2(-flow.y, flow.x) * (RiverChannelRadius * brook.widths[i]);
+                    // It ends where the river takes over, so the two never cover each other.
+                    float joined = RiverCourses.TrySample(tile, point, out RiverCourseMap.Sample river)
+                        ? 1f - SmoothStep(0.5f, 0.78f, river.distance / riverRadius) : 0f;
+                    Vector4 vertex = GetWaterFreezeVertexData(planetGenerator.data[tile], tile);
+                    for (int across = -1; across <= 1; across++)
+                    {
+                        Vector2 at = point + side * across;
+                        vertex.w = across == 0 ? GetRiverWaterlineRadius(brook.waterY[i]) * brook.widths[i] / hexRadius : 0f;
+                        verts.Add(new Vector3(center.x + at.x - origin.x, brook.waterY[i] - origin.y, center.z + at.y - origin.z));
+                        cols.Add(new Color(flow.x * 0.5f + 0.5f, flow.y * 0.5f + 0.5f, 0f, 1f));
+                        data.Add(vertex);
+                        fade.Add(new Vector2(Mathf.Max(joined, SmoothStep(0.1f, 0.9f, brook.trickle[i])), 0f));
+                        norms.Add(Vector3.up);
+                    }
+                }
+                for (int i = 0; i < last; i++)
+                    for (int k = 0; k < 2; k++)
+                    {
+                        int a = first + i * 3 + k, b = a + 3;
+                        tris.Add(a); tris.Add(a + 1); tris.Add(b + 1);
+                        tris.Add(a); tris.Add(b + 1); tris.Add(b);
+                    }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Upright strips at the foot of every sea cliff, part of the same mesh as rivers and lakes. The water shader throws
+    /// spray up along them whenever a swell breaks. Color alpha 0 marks them.
+    /// </summary>
+    private void AddCliffSpray(System.Collections.Generic.List<Vector3> verts, System.Collections.Generic.List<Color> cols,
+        System.Collections.Generic.List<Vector4> data, System.Collections.Generic.List<Vector2> fade,
+        System.Collections.Generic.List<Vector3> norms, System.Collections.Generic.List<int> tris, Vector3 origin)
+    {
+        if (!_activeStyle) return;
+        const int Columns = 8, Rows = 2;
+        float radius = _hexRadius * Style.hexTopScale, waterY = GetOceanWaterSurfaceY();
+        for (int tile = 0; tile < grid.TileCount; tile++)
+        {
+            if (!TryGetTile(tile, out var tileData) || tileData.cliffHigherSideMask == 0) continue;
+            for (int edge = 0; edge < 6; edge++)
+            {
+                if (!IsSeaCliff(tile, edge)) continue;
+                Vector3 center = grid.tileCenters[tile];
+                var outward = new Vector3(EdgeNormalX[edge], 0f, EdgeNormalZ[edge]);
+                var along = new Vector3(-EdgeNormalZ[edge], 0f, EdgeNormalX[edge]);
+                int first = verts.Count;
+                for (int column = 0; column <= Columns; column++)
+                {
+                    float t = column / (float)Columns;
+                    Vector3 foot = center + outward * (radius * 0.8660254f) + along * ((t - 0.5f) * radius) + EdgeDrift(tile, edge, t, 1f);
+                    for (int row = 0; row <= Rows; row++)
+                    {
+                        float up = row / (float)Rows;
+                        Vector3 point = foot + outward * (_hexRadius * (0.09f + 0.07f * up));
+                        verts.Add(new Vector3(point.x - origin.x, waterY - origin.y, point.z - origin.z));
+                        cols.Add(new Color(1f, 1f, 1f, 0f));
+                        // x: height in the strip.
+                        data.Add(new Vector4(up, 0f, 0f, 0f));
+                        fade.Add(Vector2.zero);
+                        norms.Add(Vector3.up);
+                    }
+                }
+                for (int column = 0; column < Columns; column++)
+                for (int row = 0; row < Rows; row++)
+                {
+                    int a = first + column * (Rows + 1) + row, b = a + Rows + 1;
+                    tris.Add(a); tris.Add(a + 1); tris.Add(b + 1);
+                    tris.Add(a); tris.Add(b + 1); tris.Add(b);
+                }
+            }
+        }
+    }
+
     private Texture2D _shoreKinds;
     private void DestroyShoreDistanceField()
     {
@@ -5886,9 +6128,11 @@ public partial class HexMapChunkManager : MonoBehaviour
         if (_shoreDistanceTex != null) DestroyImmediate(_shoreDistanceTex);
         if (_landBankDistanceTex != null) DestroyImmediate(_landBankDistanceTex);
         if (_openOceanTex != null) DestroyImmediate(_openOceanTex);
+        if (_seaCliffTex != null) DestroyImmediate(_seaCliffTex);
         _shoreDistanceTex = null;
         _landBankDistanceTex = null;
         _openOceanTex = null;
+        _seaCliffTex = null;
     }
 
     private void ApplyLandBankProperties()
@@ -5931,6 +6175,7 @@ public partial class HexMapChunkManager : MonoBehaviour
             HexGridLookupData lookup = grid.GetLookupData();
             _waterProperties.SetTexture(ShoreDistanceTexId, _shoreDistanceTex);
             if (_openOceanTex != null) _waterProperties.SetTexture(OpenOceanTexId, _openOceanTex);
+            if (_seaCliffTex != null) _waterProperties.SetTexture(SeaCliffTexId, _seaCliffTex);
             _waterProperties.SetVector(ShoreDistanceAreaId, new Vector4(
                 lookup.offsetX - lookup.s * 0.8660254f, lookup.minZCorner,
                 1f / grid.HorizontalPeriod, 1f / (lookup.maxZCorner - lookup.minZCorner)));
