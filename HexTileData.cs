@@ -173,7 +173,7 @@ public class HexTileData
     [Tooltip("Current season on this planet")]
     public Season season;
     [Tooltip("Additional yield modifier this season (e.g. +20% in summer on farms)")]
-    public float seasonalYieldModifier;
+    public float seasonalYieldModifier = 1f;
     [Tooltip("True if seasonal snow should appear on this tile")]
     public bool hasSnow;
 

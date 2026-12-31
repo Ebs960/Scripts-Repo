@@ -15,7 +15,7 @@ MonoBehaviour:
   techName: Clockworks
   techAge: 8
   description: "\"The clock, not the steam-engine, is the key machine of the modern industrial age.\"\n- Lewis Mumford, Technics and Civilization"
-  techIcon: {fileID: 0}
+  techIcon: {fileID: 21300000, guid: 6dcb1368d5f81d07a8e84b19da74a980, type: 3}
   positionHint: 0
   category: 6
   techColor: {r: 1, g: 1, b: 1, a: 1}

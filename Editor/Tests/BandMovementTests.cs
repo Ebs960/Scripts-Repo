@@ -287,36 +287,35 @@ public sealed class BandMovementTests
     }
 
     [Test]
-    public void ForageSupplyIsSharedByTileAndRecoversAfterSave()
+    public void ATileCanBeForagedTwiceAndThenRestsForThreeTurnsAlsoAfterASave()
     {
         var supply = new BandGatheringSupply();
         const string forageKey = "$BandForage";
-        Assert.That(supply.Take(Planet, 0, forageKey, 10, 2, 3, 1, 2), Is.EqualTo(2));
-        Assert.That(supply.Available(Planet, 0, forageKey, 10, 3, 1, 2), Is.EqualTo(1));
-        Assert.That(supply.Available(Planet, 1, forageKey, 10, 3, 1, 2), Is.EqualTo(3));
+        Assert.That(supply.UseAndRest(Planet, 0, forageKey, 9, 2, 3), Is.True);
+        Assert.That(supply.UsesLeft(Planet, 0, forageKey, 10, 2, 3), Is.EqualTo(1));
+        Assert.That(supply.UseAndRest(Planet, 0, forageKey, 10, 2, 3), Is.True);
+        Assert.That(supply.UseAndRest(Planet, 0, forageKey, 11, 2, 3), Is.False);
+        Assert.That(supply.TurnsUntilRested(Planet, 0, forageKey, 11, 3), Is.EqualTo(3));
+        Assert.That(supply.UsesLeft(Planet, 1, forageKey, 11, 2, 3), Is.EqualTo(2));
 
         var snapshot = new PauseMenuManager.WorldSnapshotData { bandGatheringSupplies = supply.Export() };
         var saved = JsonUtility.FromJson<PauseMenuManager.WorldSnapshotData>(JsonUtility.ToJson(snapshot));
         var restored = new BandGatheringSupply();
         restored.Import(saved.bandGatheringSupplies);
-        Assert.That(restored.Available(Planet, 0, forageKey, 12, 3, 1, 2), Is.EqualTo(2));
+        Assert.That(restored.UsesLeft(Planet, 0, forageKey, 13, 2, 3), Is.Zero);
+        Assert.That(restored.UsesLeft(Planet, 0, forageKey, 14, 2, 3), Is.EqualTo(2));
     }
 
     [Test]
-    public void ForageStopsWhenTheLocalBiomeSupplyIsDepleted()
+    public void ATileIsPickedCleanAfterTwoForages()
     {
         CreateOwner();
-        band.Data.biomeSupplyRules.Add(new BandBiomeSupplyRule
-        {
-            biome = Biome.Plains,
-            forageCapacity = 1,
-            forageRecoveryTurns = 4
-        });
-
+        Assert.That(band.Forage(), Is.EqualTo(5));
+        band.ResetForNewTurn();
         Assert.That(band.Forage(), Is.EqualTo(5));
         band.ResetForNewTurn();
         Assert.That(band.CanForage(out string reason), Is.False);
-        Assert.That(reason, Is.EqualTo("This tile has been foraged out and needs time to recover."));
+        Assert.That(reason, Does.StartWith("This tile has been picked clean."));
     }
 
     [Test]

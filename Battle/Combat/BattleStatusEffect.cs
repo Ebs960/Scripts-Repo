@@ -16,4 +16,6 @@ public sealed class BattleStatusEffect
     public float Magnitude = 1f;
     public bool TicksPerTurn;
     public bool SkipNextRoundEnd;
+    /// <summary>The campaign effect this one came from, if any. Only for its name and icon.</summary>
+    public StatusEffectData Source;
 }

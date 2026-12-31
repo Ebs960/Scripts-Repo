@@ -87,10 +87,12 @@ public static class BattleOnHitEffects
             {
                 case StatusEffectStacking.Ignore: return;
                 case StatusEffectStacking.Refresh:
+                    status.Source = effect;
                     status.RemainingRounds = rounds;
                     status.SkipNextRoundEnd = skipRoundEnd;
                     return;
                 case StatusEffectStacking.Stack:
+                    status.Source = effect;
                     status.Magnitude += magnitude;
                     status.RemainingRounds = Mathf.Max(status.RemainingRounds, rounds);
                     status.SkipNextRoundEnd |= skipRoundEnd;
@@ -107,6 +109,7 @@ public static class BattleOnHitEffects
             RemainingRounds = rounds,
             Magnitude = magnitude,
             TicksPerTurn = effect.ticksPerTurn,
+            Source = effect,
             SkipNextRoundEnd = skipRoundEnd
         });
     }

@@ -34,102 +34,86 @@ MonoBehaviour:
   encampMovementCost: 1
   forageMovementCost: 1
   baseForageFood: 5
-  defaultForageSupplyCapacity: 3
-  defaultForageRecoveryTurns: 3
+  foragesPerTile: 2
+  forageRestTurns: 3
   biomeSupplyRules:
   - biome: 0
-    forageCapacity: 0
-    forageRecoveryTurns: 3
+    canForage: 0
     scavengedWoodAmount: 0
     scavengedWoodCapacity: 3
     scavengedWoodRecoveryTurns: 5
   - biome: 1
-    forageCapacity: 2
-    forageRecoveryTurns: 4
+    canForage: 1
     scavengedWoodAmount: 1
     scavengedWoodCapacity: 3
     scavengedWoodRecoveryTurns: 5
   - biome: 2
-    forageCapacity: 1
-    forageRecoveryTurns: 5
+    canForage: 1
     scavengedWoodAmount: 0
     scavengedWoodCapacity: 3
     scavengedWoodRecoveryTurns: 5
   - biome: 3
-    forageCapacity: 3
-    forageRecoveryTurns: 4
+    canForage: 1
     scavengedWoodAmount: 1
     scavengedWoodCapacity: 3
     scavengedWoodRecoveryTurns: 5
   - biome: 4
-    forageCapacity: 3
-    forageRecoveryTurns: 3
+    canForage: 1
     scavengedWoodAmount: 1
     scavengedWoodCapacity: 3
     scavengedWoodRecoveryTurns: 5
   - biome: 5
-    forageCapacity: 4
-    forageRecoveryTurns: 2
+    canForage: 1
     scavengedWoodAmount: 2
     scavengedWoodCapacity: 5
     scavengedWoodRecoveryTurns: 4
   - biome: 6
-    forageCapacity: 4
-    forageRecoveryTurns: 2
+    canForage: 1
     scavengedWoodAmount: 2
     scavengedWoodCapacity: 5
     scavengedWoodRecoveryTurns: 4
   - biome: 7
-    forageCapacity: 1
-    forageRecoveryTurns: 6
+    canForage: 1
     scavengedWoodAmount: 0
     scavengedWoodCapacity: 2
     scavengedWoodRecoveryTurns: 6
   - biome: 8
-    forageCapacity: 2
-    forageRecoveryTurns: 4
+    canForage: 1
     scavengedWoodAmount: 0
     scavengedWoodCapacity: 3
     scavengedWoodRecoveryTurns: 5
   - biome: 9
-    forageCapacity: 3
-    forageRecoveryTurns: 3
+    canForage: 1
     scavengedWoodAmount: 1
     scavengedWoodCapacity: 4
     scavengedWoodRecoveryTurns: 4
   - biome: 15
-    forageCapacity: 1
-    forageRecoveryTurns: 6
+    canForage: 1
     scavengedWoodAmount: 0
     scavengedWoodCapacity: 2
     scavengedWoodRecoveryTurns: 6
   - biome: 17
-    forageCapacity: 1
-    forageRecoveryTurns: 6
+    canForage: 1
     scavengedWoodAmount: 0
     scavengedWoodCapacity: 2
     scavengedWoodRecoveryTurns: 6
   - biome: 18
-    forageCapacity: 1
-    forageRecoveryTurns: 6
+    canForage: 1
     scavengedWoodAmount: 0
     scavengedWoodCapacity: 2
     scavengedWoodRecoveryTurns: 6
   - biome: 19
-    forageCapacity: 1
-    forageRecoveryTurns: 6
+    canForage: 1
     scavengedWoodAmount: 0
     scavengedWoodCapacity: 2
     scavengedWoodRecoveryTurns: 6
   - biome: 20
-    forageCapacity: 1
-    forageRecoveryTurns: 6
+    canForage: 1
     scavengedWoodAmount: 0
     scavengedWoodCapacity: 2
     scavengedWoodRecoveryTurns: 6
   - biome: 21
-    forageCapacity: 1
-    forageRecoveryTurns: 6
+    canForage: 1
     scavengedWoodAmount: 0
     scavengedWoodCapacity: 2
     scavengedWoodRecoveryTurns: 6
@@ -249,7 +233,8 @@ MonoBehaviour:
   - civilization: {fileID: 11400000, guid: e07c9ddbee3f7da498fe718a19dcb22c, type: 2}
     packedVisual: {fileID: 8373606117427327079, guid: 33514bc4f5e2a294eb717186d6140a8c, type: 3}
     encampedVisual: {fileID: 3180282770297683692, guid: 3eca4adeabaea1a4d9a262a3cf5b3319, type: 3}
-  winterForagePenalty: 0.1
+  winterForagePenalty: 0.6
+  winterFishingPenalty: 0.1
   fishingTechnology: {fileID: 11400000, guid: e08dba9323c763740a39d60a322535c5, type: 2}
   fishingMovementCost: 1
   baseFishingFood: 4

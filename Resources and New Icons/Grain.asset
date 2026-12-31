@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Grain
   m_EditorClassIdentifier: Assembly-CSharp::ResourceData
   resourceName: Grain
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 2ece1b56b70c943367ebe76852f4f4ac, type: 3}
   prefab: {fileID: 0}
   category: 3
   selectSound: {fileID: 0}

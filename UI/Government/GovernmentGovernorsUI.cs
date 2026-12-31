@@ -205,7 +205,7 @@ public class GovernmentGovernorsUI : GovernmentScreenBase
         GovernmentUiUtil.SetImage(portraitImage, GovernorPortraitService.GetSprite(governor.PortraitId));
         GovernmentUiUtil.SetText(nameText, GovernmentPresentation.FormatGovernorName(civ, governor));
         string personalities = governor.PersonalityTraits.Count > 0 ? string.Join(" • ", governor.PersonalityTraits) : "No notable personality";
-        string traits = governor.Traits.Any(t => t != null) ? string.Join(" • ", governor.Traits.Where(t => t != null).Select(t => t.name)) : "No acquired traits";
+        string traits = governor.Traits.Any(t => t != null) ? string.Join(" • ", governor.Traits.Where(t => t != null).Select(t => InlineIcon.Label(t.icon, t.name))) : "No acquired traits";
         GovernmentUiUtil.SetText(identityText, $"{GovernmentPresentation.GetGovernorTitleSingular(civ)} • {governor.specialization} • Level {governor.Level}\nXP {governor.Experience}");
         GovernmentUiUtil.SetText(statsText, $"Loyalty {GovernmentUiUtil.Signed(governor.Opinion)}  •  Ambition {governor.AmbitionScore}  •  Power {governor.PowerRank}");
         GovernmentUiUtil.SetText(characterText, $"<b>Personality</b>\n{personalities}\n\n<b>Traits</b>\n{traits}");

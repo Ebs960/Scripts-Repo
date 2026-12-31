@@ -15,7 +15,7 @@ MonoBehaviour:
   stableId: legacy.projectile.longbow.arrow
   projectileName: Longbow Arrow
   projectileAge: 8
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 53619273d4f84959d267bc4d97c80c4f, type: 3}
   category: 0
   productionCost: 18
   goldCost: 70

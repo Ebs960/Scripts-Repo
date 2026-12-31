@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::StatusEffectData
   effectName: Slow
   description: Movement is reduced by 1 for one turn.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: d19df4a34e1366fa3d231a4181b9f78f, type: 3}
   effectType: 4
   stacking: 1
   baseDuration: 1

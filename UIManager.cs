@@ -882,6 +882,7 @@ public class UIManager : MonoBehaviour
             if (uiText != null)
                 uiText.text = message;
         }
+        HudTopBar.PlaceMessage(notificationPanel.transform.Find("Notification Card") as RectTransform);
         notificationPanel.SetActive(true);
         if (notificationCoroutine != null)
             StopCoroutine(notificationCoroutine);

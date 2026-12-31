@@ -152,6 +152,8 @@ public sealed class UnitVisualLodSystem : MonoBehaviour
     public static readonly int[] LevelCounts = new int[4];
     public static long LevelChanges;
     public static int RegisteredUnitCount => units.Count;
+    /// <summary>Every unit whose GameObject is active.</summary>
+    public static IReadOnlyList<BaseUnit> Units => units;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()

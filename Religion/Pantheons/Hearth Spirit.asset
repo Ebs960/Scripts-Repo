@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PantheonData
   pantheonName: Hearth Spirit
   description: The household fire protects family, food, and community.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 6e5e0d2f45824f3f34429b7369fb2253, type: 3}
   faithCost: 12
   tier: 0
   canUpgradeToGod: 1

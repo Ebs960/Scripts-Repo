@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Gunnery Drills
   m_EditorClassIdentifier: Assembly-CSharp::AbilityData
   abilityName: Gunnery Drills
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 9ad31db7d6c25582c1df742fa915c855, type: 3}
   description: Veteran gunnery crews improve targeting discipline and salvo timing.
   requiredLevel: 2
   attackModifier: 0

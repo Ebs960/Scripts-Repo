@@ -18,8 +18,8 @@ public static class GameSetupData
     public static bool generateMoon = true;
     
     // Map Generation Settings
-    public static int selectedClimatePreset;     // 0=Frozen, 1=Cold, 2=Temperate, etc.
-    public static int selectedMoisturePreset;    // 0=Desert, 1=Arid, 2=Standard, etc.
+    public static int selectedClimatePreset;     // index into MapTypeNameGenerator.Climates
+    public static int selectedMoisturePreset;    // index into MapTypeNameGenerator.Moistures
     public static int selectedLandPreset;        // 0=Archipelago, 1=Islands, 2=Standard, etc.
     public static int selectedTerrainPreset;     // 0=Smooth, 1=Rolling, 2=Rocky, etc.
     public static int selectedWaterwaysPreset;   // 0=Sparse, 1=Standard, 2=Abundant
@@ -133,8 +133,8 @@ public static class GameSetupData
         generateMoon = true;
         
         // Set default generation settings
-        selectedClimatePreset = 2; // Temperate
-        selectedMoisturePreset = 2; // Standard
+        selectedClimatePreset = MapTypeNameGenerator.Temperate;
+        selectedMoisturePreset = MapTypeNameGenerator.StandardMoisture;
         selectedLandPreset = 2; // Standard
         selectedTerrainPreset = 2; // Rocky
         selectedWaterwaysPreset = 1; // Standard

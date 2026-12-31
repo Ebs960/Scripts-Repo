@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::StatusEffectData
   effectName: Expose
   description: Armor is disrupted, reducing defense by 2.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: e329617f2ce7f20c3b281fd1db2e216b, type: 3}
   effectType: 3
   stacking: 1
   baseDuration: 2

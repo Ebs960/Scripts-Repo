@@ -422,6 +422,7 @@ public class WinterSnowEffect : MonoBehaviour
         // --- Renderer ---
         var renderer = go.GetComponent<ParticleSystemRenderer>();
         renderer.renderMode = ParticleSystemRenderMode.Billboard;
+        renderer.maxParticleSize = 0.012f; // flakes next to the camera stay flakes
         // Assign either the explicit override material or a compatible default.
         if (snowMaterial != null) renderer.material = snowMaterial;
         else renderer.material = GetDefaultParticleMaterial();

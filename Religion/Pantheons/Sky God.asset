@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PantheonData
   pantheonName: Sky God
   description: The heavens reveal patterns to those who study their signs.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: c2fed4b0c53b7ec5c1b7713b95bb18dd, type: 3}
   faithCost: 24
   possibleFounderBeliefs: []
   tier: 1

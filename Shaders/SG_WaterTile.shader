@@ -72,7 +72,7 @@ Shader "Custom/SG_WaterTile"
         {
             "RenderPipeline" = "HDRenderPipeline"
             "RenderType" = "Transparent"
-            "Queue" = "Transparent"
+            "Queue" = "Transparent-40"
         }
 
         Pass

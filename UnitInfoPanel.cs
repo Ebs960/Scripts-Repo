@@ -87,6 +87,16 @@ public class UnitInfoPanel : MonoBehaviour
     private List<UnitBuildEntry> unitBuildOptions = new List<UnitBuildEntry>();
     private int pendingUnitBuildIndex = -1;
 
+    // Stands in the lower left corner with the cargo of a transport to its right.
+    private void TakeCorner()
+    {
+        if (!HudTopBar.FourCorners) return;
+        var panel = (RectTransform)unitInfoPanel.transform;
+        LeftDock.Add(panel);
+        if (transportUI != null && transportUI.transform is RectTransform cargo && cargo.anchorMax.x == 0f)
+            cargo.anchoredPosition = new Vector2(LeftDock.Edge + panel.sizeDelta.x + 20f + cargo.sizeDelta.x * cargo.pivot.x, cargo.anchoredPosition.y);
+    }
+
     private void Awake()
     {
         campaignArmyPanel = CampaignArmyPanel.GetOrCreate(this);
@@ -346,7 +356,7 @@ public class UnitInfoPanel : MonoBehaviour
                 isRosterMemberInspection = false;
                 currentWorkerUnit = workerUnit;
                 currentCombatUnit = null;
-                if (unitInfoPanel != null) unitInfoPanel.SetActive(true);
+                if (unitInfoPanel != null) { unitInfoPanel.SetActive(true); TakeCorner(); }
                 HideAllSections();
                 PopulateForWorkerUnit(workerUnit);
             }
@@ -410,6 +420,7 @@ public class UnitInfoPanel : MonoBehaviour
         else if (unit.IsFortified) status = "Fortified";
         else if (unit.IsInOrbit) status = "In orbit";
         else status = "No move order";
+        foreach (string effect in InlineIcon.Effects(unit)) status += "  |  " + effect;
 
         if (statusUnit == unit && displayedStatus == status) return;
         statusUnit = unit;
@@ -438,7 +449,7 @@ public class UnitInfoPanel : MonoBehaviour
             return;
         }
 
-        if (unitInfoPanel != null) unitInfoPanel.SetActive(true);
+        if (unitInfoPanel != null) { unitInfoPanel.SetActive(true); TakeCorner(); }
         isRosterMemberInspection = true;
         HideAllSections();
         if (unit is CombatUnit combat)
@@ -709,7 +720,7 @@ public class UnitInfoPanel : MonoBehaviour
     }
 
 
-    private void SetUnitDescription(string description, string fallbackTitle)
+    private void SetUnitDescription(string description, string fallbackTitle, List<string> abilities = null)
     {
         bool hasDescription = !string.IsNullOrWhiteSpace(description);
         if (unitDescriptionText != null)
@@ -718,7 +729,11 @@ public class UnitInfoPanel : MonoBehaviour
             unitDescriptionText.gameObject.SetActive(hasDescription);
         }
         if (unitNameText != null)
-            AddTooltipToText(unitNameText, fallbackTitle, hasDescription ? description.Trim() : "No unit description set.");
+        {
+            string about = hasDescription ? description.Trim() : "No unit description set.";
+            if (abilities != null && abilities.Count > 0) about += "\n\n" + string.Join("\n", abilities);
+            AddTooltipToText(unitNameText, fallbackTitle, about);
+        }
     }
 
     private void AddTooltipToText(TextMeshProUGUI text, string title, string description)
@@ -764,7 +779,7 @@ public class UnitInfoPanel : MonoBehaviour
 
         unitNameText.text = currentCombatUnit.data.unitName;
         RefreshUnitStatus();
-        SetUnitDescription(currentCombatUnit.data.description, currentCombatUnit.data.unitName);
+        SetUnitDescription(currentCombatUnit.data.description, currentCombatUnit.data.unitName, InlineIcon.Abilities(currentCombatUnit, true));
 
         // Display unit icon
         if (unitIconImage != null)

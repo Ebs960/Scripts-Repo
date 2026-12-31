@@ -95,10 +95,10 @@ public class CultureButtonUI : MonoBehaviour, IPointerEnterHandler, IPointerExit
         RefreshColor();
     }
 
-    public void SetDetails(string cost, System.Collections.Generic.IReadOnlyList<ResearchUnlockIndex.Entry> unlocks)
+    public void SetDetails(System.Collections.Generic.IReadOnlyList<ResearchUnlockIndex.Entry> unlocks)
     {
         if (nodeVisual == null) return;
-        nodeVisual.SetDetails(backgroundImage, cultureNameText, cost, unlocks);
+        nodeVisual.SetDetails(backgroundImage, cultureNameText, unlocks);
         RefreshColor();
     }
 

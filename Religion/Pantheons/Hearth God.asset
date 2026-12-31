@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PantheonData
   pantheonName: Hearth God
   description: The sacred hearth becomes the center of domestic stability and communal survival.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 23d138cf04e8f3a49edefc148f3de28b, type: 3}
   faithCost: 24
   tier: 1
   canUpgradeToGod: 0

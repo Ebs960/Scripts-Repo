@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
@@ -18,6 +19,24 @@ public sealed class EndgameScreenUI : MonoBehaviour
     [SerializeField] private Sprite cultureIcon;
     [SerializeField] private Color victoryColor = new Color(0.84f, 0.71f, 0.44f);
     [SerializeField] private Color defeatColor = new Color(0.77f, 0.80f, 0.83f);
+
+    private void Awake()
+    {
+        AddButton("Load Game", -1, LoadGame);
+        AddButton("Exit Game", 1, ExitGame);
+    }
+
+    // Two more buttons that look like the Main Menu button, left and right of it.
+    private void AddButton(string label, int side, UnityAction action)
+    {
+        Button button = Instantiate(mainMenuButton, mainMenuButton.transform.parent);
+        button.name = label + " Button";
+        button.GetComponentInChildren<TMP_Text>(true).text = label;
+        button.onClick = new Button.ButtonClickedEvent();
+        button.onClick.AddListener(action);
+        var rect = (RectTransform)button.transform;
+        rect.anchoredPosition += new Vector2(side * (rect.rect.width + 24f), 0f);
+    }
 
     public void Present(VictoryResult result, CivData player, string leaderName)
     {
@@ -53,5 +72,24 @@ public sealed class EndgameScreenUI : MonoBehaviour
     {
         if (GameManager.Instance != null)
             GameManager.Instance.EndGame();
+    }
+
+    private void LoadGame()
+    {
+        if (PauseMenuManager.Instance == null) return;
+        // This screen lies above everything else, so it has to step behind the list of saves while that is open.
+        var canvas = GetComponent<Canvas>();
+        int order = canvas.sortingOrder;
+        canvas.sortingOrder = 990;
+        PauseMenuManager.Instance.ShowLoadMenuAfterMatch(() => { if (canvas != null) canvas.sortingOrder = order; });
+    }
+
+    private void ExitGame()
+    {
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
     }
 }

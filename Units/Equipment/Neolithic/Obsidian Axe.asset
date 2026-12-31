@@ -18,7 +18,7 @@ MonoBehaviour:
   rarity: 0
   gameplayTags:
   - legacy
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 64f311d227d70877082abf48fa5b5a75, type: 3}
   equipmentPrefab: {fileID: 0}
   equipmentType: 0
   category: 5

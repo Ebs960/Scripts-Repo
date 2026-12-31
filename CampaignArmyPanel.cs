@@ -102,6 +102,7 @@ public sealed class CampaignArmyPanel : MonoBehaviour
             return;
         }
         rootPanel.SetActive(selectedArmy != null);
+        LeftDock.Add(rootPanel.transform as RectTransform);
         if (renamePenButton != null && !isEditingName) renamePenButton.gameObject.SetActive(true);
         Refresh();
     }

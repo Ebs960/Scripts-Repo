@@ -60,7 +60,7 @@ MonoBehaviour:
   fadeDuration: 0.1
   cameraManager: {fileID: 0}
   snowParticleSystem: {fileID: 4704786017382577880}
-  snowMaterial: {fileID: 2100000, guid: 5a1a24fb75e6fcd429ccf91e12b7f5ca, type: 2}
+  snowMaterial: {fileID: 2100000, guid: e46c17a23aef8d9fa547e4d38df64a12, type: 2}
 --- !u!1 &3596431559120744975
 GameObject:
   m_ObjectHideFlags: 0
@@ -4928,7 +4928,7 @@ ParticleSystemRenderer:
   m_MeshDistribution: 0
   m_SortMode: 0
   m_MinParticleSize: 0
-  m_MaxParticleSize: 0.5
+  m_MaxParticleSize: 0.012
   m_CameraVelocityScale: 0
   m_VelocityScale: 0
   m_LengthScale: 2

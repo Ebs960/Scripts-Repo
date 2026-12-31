@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LaborTypeData
   laborName: Skilled Labor
   laborId: labor.skilled
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: f78155d9b72ae9675ae423f93bb9b916, type: 3}
   description: Trained workers who produce noticeably more, at the cost of a flat
     gold upkeep and a gold fee to switch to them.
   isDefaultLabor: 0

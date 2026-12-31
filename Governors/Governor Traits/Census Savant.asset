@@ -15,7 +15,7 @@ MonoBehaviour:
   traitName: Census Savant
   description: By tracking several waves of growth household by household, this governor
     turns demographic knowledge into sound budgets and practical research.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 338e67ed9a651d024ce88905293b1cbf, type: 3}
   triggerType: 10
   requiredValue: 3
   goldBonusModifier: 3

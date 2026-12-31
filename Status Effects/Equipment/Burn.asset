@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::StatusEffectData
   effectName: Burn
   description: Takes fire damage at the start of each turn.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 6f381b6b4334f9b1e477b4555e3f617c, type: 3}
   effectType: 1
   stacking: 1
   baseDuration: 2

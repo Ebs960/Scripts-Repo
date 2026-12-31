@@ -94,6 +94,21 @@ public sealed class BandGatheringSupply
         return taken;
     }
 
+    /// <summary>Uses a tile once. It fills up again completely once it has been left alone for the given number of turns.</summary>
+    public bool UseAndRest(int planet, int tile, string key, int turn, int uses, int restTurns)
+    {
+        if (Take(planet, tile, key, turn, 1, uses, uses, restTurns + 1) != 1) return false;
+        supplies[(planet, tile, key)].lastRecoveryTurn = turn;
+        return true;
+    }
+
+    public int UsesLeft(int planet, int tile, string key, int turn, int uses, int restTurns) =>
+        Available(planet, tile, key, turn, uses, uses, restTurns + 1);
+
+    /// <summary>Turns until a tile that was used up can be used again.</summary>
+    public int TurnsUntilRested(int planet, int tile, string key, int turn, int restTurns) =>
+        supplies.TryGetValue((planet, tile, key), out var stock) ? Math.Max(1, stock.lastRecoveryTurn + restTurns + 1 - turn) : 0;
+
     private BandGatheringSupplySaveData GetOrCreate(int planet, int tile, string key, int turn,
         int capacity, int regenerationAmount, int regenerationTurns)
     {

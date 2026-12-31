@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 31ed310fad27a924692a460fb6087d15, type: 3}
   m_Name: Jet Engine
   m_EditorClassIdentifier: Assembly-CSharp::ResourceData
-  resourceName: Electric Engine
-  icon: {fileID: 0}
+  resourceName: Jet Engine
+  icon: {fileID: 21300000, guid: 42f01c59aa2568dfaa73279141f145d7, type: 3}
   prefab: {fileID: 0}
   category: 3
   selectSound: {fileID: 0}

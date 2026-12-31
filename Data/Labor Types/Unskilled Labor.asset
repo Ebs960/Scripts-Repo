@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LaborTypeData
   laborName: Unskilled Labor
   laborId: labor.unskilled
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: a791abc1903cabcee2a6178d3921bed3, type: 3}
   description: The default labor pool. Free to use and always available, with no
     special output bonuses or drawbacks.
   isDefaultLabor: 1

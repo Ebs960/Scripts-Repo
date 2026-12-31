@@ -15,7 +15,7 @@ MonoBehaviour:
   traitName: Siege Breaker
   description: Repeated sieges have taught this governor to layer defenses, preserve
     morale, and launch disciplined counterattacks at the decisive moment.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 772b639955b5aa37829ae16a63bcce33, type: 3}
   triggerType: 0
   requiredValue: 3
   goldBonusModifier: 0

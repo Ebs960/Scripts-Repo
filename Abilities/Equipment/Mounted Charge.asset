@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Mounted Charge
   m_EditorClassIdentifier: Assembly-CSharp::AbilityData
   abilityName: Mounted Charge
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: cf27b151b4903245c928a6328787662c, type: 3}
   description: Cavalry momentum increases attack against exposed field targets.
   requiredLevel: 1
   attackModifier: 2

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Brace
   m_EditorClassIdentifier: Assembly-CSharp::AbilityData
   abilityName: Brace
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 9f110c1a14902e9b0948fbde345c3e3d, type: 3}
   description: A planted weapon improves defense and attack against charging cavalry.
   requiredLevel: 1
   attackModifier: 1

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ReligionData
   religionName: Chinese Traditional Religion
   description: A broad family of Chinese religious practices involving ancestors, local and celestial deities, temples, festivals, divination, and household ritual.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: b05e204070ff74bf02a54c4fbc4360ba, type: 3}
   pantheonRequirementMode: 2
   minimumPantheonTier: 1
   compatiblePantheons: []

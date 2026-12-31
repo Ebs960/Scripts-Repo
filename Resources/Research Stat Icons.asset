@@ -53,3 +53,7 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: 7f1b56cf8f4ad9a47bf8ab55e99f1aaa, type: 3}
   - stat: Population
     sprite: {fileID: 21300000, guid: 7f1b56cf8f4ad9a47bf8ab55e99f1aaa, type: 3}
+  - stat: Happiness
+    sprite: {fileID: 21300000, guid: 42ba8b96ee8b2a9517d4145a1d6826ec, type: 3}
+  - stat: Order
+    sprite: {fileID: 21300000, guid: eaf9ce63303ec4ff8a69a50c4f482357, type: 3}

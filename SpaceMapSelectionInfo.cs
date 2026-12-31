@@ -224,19 +224,8 @@ public static class SpaceMapSelectionInfo
 
     public static string UnitAbilities(BaseUnit unit)
     {
-        if (unit == null) return "None";
-        var names = new List<string>();
-        if (unit.unlockedAbilities != null)
-            foreach (var ability in unit.unlockedAbilities) AddAbilityName(names, ability);
-        if (unit.EquipmentGrantedAbilities != null)
-            foreach (var ability in unit.EquipmentGrantedAbilities) AddAbilityName(names, ability);
+        List<string> names = InlineIcon.Abilities(unit, false);
         return names.Count > 0 ? string.Join(", ", names) : "None";
-    }
-
-    private static void AddAbilityName(List<string> names, Ability ability)
-    {
-        if (ability != null && !string.IsNullOrEmpty(ability.abilityName) && !names.Contains(ability.abilityName))
-            names.Add(ability.abilityName);
     }
 
     /// <summary>Missions the unit's data supports under SpaceMissionManager's own rules.</summary>

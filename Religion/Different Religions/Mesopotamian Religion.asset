@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ReligionData
   religionName: Mesopotamian Religion
   description: A family of temple-centered religious traditions of ancient Mesopotamia, emphasizing city gods, ritual offerings, divination, and sacred kingship.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 3e0d703a9827c3f0c1d38df553ca6fd5, type: 3}
   pantheonRequirementMode: 2
   minimumPantheonTier: 1
   compatiblePantheons: []

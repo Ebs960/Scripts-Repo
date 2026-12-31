@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PantheonData
   pantheonName: Earth God
   description: Stone, mountain, and soil stand as sacred foundations of the realm.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 9d007ab4780a5365bd30b261e7348d8b, type: 3}
   faithCost: 24
   possibleFounderBeliefs: []
   tier: 1

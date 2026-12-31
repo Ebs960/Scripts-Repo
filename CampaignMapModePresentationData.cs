@@ -27,7 +27,6 @@ public class CampaignMapModePresentationData : ScriptableObject
     [Range(.1f, 1f)] public float minimumReligionDominanceStrength = .4f;
 
     [Header("Borders")]
-    public Color nationalBorderColor = new Color(.04f, .04f, .04f, .95f);
     public Color thematicBorderColor = new Color(.08f, .08f, .08f, .6f);
     [Min(.01f)] public float nationalBorderThickness = .12f;
     [Min(.01f)] public float thematicBorderThickness = .05f;

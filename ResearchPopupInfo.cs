@@ -8,7 +8,8 @@ public class ResearchPopupInfo
 {
     public string name;
     public Sprite icon;
-    public string age;
+    /// <summary>Shown above the status when the popup is not about research, for example "Band structure".</summary>
+    public string kind;
     public ResearchPopupStatus status;
     public string description;
     public string costs;
@@ -34,14 +35,14 @@ public class ResearchPopupInfo
     public string economicEffects;
     public string upgrades;
 
-    public static ResearchPopupInfo Create(string name, Sprite icon, TechAge age, ResearchPopupStatus status,
+    public static ResearchPopupInfo Create(string name, Sprite icon, ResearchPopupStatus status,
         float cost, float progress, int perTurn, string currency)
     {
         cost = Mathf.Max(0, cost);
         progress = status == ResearchPopupStatus.Completed ? cost : Mathf.Clamp(progress, 0, cost);
         return new ResearchPopupInfo
         {
-            name = name, icon = icon, age = age.ToString().Replace("Age", " Age"), status = status,
+            name = name, icon = icon, status = status,
             cost = cost, progress = progress, currency = currency,
             turnsRemaining = status == ResearchPopupStatus.Completed ? 0 : perTurn > 0
                 ? (int?)Mathf.CeilToInt(Mathf.Max(0, cost - progress) / perTurn) : null

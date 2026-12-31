@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LaborTypeData
   laborName: Serf Labor
   laborId: labor.serfs
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 059c9392b583386d921c15e2d0cd7ccf, type: 3}
   description: Bound tenant labor tied to the land. Modest output bonus and low
     upkeep, with mild unhappiness. Requires a policy permitting serfdom.
   isDefaultLabor: 0

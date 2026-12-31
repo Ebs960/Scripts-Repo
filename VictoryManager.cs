@@ -20,6 +20,9 @@ public sealed class VictoryManager : MonoBehaviour, ISaveGameParticipant
     private readonly HashSet<string> eliminated = new HashSet<string>(StringComparer.Ordinal);
     private bool initialized;
     private VictoryMatchState restoredConclusion;
+    private bool playerHasPlayed;   // the player has had a city, a Band or a unit, so losing the last one is a defeat
+    private float nextDefeatCheck;
+    private int defeatSightings;
 
     public bool IsInitialized => initialized;
     public bool IsConcluded { get; private set; }
@@ -69,6 +72,39 @@ public sealed class VictoryManager : MonoBehaviour, ISaveGameParticipant
             Instance = null;
     }
 
+    private void Update()
+    {
+        if (!initialized || Time.unscaledTime < nextDefeatCheck) return;
+        nextDefeatCheck = Time.unscaledTime + 0.25f;
+        CheckPlayerDefeat();
+    }
+
+    // Looked at a few times a second, because the last Band or unit can be lost in many ways: battle, hunger, winter, animals.
+    private void CheckPlayerDefeat()
+    {
+        if (!CanEvaluate() || CivilizationManager.Instance == null || applicationQuitting ||
+            GameInteractionStateService.GetOrCreate().Mode != GameInteractionMode.Campaign ||
+            (BattleManager.Instance != null && BattleManager.Instance.IsResolutionInProgress))
+            return;
+
+        if (!IsDefeated(CivilizationManager.Instance.playerCiv))
+        {
+            playerHasPlayed = true;
+            defeatSightings = 0;
+            return;
+        }
+
+        // Seen twice, so that a Band turning into a settlement is never mistaken for the end.
+        if (!playerHasPlayed || ++defeatSightings < 2) return;
+        var game = GameManager.Instance;
+        Conclude(new VictoryResult
+        {
+            Turn = game.currentTurn,
+            Reason = $"The last of your people are gone. Turn {game.currentTurn}.",
+            PlayerWon = false,
+        });
+    }
+
     // ── Match lifecycle ───────────────────────────────────────────────────────
 
     /// <summary>
@@ -83,6 +119,8 @@ public sealed class VictoryManager : MonoBehaviour, ISaveGameParticipant
         IsConcluded = false;
         Result = null;
         restoredConclusion = null;
+        playerHasPlayed = false;
+        defeatSightings = 0;
 
         var manager = CivilizationManager.Instance;
         if (manager != null)
@@ -145,6 +183,7 @@ public sealed class VictoryManager : MonoBehaviour, ISaveGameParticipant
             return;
         }
 
+        playerHasPlayed = true; // also ends a campaign that was saved after the player had already lost everything
         CheckDomination();
     }
 

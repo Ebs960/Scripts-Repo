@@ -218,7 +218,7 @@ public class EquipmentManagerPanel : MonoBehaviour
     }
     private static string Modifier(EquipmentData x)
     {
-        return x == null ? "Explicitly clear this slot" : string.Join(", ", x.GetStatLines());
+        return x == null ? "Explicitly clear this slot" : string.Join(", ", x.GetStatLines().Concat(x.GetAbilityLines(false)));
     }
     private void ChooseEquipment(EquipmentData item) { if (loadout == null) return; loadout.Set(selectedSlot, item); RefreshSlots(); RefreshEquipmentList(); RefreshSummary(); RefreshStats(); }
     private List<BaseUnit> MatchingUnits()

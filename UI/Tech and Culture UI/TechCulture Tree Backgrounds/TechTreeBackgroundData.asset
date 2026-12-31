@@ -145,6 +145,6 @@ MonoBehaviour:
     endAge: 19
     xStart: 0.9375481881
     xEnd: 1.0000000000
-  nodeAreaTop: 290
+  nodeAreaTop: 280
   backgroundScale: 1
   imageSpacing: 0

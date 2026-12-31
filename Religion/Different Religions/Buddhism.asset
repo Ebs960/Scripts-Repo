@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ReligionData
   religionName: Buddhism
   description: A family of traditions originating in South Asia around the teachings of the Buddha, emphasizing liberation from suffering through ethical conduct, meditation, and wisdom.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 7ccb9eaa8b866c1e30d4945431838b03, type: 3}
   pantheonRequirementMode: 2
   minimumPantheonTier: 1
   compatiblePantheons: []

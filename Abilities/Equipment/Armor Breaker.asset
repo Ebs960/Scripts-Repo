@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Armor Breaker
   m_EditorClassIdentifier: Assembly-CSharp::AbilityData
   abilityName: Armor Breaker
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 16d7275a3fc4fee94b2efd9628ccbdff, type: 3}
   description: Focused strikes improve damage against heavily protected combatants.
   requiredLevel: 1
   attackModifier: 1

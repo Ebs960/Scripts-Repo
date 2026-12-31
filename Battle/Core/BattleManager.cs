@@ -50,7 +50,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         public string retreatFailure;
         public List<StatusSave> statuses = new();
     }
-    [Serializable] private sealed class StatusSave { public int type, rounds; public float magnitude; public bool ticksPerTurn, skipNextRoundEnd; }
+    [Serializable] private sealed class StatusSave { public int type, rounds; public float magnitude; public bool ticksPerTurn, skipNextRoundEnd; public string source; }
     [Serializable] private sealed class ReinforcementSave
     { public int id, availableRound, distance, lastAttempt; public bool eligible; public string eligibility, delay, entryDelay; }
     [Serializable] private sealed class PlanSave
@@ -2034,7 +2034,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
                     commanderAttack=u.CommanderAttackMultiplier, commanderDefense=u.CommanderDefenseMultiplier };
                 d.cargo.AddRange(u.EmbarkedBattleUnitIds); d.ammo.AddRange(u.WeaponAmmo); d.cooldowns.AddRange(u.WeaponCooldowns);
                 d.retreatPath.AddRange(u.RetreatPath); d.retreatFailure = u.RetreatFailureReason;
-                foreach (var status in u.StatusEffects) d.statuses.Add(new StatusSave { type=(int)status.Type, rounds=status.RemainingRounds, magnitude=status.Magnitude, ticksPerTurn=status.TicksPerTurn, skipNextRoundEnd=status.SkipNextRoundEnd });
+                foreach (var status in u.StatusEffects) d.statuses.Add(new StatusSave { type=(int)status.Type, rounds=status.RemainingRounds, magnitude=status.Magnitude, ticksPerTurn=status.TicksPerTurn, skipNextRoundEnd=status.SkipNextRoundEnd, source=status.Source != null ? status.Source.name : null });
                 save.active.units.Add(d);
             }
             foreach (var f in s.Fortifications) save.active.fortifications.Add(new BattleFortificationSaveData
@@ -2127,7 +2127,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
             u.WeaponAmmo.Clear(); if (d.ammo != null) u.WeaponAmmo.AddRange(d.ammo);
             u.WeaponCooldowns.Clear(); if (d.cooldowns != null) u.WeaponCooldowns.AddRange(d.cooldowns); u.CellIndex=-1;
             u.RetreatPath.Clear(); if (d.retreatPath != null) u.RetreatPath.AddRange(d.retreatPath); u.RetreatFailureReason=d.retreatFailure;
-            u.StatusEffects.Clear(); if (d.statuses != null) foreach (var status in d.statuses) u.StatusEffects.Add(new BattleStatusEffect { Type=(BattleStatusEffectType)status.type, RemainingRounds=status.rounds, Magnitude=status.magnitude, TicksPerTurn=status.ticksPerTurn, SkipNextRoundEnd=status.skipNextRoundEnd });
+            u.StatusEffects.Clear(); if (d.statuses != null) foreach (var status in d.statuses) u.StatusEffects.Add(new BattleStatusEffect { Type=(BattleStatusEffectType)status.type, RemainingRounds=status.rounds, Magnitude=status.magnitude, TicksPerTurn=status.ticksPerTurn, SkipNextRoundEnd=status.skipNextRoundEnd, Source=ResourceCache.FindStatusEffect(status.source) });
             if (d.cell >= 0 && !u.IsReserve && !u.IsEmbarked && !u.IsDead && !ActiveBattleState.Occupancy.TryMove(u, d.cell, ActiveBattle.Map))
                 throw new InvalidOperationException($"Saved occupancy for tactical unit {u.UnitId} is invalid.");
         }

@@ -15,7 +15,7 @@ MonoBehaviour:
   traitName: Battle-Hardened
   description: Repeated victories have taught this governor when to press an advantage
     and when to make the city itself part of the battle plan.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: bbd454215730e8571bbd6b44f12e2543, type: 3}
   triggerType: 6
   requiredValue: 12
   goldBonusModifier: 0

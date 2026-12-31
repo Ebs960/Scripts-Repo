@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PantheonData
   pantheonName: Forest God
   description: The sacred forest becomes both sanctuary and source of abundance.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: fc1dc5b592f7a1fffde66ea119654cb1, type: 3}
   faithCost: 24
   possibleFounderBeliefs: []
   tier: 1

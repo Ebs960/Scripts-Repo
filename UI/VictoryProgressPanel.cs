@@ -28,6 +28,18 @@ public sealed class VictoryProgressPanel : MonoBehaviour
     [SerializeField] private Row[] rows;
     private float nextRefresh;
 
+    public bool CanOpen => openButton.gameObject.activeSelf;
+    public bool IsOpen => panel.activeSelf;
+    public float Height => ((RectTransform)panel.transform).rect.height;
+
+    /// <summary>Hangs the panel from a corner of the screen.</summary>
+    public void Place(Vector2 corner, Vector2 offset)
+    {
+        var rect = (RectTransform)panel.transform;
+        rect.anchorMin = rect.anchorMax = rect.pivot = corner;
+        rect.anchoredPosition = offset;
+    }
+
     private void OnDisable() => panel.SetActive(false);
 
     private void Update()

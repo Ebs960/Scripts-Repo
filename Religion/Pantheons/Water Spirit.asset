@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PantheonData
   pantheonName: Water Spirit
   description: Fresh water brings life, cleansing, and renewal.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 636eb3f3bf4f974b8754da91b223e5cb, type: 3}
   faithCost: 12
   possibleFounderBeliefs: []
   tier: 0

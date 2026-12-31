@@ -1315,7 +1315,7 @@ MonoBehaviour:
   hoverPopupTitleFont: {fileID: 11400000, guid: 3f361fc091f69a748ae8db5ca0151f34, type: 2}
   useCustomLayout: 1
   layoutJson: {fileID: 4900000, guid: a18b7138504ac864e8c09b280719322b, type: 3}
-  cultureNodeSize: {x: 430, y: 176}
+  cultureNodeSize: {x: 480, y: 196}
   selectedCultureNameText: {fileID: 1248087462533749277}
   selectedCultureDescriptionText: {fileID: 5260571240181670795}
   selectedCultureCostText: {fileID: 5903319316290211811}

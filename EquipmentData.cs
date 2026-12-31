@@ -283,6 +283,25 @@ public class EquipmentData : ScriptableObject
         return lines;
     }
 
+    /// <summary>The abilities this item grants and the effects of its hits, with their icons.</summary>
+    public System.Collections.Generic.List<string> GetAbilityLines(bool describe)
+    {
+        var lines = new System.Collections.Generic.List<string>();
+        foreach (AbilityData ability in grantedAbilities ?? System.Array.Empty<AbilityData>())
+        {
+            if (ability == null) continue;
+            string line = InlineIcon.Label(ability.icon, ability.abilityName);
+            lines.Add(describe && !string.IsNullOrWhiteSpace(ability.description) ? $"{line}: {ability.description.Trim()}" : line);
+        }
+        foreach (StatusEffectApplication hit in onHitEffects ?? System.Array.Empty<StatusEffectApplication>())
+        {
+            if (hit?.effect == null) continue;
+            int turns = hit.durationOverride >= 0 ? hit.durationOverride : hit.effect.baseDuration;
+            lines.Add("On hit: " + InlineIcon.Label(hit.effect.icon, turns > 0 ? $"{hit.effect.effectName} ({turns} turns)" : hit.effect.effectName));
+        }
+        return lines;
+    }
+
     public bool IsAllowedForArchetype(ScriptableObject archetype)
     {
         return archetype switch

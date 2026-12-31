@@ -877,8 +877,8 @@ pauseMenuPanel.SetActive(false);
             Camera mainCamera = Camera.main;
             if (mainCamera != null)
             {
-                mainCamera.transform.position = saveData.cameraPosition;
-                mainCamera.transform.eulerAngles = saveData.cameraRotation;
+                var campaignCamera = mainCamera.GetComponent<PlanetaryCameraManager>();
+                if (campaignCamera != null) campaignCamera.RestoreView(saveData.cameraPosition, saveData.cameraRotation);
             }
 }
     }
@@ -1032,6 +1032,17 @@ pauseMenuPanel.SetActive(false);
         pausePresentation?.Hide();
         SaveLoadMenuUI.Show(SaveLoadMenuUI.BrowserMode.Load, maxSaveSlots, menuUiSkin, this,
             null, LoadSelectedSave, ReturnToPauseMenu);
+    }
+
+    /// <summary>The same save browser for the endgame screen, where there is no session left to lose.</summary>
+    public void ShowLoadMenuAfterMatch(System.Action onClosed)
+    {
+        SaveLoadMenuUI.Show(SaveLoadMenuUI.BrowserMode.Load, maxSaveSlots, menuUiSkin, this, null, entry =>
+        {
+            if (entry == null || !entry.CanLoad || GameManager.Instance == null) return;
+            SaveLoadMenuUI.CloseForTransition();
+            GameManager.Instance.BeginLoadSave(entry.Data);
+        }, onClosed);
     }
 
     private bool CanSaveCurrentCampaign()

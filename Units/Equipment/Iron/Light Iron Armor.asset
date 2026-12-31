@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   stableId: legacy.equipment.iron.chestplate
   equipmentName: Light Iron Armor
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 280cacdb37dbb9dfe6a268ea8fbb75d6, type: 3}
   equipmentPrefab: {fileID: 0}
   equipmentAge: 4
   gameplayTags:

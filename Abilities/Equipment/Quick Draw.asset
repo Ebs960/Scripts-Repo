@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Quick Draw
   m_EditorClassIdentifier: Assembly-CSharp::AbilityData
   abilityName: Quick Draw
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: a95557315a9bb5a71f3eab3d76f4460d, type: 3}
   description: Fast sidearm presentation improves accuracy in close, mobile engagements.
   requiredLevel: 1
   attackModifier: 1

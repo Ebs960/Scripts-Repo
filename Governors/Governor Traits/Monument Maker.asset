@@ -15,7 +15,7 @@ MonoBehaviour:
   traitName: Monument Maker
   description: A long portfolio of public works lets this governor shape stone,
     ceremony, and collective memory into a single enduring statement.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: f43d635aac16a73526344eb699c4c1c0, type: 3}
   triggerType: 3
   requiredValue: 12
   goldBonusModifier: 0

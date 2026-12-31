@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   stableId: equipment.wood.spear
   equipmentName: Wood Spear
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 09d299420ced43cea32ee809ef515ccd, type: 3}
   equipmentPrefab: {fileID: 1175738298557715584, guid: fd2b6fa9b0841a344b4b66ee8ce848bc, type: 3}
   cultureGroupVisualOverrides: []
   equipmentAge: 0

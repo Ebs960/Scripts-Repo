@@ -11,6 +11,8 @@ public class PlanetaryCameraManager : MonoBehaviour
     public float zoomSpeed = 40f;
     public float minHeight = 20f;
     public float maxHeight = 200f;
+    [Tooltip("Camera height whenever a map opens: a new game, a loaded game or another planet.")]
+    public float defaultHeight = 35f;
     
     [Header("Rotation (Q/E)")]
     [Tooltip("Yaw rotation speed in degrees per second when pressing Q or E.")]
@@ -43,6 +45,7 @@ public class PlanetaryCameraManager : MonoBehaviour
     /// </summary>
     public float CameraHeight => _cameraHeight;
     private Vector3? _lastMousePos = null;
+    private int _openedPlanet = int.MinValue;
 
     [Header("Underwater Transition")]
     [Tooltip("Target camera height when fully in underwater mode.")]
@@ -129,6 +132,25 @@ public class PlanetaryCameraManager : MonoBehaviour
             _cameraHeight = transform.position.y;
         _cameraHeight = Mathf.Clamp(_cameraHeight, minHeight, maxHeight);
         _focusPoint = new Vector3(transform.position.x, 0f, transform.position.z);
+    }
+
+    /// <summary>Back to the height a map opens at. The underwater and orbit views return to it when they end.</summary>
+    public void ResetHeight()
+    {
+        _savedSurfaceHeight = defaultHeight;
+        if (_isInUnderwaterMode || _isInOrbitMode) return;
+        _cameraHeight = Mathf.Clamp(defaultHeight, minHeight, maxHeight);
+    }
+
+    /// <summary>Looks at the spot a saved camera looked at, from the default height.</summary>
+    public void RestoreView(Vector3 position, Vector3 rotation)
+    {
+        transform.eulerAngles = rotation;
+        FocusPoint = position;
+        if (!_isInUnderwaterMode && !_isInOrbitMode) _cameraHeight = Mathf.Clamp(position.y, minHeight, maxHeight);
+        Vector3 spot = ViewCenter;
+        ResetHeight();
+        LookAtWorldPoint(spot);
     }
 
     public bool IsInUnderwaterMode => _isInUnderwaterMode;
@@ -246,7 +268,8 @@ public class PlanetaryCameraManager : MonoBehaviour
     private System.Collections.IEnumerator SurfaceTransitionCoroutine(float duration)
     {
         float startHeight = _cameraHeight;
-        float targetHeight = Mathf.Clamp(_savedSurfaceHeight, _savedSurfaceMinHeight, _savedSurfaceMaxHeight);
+        // Read every frame: another planet may open meanwhile.
+        float TargetHeight() => Mathf.Clamp(_savedSurfaceHeight, _savedSurfaceMinHeight, _savedSurfaceMaxHeight);
         float startMinPitch = minPitchAngle;
         float startMaxPitch = maxPitchAngle;
         float elapsed = 0f;
@@ -255,14 +278,14 @@ public class PlanetaryCameraManager : MonoBehaviour
         {
             elapsed += Time.deltaTime;
             float t = Mathf.Clamp01(elapsed / duration);
-            _cameraHeight = Mathf.Lerp(startHeight, targetHeight, t);
+            _cameraHeight = Mathf.Lerp(startHeight, TargetHeight(), t);
             minPitchAngle = Mathf.Lerp(startMinPitch, _savedSurfacePitchMin, t);
             maxPitchAngle = Mathf.Lerp(startMaxPitch, _savedSurfacePitchMax, t);
             UpdateCameraPosition();
             yield return null;
         }
 
-        _cameraHeight = targetHeight;
+        _cameraHeight = TargetHeight();
         minPitchAngle = _savedSurfacePitchMin;
         maxPitchAngle = _savedSurfacePitchMax;
         // Restore saved surface min/max height constraints
@@ -425,7 +448,8 @@ public class PlanetaryCameraManager : MonoBehaviour
 
     private Vector3 ViewOffset()
     {
-        float ground = chunkManager != null && chunkManager.PlanetGenerator != null ? chunkManager.PlanetGenerator.SeaLevelWorldY : 0f;
+        PlanetGenerator planet = GameManager.Instance != null ? GameManager.Instance.GetCurrentPlanetGenerator() : null;
+        float ground = planet != null ? planet.SeaLevelWorldY : 0f;
         Vector3 forward = Quaternion.Euler(0f, transform.eulerAngles.y, 0f) * Vector3.forward;
         return forward * (Mathf.Max(0f, _cameraHeight - ground) / Mathf.Tan(PitchAngle * Mathf.Deg2Rad));
     }
@@ -459,6 +483,12 @@ public class PlanetaryCameraManager : MonoBehaviour
         if (mode != GameInteractionMode.Campaign && mode != GameInteractionMode.MatchConcluded)
             return;
         ApplyMapScale();
+        int planet = GameManager.Instance != null ? GameManager.Instance.currentPlanetIndex : 0;
+        if (planet != _openedPlanet)
+        {
+            _openedPlanet = planet;
+            ResetHeight();
+        }
         HandleInput();
         ApplyWrap();
         UpdateCameraPosition();

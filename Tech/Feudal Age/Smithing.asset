@@ -15,7 +15,7 @@ MonoBehaviour:
   techName: Smithing
   techAge: 7
   description: "Nails, hinges, horseshoes, scythes, swords. If it is made of iron, the village smith made it."
-  techIcon: {fileID: 0}
+  techIcon: {fileID: 21300000, guid: b683a7caac4ef7cb47ef39bc35efb1f6, type: 3}
   positionHint: 0
   category: 0
   techColor: {r: 1, g: 1, b: 1, a: 1}

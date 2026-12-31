@@ -49,7 +49,10 @@ public class ResearchHoverPopup : MonoBehaviour
     public bool pinOnNavigationSelection = true;
     private static ResearchHoverPopup activePopup;
     // Room for age, status and progress beside the icon, and the gap below them.
-    private const float HeaderTextHeight = 104f, HeaderGap = 16f;
+    private const float HeaderGap = 16f, SummaryLine = 31f;
+    private float SummaryHeight => SummaryLine * (hasKind ? 2 : 1);
+    private float HeaderTextHeight => SummaryHeight + 10f + 32f;
+    private bool hasKind;
     private MonoBehaviour owner;
     private RectTransform node;
     private Func<ResearchPopupInfo> infoProvider;
@@ -238,7 +241,8 @@ public class ResearchHoverPopup : MonoBehaviour
         visible = true;
         transform.SetAsLastSibling();
         nameText.text = info.name;
-        summaryText.text = info.age + "\n" + DescribeStatus(info);
+        hasKind = !string.IsNullOrEmpty(info.kind);
+        summaryText.text = hasKind ? info.kind + "\n" + DescribeStatus(info) : DescribeStatus(info);
         bodyText.text = info.BuildPopupBody();
         iconImage.gameObject.SetActive(info.icon != null);
         iconImage.sprite = info.icon;
@@ -315,7 +319,7 @@ public class ResearchHoverPopup : MonoBehaviour
         }
         if (summaryText == null)
         {
-            summaryText = CreateText("Age and Status", popupRect, 23, secondaryColor);
+            summaryText = CreateText("Status", popupRect, 23, secondaryColor);
             summaryText.enableAutoSizing = true;
             summaryText.fontSizeMin = 16;
             summaryText.fontSizeMax = 23;
@@ -498,16 +502,16 @@ public class ResearchHoverPopup : MonoBehaviour
     private void ArrangeHeader(float left, float right, float titleTop, float titleBottom, float heroTop, float iconSize, float innerWidth)
     {
         SetBand(nameText.rectTransform, left, right, titleTop, Mathf.Max(32, titleBottom - titleTop));
-        // The icon on the left, age, status and progress beside it.
+        // The icon on the left, status and progress beside it.
         float row = HeaderHeight(iconSize) - HeaderGap * 2, top = heroTop + HeaderGap * 0.5f;
         SetTopRect(iconImage.rectTransform, new Vector2(left, -(top + (row - iconSize) * 0.5f)), new Vector2(iconSize, iconSize));
         float text = iconSize > 0 ? left + iconSize + 20 : left, start = top + (row - HeaderTextHeight) * 0.5f;
-        SetBand(summaryText.rectTransform, text, right, start, 62);
-        SetBand(progressTrack.rectTransform, text, right, start + 72, 32);
+        SetBand(summaryText.rectTransform, text, right, start, SummaryHeight);
+        SetBand(progressTrack.rectTransform, text, right, start + SummaryHeight + 10f, 32);
         SetBand(heroDivider.rectTransform, left, right, top + row + HeaderGap * 0.5f, 2);
     }
 
-    private static float HeaderHeight(float iconSize) => Mathf.Max(iconSize, HeaderTextHeight) + HeaderGap * 2;
+    private float HeaderHeight(float iconSize) => Mathf.Max(iconSize, HeaderTextHeight) + HeaderGap * 2;
 
     private static void SetBand(RectTransform rect, float left, float right, float top, float height)
     {

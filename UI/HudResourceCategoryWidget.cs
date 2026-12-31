@@ -30,6 +30,27 @@ public class HudResourceCategoryWidget : MonoBehaviour
     private int currentCount;
     private int yieldPerTurn;
 
+    private bool inRow;
+
+    /// <summary>Puts the icon and the count side by side. A kind of which there is nothing fades back.</summary>
+    public void ArrangeInRow(float iconSize, float textSize)
+    {
+        inRow = true;
+        HudRow.Arrange(gameObject, categoryIcon, iconSize, textSize, countText);
+        if (countText != null) countText.fontStyle = FontStyles.Bold;
+        if (yieldText != null) yieldText.gameObject.SetActive(false);
+        if (categoryNameText != null) categoryNameText.gameObject.SetActive(false);
+        Fade();
+    }
+
+    private void Fade()
+    {
+        if (!inRow) return;
+        float alpha = currentCount > 0 ? 1f : 0.45f;
+        if (categoryIcon != null) categoryIcon.color = new Color(1f, 1f, 1f, alpha);
+        if (countText != null) countText.alpha = alpha;
+    }
+
     private void Start()
     {
         WireHoverListeners();
@@ -85,6 +106,7 @@ public class HudResourceCategoryWidget : MonoBehaviour
 
         if (countText != null)
             countText.text = count.ToString("N0");
+        Fade();
 
         if (yieldText != null)
         {

@@ -15,7 +15,7 @@ MonoBehaviour:
   traitName: Beloved Steward
   description: A decade of visible, patient service has made this governor a trusted
     bridge between the treasury and the households it supports.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: cabd1494e9f7a0c91b3e9eaef3e951fe, type: 3}
   triggerType: 9
   requiredValue: 10
   goldBonusModifier: 2

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PantheonData
   pantheonName: Hunt Spirit
   description: The hunt is sacred, and animals are both prey and spiritual kin.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 98d66c7b3838e97da456fa3ce2316a4a, type: 3}
   faithCost: 12
   tier: 0
   canUpgradeToGod: 1

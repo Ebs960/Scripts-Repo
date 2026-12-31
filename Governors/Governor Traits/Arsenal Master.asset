@@ -15,7 +15,7 @@ MonoBehaviour:
   traitName: Arsenal Master
   description: After equipping a generation of forces, this governor can synchronize
     workshops, reserves, and doctrine on an industrial scale.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 4a344948f237127b94dfcae2acb182ba, type: 3}
   triggerType: 2
   requiredValue: 20
   goldBonusModifier: 0

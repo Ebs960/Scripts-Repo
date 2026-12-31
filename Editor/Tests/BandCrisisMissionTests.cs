@@ -544,9 +544,9 @@ public sealed class BandCrisisMissionTests
         Assert.That(band.PopulationGrowthRate, Is.EqualTo(2f));
     }
 
-    [TestCase(0f, 7)]
-    [TestCase(-.2f, 6)]
-    [TestCase(-.5f, 4)]
+    [TestCase(0f, 3)]
+    [TestCase(-.2f, 3)]
+    [TestCase(-.75f, 2)]
     public void CrisisForagePenaltyReplacesTheOrdinaryWinterPenalty(float crisisModifier, int expected)
     {
         SetSeason(Season.Winter);

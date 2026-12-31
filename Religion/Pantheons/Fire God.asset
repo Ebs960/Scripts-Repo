@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PantheonData
   pantheonName: Fire God
   description: The divine flame sanctifies both the forge and the battlefield.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 365caf21b30e93a411c3aa0ac19ff1f0, type: 3}
   faithCost: 24
   possibleFounderBeliefs: []
   tier: 1

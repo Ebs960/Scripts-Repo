@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PantheonData
   pantheonName: Water God
   description: Sacred waters sustain settlement, health, and exchange.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 62a1d6a3981abd883dbb1fd5a678957c, type: 3}
   faithCost: 24
   possibleFounderBeliefs: []
   tier: 1

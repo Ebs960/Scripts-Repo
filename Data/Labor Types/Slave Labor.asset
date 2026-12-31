@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LaborTypeData
   laborName: Slave Labor
   laborId: labor.slaves
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: c4ad6463054b89ecff91ea2c87f2ead9, type: 3}
   description: Free to maintain and boosts output, but requires a policy legalizing
     slavery and causes significant unhappiness.
   isDefaultLabor: 0

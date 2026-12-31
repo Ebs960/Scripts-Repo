@@ -15,7 +15,7 @@ MonoBehaviour:
   traitName: Bountiful Harvest
   description: Sustained growth has taught this governor to coordinate granaries,
     seasonal labor, and emergency reserves without wasting a surplus.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: f7fe303d8d6d12d4da8a407f3f01fb9e, type: 3}
   triggerType: 10
   requiredValue: 5
   goldBonusModifier: 0

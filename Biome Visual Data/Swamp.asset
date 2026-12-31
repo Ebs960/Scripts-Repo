@@ -12,6 +12,22 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c73d4d78ca4f3aa468e4b0b286d64cc2, type: 3}
   m_Name: Swamp
   m_EditorClassIdentifier: Assembly-CSharp::BiomeVisualData
+  springResponse:
+    snow: 0
+    dry: 0
+    tint: {r: 0, g: 0, b: 0, a: 0}
+  summerResponse:
+    snow: 0
+    dry: 0
+    tint: {r: 0, g: 0, b: 0, a: 0}
+  autumnResponse:
+    snow: 0
+    dry: 0
+    tint: {r: 0, g: 0, b: 0, a: 0}
+  winterResponse:
+    snow: 0.68
+    dry: 0
+    tint: {r: 0, g: 0, b: 0, a: 0}
   biome: 9
   waterType: 0
   surfaceFamily: {fileID: 11400000, guid: 21ce4f57bc6d7004b8fe20112011b9a2, type: 2}

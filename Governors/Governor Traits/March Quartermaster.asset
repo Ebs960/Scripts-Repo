@@ -15,7 +15,7 @@ MonoBehaviour:
   traitName: March Quartermaster
   description: Supplying repeated musters has taught this governor to make barracks,
     markets, and granaries serve the same marching timetable.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 4d84b56750fc817387aaa0effbc04063, type: 3}
   triggerType: 2
   requiredValue: 8
   goldBonusModifier: 3

@@ -15,7 +15,7 @@ MonoBehaviour:
   traitName: Civic Architect
   description: This governor designs early public works as a connected civic plan,
     making each new building strengthen identity as well as capacity.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: b7a950a2c92857d266b924ac2018158c, type: 3}
   triggerType: 3
   requiredValue: 5
   goldBonusModifier: 0

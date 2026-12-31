@@ -642,7 +642,7 @@ public class ImprovementUpgradeUI : MonoBehaviour
         else
         {
             var type = instance.currentLaborType;
-            var lines = new List<string> { type.laborName, $"Output x{type.outputMultiplier:0.##}" };
+            var lines = new List<string> { InlineIcon.Label(type.icon, type.laborName), $"Output x{type.outputMultiplier:0.##}" };
             if (instance.GetLaborGoldUpkeepPerTurn() > 0) lines.Add($"Upkeep {instance.GetLaborGoldUpkeepPerTurn()} Gold");
             if (type.unhappinessPerTurn != 0) lines.Add($"Unhappiness {Signed(type.unhappinessPerTurn)}");
             labor = string.Join("\n", lines);

@@ -87,7 +87,7 @@ public class HudGovernorSummaryRow : MonoBehaviour
             foreach (var trait in governor.Traits)
             {
                 if (trait == null) continue;
-                names.Add(!string.IsNullOrWhiteSpace(trait.traitName) ? trait.traitName : trait.name);
+                names.Add(InlineIcon.Label(trait.icon, !string.IsNullOrWhiteSpace(trait.traitName) ? trait.traitName : trait.name));
             }
         }
 

@@ -1299,16 +1299,9 @@ MonoBehaviour:
   worldPicker: {fileID: 0}
   uiCanvas: {fileID: 6902982755029963078}
   panelRect: {fileID: 7089491435275827965}
-  biomeText: {fileID: 8485340445143356463}
-  yieldsText: {fileID: 169809573639327018}
-  elevationText: {fileID: 4837640913002025167}
-  moistureText: {fileID: 3545452009770412992}
-  temperatureText: {fileID: 3958020454837703847}
-  mosquitoText: {fileID: 5302754497560092357}
-  landText: {fileID: 4927642211689944591}
-  resourceText: {fileID: 3057746893453836229}
-  overrideFontAsset: {fileID: 11400000, guid: 3f361fc091f69a748ae8db5ca0151f34, type: 2}
-  backgroundColor: {r: 0.08, g: 0.08, b: 0.12, a: 0.95}
-  textColor: {r: 1, g: 1, b: 1, a: 1}
-  followMouse: 0
-  cursorOffset: {x: 20, y: -20}
+  foodIcon: {fileID: 21300000, guid: 7d3337b6fe66fd34c877285ad0f3998c, type: 3}
+  productionIcon: {fileID: 21300000, guid: f7e67956e6dbdd04882a1688dcd2fa28, type: 3}
+  goldIcon: {fileID: 21300000, guid: 6ca08d898fc09f84ca7e3c479613e17e, type: 3}
+  scienceIcon: {fileID: 21300000, guid: 695f2d74b5e15cc4293ec90411820a6e, type: 3}
+  cultureIcon: {fileID: 21300000, guid: fa36a61f2fdf7e94e8786d6690e62e3d, type: 3}
+  faithIcon: {fileID: 21300000, guid: 36a21c5105ed62e4ebdfb362e27c51ac, type: 3}

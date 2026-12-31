@@ -118,8 +118,8 @@ public sealed class CampaignUIRepairTests
     public void EveryWorldSettingCombinationHasItsOwnMapName()
     {
         var names = new System.Collections.Generic.Dictionary<string, string>();
-        for (int climate = 0; climate < 6; climate++)
-            for (int moisture = 0; moisture < 6; moisture++)
+        for (int climate = 0; climate < MapTypeNameGenerator.Climates.Length; climate++)
+            for (int moisture = 0; moisture < MapTypeNameGenerator.Moistures.Length; moisture++)
                 for (int land = 0; land < 6; land++)
                     for (int roughness = 0; roughness < MapTypeNameGenerator.ElevationLevels; roughness++)
                     {

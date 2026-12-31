@@ -15,7 +15,7 @@ MonoBehaviour:
   traitName: Learned Scholar
   description: Years of sponsoring difficult research have made this governor skilled
     at turning workshops, archives, and experiments into usable knowledge.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: f7e5afafe67d2bb5b4bc94cddb38c07f, type: 3}
   triggerType: 4
   requiredValue: 5
   goldBonusModifier: 0

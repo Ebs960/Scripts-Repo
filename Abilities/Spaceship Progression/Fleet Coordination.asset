@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Fleet Coordination
   m_EditorClassIdentifier: Assembly-CSharp::AbilityData
   abilityName: Fleet Coordination
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 05471d72506bca0551e29b31c18a6230, type: 3}
   description: Carrier command teams improve nearby fleet coordination and battle rhythm.
   requiredLevel: 2
   attackModifier: 0

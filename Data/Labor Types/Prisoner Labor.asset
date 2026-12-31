@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LaborTypeData
   laborName: Prisoner Labor
   laborId: labor.prisoners
-  icon: {fileID: 21300000, guid: c93ecac4e94ca0c429affd7e783df3a0, type: 3}
+  icon: {fileID: 21300000, guid: 65b49e78bf7280d77be242725fe5c150, type: 3}
   description: Convict labor. Cheap to switch to and low upkeep, but generates unhappiness
     in the administering city.
   isDefaultLabor: 0

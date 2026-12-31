@@ -143,7 +143,7 @@ public class GameManager : MonoBehaviour
         }
     }
     public PlanetGenerator GetPlanetGenerator(int planetIndex) => planetGenerators.TryGetValue(planetIndex, out var gen) ? gen : null;
-    public ClimateManager GetClimateManager(int planetIndex) => planetClimateManagers.TryGetValue(planetIndex, out var cm) ? cm : ClimateManager.Instance;
+    public ClimateManager GetClimateManager(int planetIndex) => planetClimateManagers.TryGetValue(planetIndex, out var cm) && cm != null ? cm : ClimateManager.Instance; // the global one replaces those of the planets
     public Dictionary<int, PlanetData> GetPlanetData() => planetData;
     
     /// <summary>
@@ -3623,9 +3623,10 @@ public class GameManager : MonoBehaviour
         AnimalManager.Instance?.RepopulateAfterLoad(saveData.currentPlanetIndex);
         if (Camera.main != null)
         {
-            Camera.main.transform.position = saveData.cameraPosition;
-            Camera.main.transform.eulerAngles = saveData.cameraRotation;
+            var campaignCamera = Camera.main.GetComponent<PlanetaryCameraManager>();
+            if (campaignCamera != null) campaignCamera.RestoreView(saveData.cameraPosition, saveData.cameraRotation);
         }
+        UnitVisionManager.Instance?.UpdateVisionForAllCivs();
         completed?.Invoke(true, null);
     }
 

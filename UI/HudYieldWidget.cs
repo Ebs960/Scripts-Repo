@@ -31,6 +31,30 @@ public class HudYieldWidget : MonoBehaviour
     private int currentAmount;
     private int deltaPerTurn;
 
+    private bool inRow, showsAmount = true;
+
+    public Sprite Icon => iconImage != null ? iconImage.sprite : null;
+
+    /// <summary>Puts icon, amount and change side by side, as the strip at the top of the screen wants them.</summary>
+    public void ArrangeInRow(float iconSize, float textSize, Sprite icon = null, bool showAmount = true)
+    {
+        inRow = true;
+        showsAmount = showAmount;
+        if (icon != null && iconImage != null) iconImage.sprite = icon;
+        HudRow.Arrange(gameObject, iconImage, iconSize, textSize, amountText, deltaText);
+        if (amountText != null) { amountText.fontStyle = FontStyles.Bold; amountText.gameObject.SetActive(showAmount); }
+        if (deltaText != null) deltaText.fontSize = textSize - 2f;
+        ShowNumbers();
+    }
+
+    private void ShowNumbers()
+    {
+        if (amountText != null && showsAmount) amountText.text = currentAmount.ToString("N0");
+        if (deltaText == null) return;
+        deltaText.text = (deltaPerTurn >= 0 ? "+" : "") + deltaPerTurn.ToString("N0") + (inRow ? "" : "/turn");
+        deltaText.color = inRow && deltaPerTurn == 0 ? MapUi.Muted : deltaPerTurn >= 0 ? positiveDeltaColor : negativeDeltaColor;
+    }
+
     private void Start()
     {
         WireHoverListeners();
@@ -82,14 +106,7 @@ public class HudYieldWidget : MonoBehaviour
         if (allowRuntimeIconOverride && iconImage != null && icon != null)
             iconImage.sprite = icon;
 
-        if (amountText != null)
-            amountText.text = currentValue.ToString("N0");
-
-        if (deltaText != null)
-        {
-            deltaText.text = (deltaPerTurn >= 0 ? "+" : "") + deltaPerTurn.ToString("N0") + "/turn";
-            deltaText.color = deltaPerTurn >= 0 ? positiveDeltaColor : negativeDeltaColor;
-        }
+        ShowNumbers();
         if (popoverInstance != null && yieldName == "Food")
             popoverInstance.RefreshContent(yieldName);
     }

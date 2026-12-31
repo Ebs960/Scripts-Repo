@@ -6248,8 +6248,9 @@ return true;
             }
         }
 
-        // Starting food stockpile for all civilizations
-        food = 7;
+        // Starting food stockpile for all civilizations. A band eats about 8 a turn, so this carries it through the
+        // first turns until it forages and hunts.
+        food = 20;
         RestoreFoodOperatingState(food, 0);
     }
 

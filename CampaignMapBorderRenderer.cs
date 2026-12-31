@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>One combined line mesh for all active national and thematic boundaries.</summary>
+/// <summary>One combined line mesh for the thematic boundaries of a map mode. TerritoryBorders draws the borders of civilizations.</summary>
 [DisallowMultipleComponent]
 public class CampaignMapBorderRenderer : MonoBehaviour
 {
@@ -131,10 +131,7 @@ public class CampaignMapBorderRenderer : MonoBehaviour
     {
         var edge = edges[edgeIndex];
         var previous = edge;
-        bool national = SupportsNational(mode) &&
-            tiles.GetTileData(edge.tile)?.owner != tiles.GetTileData(edge.other)?.owner;
-        bool thematic = SupportsThematic(mode) && categories[edge.tile] != categories[edge.other];
-        edge.visible = national || thematic;
+        edge.visible = SupportsThematic(mode) && categories[edge.tile] != categories[edge.other];
         if (edge.visible)
         {
             Vector3 a = tiles.GetTileCenter(edge.tile), b = tiles.GetTileCenter(edge.other);
@@ -148,7 +145,7 @@ public class CampaignMapBorderRenderer : MonoBehaviour
             Vector3 halfEdge = Vector3.Cross(Vector3.up, across) * (0.5f / Mathf.Sqrt(3f));
             edge.start = SampleBorderPoint(tiles, edge.tile, edge.other, midpoint - halfEdge, wrap);
             edge.end = SampleBorderPoint(tiles, edge.tile, edge.other, midpoint + halfEdge, wrap);
-            edge.color = national ? presentation.nationalBorderColor : presentation.thematicBorderColor;
+            edge.color = presentation.thematicBorderColor;
         }
         edges[edgeIndex] = edge;
         return previous.visible != edge.visible || previous.wrap != edge.wrap
@@ -185,7 +182,6 @@ public class CampaignMapBorderRenderer : MonoBehaviour
         point.y = Mathf.Max(first, second) + .025f;
         return point;
     }
-    private static bool SupportsNational(CampaignMapMode mode) => mode == CampaignMapMode.PoliticalOwnership || mode == CampaignMapMode.GovernmentType || mode == CampaignMapMode.Administration || mode == CampaignMapMode.Diplomacy;
     private static bool SupportsThematic(CampaignMapMode mode) => mode == CampaignMapMode.GovernmentType || mode == CampaignMapMode.Religion || mode == CampaignMapMode.Continents || mode == CampaignMapMode.Administration;
 
     public static bool ShouldCreateNationalEdge(int tile, int neighbour, Civilization owner, Civilization neighbourOwner)

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::StatusEffectData
   effectName: Suppression
   description: Ranged shock reduces attack by 2 and defense by 1.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: ad1a4caa8dac9dea978a74cfac30bd98, type: 3}
   effectType: 5
   stacking: 1
   baseDuration: 1

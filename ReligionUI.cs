@@ -208,7 +208,7 @@ public class ReligionUI : MonoBehaviour
         {
             name = pantheon.pantheonName,
             icon = pantheon.icon,
-            age = pantheon.tier.ToString(),
+            kind = pantheon.tier.ToString(),
             status = owned ? ResearchPopupStatus.Completed : available ? ResearchPopupStatus.Available : ResearchPopupStatus.Locked,
             description = BuildPantheonEffectSummary(pantheon),
             prerequisites = owned || available ? null : reason,
@@ -824,8 +824,8 @@ public class ReligionUI : MonoBehaviour
     private void RefreshReligionIdentity()
     {
         if (religionInfoPanel != null) religionInfoPanel.SetActive(true);
-        string founded = $"Founded religion: {ReligionPresentation.ReligionName(playerCiv.foundedReligion)}";
-        string state = $"State religion: {ReligionPresentation.ReligionName(playerCiv.StateReligion)}";
+        string founded = $"Founded religion: {ReligionPresentation.ReligionLabel(playerCiv.foundedReligion)}";
+        string state = $"State religion: {ReligionPresentation.ReligionLabel(playerCiv.StateReligion)}";
         if (foundedReligionText != null) foundedReligionText.text = founded;
         if (stateReligionText != null) stateReligionText.text = state;
         if (religionNameText != null) religionNameText.text = founded + "\n" + state;
@@ -837,7 +837,7 @@ public class ReligionUI : MonoBehaviour
         var owned = new List<string>();
         if (playerCiv.foundedPantheons != null)
             foreach (var pantheon in playerCiv.foundedPantheons)
-                if (pantheon != null) owned.Add($"{pantheon.pantheonName} ({pantheon.tier})");
+                if (pantheon != null) owned.Add(InlineIcon.Label(pantheon.icon, $"{pantheon.pantheonName} ({pantheon.tier})"));
         if (foundedPantheonsText != null) foundedPantheonsText.text = owned.Count > 0 ? string.Join("\n", owned) : "No pantheons founded.";
         RefreshReligionSummaryText();
     }

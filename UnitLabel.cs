@@ -1,114 +1,100 @@
+using System.Collections.Generic;
 using UnityEngine;
-using TMPro;
-using UnityEngine.UI;
-using UnityEngine.EventSystems;
 
-// World-space unit badge and nameplate.
-public class UnitLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+/// <summary>Banner above a unit or an improvement on the campaign map.</summary>
+public class UnitLabel : MonoBehaviour
 {
-    [Header("Icon")]
-    [Tooltip("Icon image shown above the unit")]
-    [SerializeField] private Image iconImage;
+    [SerializeField] private Vector3 offset = new Vector3(0, 8f, 0); // above the unit
 
-    [Header("Tooltip (optional)")]
-    [Tooltip("Root GameObject for the tooltip UI. If provided, it will be enabled on hover and populated with text.")]
-    [SerializeField] private GameObject tooltipRoot;
-    [SerializeField] private TextMeshProUGUI tooltipText;
-    [SerializeField] private bool alwaysShowText;
-
-
-    [SerializeField] private Vector3 offset = new Vector3(0, 8f, 0); // Offset above unit - increased for better visibility
+    private const float ArmyCheckSeconds = 0.5f;
+    private static readonly List<CombatUnit> members = new List<CombatUnit>();
 
     private Transform target;
     private Camera mainCam;
     private Canvas labelCanvas;
+    private MapBanner banner;
     private bool presentationSuppressed;
     private bool restoreCanvas;
     private CombatUnit combatUnit;
+    private BaseUnit unit;
+    private ImprovementInstance improvement;
 
-    // Cached info for tooltip
-    private string cachedUnitName;
-    private string cachedOwnerName;
-    private string displayedFormationName;
-    private MilitaryFormationType displayedFormationType;
+    private string shownName, shownOwner, shownFormation;
+    private int health, maxHealth, shownMembers;
+    private Color shownColor;
+    private float nextArmyCheck;
 
     public void Initialize(Transform targetTransform, string unitName, string ownerName, int currentHP, int maxHP)
     {
         target = targetTransform;
         mainCam = Camera.main;
+        banner = MapBanner.On(gameObject);
 
-        // Try to auto-detect the unit icon from the parent CombatUnit/WorkerUnit data
         Sprite icon = null;
         if (target != null)
         {
-            combatUnit = target.GetComponentInParent<CombatUnit>();
+            unit = target.GetComponentInParent<BaseUnit>();
+            combatUnit = unit as CombatUnit;
+            if (unit == null) improvement = target.GetComponentInParent<ImprovementInstance>();
             if (combatUnit != null && combatUnit.data != null) icon = combatUnit.data.GetIcon(combatUnit.owner);
-            else
-            {
-                var worker = target.GetComponentInParent<WorkerUnit>();
-                if (worker != null && worker.data != null) icon = worker.data.GetIcon(worker.owner);
-            }
+            else if (unit is WorkerUnit worker && worker.data != null) icon = worker.data.GetIcon(worker.owner);
         }
-
-        if (iconImage != null)
-        {
-            if (icon != null) iconImage.sprite = icon;
-            iconImage.enabled = icon != null;
-        }
-
-        // Initialize cached tooltip data and set tooltip inactive by default
+        banner.SetIcon(icon);
         UpdateLabel(unitName, ownerName, currentHP, maxHP);
-        if (tooltipRoot != null) tooltipRoot.SetActive(alwaysShowText);
     }
 
     public void UpdateLabel(string unitName, string ownerName, int currentHP, int maxHP)
     {
-        cachedUnitName = unitName;
-        cachedOwnerName = ownerName;
-        RefreshText();
+        shownName = string.IsNullOrEmpty(unitName) ? "Unknown Unit" : unitName;
+        shownOwner = ownerName;
+        health = currentHP;
+        maxHealth = maxHP;
+        ReadArmy();
+        Refresh();
     }
 
-    private void RefreshText()
-    {
-        if (tooltipText == null) return;
-        tooltipText.text = GetTooltipString();
-        if (combatUnit != null)
-        {
-            displayedFormationName = combatUnit.MilitaryFormationName;
-            displayedFormationType = combatUnit.MilitaryFormationType;
-        }
-    }
-
-    /// <summary>
-    /// Explicitly set the icon sprite (useful for non-unit targets like improvements)
-    /// </summary>
+    /// <summary>Sets the icon of things that are not units, such as improvements.</summary>
     public void SetIcon(Sprite icon)
     {
-        if (iconImage == null) return;
-        iconImage.sprite = icon;
-        iconImage.enabled = icon != null;
+        if (banner != null) banner.SetIcon(icon);
     }
 
-    private string GetTooltipString()
+    private Civilization Owner => unit != null ? unit.owner : improvement != null ? improvement.owner : null;
+
+    private bool ReadArmy()
     {
-        string unitName = string.IsNullOrEmpty(cachedUnitName) ? "Unknown Unit" : cachedUnitName;
-        // Wild animals belong to nobody and march in no army.
-        if (combatUnit != null && combatUnit.owner == null) return unitName;
-        string owner = string.IsNullOrEmpty(cachedOwnerName) ? string.Empty : $" • {cachedOwnerName}";
-        string unitInfo = $"{unitName}{owner}";
-        if (combatUnit == null)
-            return unitInfo;
-
-        string armyName = string.IsNullOrWhiteSpace(combatUnit.MilitaryFormationName)
-            ? combatUnit.MilitaryFormationType.ToString()
-            : combatUnit.MilitaryFormationName;
-        return $"{armyName}\n{unitInfo}";
+        nextArmyCheck = Time.unscaledTime + ArmyCheckSeconds;
+        int count = 1;
+        string formation = null;
+        if (combatUnit != null && combatUnit.owner != null)
+        {
+            CampaignArmyService.GetMembers(combatUnit, members);
+            count = Mathf.Max(1, members.Count);
+            members.Clear();
+            formation = combatUnit.MilitaryFormationName;
+        }
+        Color color = MapUi.ColorOf(Owner);
+        bool changed = count != shownMembers || formation != shownFormation || color != shownColor;
+        shownMembers = count;
+        shownFormation = formation;
+        shownColor = color;
+        return changed;
     }
 
-    Vector3 authoredScale;
-    // smallest and largest: pixels one unit of the label may cover on screen. The defaults suit canvases laid out in
-    // hundreds of units, such as the Band marker.
-    internal static void FaceCamera(Transform label, Camera cam, ref Vector3 basis, float smallest = 0.42f, float largest = 1.25f)
+    private void Refresh()
+    {
+        if (banner == null) return;
+        Civilization owner = Owner, player = CivilizationManager.Instance != null ? CivilizationManager.Instance.playerCiv : null;
+        // Wild animals belong to nobody and march in no army, and an army of the player needs no reminder whose it is.
+        string info = null;
+        if (owner != null) info = owner == player && !string.IsNullOrWhiteSpace(shownFormation) ? shownFormation : shownOwner;
+        float share = maxHealth > 0 ? (float)health / maxHealth : -1f;
+        if (owner == null && share >= 1f) share = -1f;
+        banner.Set(shownMembers > 1 ? $"{shownName} x{shownMembers}" : shownName, info, shownColor, share);
+    }
+
+    // smallest and largest: pixels one unit of the label may cover on screen.
+    internal static void FaceCamera(Transform label, Camera cam, ref Vector3 basis, float smallest, float largest)
     {
         if (basis == Vector3.zero) basis = label.localScale;
         label.rotation = cam.transform.rotation;
@@ -124,33 +110,21 @@ public class UnitLabel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
     {
         if (labelCanvas == null) labelCanvas = GetComponent<Canvas>();
         UIManager.ApplyCampaignLabelVisibility(labelCanvas, ref presentationSuppressed, ref restoreCanvas);
-        if (target == null || presentationSuppressed || (labelCanvas != null && !labelCanvas.enabled)) return;
+        if (target == null || banner == null || presentationSuppressed || (labelCanvas != null && !labelCanvas.enabled)) return;
+        if (unit != null && FogOfWarSight.IsConcealed(unit)) return;
+        if (improvement != null)
+        {
+            bool found = FogOfWarSight.StateOf(TileSystem.GetForPlanet(improvement.PlanetIndex), improvement.tileIndex) > 0;
+            banner.Show(found);
+            if (!found) return;
+        }
 
         if (mainCam == null) mainCam = Camera.main;
         if (mainCam == null) return;
 
         transform.position = target.position + offset;
-        // This label is laid out in world units, so its limits follow from readable text heights in pixels.
-        float font = tooltipText != null ? Mathf.Max(0.01f, tooltipText.fontSize) : 0.19f;
-        FaceCamera(transform, mainCam, ref authoredScale, 14f / font, 30f / font);
-        if (alwaysShowText && combatUnit != null
-            && (displayedFormationName != combatUnit.MilitaryFormationName || displayedFormationType != combatUnit.MilitaryFormationType))
-            RefreshText();
-    }
-
-    // Pointer events for tooltip
-    public void OnPointerEnter(PointerEventData eventData)
-    {
-        if (tooltipRoot != null)
-        {
-            tooltipRoot.SetActive(true);
-            if (!alwaysShowText) RefreshText();
-        }
-    }
-
-    public void OnPointerExit(PointerEventData eventData)
-    {
-        if (!alwaysShowText && tooltipRoot != null)
-            tooltipRoot.SetActive(false);
+        banner.Face(mainCam);
+        // Armies grow, split, get renamed and change hands.
+        if (Time.unscaledTime >= nextArmyCheck && ReadArmy()) Refresh();
     }
 }

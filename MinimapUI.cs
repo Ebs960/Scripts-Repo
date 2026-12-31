@@ -106,6 +106,9 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
         RefreshUIVisibility();
     }
 
+    public RectTransform Panel => styledPanelGroup != null ? styledPanelGroup.transform as RectTransform : null;
+    public TMP_Dropdown ModeDropdown => mapModeDropdown;
+
     private void BuildLayers()
     {
         if (minimapImage == null || _markers != null) return;

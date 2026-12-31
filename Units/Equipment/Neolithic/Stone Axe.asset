@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   stableId: legacy.equipment.stone.axe
   equipmentName: Stone Axe
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: f8ebf8a8f6bafee3761de7484d80e81a, type: 3}
   equipmentPrefab: {fileID: 9217801293455213050, guid: 820e5766eb85bb942a5b8d5fcf0d6979, type: 3}
   equipmentAge: 1
   gameplayTags:

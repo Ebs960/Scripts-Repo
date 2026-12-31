@@ -140,8 +140,8 @@ public class MainMenuManager : MonoBehaviour
     public List<MapTypeSpriteEntry> mapTypeSpriteEntries = new List<MapTypeSpriteEntry>();
     
     [Header("Climate Fallback Icons (used when exact map name not found)")]
-    [Tooltip("Fallback icons by climate index: 0=Frozen, 1=Cold, 2=Temperate, 3=Warm, 4=Hot, 5=Scorching")]
-    public Sprite[] climateFallbackIcons = new Sprite[6];
+    [Tooltip("Fallback icons by climate index: 0=Frozen, 1=Cold, 2=Cool, 3=Temperate, 4=Warm, 5=Hot, 6=Scorching")]
+    public Sprite[] climateFallbackIcons = new Sprite[7];
     
     [Header("Land Type Fallback Icons (secondary fallback)")]
     [Tooltip("Fallback icons by land type: 0=Archipelago, 1=Islands, 2=Standard, 3=Continents, 4=Pangaea, 5=Terrestrial")]
@@ -177,14 +177,12 @@ public class MainMenuManager : MonoBehaviour
     private int cityStateCount = 2;
     private int tribeCount = 2;
     
-    // Climate settings - now with 6 options
-    private int selectedClimatePreset = 2; // Default to Temperate
+    private int selectedClimatePreset = MapTypeNameGenerator.Temperate;
     
     // Land Mass settings
     private int selectedLandPreset = 2; // Default to Standard
 
-    // Moisture settings - now with 6 options
-    private int selectedMoisturePreset = 2; // Default to Standard
+    private int selectedMoisturePreset = MapTypeNameGenerator.StandardMoisture;
     
     // Animal settings
     private int selectedAnimalPrevalence = 3; // Default to normal
@@ -196,6 +194,7 @@ public class MainMenuManager : MonoBehaviour
     private readonly (float polar, float subPolar, float equator)[] climatePresets = new[] {
         (0.50f, 0.24f, 0.05f),  // Frozen: enormous polar regions, minimal tropics
         (0.70f, 0.30f, 0.05f),  // Cold: large polar regions, large tundra
+        (0.80f, 0.42f, 0.10f),  // Cool: long winters, no real tropics
         (0.85f, 0.55f, 0.15f),  // Temperate: medium polar regions (default)
         (0.85f, 0.70f, 0.30f),  // Warm: smaller polar regions
         (0.90f, 0.75f, 0.50f),  // Hot: small polar regions
@@ -204,23 +203,14 @@ public class MainMenuManager : MonoBehaviour
     
     // Land mass preset values - revised for proper continent/island distinction
     private readonly LandPresetData[] landPresets = new[] {
-        new LandPresetData { name = "Archipelago", continents = 0, islands = 25, continentSizeMultiplier = 1.0f, description = "Many small scattered islands" },
-        new LandPresetData { name = "Islands", continents = 2, islands = 15, continentSizeMultiplier = 1.0f, description = "A few large islands with smaller ones" },
+        new LandPresetData { name = "Archipelago", continents = 0, islands = 25, continentSizeMultiplier = 1.0f, description = "Chains of volcanic islands in the deep sea, each like a Hawaii" },
+        new LandPresetData { name = "Islands", continents = 2, islands = 15, continentSizeMultiplier = 1.0f, description = "Large and small islands crowded into shallow seas, like Indonesia" },
         new LandPresetData { name = "Standard", continents = 3, islands = 6, continentSizeMultiplier = 1.00f, description = "Balanced continents and islands" },
         new LandPresetData { name = "Large Continents", continents = 4, islands = 5, continentSizeMultiplier = 1.3f, description = "Multiple large continents" },
         new LandPresetData { name = "Pangaea", continents = 1, islands = 2, continentSizeMultiplier = 2.3f, description = "One massive supercontinent" },
         new LandPresetData { name = "Terrestrial", continents = 2, islands = 2, continentSizeMultiplier = 1.85f, description = "A world dominated by sprawling landmasses" }
     };
 
-    // Moisture preset values
-    private readonly (float frequency, float bias)[] moisturePresets = new[] {
-    (2.5f, -0.20f),  // Desert: Very dry, minimal moisture
-    (3.5f, -0.08f),  // Arid: Lower frequency and drier bias
-    (5.0f, 0.00f),   // Standard: Slightly wetter to reduce overwhelming deserts
-    (5.7f, 0.1f),    // Moist: Higher frequency and wetter bias
-    (6.0f, 0.2f),    // Wet: High moisture for many forests/jungles
-    (7.0f, 0.2f)     // Oceanic: Extremely wet world with minimal deserts
-};
     
     // Terrain roughness presets (combines hills and mountains)
     private readonly (float hills, float mountains)[] terrainPresets = new[] {
@@ -408,7 +398,7 @@ public class MainMenuManager : MonoBehaviour
         {
             // Clear and populate options
             climatePresetDropdown.ClearOptions();
-            climatePresetDropdown.AddOptions(new List<string> { "Frozen", "Cold", "Temperate", "Warm", "Hot", "Scorching" });
+            climatePresetDropdown.AddOptions(new List<string>(MapTypeNameGenerator.Climates));
             climatePresetDropdown.value = selectedClimatePreset;
             climatePresetDropdown.onValueChanged.AddListener(OnClimatePresetChanged);
         }
@@ -435,7 +425,7 @@ public class MainMenuManager : MonoBehaviour
         {
             // Clear and populate options
             moisturePresetDropdown.ClearOptions();
-            moisturePresetDropdown.AddOptions(new List<string> { "Very Low", "Low", "Standard", "High", "Very High", "Extreme" });
+            moisturePresetDropdown.AddOptions(new List<string>(MapTypeNameGenerator.Moistures));
             moisturePresetDropdown.value = selectedMoisturePreset;
             moisturePresetDropdown.onValueChanged.AddListener(OnMoisturePresetChanged);
         }
@@ -743,15 +733,7 @@ public class MainMenuManager : MonoBehaviour
         UpdatePresetIcons();
         UpdateMapTypeName();
     }
-    
-    private (float polar, float subPolar, float equator) GetCurrentClimateThresholds()
-    {
-        if (selectedClimatePreset >= 0 && selectedClimatePreset < climatePresets.Length)
-            return climatePresets[selectedClimatePreset];
-            
-        // Default to temperate
-        return climatePresets[2];
-    }
+
     
     // Moisture Settings
     private void OnMoisturePresetChanged(int value)
@@ -786,15 +768,7 @@ public class MainMenuManager : MonoBehaviour
             worldSeedInput.text = "839201";
         UpdatePlanetPreview();
     }
-    
-    private (float frequency, float bias) GetCurrentMoistureSettings()
-    {
-        if (selectedMoisturePreset >= 0 && selectedMoisturePreset < moisturePresets.Length)
-            return moisturePresets[selectedMoisturePreset];
-            
-        // Default to standard
-        return moisturePresets[2];
-    }
+
     
     // Update the preset icons based on selections
     private void UpdatePresetIcons()
@@ -847,23 +821,17 @@ public class MainMenuManager : MonoBehaviour
     /// </summary>
     private void UpdatePlanetPreview()
     {
-        // SAFETY: Skip if preview not ready yet (still initializing GPU resources)
         if (planetPreview == null)
         {
             Debug.LogWarning("[MainMenuManager] UpdatePlanetPreview: planetPreview is NULL - skipping");
             return;
         }
 
-        // Land shape: map selectedLandPreset to scale/threshold.
-        //  
-        float[] landScales     = { 4.5f, 3.2f, 2.2f, 1.4f, 0.82f, 0.65f };
-        float[] landThresholds = { 0.64f, 0.62f, 0.53f, 0.49f, 0.40f, 0.29f };
-        int landIdx = Mathf.Clamp(selectedLandPreset, 0, landScales.Length - 1);
         if (lastPreviewLandPreset != selectedLandPreset)
         {
             try
             {
-                planetPreview.SetLandPreset(landScales[landIdx], landThresholds[landIdx], landIdx);
+                planetPreview.SetLandPreset(selectedLandPreset);
                 lastPreviewLandPreset = selectedLandPreset;
             }
             catch (System.Exception ex)
@@ -872,9 +840,8 @@ public class MainMenuManager : MonoBehaviour
             }
         }
 
-        // Temperature: map selectedClimatePreset (0-5) to 0–1
-        // 0=Frozen→0, 5=Scorching→1
-        float temp = Mathf.Clamp01(selectedClimatePreset / 5f);
+        // 0 is Frozen, 1 is Scorching
+        float temp = selectedClimatePreset / (MapTypeNameGenerator.Climates.Length - 1f);
         if (lastPreviewClimatePreset != selectedClimatePreset)
         {
             try
@@ -888,9 +855,8 @@ public class MainMenuManager : MonoBehaviour
             }
         }
 
-        // Moisture: map selectedMoisturePreset (0-5) to 0–1
-        // 0=Very Low→0, 5=Extreme→1
-        float moist = Mathf.Clamp01(selectedMoisturePreset / 5f);
+        // 0 is Withered, 1 is Monsoon
+        float moist = selectedMoisturePreset / (MapTypeNameGenerator.Moistures.Length - 1f);
         if (lastPreviewMoisturePreset != selectedMoisturePreset)
         {
             try
@@ -919,26 +885,16 @@ public class MainMenuManager : MonoBehaviour
 
         // Elevation: map terrain roughness preset directly to preserve five distinct categories.
         int elevCat = GetElevationCategory();
-        float elev = selectedTerrainPreset switch
-        {
-            0 => 0.10f,
-            1 => 0.30f,
-            2 => 0.50f,
-            3 => 0.75f,
-            4 => 1.00f,
-            _ => 0.50f
-        };
         if (lastPreviewTerrainPreset != selectedTerrainPreset)
         {
             try
             {
                 planetPreview.SetTerrainRoughnessPreset(selectedTerrainPreset);
-                planetPreview.SetElevation(elev);
                 lastPreviewTerrainPreset = selectedTerrainPreset;
             }
             catch (System.Exception ex)
             {
-                Debug.LogError($"[MainMenuManager] Exception in SetElevation: {ex}");
+                Debug.LogError($"[MainMenuManager] Exception in SetTerrainRoughnessPreset: {ex}");
             }
         }
 
@@ -1374,15 +1330,11 @@ public class MainMenuManager : MonoBehaviour
         GameSetupData.subPolarLatitudeThreshold = climateThresholds.subPolar;
         GameSetupData.equatorLatitudeThreshold = climateThresholds.equator;
         
-        // Get current moisture settings from presets
-        var moistureSettings = moisturePresets[selectedMoisturePreset];
-        GameSetupData.moistureBias = moistureSettings.bias;
-
-        // Set temperatureBias and moistureBias for strong climate impact
-        float[] tempBiases = { -0.30f, -0.15f, 0.1f, 0.15f, 0.2f, 0.25f }; // Frozen to Scorching
-        float[] moistBiases = { -0.30f, -0.15f, -0.05f, 0.1f, 0.2f, 0.32f }; // Desert to Oceanic
+        // Frozen to Scorching, Withered to Monsoon. EarthBiomes turns the first into what it does to the land.
+        float[] tempBiases = { -0.30f, -0.15f, -0.02f, 0.1f, 0.15f, 0.2f, 0.25f };
+        float[] moistBiases = { -0.66f, -0.42f, -0.23f, -0.05f, 0.2f, 0.4f, 0.52f };
         GameSetupData.temperatureBias = tempBiases[Mathf.Clamp(selectedClimatePreset, 0, tempBiases.Length-1)];
-        GameSetupData.moistureBias += moistBiases[Mathf.Clamp(selectedMoisturePreset, 0, moistBiases.Length-1)];
+        GameSetupData.moistureBias = moistBiases[Mathf.Clamp(selectedMoisturePreset, 0, moistBiases.Length-1)];
         
         // Land generation settings (counts/toggles only; prefab owns tuning and size ranges)
         var landPreset = landPresets[selectedLandPreset];

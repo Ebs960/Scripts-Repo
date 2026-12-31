@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PantheonData
   pantheonName: Storm God
   description: The storm commands movement, war, and the high places where thunder gathers.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 8ddef42e72c2e843835e7bb4eed53a2d, type: 3}
   faithCost: 24
   tier: 1
   canUpgradeToGod: 0

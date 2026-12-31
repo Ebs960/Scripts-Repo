@@ -53,9 +53,12 @@ public sealed class ArmyRosterCardView : MonoBehaviour, IPointerEnterHandler, IP
             : boundUnit is WorkerUnit workerUnit ? workerUnit.level : 0;
         int experience = boundUnit is CombatUnit experiencedCombat ? experiencedCombat.experience
             : boundUnit is WorkerUnit experiencedWorker ? experiencedWorker.experience : 0;
+        var more = InlineIcon.Effects(boundUnit);
+        more.AddRange(InlineIcon.Abilities(boundUnit, false));
         TooltipSystem.Instance.ShowSimpleTooltip(boundUnit.UnitName,
             $"{role}\nHealth: {boundUnit.currentHealth}/{boundUnit.MaxHealth}\n" +
-            $"Movement: {boundUnit.currentMovePoints}/{boundUnit.GetTurnMovementBudget()}\nLevel: {level}  XP: {experience}");
+            $"Movement: {boundUnit.currentMovePoints}/{boundUnit.GetTurnMovementBudget()}\nLevel: {level}  XP: {experience}" +
+            (more.Count > 0 ? "\n" + string.Join("\n", more) : string.Empty));
     }
 
     public void OnPointerExit(PointerEventData eventData)

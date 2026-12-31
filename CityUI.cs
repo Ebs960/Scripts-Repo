@@ -268,8 +268,8 @@ if (currentCity == null)
         if (cityStatusText != null)
         {
             int diseases = currentCity.activeDiseases?.Count ?? 0;
-            cityStatusText.text = $"Happiness {currentCity.moraleRating}/{currentCity.maxMorale}   |   " +
-                $"Order {currentCity.orderRating}/{currentCity.maxOrder}   |   " +
+            cityStatusText.text = $"{InlineIcon.Label(ResearchStatIcons.Find("Happiness"), "Happiness")} {currentCity.moraleRating}/{currentCity.maxMorale}   |   " +
+                $"{InlineIcon.Label(ResearchStatIcons.Find("Order"), "Order")} {currentCity.orderRating}/{currentCity.maxOrder}   |   " +
                 (diseases == 0 ? "No active disease" : $"Active diseases: {diseases}");
         }
 
@@ -408,8 +408,8 @@ if (currentCity == null)
         if (citySecuritySummaryText != null)
         {
             citySecuritySummaryText.text =
-                $"Order: {currentCity.orderRating}/{currentCity.maxOrder}\n" +
-                $"Morale: {currentCity.moraleRating}/{currentCity.maxMorale}\n" +
+                $"{InlineIcon.Label(ResearchStatIcons.Find("Order"), "Order")}: {currentCity.orderRating}/{currentCity.maxOrder}\n" +
+                $"{InlineIcon.Label(ResearchStatIcons.Find("Happiness"), "Morale")}: {currentCity.moraleRating}/{currentCity.maxMorale}\n" +
                 $"Loyalty: {currentCity.loyalty:0}/{100}\n" +
                 $"Defense: {currentCity.defenseRating}/{currentCity.maxDefense}\n" +
                 $"Unemployment Order Penalty: -{currentCity.GetUnemploymentOrderPenaltyPerTurn()}/turn\n" +
@@ -1052,7 +1052,7 @@ if (currentCity == null)
             unemploymentWarningText.text = unemployed > 0 ? $"{unemployed} unemployed citizens are lowering order and raising bandit risk." : "";
         }
         if (orderCrimeSummaryText != null)
-            orderCrimeSummaryText.text = $"Order: {currentCity.orderRating}/{currentCity.maxOrder} | Bandit Risk: +{currentCity.CachedBanditRiskFromUnemployment}";
+            orderCrimeSummaryText.text = $"{InlineIcon.Label(ResearchStatIcons.Find("Order"), "Order")}: {currentCity.orderRating}/{currentCity.maxOrder} | Bandit Risk: +{currentCity.CachedBanditRiskFromUnemployment}";
     }
 
     public void Hide()

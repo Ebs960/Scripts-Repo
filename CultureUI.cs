@@ -262,7 +262,7 @@ public class CultureUI : MonoBehaviour
         if (cultureButtonUI == null) cultureButtonUI = cultureNode.AddComponent<CultureButtonUI>();
         cultureButtonUI.Initialize(culture, this);
         cultureButtons.Add(cultureButtonUI);
-        if (unlockIndex != null) cultureButtonUI.SetDetails($"{culture.cultureCost:0} Culture", unlockIndex.For(culture));
+        if (unlockIndex != null) cultureButtonUI.SetDetails(unlockIndex.For(culture));
 
         if (UIManager.Instance != null)
             UIManager.Instance.WireUIInteractions(cultureNode);
@@ -475,7 +475,7 @@ public class CultureUI : MonoBehaviour
         bool completed = playerCiv?.researchedCultures != null && playerCiv.researchedCultures.Contains(culture);
         bool active = playerCiv != null && playerCiv.currentCulture == culture;
         bool available = !completed && playerCiv != null && playerCiv.CanCultivate(culture);
-        var info = ResearchPopupInfo.Create(culture.cultureName, culture.cultureIcon, culture.cultureAge,
+        var info = ResearchPopupInfo.Create(culture.cultureName, culture.cultureIcon,
             completed ? ResearchPopupStatus.Completed : active ? ResearchPopupStatus.Active : available ? ResearchPopupStatus.Available : ResearchPopupStatus.Locked,
             culture.cultureCost, active ? playerCiv.currentCultureProgress : 0, GetTotalCulturePerTurn(playerCiv), "Culture");
         info.description = culture.description;
@@ -491,7 +491,6 @@ public class CultureUI : MonoBehaviour
         if (culture.requiredCityCount > 0) prereqItems.Add($"{culture.requiredCityCount} cities");
         if (culture.requiredControlledBiomes != null)
             foreach (var biome in culture.requiredControlledBiomes) AddUniqueUnlock(prereqItems, "Control " + biome);
-        prereqItems.Add("Age reached: " + culture.cultureAge.ToString().Replace("Age", " Age"));
         info.prerequisites = ResearchPopupInfo.JoinRelevant(prereqItems);
         var next = new List<string>();
         foreach (var button in cultureButtons)

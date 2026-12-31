@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::StatusEffectData
   effectName: Fortitude
   description: Defensive discipline improves defense by 1.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 1686846080538d42f5c9826dbeb55929, type: 3}
   effectType: 8
   stacking: 1
   baseDuration: 1

@@ -15,7 +15,7 @@ MonoBehaviour:
   traitName: Devout Steward
   description: This governor builds durable ties between civic ritual and local
     congregations, giving shared belief a public language.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: f17621f22d89edc8e12a7ab9d5a7742a, type: 3}
   triggerType: 8
   requiredValue: 3
   goldBonusModifier: 0

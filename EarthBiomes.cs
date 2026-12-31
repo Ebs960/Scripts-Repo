@@ -30,12 +30,34 @@ public static class EarthBiomes
             : moisture < SwampMoisture ? Biome.Tropical : Biome.Swamp;
     }
 
+    // What the climates of the main menu (Frozen, Cold, Cool, Temperate, Warm, Hot, Scorching) do to the whole planet.
+    private static readonly float[] MenuBias = { -0.30f, -0.15f, -0.02f, 0.10f, 0.15f, 0.20f, 0.25f };
+    private static readonly float[] Warming = { -0.47f, -0.30f, -0.11f, 0.075f, 0.18f, 0.32f, 0.52f };
+
+    private static float WarmingOf(float bias)
+    {
+        int k = 0;
+        while (k < MenuBias.Length - 2 && bias > MenuBias[k + 1]) k++;
+        return Mathf.Lerp(Warming[k], Warming[k + 1], Mathf.InverseLerp(MenuBias[k], MenuBias[k + 1], bias));
+    }
+
     /// <summary>
     /// Temperature from pole (latitude 1) to equator (0). The tropics are broad and evenly warm, and it gets colder
-    /// faster toward the poles.
+    /// faster toward the poles. The sea of a cold planet stays milder than its land, so ships can still get around.
     /// </summary>
-    public static float Temperature(float latitude, float noise, float latitudeInfluence, float bias) =>
-        Mathf.Clamp01(0.925f - 1.17f * latitudeInfluence * Mathf.Pow(latitude, 1.7f) + (noise - 0.5f) * 0.5f + bias * 0.75f);
+    public static float Temperature(float latitude, float noise, float latitudeInfluence, float bias, bool isLand = true)
+    {
+        float warming = WarmingOf(bias);
+        if (!isLand && warming < 0f) warming *= 0.6f;
+        return Mathf.Clamp01(0.925f - 1.17f * latitudeInfluence * Mathf.Pow(latitude, 1.7f) + (noise - 0.5f) * 0.5f + warming);
+    }
+
+    /// <summary>Hot planets lose water from the ground to the air, and the air of cold ones carries less rain.</summary>
+    public static float Parching(float temperature, float bias)
+    {
+        float warming = WarmingOf(bias);
+        return Mathf.Max(0f, warming - 0.18f) * 0.45f * Mathf.InverseLerp(Mild, Hot, temperature) + Mathf.Max(0f, -warming) * 0.25f;
+    }
 
     /// <summary>Sea air waters land that is already fairly moist. Dry coasts stay dry, so deserts can reach the sea.</summary>
     public static float CoastalMoisture(float moisture, float boost)
@@ -45,7 +67,7 @@ public static class EarthBiomes
     }
 
     /// <summary>Share of the hot land that is desert on every map, however the climate noise turned out.</summary>
-    public static float DesertShare(float moistureBias) => Mathf.Clamp(0.24f - 0.45f * moistureBias, 0.08f, 0.45f);
+    public static float DesertShare(float moistureBias) => Mathf.Clamp(0.24f - 0.45f * moistureBias, 0.04f, 0.45f);
 
     /// <summary>
     /// When a map would have too little desert, its driest hot land dries out further. The effect fades with

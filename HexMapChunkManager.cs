@@ -3851,7 +3851,6 @@ public partial class HexMapChunkManager : MonoBehaviour
         ApplyCampaignStyleToMaterial(sharedMaterial);
         ApplyLandBankProperties();
         BindCampaignLighting(sharedMaterial);
-        if (!enableTerrainFogVisuals) sharedMaterial.SetFloat("_EnableFog", 0f);
         if (!enableMapModeOverlay) sharedMaterial.SetFloat("_EnableMapMode", 0f);
         sharedMaterial.SetFloat("_TerrainDebugMode", (float)terrainDebugMode);
         sharedMaterial.SetFloat("_MetallicMultiplier", metallicMultiplier);
@@ -4497,23 +4496,22 @@ public partial class HexMapChunkManager : MonoBehaviour
             // Apply overlay textures to material
             ApplyOverlayTexturesToMaterial();
         }
+        if (Application.isPlaying)
+        {
+            if (!TryGetComponent(out FogOfWarClouds clouds)) clouds = gameObject.AddComponent<FogOfWarClouds>();
+            clouds.enabled = enableTerrainFogVisuals;
+            if (!TryGetComponent(out TerritoryBorders _)) gameObject.AddComponent<TerritoryBorders>();
+            if (!TryGetComponent(out AmbientBirds _)) gameObject.AddComponent<AmbientBirds>();
+        }
     }
 
     /// <summary>
-    /// Apply fog and ownership overlay textures to the shared material.
-    /// Binds the separate fog mask and the single reusable campaign thematic overlay.
+    /// Applies the single reusable campaign thematic overlay to the shared material.
+    /// FogOfWarClouds covers unexplored land.
     /// </summary>
     private void ApplyOverlayTexturesToMaterial()
     {
         if (sharedMaterial == null || terrainOverlayGPU == null) return;
-
-        // NOTE: These properties don't exist in the current shader graph - they're set for future compatibility
-        var fogMask = terrainOverlayGPU.GetFogMaskTexture();
-        if (fogMask != null)
-        {
-            sharedMaterial.SetTexture("_FogMask", fogMask);
-            sharedMaterial.SetFloat("_EnableFog", enableTerrainFogVisuals && terrainOverlayGPU.EnableFogOverlay ? 1f : 0f);
-        }
 
         var mapModeTex = terrainOverlayGPU.GetMapModeOverlayTexture();
         if (mapModeTex != null)
@@ -4726,9 +4724,7 @@ public partial class HexMapChunkManager : MonoBehaviour
 
         orbitOverlayMaterial = new Material(orbitOverlayShader);
         orbitOverlayMaterial.name = "OrbitHighlightOverlay_Mat";
-        // Assign the same LUT texture used by the terrain shader
-        if (lutTexture != null)
-            orbitOverlayMaterial.SetTexture("_LUT", lutTexture);
+        BindTileGrid(orbitOverlayMaterial);
         orbitOverlayMaterial.SetFloat("_HighlightTileIndex", -1f);
 
         var mr = orbitOverlayObj.AddComponent<MeshRenderer>();
@@ -4780,11 +4776,7 @@ public partial class HexMapChunkManager : MonoBehaviour
 
         waterSurfaceOverlayMaterial = new Material(shader);
         waterSurfaceOverlayMaterial.name = "WaterSurfaceHighlightOverlay_Mat";
-        if (lutTexture != null)
-            waterSurfaceOverlayMaterial.SetTexture("_LUT", lutTexture);
-        var lattice = grid.GetLookupData();
-        waterSurfaceOverlayMaterial.SetVector("_HexLattice", new Vector4(lattice.offsetX, lattice.offsetZ, lattice.s, grid.Width));
-        waterSurfaceOverlayMaterial.SetVector("_MapSize", new Vector4(mapWidth, mapHeight, 0f, 0f));
+        BindTileGrid(waterSurfaceOverlayMaterial);
         waterSurfaceOverlayMaterial.SetFloat("_HighlightTileIndex", -1f);
 
         var mr = waterSurfaceOverlayObj.AddComponent<MeshRenderer>();
@@ -4793,6 +4785,16 @@ public partial class HexMapChunkManager : MonoBehaviour
         mr.receiveShadows = false;
         mr.enabled = currentViewLayer == GameManager.PlanetLayerType.Surface;
     }
+
+    private void BindTileGrid(Material material)
+    {
+        var lattice = grid.GetLookupData();
+        material.SetVector("_HexLattice", new Vector4(lattice.offsetX, lattice.offsetZ, lattice.s, grid.Width));
+        material.SetVector("_MapSize", new Vector4(mapWidth, mapHeight, 0f, 0f));
+    }
+
+    /// <summary>World height of the sheet that carries tile marks over open water.</summary>
+    public float WaterMarkHeight => transform.position.y + GetOceanWaterSurfaceY(0.02f);
 
     /// <summary>
     /// Build a flat, densely subdivided mesh with per-vertex UVs (0..1) matching

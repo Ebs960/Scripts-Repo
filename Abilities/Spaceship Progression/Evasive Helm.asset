@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Evasive Helm
   m_EditorClassIdentifier: Assembly-CSharp::AbilityData
   abilityName: Evasive Helm
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 1b3298b4fb93010cb61ac05af3a85fbf, type: 3}
   description: Experienced helmsmen plot cleaner attack vectors and conserve thrust during maneuvers.
   requiredLevel: 2
   attackModifier: 0

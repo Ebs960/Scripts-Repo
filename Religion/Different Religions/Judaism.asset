@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ReligionData
   religionName: Judaism
   description: An ancient monotheistic tradition centered on covenant, Torah, communal law, worship, and historical memory.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: e370a7d666fcb35e532038027a414ea5, type: 3}
   pantheonRequirementMode: 2
   minimumPantheonTier: 1
   compatiblePantheons: []

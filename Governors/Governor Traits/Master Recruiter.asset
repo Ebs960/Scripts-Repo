@@ -15,7 +15,7 @@ MonoBehaviour:
   traitName: Master Recruiter
   description: A long record of mustering forces has taught this governor how to
     expand the ranks without surrendering discipline or readiness.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: ce6d3f71feaa34f1c90df39ddd08439e, type: 3}
   triggerType: 2
   requiredValue: 12
   goldBonusModifier: 0

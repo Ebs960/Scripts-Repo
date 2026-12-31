@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ReligionData
   religionName: Maya Religion
   description: The religious traditions of Maya civilizations, involving deities, ancestors, calendrical ritual, sacred kingship, astronomy, agriculture, and ceremonial centers.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 857b2f342345f41fbdbfa0842e5c7793, type: 3}
   pantheonRequirementMode: 2
   minimumPantheonTier: 1
   compatiblePantheons: []

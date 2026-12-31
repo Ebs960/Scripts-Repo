@@ -277,11 +277,6 @@ public sealed class BiomeTerrainHDRPShaderGUI : ShaderGUI
         {
             EditorGUI.indentLevel++;
 
-            Header("Fog Overlay");
-            DrawTextureProperty(materialEditor, Find(properties, "_FogMask"), new GUIContent("Fog Mask"));
-            DrawShaderProperty(materialEditor, Find(properties, "_EnableFog"), "Enable Fog Overlay");
-            DrawColorProperty(materialEditor, Find(properties, "_TerrainFogColor"), "Fog Color");
-
             Header("Campaign Map Mode Overlay");
             DrawTextureProperty(materialEditor, Find(properties, "_MapModeOverlay"), new GUIContent("Map Mode Overlay"));
             DrawShaderProperty(materialEditor, Find(properties, "_EnableMapMode"), "Enable Map Mode Overlay");

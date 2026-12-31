@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ReligionData
   religionName: Jainism
   description: An Indian religious tradition centered on nonviolence, disciplined conduct, karma, ascetic practice, and liberation through purification of the soul.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 9196e74c926ef91d085041f7f9af54e8, type: 3}
   pantheonRequirementMode: 2
   minimumPantheonTier: 1
   compatiblePantheons: []

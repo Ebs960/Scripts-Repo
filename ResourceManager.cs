@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-public class ResourceManager : MonoBehaviour
+public class ResourceManager : MonoBehaviour, ISaveGameParticipant
 {
     public static ResourceManager Instance { get; private set; }
     public static event System.Action<int, ResourceData, ResourceData, int> OnManagedTileResourceChanged;
@@ -33,6 +33,7 @@ public class ResourceManager : MonoBehaviour
         if (Instance == null) 
         {
             Instance = this;
+            SaveGameRegistry.Register(this);
         }
         else 
         {
@@ -185,6 +186,7 @@ public class ResourceManager : MonoBehaviour
 
     void OnDestroy()
     {
+        SaveGameRegistry.Unregister(this);
         if (TurnManager.Instance != null)
         {
             TurnManager.Instance.OnRoundStarted -= HandleRoundStarted;
@@ -205,6 +207,7 @@ public class ResourceManager : MonoBehaviour
         }
         spawnedResources.Clear();
         _tileLookup.Clear();
+        regrowing.Clear();
         
         // Reset initialization flag
         _isInitialized = false;
@@ -404,6 +407,7 @@ public class ResourceManager : MonoBehaviour
         if (round == _inventoryCacheRound) return;
 
         _inventoryCacheRound = round;
+        Regrow();
         _inventoryCache.Clear();
         foreach (var inst in spawnedResources)
         {
@@ -543,9 +547,11 @@ public class ResourceManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Called by a worker's forage action. Grants one-off yields and removes the node.
+    /// Called when a worker or a Band forages. Grants one-off yields and removes the node. Berries, honey and animals
+    /// come back after <see cref="ResourceData.regrowthTime"/> turns; a felled forest does not.
     /// </summary>
-    public void ForageResource(ResourceInstance inst, Civilization civ)
+    /// <param name="bandFood">Food a Band brings in, with its own bonuses. Bands report to the crisis system themselves.</param>
+    public void ForageResource(ResourceInstance inst, Civilization civ, int? bandFood = null)
     {
         if (inst == null || inst.data == null) return;
         
@@ -555,7 +561,7 @@ public class ResourceManager : MonoBehaviour
             ? Mathf.Clamp01(1f + ClimateManager.Instance.crisisForagingYieldModifier) : 1f;
         // Use centralized civ helpers where available so UI events fire immediately.
         if (rd.forageFood != 0)
-            civ.AddFood(Mathf.RoundToInt(rd.forageFood * forageMultiplier * seasonalFood));
+            civ.AddFood(bandFood ?? Mathf.RoundToInt(rd.forageFood * forageMultiplier * seasonalFood));
         if (rd.forageGold != 0)
             civ.AddGold(Mathf.RoundToInt(rd.forageGold * forageMultiplier));
         // Science and culture currently don't have centralized Add helpers; update fields directly.
@@ -568,10 +574,63 @@ public class ResourceManager : MonoBehaviour
         if (rd.forageFaith != 0)
             civ.AddFaith(Mathf.RoundToInt(rd.forageFaith * forageMultiplier));
 
-        CrisisManager.Instance?.AddProgress(civ, MissionData.ObjectiveType.HuntOrForage, 1, rd);
+        if (!bandFood.HasValue) CrisisManager.Instance?.AddProgress(civ, MissionData.ObjectiveType.HuntOrForage, 1, rd);
+        if (rd.regrowthTime > 0 && !rd.hideCampaignVisual)
+            regrowing.Add(new Regrowth { planet = inst.planetIndex, tile = inst.tileIndex, turns = rd.regrowthTime, resource = rd.name });
 
         // Request tile-level removal of the resource; TileSystem will raise event and ResourceManager will destroy the instance.
         TileSystem.SetResourceOnTile(null, inst.tileIndex, inst.planetIndex);
+    }
+
+    [System.Serializable]
+    private sealed class Regrowth
+    {
+        public int planet, tile, turns;
+        public string resource;
+    }
+
+    [System.Serializable]
+    private sealed class RegrowthList
+    {
+        public List<Regrowth> items = new List<Regrowth>();
+    }
+
+    // Foraged resources on their way back. Nothing grows in winter.
+    private readonly List<Regrowth> regrowing = new List<Regrowth>();
+
+    private void Regrow()
+    {
+        for (int i = regrowing.Count - 1; i >= 0; i--)
+        {
+            Regrowth item = regrowing[i];
+            if (ClimateManager.Instance != null && ClimateManager.Instance.GetSeasonForPlanet(item.planet) == Season.Winter) continue;
+            if (item.turns > 0) item.turns--;
+            if (item.turns > 0) continue;
+            ResourceData resource = resourceTypes != null ? resourceTypes.FirstOrDefault(x => x != null && x.name == item.resource) : null;
+            HexTileData tile = TileSystem.GetForPlanet(item.planet)?.GetTileData(item.tile);
+            if (resource != null && tile != null && tile.resource == null)
+            {
+                if (tile.HasImprovement || tile.HasDistrict) continue; // waits until the ground is free
+                TileSystem.SetResourceOnTile(resource, item.tile, item.planet);
+            }
+            regrowing.RemoveAt(i);
+        }
+    }
+
+    public string SaveKey => "foraged-resources";
+
+    public string CaptureStateJson() => JsonUtility.ToJson(new RegrowthList { items = regrowing });
+
+    public void RestoreStateJson(string json)
+    {
+        regrowing.Clear();
+        var saved = string.IsNullOrEmpty(json) ? null : JsonUtility.FromJson<RegrowthList>(json);
+        if (saved?.items == null) return;
+        regrowing.AddRange(saved.items);
+        // The map has just been made anew from its seed, with everything still on it.
+        foreach (Regrowth item in regrowing)
+            if (TileSystem.GetForPlanet(item.planet)?.GetTileData(item.tile)?.resource?.name == item.resource)
+                TileSystem.SetResourceOnTile(null, item.tile, item.planet);
     }
 
     // Method to spawn a resource instance
@@ -585,6 +644,8 @@ public class ResourceManager : MonoBehaviour
         {
             return;
         }
+        // Foraged before the game was saved and not grown back yet.
+        if (regrowing.Exists(x => x.tile == tileIndex && x.planet == planetIndex)) return;
         var _tileCheck = ts != null ? ts.GetTileDataFromPlanet(tileIndex, planetIndex) : null;
         if (_tileCheck != null && _tileCheck.resource != null)
         {

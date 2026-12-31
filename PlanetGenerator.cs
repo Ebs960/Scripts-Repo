@@ -915,8 +915,10 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
         int tilesZ = grid.Height;
         // ---------- 2. Generate Deterministic Continent Seeds with Per-Continent Sizes ------------------
         int continentSeed = seed ^ 0xD00D;
+        // Archipelago and Islands have no continents. Their islands are laid out as a whole further down.
+        bool islandWorld = planetType == PlanetType.Earth && allowOceansThisRun && IslandWorlds.Covers(GameSetupData.selectedLandPreset);
         List<ContinentData> continentDataList = GenerateContinentData(
-            numberOfContinents,
+            islandWorld ? 0 : numberOfContinents,
             continentSeed,
             tilesX,
             tilesZ,
@@ -1179,11 +1181,20 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
             yield return StartCoroutine(StampEllipseBatched(continent));
         }
 
+        if (islandWorld)
+        {
+            IslandWorlds.Result raised = IslandWorlds.Raise(grid, noise, GameSetupData.selectedLandPreset, WorldLandShare.Of(GameSetupData.selectedLandPreset), landShapeRandom);
+            for (int i = 0; i < tileCount; i++) { isLandTile[i] = raised.land[i]; plateOfTile[i] = raised.group[i]; }
+            volcanicIslands.AddRange(raised.volcanoes);
+            NameIslandGroups(raised, continentDataList, new System.Random(continentSeed));
+            platesStamped = continentDataList.Count;
+        }
+
         // ---------- 2.5. Generate Islands (Stamping) ---------
         int islandsStamped = 0;
         // Snapshot land mask so we can report exactly which tiles islands flip.
         bool[] landSnapshotBeforeIslands = null;
-        if (allowIslands && generateIslands && numberOfIslands > 0)
+        if (!islandWorld && allowIslands && generateIslands && numberOfIslands > 0)
         {
             landSnapshotBeforeIslands = new bool[tileCount];
             for (int si = 0; si < tileCount; si++) landSnapshotBeforeIslands[si] = isLandTile[si];
@@ -1361,7 +1372,8 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
             Debug.Log($"[PlanetGenerator] Land count before smart coast shaping: {landBeforeCoast}");
         }
 
-        yield return StartCoroutine(ApplySmartCoastShapingPass(isLandTile, tileCoords, tileCount, tilesX, mapWidth, mapHeight, unchecked((int)(seed ^ 0xBEEF))));
+        if (!islandWorld)
+            yield return StartCoroutine(ApplySmartCoastShapingPass(isLandTile, tileCoords, tileCount, tilesX, mapWidth, mapHeight, unchecked((int)(seed ^ 0xBEEF))));
 
         if (ShouldLogDiagnostics())
         {
@@ -1462,13 +1474,27 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
             }
         }
 
-        if (enableNewWorld)
+        if (enableNewWorld && !islandWorld)
             yield return StartCoroutine(StampDeferredContinent(primaryDeferredPlan));
-        if (enableSecondNewWorld)
+        if (enableSecondNewWorld && !islandWorld)
             yield return StartCoroutine(StampDeferredContinent(secondaryDeferredPlan));
 
         if (deferredContinentsStamped)
             BuildAdvancedGeologyFramework(tileCoords, isLandTile, isLakeTile, tilesX, mapWidth, mapHeight, elevFreqPeriodic);
+
+        continentOfTile = null;
+        if (islandWorld) continentOfTile = (int[])plateOfTile.Clone();
+        else if (planetType == PlanetType.Earth && WorldLandShare.IsEnforced(GameSetupData.selectedLandPreset))
+        {
+            int World(int plate) => plate < continentDataList.Count ? (int)continentDataList[plate].category : 0;
+            int preset = GameSetupData.selectedLandPreset;
+            EarthGeology.Emerge(grid, noise, isLandTile, plateOfTile, World, WorldLandShare.Of(preset), WorldLandShare.Strait(preset), WorldLandShare.Ocean(preset),
+                300f + (float)landShapeRandom.NextDouble() * 500f);
+            // The new land lies outside the ellipses the continents were planned with.
+            continentOfTile = new int[tileCount];
+            for (int i = 0; i < tileCount; i++) continentOfTile[i] = isLandTile[i] ? plateOfTile[i] : -1;
+            BuildAdvancedGeologyFramework(tileCoords, isLandTile, isLakeTile, tilesX, mapWidth, mapHeight, elevFreqPeriodic);
+        }
 
         // Small gaps left between continents and islands are not seas.
         if (planetType == PlanetType.Earth) EarthGeology.FillPonds(grid, isLandTile, 20);
@@ -1530,6 +1556,27 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                 lakesWanted = Mathf.Max(numberOfLakes, Mathf.RoundToInt(numberOfLakes * landTiles / 1450f));
                 maxAttempts = lakesWanted * 50;
             }
+            // On ordinary worlds most lakes have a shape of their own. They keep two tiles away from the sea and from each other.
+            bool unusualLakes = planetType == PlanetType.Earth && mapType == MapType.Standard;
+            int[] lakeCoastDistance = unusualLakes && lakeCoastTiles.Count > 0 ? BuildDistanceMap(lakeCoastTiles) : null;
+            int greatLakes = 0;
+            bool FreeForLake(int tile)
+            {
+                if (!isLandTile[tile] || isLakeTile[tile] || lakeCoastDistance != null && lakeCoastDistance[tile] < 2) return false;
+                foreach (int n in grid.neighbors[tile]) if (isLakeTile[n]) return false;
+                return true;
+            }
+            List<int> DrawLakeTiles(int tile, int radius)
+            {
+                if (unusualLakes)
+                {
+                    LakeShapes.Kind kind = LakeShapes.Pick(lakeRand, greatLakes < 1 + lakesWanted / 12);
+                    List<int> shaped = kind == LakeShapes.Kind.Round ? null : LakeShapes.Draw(grid, kind, tile, lakeRand, FreeForLake);
+                    if (shaped != null) { if (kind == LakeShapes.Kind.Great) greatLakes++; return shaped; }
+                }
+                List<int> round = BuildOrganicLakeTiles(tile, radius, lakeRand, minLakeTiles, maxLakeTiles);
+                return round != null && round.Count >= minLakeTiles && round.Count <= maxLakeTiles ? round : null;
+            }
             // Lakes keep apart, and few lie in the belts where the great deserts are.
             bool SuitsLake(int tile)
             {
@@ -1551,9 +1598,9 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                 if (!isLandTile[centerIdx] || !SuitsLake(centerIdx)) continue;
 
                 int radius = lakeRand.Next(lakeMinRadius, lakeMaxRadius + 1);
-                List<int> lakeTiles = BuildOrganicLakeTiles(centerIdx, radius, lakeRand, minLakeTiles, maxLakeTiles);
+                List<int> lakeTiles = DrawLakeTiles(centerIdx, radius);
 
-                if (lakeTiles == null || lakeTiles.Count < minLakeTiles || lakeTiles.Count > maxLakeTiles) continue;
+                if (lakeTiles == null) continue;
 
                 foreach (int tileIdx in lakeTiles) {
                     isLandTile[tileIdx] = false;
@@ -1580,9 +1627,9 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
                     if (!isLandTile[centerIdx] || !SuitsLake(centerIdx)) continue;
 
                     int radius = lakeRand.Next(lakeMinRadius, lakeMaxRadius + 1);
-                    List<int> lakeTiles = BuildOrganicLakeTiles(centerIdx, radius, lakeRand, minLakeTiles, maxLakeTiles);
+                    List<int> lakeTiles = DrawLakeTiles(centerIdx, radius);
 
-                    if (lakeTiles == null || lakeTiles.Count < minLakeTiles || lakeTiles.Count > maxLakeTiles) continue;
+                    if (lakeTiles == null) continue;
                     foreach (int tileIdx in lakeTiles) {
                         isLandTile[tileIdx] = false;
                         isLakeTile[tileIdx] = true;
@@ -2078,7 +2125,7 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
         if (planetType == PlanetType.Earth)
             foreach (int island in volcanicIslands)
             {
-                if (landShapeRandom.NextDouble() < 0.35) continue;
+                if (landShapeRandom.NextDouble() < (islandWorld ? 0.15 : 0.35)) continue;
                 int peak = -1;
                 foreach (int n in grid.neighbors[island]) if (dryLand[n] && (peak < 0 || shoreDistance[n] > shoreDistance[peak])) peak = n;
                 if (dryLand[island] && (peak < 0 || shoreDistance[island] >= shoreDistance[peak])) peak = island;
@@ -2270,10 +2317,14 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
             // Step 4: combine with base temperature
             float temperature = noiseTemp + latEffect + temperatureBias;
             temperature = earthClimate
-                ? EarthBiomes.Temperature(lat, noiseTemp, effectiveLatInfluence, temperatureBias)
+                ? EarthBiomes.Temperature(lat, noiseTemp, effectiveLatInfluence, temperatureBias, isLand)
                 : Mathf.Clamp01(temperature);
 
-            if (earthClimate) temperature = Mathf.Clamp01(temperature - (isLand ? EarthClimate.Cooling(Relief(i)) : 0f));
+            if (earthClimate)
+            {
+                temperature = Mathf.Clamp01(temperature - (isLand ? EarthClimate.Cooling(Relief(i)) : 0f));
+                moisture -= EarthBiomes.Parching(temperature, temperatureBias);
+            }
 
             // Step 5: Latitude-based moisture modulation (Hadley cell pattern)
             // Equator (~lat 0.0): wet (ITCZ convergence zone)
@@ -4396,10 +4447,15 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
         return result;
     }
 
+    // Which continent each tile grew from. Only worlds whose land was grown to a set share have it.
+    private int[] continentOfTile;
+
     public int GetContinentIndexForTile(int tileIndex)
     {
         if (continents == null || grid == null || tileIndex < 0 || tileIndex >= grid.TileCount)
             return -1;
+        if (continentOfTile != null && tileIndex < continentOfTile.Length && continentOfTile[tileIndex] >= 0 && continentOfTile[tileIndex] < continents.Count)
+            return continentOfTile[tileIndex];
 
         int width = grid.Width;
         if (width <= 0)
@@ -5059,6 +5115,29 @@ public class PlanetGenerator : MonoBehaviour, IHexasphereGenerator
             return FindFarthestSeed(mapWidthTiles, mapHeightTiles, existing, shorelineBufferTiles, rand, preferOppositeHemisphere);
 
         return best;
+    }
+
+    // Every chain or region of an island world counts as a continent with a name. With New Worlds switched on, some
+    // that lie side by side are kept free of civilizations, as New World continents are elsewhere.
+    private void NameIslandGroups(IslandWorlds.Result islands, List<ContinentData> list, System.Random rand)
+    {
+        int count = islands.groups.Count;
+        var fromWest = new List<int>();
+        for (int i = 0; i < count; i++) fromWest.Add(i);
+        fromWest.Sort((a, b) => islands.groups[a].center.x.CompareTo(islands.groups[b].center.x));
+        int first = count > 0 ? rand.Next(count) : 0;
+        int newWorld = enableNewWorld && count > 3 ? Mathf.RoundToInt(count * 0.22f) : 0;
+        int secondNewWorld = enableSecondNewWorld && count > 4 ? Mathf.RoundToInt(count * 0.16f) : 0;
+        var category = new ContinentCategory[count];
+        for (int k = 0; k < newWorld + secondNewWorld; k++)
+            category[fromWest[(first + k) % count]] = k < newWorld ? ContinentCategory.NewWorld : ContinentCategory.NewWorldSecondary;
+        for (int i = 0; i < count; i++)
+        {
+            string name = GenerateContinentName(rand, i, false) + " Islands";
+            if (category[i] == ContinentCategory.NewWorld) name = "New World - " + name;
+            else if (category[i] == ContinentCategory.NewWorldSecondary) name = "New World II - " + name;
+            list.Add(new ContinentData { name = name, center = islands.groups[i].center, widthTiles = islands.groups[i].width, heightTiles = islands.groups[i].height, category = category[i] });
+        }
     }
 
     private string GenerateContinentName(System.Random rand, int index, bool mainlandStyle)

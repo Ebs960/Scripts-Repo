@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Armored Bulkheads
   m_EditorClassIdentifier: Assembly-CSharp::AbilityData
   abilityName: Armored Bulkheads
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 9c08952f2573ba412983f8f2ece8dccd, type: 3}
   description: Reinforced compartments and better damage isolation improve ship survivability.
   requiredLevel: 2
   attackModifier: 0

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   stableId: legacy.equipment.fighting.stick
   equipmentName: Fighting Stick
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: c64fbb85daa90a1f8035c86c206b4e4d, type: 3}
   equipmentPrefab: {fileID: 0}
   cultureGroupVisualOverrides: []
   equipmentAge: 0

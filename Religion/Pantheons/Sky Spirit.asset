@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PantheonData
   pantheonName: Sky Spirit
   description: The open sky invites observation, travel, and discovery.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: a951002446a5ff47baadd8362bc2cd2f, type: 3}
   faithCost: 12
   possibleFounderBeliefs: []
   tier: 0

@@ -25,14 +25,6 @@ public class UnitSelectionManager : MonoBehaviour
     [SerializeField] private GameObject pathTilePrefab;
     
     
-    [Header("Attack Hover")]
-    [Tooltip("Optional prefab to use as the attack-hover icon. If null, assign a Sprite to `attackHoverIcon` to create a simple SpriteRenderer at runtime.")]
-    [SerializeField] private GameObject attackHoverPrefab;
-    [Tooltip("Sprite used for the attack-hover indicator if no prefab is provided.")]
-    [SerializeField] private Sprite attackHoverIcon;
-    [Tooltip("Vertical offset above the unit to place the attack icon.")]
-    [SerializeField] private float attackHoverYOffset = 0.8f;
-    
     // Currently selected unit - now uses BaseUnit as common type
     private BaseUnit selectedUnit; // Can be CombatUnit or WorkerUnit (both inherit from BaseUnit)
     // Selected herd (packed/mobile)
@@ -88,10 +80,6 @@ public class UnitSelectionManager : MonoBehaviour
     private int lastBandHoverDiagnosticTile = -1;
     private GameEventManager subscribedGameEvents;
     
-
-    // Runtime attack hover instance (single pooled instance)
-    private GameObject attackHoverInstance;
-    private SpriteRenderer attackHoverSpriteRenderer;
 
     // Multi-planet: subscribe to the active planet's TileSystem events
     private TileSystem eventTileSystem;
@@ -270,7 +258,6 @@ public class UnitSelectionManager : MonoBehaviour
         cachedHoveredWorldPos = worldPos;
         isHoveringTile = true;
         LogBandHoverDiagnostic(tileIndex);
-        UpdateAttackHover(tileIndex, worldPos);
     }
 
     private void OnTileExitedTileSystem()
@@ -279,7 +266,6 @@ public class UnitSelectionManager : MonoBehaviour
         cachedHoveredWorldPos = Vector3.zero;
         isHoveringTile = false;
         lastBandHoverDiagnosticTile = -1;
-        ClearAttackHover();
     }
 
     // Missile and space-mission targeting own map clicks while they are active.
@@ -303,6 +289,8 @@ public class UnitSelectionManager : MonoBehaviour
         var clickedUnit = GetUnitOnTile(tileIndex);
         if (clickedUnit == null)
             clickedUnit = GetUnitAtPosition(worldPos);
+        // Whoever hides in the fog of war cannot be picked there.
+        if (FogOfWarSight.IsConcealed(clickedUnit)) clickedUnit = null;
 
         if (clickedUnit != null)
         {
@@ -333,7 +321,7 @@ public class UnitSelectionManager : MonoBehaviour
         else
         {
             var clickedBand = GetBandOnTile(tileIndex) ?? GetBandAtPosition(worldPos);
-            if (clickedBand != null)
+            if (clickedBand != null && !FogOfWarSight.IsConcealed(clickedBand))
             {
                 SelectBand(clickedBand);
                 return true;
@@ -1215,100 +1203,6 @@ public class UnitSelectionManager : MonoBehaviour
         }
     }
 
-    // -------------------------
-    // Attack hover indicator
-    // -------------------------
-    private void EnsureAttackHover()
-    {
-        if (attackHoverInstance != null) return;
-
-        if (attackHoverPrefab != null)
-        {
-            attackHoverInstance = Instantiate(attackHoverPrefab, transform);
-            attackHoverSpriteRenderer = attackHoverInstance.GetComponentInChildren<SpriteRenderer>();
-            // Make prefab-based attack icon smaller for less visual weight
-            if (attackHoverInstance != null) attackHoverInstance.transform.localScale = Vector3.one * 0.22f;
-        }
-        else
-        {
-            attackHoverInstance = new GameObject("AttackHover");
-            attackHoverInstance.transform.SetParent(transform);
-            attackHoverSpriteRenderer = attackHoverInstance.AddComponent<SpriteRenderer>();
-            if (attackHoverIcon != null)
-            {
-                attackHoverSpriteRenderer.sprite = attackHoverIcon;
-            }
-            // Use an unlit transparent shader when available
-            var shader = Shader.Find("Unlit/Transparent");
-            if (shader != null)
-            {
-                var mat = new Material(shader);
-                attackHoverSpriteRenderer.material = mat;
-            }
-            // Smaller by default so it doesn't overpower the scene
-            attackHoverInstance.transform.localScale = Vector3.one * 0.22f;
-        }
-
-        attackHoverInstance.SetActive(false);
-    }
-
-    private void UpdateAttackHover(int tileIndex, Vector3 worldPos)
-    {
-        BaseUnit hovered = null;
-        if (tileIndex >= 0) hovered = GetUnitOnTile(tileIndex);
-        if (hovered == null) hovered = GetUnitAtPosition(worldPos);
-
-        if (hovered == null) { ClearAttackHover(); return; }
-
-        // Show the icon for any unit not owned by the player (always indicate potential attackable targets)
-        var civMgr = CivilizationManager.Instance;
-        if (civMgr != null && hovered.owner == civMgr.playerCiv) { ClearAttackHover(); return; }
-
-        EnsureAttackHover();
-        if (attackHoverInstance == null) return;
-
-        attackHoverInstance.SetActive(true);
-
-        // Prefer placing the hover icon above the unit's world-space label (if present)
-        var ul = hovered.GetComponentInChildren<UnitLabel>();
-        if (ul != null)
-        {
-            // Do not parent to UnitLabel (avoids inheriting the label's scale).
-            // Position the hover icon in world space above the label instead.
-            attackHoverInstance.transform.SetParent(transform, true);
-            attackHoverInstance.transform.position = ul.transform.position + Vector3.up * 0.25f;
-            attackHoverInstance.transform.rotation = Quaternion.identity;
-            // Force a consistent world-scale so different unit/label scales don't change size
-            attackHoverInstance.transform.localScale = Vector3.one * 0.22f;
-        }
-        else
-        {
-            // Ensure it's parented to manager root so it isn't stuck under previous label
-            attackHoverInstance.transform.SetParent(transform, true);
-            attackHoverInstance.transform.position = hovered.transform.position + Vector3.up * attackHoverYOffset;
-            attackHoverInstance.transform.localScale = Vector3.one * 0.22f;
-        }
-
-        // If prefab provided and it uses a SpriteRenderer child, try to set sprite as override
-        if (attackHoverSpriteRenderer != null)
-        {
-            if (attackHoverIcon != null && attackHoverSpriteRenderer.sprite == null)
-                attackHoverSpriteRenderer.sprite = attackHoverIcon;
-            // Ensure the hover sprite renders above most UI/world elements
-            try { attackHoverSpriteRenderer.sortingOrder = 5000; } catch { }
-        }
-    }
-
-    private void ClearAttackHover()
-    {
-        if (attackHoverInstance != null)
-        {
-            // Unparent to avoid remaining attached to a destroyed label
-            try { attackHoverInstance.transform.SetParent(transform, true); } catch { }
-            attackHoverInstance.SetActive(false);
-        }
-    }
-
     private bool CanSelectedUnitAttack(BaseUnit target)
     {
         if (selectedUnit == null || target == null) return false;
@@ -1569,8 +1463,6 @@ public class UnitSelectionManager : MonoBehaviour
         if (UIManager.Instance != null)
             UIManager.Instance.HideUnitInfoPanel();
 
-        // Clear any attack hover indicator
-        ClearAttackHover();
         // Clear any preview visuals when deselecting
         ClearPreviewVisuals();
         // Unsubscribe from move-points changes

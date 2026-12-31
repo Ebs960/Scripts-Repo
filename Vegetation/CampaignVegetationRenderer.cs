@@ -70,7 +70,7 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
     private VegetationGpuRenderer _renderer;
     private Action<int, List<Matrix4x4>> _getRoots;
     private uint[] _tileStates = Array.Empty<uint>();
-    private bool[] _snow = Array.Empty<bool>();
+    private float[] _snow = Array.Empty<float>();
     private bool[] _turnsInAutumn = Array.Empty<bool>();
     private bool _tileStatesDirty;
     private bool _snowDirty;
@@ -194,7 +194,7 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
         if (_tileStates.Length != tileCount)
         {
             _tileStates = new uint[tileCount];
-            _snow = new bool[tileCount];
+            _snow = new float[tileCount];
             _turnsInAutumn = new bool[tileCount];
         }
         _snowDirty = true;
@@ -318,7 +318,7 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
         if (tile == null) return;
         if ((uint)tileIndex < (uint)_snow.Length)
         {
-            _snow[tileIndex] = tile.hasSnow;
+            _snow[tileIndex] = WinterSnow(tile);
             _turnsInAutumn[tileIndex] = VegetationDatabase.TurnsInAutumn(tile.biome);
         }
         if (!tile.isLand || tile.isLake) return;
@@ -684,6 +684,10 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
         fallback.SetFallbackVisualVisible(false);
     }
 
+    // The same amount that whitens the ground of the biome.
+    private static float WinterSnow(HexTileData tile) => tile.isLand && ClimateManager.Instance != null
+        ? ClimateManager.Instance.GetSeasonResponse(tile.biome, Season.Winter).snow : 0f;
+
     private void RefreshSnow()
     {
         _snowDirty = false;
@@ -691,7 +695,7 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
         for (int i = 0; i < _snow.Length; i++)
         {
             HexTileData tile = _tileSystem.GetTileDataFromPlanet(i, _planet.planetIndex);
-            _snow[i] = tile != null && tile.hasSnow;
+            _snow[i] = tile != null ? WinterSnow(tile) : 0f;
             _turnsInAutumn[i] = tile != null && VegetationDatabase.TurnsInAutumn(tile.biome);
         }
         _tileStatesDirty = true;

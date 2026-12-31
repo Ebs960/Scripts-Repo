@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Long-Range Sights
   m_EditorClassIdentifier: Assembly-CSharp::AbilityData
   abilityName: Long-Range Sights
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: b67a7a6d8304f79db289a8ad8ed54493, type: 3}
   description: Precision sights increase effective range and deliberate-fire accuracy.
   requiredLevel: 1
   attackModifier: 0

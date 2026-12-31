@@ -217,7 +217,7 @@ public class CrisisMissionTrackerUI : MonoBehaviour
     {
         playerCiv = ResolvePlayerCivilization();
         bool show = playerCiv != null && subscribedCrisisManager != null && subscribedCrisisManager.ActiveCrisis != null;
-        if (trackerRoot != null) trackerRoot.SetActive(show);
+        if (trackerRoot != null) trackerRoot.SetActive(show && !trackerHidden);
         if (!show)
         {
             HideDetails();
@@ -227,6 +227,35 @@ public class CrisisMissionTrackerUI : MonoBehaviour
         RefreshCrisisHeader();
         RefreshMission();
         if (IsDetailVisible) PopulateDetails();
+    }
+
+    private bool trackerHidden;
+
+    /// <summary>Another part of the screen tells of the crisis; only the details window stays in use.</summary>
+    public void HideTracker()
+    {
+        trackerHidden = true;
+        if (trackerRoot != null) trackerRoot.SetActive(false);
+    }
+
+    /// <summary>The name of the crisis and how far the player's mission has come, or false when all is quiet.</summary>
+    public bool TryGetHeadline(out string crisisName, out string missionLine)
+    {
+        crisisName = missionLine = string.Empty;
+        CrisisData crisis = subscribedCrisisManager != null ? subscribedCrisisManager.ActiveCrisis : null;
+        if (crisis == null || playerCiv == null) return false;
+        crisisName = string.IsNullOrWhiteSpace(crisis.crisisName) ? "Crisis" : crisis.crisisName;
+        var state = GetPlayerMission();
+        if (state == null)
+        {
+            missionLine = FormatPhaseLabel(subscribedCrisisManager.CurrentPhase) + "  •  no active mission";
+            return true;
+        }
+        int current = subscribedCrisisManager.GetCurrentObjectiveProgress(state), target = Mathf.Max(1, subscribedCrisisManager.GetCurrentObjectiveTarget(state));
+        string progress = state.CurrentObjective != null && state.CurrentObjective.type == MissionData.ObjectiveType.SurviveTurns
+            ? $"{Mathf.Max(0, target - current)} turns left" : FormatProgress(state.CurrentObjective, current, target);
+        missionLine = $"{(string.IsNullOrWhiteSpace(state.mission.missionName) ? "Mission" : state.mission.missionName)}  •  {progress}";
+        return true;
     }
 
     private void RefreshCrisisHeader()

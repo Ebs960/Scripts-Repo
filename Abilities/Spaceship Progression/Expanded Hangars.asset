@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Expanded Hangars
   m_EditorClassIdentifier: Assembly-CSharp::AbilityData
   abilityName: Expanded Hangars
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 3f4c63ad9de4392f5b833c39efca7921, type: 3}
   description: Refitted carrier bays support an additional fighter wing.
   requiredLevel: 2
   attackModifier: 0

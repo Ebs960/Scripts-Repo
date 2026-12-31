@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PantheonData
   pantheonName: Fertility God
   description: The power of fertility sanctifies abundance across field, herd, and settlement.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: fbd8701a538c1679af7fc078cc739cb6, type: 3}
   faithCost: 24
   tier: 1
   canUpgradeToGod: 0

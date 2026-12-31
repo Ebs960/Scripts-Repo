@@ -33,6 +33,20 @@ public static class ResourceCache
 
     public static EquipmentDatabase GetEquipmentDatabase() => _equipmentDatabase;
 
+    /// <summary>A status effect by the name of its asset, or null.</summary>
+    public static StatusEffectData FindStatusEffect(string assetName) =>
+        string.IsNullOrEmpty(assetName) ? null : FindStatusEffect(effect => effect.name == assetName);
+
+    /// <summary>The first status effect of a type, or null.</summary>
+    public static StatusEffectData FindStatusEffect(StatusEffectType type) => FindStatusEffect(effect => effect.effectType == type);
+
+    private static StatusEffectData FindStatusEffect(System.Predicate<StatusEffectData> match)
+    {
+        GetAllEquipment(); // loads the database
+        StatusEffectData[] effects = _equipmentDatabase != null ? _equipmentDatabase.equipmentStatusEffects : null;
+        return effects != null ? System.Array.Find(effects, effect => effect != null && match(effect)) : null;
+    }
+
     /// <summary>
     /// Assign a ResearchDatabase at runtime (useful for GameManager/TechManager wiring).
     /// If set, `GetAllTechData()` and `GetAllCultureData()` will prefer the database contents.

@@ -42,6 +42,7 @@ public readonly struct CityReligionInfo
 public static class ReligionPresentation
 {
     public static string ReligionName(ReligionData religion) => religion != null ? religion.religionName : "None";
+    public static string ReligionLabel(ReligionData religion) => religion != null ? InlineIcon.Label(religion.icon, religion.religionName) : "None";
 
     public static string ReligionRequirements(ReligionData religion)
     {
@@ -88,7 +89,7 @@ public static class ReligionPresentation
     {
         var rows = new List<string>();
         foreach (var city in cities)
-            rows.Add($"{city.Name}: {ReligionName(city.MajorityReligion)} | Holy Site: {(city.HasHolySite ? "Yes" : "No")} | State religion: {(city.MatchesStateReligion ? "Matches" : "No match")}");
+            rows.Add($"{city.Name}: {ReligionLabel(city.MajorityReligion)} | Holy Site: {(city.HasHolySite ? "Yes" : "No")} | State religion: {(city.MatchesStateReligion ? "Matches" : "No match")}");
         return rows.Count > 0 ? string.Join("\n", rows) : "No cities.";
     }
 }

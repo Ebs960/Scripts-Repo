@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PantheonData
   pantheonName: Fertility Spirit
   description: Life multiplies through fertile soil, animals, and healthy households.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 5a41c097fb4225800dac5cfe8c670aa7, type: 3}
   faithCost: 12
   tier: 0
   canUpgradeToGod: 1

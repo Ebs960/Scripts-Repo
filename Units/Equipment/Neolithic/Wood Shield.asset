@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   stableId: equipment.wooden.shield
   equipmentName: Wooden Shield
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 94a65d5a4ba5220d09feff2b355e9214, type: 3}
   equipmentPrefab: {fileID: 4771503000000000011, guid: d73b831dd83a4a81a239925bb9fbebb0, type: 3}
   cultureGroupVisualOverrides:
   - cultureGroup: 0

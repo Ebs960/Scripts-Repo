@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Advanced Sensors
   m_EditorClassIdentifier: Assembly-CSharp::AbilityData
   abilityName: Advanced Sensors
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 8b941ad5ffb88f08849d2d2a035b2086, type: 3}
   description: Upgraded sensor crews extend ship vision and improve firing solutions.
   requiredLevel: 2
   attackModifier: 0

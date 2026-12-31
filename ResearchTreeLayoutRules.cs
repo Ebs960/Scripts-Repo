@@ -41,7 +41,7 @@ public static class ResearchTreeLayoutRules
         }
         var settings = new TreeLayoutSettings
         {
-            nodeWidth = nodeSize.x, nodeHeight = nodeSize.y, height = TreePanorama.LogicalHeight, topPadding = topPadding
+            nodeWidth = nodeSize.x, nodeHeight = nodeSize.y, height = TreePanorama.LogicalHeight, topPadding = topPadding, bottomPadding = 20f, verticalGap = 20f
         };
         if (runtime) settings.iterations = RuntimeIterations;
         return TreeLayoutSolver.Solve(nodes, regions, settings);

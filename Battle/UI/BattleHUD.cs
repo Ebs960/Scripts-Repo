@@ -591,10 +591,26 @@ public sealed class BattleHUD : MonoBehaviour
         for (int i = 0; i < unit.StatusEffects.Count; i++)
         {
             var effect = unit.StatusEffects[i];
-            string name = effect.Type == BattleStatusEffectType.EquipmentSlow ? "Slowed" : BattleUIUtil.Humanize(effect.Type.ToString());
-            parts.Add($"<color=#f27369>{name} ({effect.RemainingRounds})</color>");
+            StatusEffectData look = effect.Source != null ? effect.Source : TypicalEffect(effect.Type);
+            string name = effect.Source != null && !string.IsNullOrWhiteSpace(effect.Source.effectName) ? effect.Source.effectName
+                : effect.Type == BattleStatusEffectType.EquipmentSlow ? "Slowed" : BattleUIUtil.Humanize(effect.Type.ToString());
+            string rounds = effect.RemainingRounds == 1 ? "1 round" : $"{effect.RemainingRounds} rounds";
+            parts.Add($"{InlineIcon.Tag(look != null ? look.icon : null)} <color=#f27369>{name} ({rounds})</color>".TrimStart());
         }
         return string.Join("  |  ", parts);
+    }
+
+    // Effects that come from a unit's own ability have no equipment behind them, but look like their relatives that do.
+    private static StatusEffectData TypicalEffect(BattleStatusEffectType type)
+    {
+        switch (type)
+        {
+            case BattleStatusEffectType.Exposed: return ResourceCache.FindStatusEffect(StatusEffectType.Expose);
+            case BattleStatusEffectType.Poisoned: return ResourceCache.FindStatusEffect(StatusEffectType.Poison);
+            case BattleStatusEffectType.Burning: return ResourceCache.FindStatusEffect(StatusEffectType.Burn);
+            case BattleStatusEffectType.Suppressed: return ResourceCache.FindStatusEffect(StatusEffectType.Suppression);
+            default: return ResourceCache.FindStatusEffect(StatusEffectType.Slow);
+        }
     }
 
     // -------------------------------------------------------- combat controls

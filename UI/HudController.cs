@@ -164,13 +164,14 @@ public class HudController : MonoBehaviour
         if (cultureProgress != null)
             cultureProgress.Bind(currentCiv);
 
-        if (crisisMissionDropdown != null)
+        // The dropdowns are only filled where they are on display.
+        if (crisisMissionDropdown != null && crisisMissionDropdown.isActiveAndEnabled)
             crisisMissionDropdown.SetCurrentCivilization(currentCiv);
 
-        if (governmentDropdown != null)
+        if (governmentDropdown != null && governmentDropdown.isActiveAndEnabled)
             governmentDropdown.Bind(currentCiv);
 
-        if (politicalAffairsDropdown != null)
+        if (politicalAffairsDropdown != null && politicalAffairsDropdown.isActiveAndEnabled)
             politicalAffairsDropdown.Bind(currentCiv);
     }
 

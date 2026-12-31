@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PantheonData
   pantheonName: Ancestor Spirit
   description: The remembered dead guide the living through story and tradition.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 7b7d4c0f2322e7d0f54cc6ce43d217cc, type: 3}
   faithCost: 12
   tier: 0
   canUpgradeToGod: 1

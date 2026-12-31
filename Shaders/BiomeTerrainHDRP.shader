@@ -83,9 +83,6 @@ Shader "Custom/BiomeTerrainHDRP"
         _SnowSmoothness ("Snow Smoothness", Range(0, 1)) = 0.3
 
         [Header(Overlays)]
-        _FogMask ("Fog Mask", 2D) = "black" {}
-        _EnableFog ("Enable Fog Overlay", Float) = 0
-        _TerrainFogColor ("Fog Color", Color) = (0.15, 0.15, 0.2, 0.85)
         _MapModeOverlay ("Campaign Map Mode Overlay", 2D) = "black" {}
         _EnableMapMode ("Enable Campaign Map Mode", Float) = 0
 
@@ -234,7 +231,6 @@ Shader "Custom/BiomeTerrainHDRP"
     TEXTURE2D(_BiomeEmissiveMapTex);
     TEXTURE2D(_TileSeasonMask);
     TEXTURE2D(_FreezeMaskTex);
-    TEXTURE2D(_FogMask);
     TEXTURE2D(_MapModeOverlay);
     TEXTURE2D(_SliceToBiomeMap);
     TEXTURE2D(_CampaignSliceAverageTex);
@@ -265,8 +261,6 @@ Shader "Custom/BiomeTerrainHDRP"
     float _SmoothnessMultiplier;
     float4 _SnowColor;
     float _SnowSmoothness;
-    float _EnableFog;
-    float4 _TerrainFogColor;
     float _EnableMapMode;
     float _HighlightTileIndex;
     float4 _HighlightColor;
@@ -383,6 +377,7 @@ Shader "Custom/BiomeTerrainHDRP"
     }
 
     #include "CampaignGround.hlsl"
+    #include "MapTiles.hlsl"
 
     // Per-biome arrays (set via SetVectorArray from C#, max 64 biomes)
     float4 _BiomeParams[64];
@@ -1827,28 +1822,20 @@ Shader "Custom/BiomeTerrainHDRP"
                 }
 
                 // Gameplay presentation is applied after the terrain material and lighting.
-                if (_EnableFog > 0.5)
-                {
-                    float fogOpacity = saturate(SAMPLE_TEXTURE2D(_FogMask, sampler_BiomeIndexMap, uv).r
-                        * _TerrainFogColor.a);
-                    finalColor = lerp(finalColor, _TerrainFogColor.rgb, fogOpacity);
-                }
                 if (_EnableMapMode > 0.5)
                 {
                     float4 mapModeColor = SAMPLE_TEXTURE2D(_MapModeOverlay, sampler_BiomeIndexMap, uv);
                     finalColor = lerp(finalColor, mapModeColor.rgb, saturate(mapModeColor.a));
                 }
+                // Borders and the hovered tile. Below the water line the sheet on the water carries them instead.
+                float2 onMap = (uv - 0.5) * float2(_MapWidth, _MapHeight);
+                float dry = step(_WaterMarkHeight, worldPos.y);
+                float4 border = TerritoryBorder(onMap, _HexLattice);
+                finalColor = lerp(finalColor, border.rgb, border.a * dry);
                 if (_EnableTerrainHighlights > 0.5 && _HighlightTileIndex >= 0.0)
                 {
-                    int currentTile = input.selection.x > 0.5 ? (int)round(input.selection.x)-1 : DecodeTileIndex(uv);
-                    if (currentTile == (int)_HighlightTileIndex && input.relief.x < 0.1)
-                    {
-                        float edge = input.selection.y;
-                        float fringe = max(0.022,1.5*fwidth(edge));
-                        float rim = smoothstep(0.93-fringe,0.98,edge);
-                        finalColor = lerp(finalColor, lerp(_HighlightColor.rgb,float3(0.86,0.58,0.19),rim),
-                            lerp(min(0.12,_HighlightColor.a*0.55),0.8,rim));
-                    }
+                    float4 mark = MarkedTile(TileEdge(onMap, (int)(_HighlightTileIndex + 0.5), _HexLattice), _HighlightColor);
+                    finalColor = lerp(finalColor, mark.rgb, mark.a * dry);
                 }
 
                 // ==========================================================

@@ -11,8 +11,12 @@ using static GameManager;
 /// - Yield displays (food, gold, policy points with per-turn deltas)
 /// - Resource category displays (manually placed widgets)
 /// </summary>
-public class HudTopBar : MonoBehaviour
+public partial class HudTopBar : MonoBehaviour
 {
+    [Header("Layout")]
+    [Tooltip("Arrange the main screen in four corners. Off brings back the arrangement of the prefab.")]
+    [SerializeField] private bool fourCorners = true;
+
     [Header("Info Display")]
     [SerializeField] private TextMeshProUGUI civNameText;
     [SerializeField] private RectTransform campaignBar;
@@ -107,6 +111,7 @@ public class HudTopBar : MonoBehaviour
         UpdateTurnChangePanelForCurrentTurn();
         UpdateEndTurnButtonState();
         UpdateTradeButtonState();
+        RefreshCorners();
     }
 
     private void OnEnable()
@@ -276,6 +281,7 @@ public class HudTopBar : MonoBehaviour
         if (Time.unscaledTime < nextTradeRefresh) return;
         nextTradeRefresh = Time.unscaledTime + 0.25f;
         UpdateTradeButtonState();
+        WatchCorners();
     }
 
     private void UpdateTradeButtonState()

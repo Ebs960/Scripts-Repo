@@ -15,7 +15,7 @@ MonoBehaviour:
   techName: Mosaics
   techAge: 5
   description: "Colored stone and glass, set piece by piece into wet plaster. A single floor can keep a workshop busy for years."
-  techIcon: {fileID: 0}
+  techIcon: {fileID: 21300000, guid: 112e44dd7b6ff2ec3c2c7b46bd6be02c, type: 3}
   positionHint: 0
   category: 0
   techColor: {r: 1, g: 1, b: 1, a: 1}

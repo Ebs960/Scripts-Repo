@@ -15,7 +15,7 @@ MonoBehaviour:
   techName: Acoustics
   techAge: 8
   description: "Why does a whisper carry in one hall and vanish in another? Builders study the question, and begin to shape vaults and domes for the sake of music."
-  techIcon: {fileID: 0}
+  techIcon: {fileID: 21300000, guid: 29d6886da97b78abc8aa717eb0a9bc45, type: 3}
   positionHint: 0
   category: 3
   techColor: {r: 1, g: 1, b: 1, a: 1}

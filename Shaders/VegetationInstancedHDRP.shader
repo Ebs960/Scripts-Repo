@@ -12,7 +12,7 @@ Shader "Custom/VegetationInstancedHDRP"
         [Toggle] _AlphaClip ("Alpha Clip", Float) = 0
         _AlphaCutoff ("Alpha Cutoff", Range(0, 1)) = 0.5
         _Translucency ("Translucency", Range(0, 1)) = 0.2
-        _SnowStrength ("Snow Strength", Range(0, 1)) = 0.65
+        _SnowStrength ("Snow Strength", Range(0, 1)) = 1
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 0
     }
 
@@ -68,7 +68,7 @@ Shader "Custom/VegetationInstancedHDRP"
     float _VegShadowDistance;
     float4 _VegLodRange;   // x near switch, y far switch, z near band, w far band (world units)
     float4 _VegThinning;   // x thinning start, y max distance, z minimum density
-    float4 _VegModel;      // x model height (model units), y wind response, z unused, w foliage (snow) flag
+    float4 _VegModel;      // x model height (model units), y wind response, z grass flag, w foliage flag
     float4 _VegSeasonTint;
 
     // Globals (Shader.SetGlobal*) written by the active vegetation renderer.
@@ -79,9 +79,9 @@ Shader "Custom/VegetationInstancedHDRP"
     float4 _VegLightColor;     // rgb color, a directional strength
     float4 _VegSkyAmbient;     // rgb sky, a ambient floor
     float4 _VegGroundAmbient;  // rgb ground bounce, a wrap
-    float4 _VegFogColor;       // rgb, a opacity on explored-but-not-visible tiles
     float4 _LandHaze;          // x start, y end, z strength, w desaturation (shared with the campaign ground)
     float4 _LandHazeColor;
+    float _GlobalSnowAmount;   // 0 outside winter, 1 in winter; fades with the snow on the ground
     float _VegShadowStrength;  // how strongly the sun shadow darkens plants, matching the ground
 
     struct Attributes
@@ -103,6 +103,7 @@ Shader "Custom/VegetationInstancedHDRP"
         float haze : TEXCOORD5;
         float3 positionRWS : TEXCOORD6;
         float4 fade : TEXCOORD3; // x fade in, y fade out, z fog state, w snow
+        float3 snowPosition : TEXCOORD7; // place on the plant, in plant heights
     };
 
     bool ResolveInstance(uint id, out VegInstance instance, out float4x4 root)
@@ -159,11 +160,15 @@ Shader "Custom/VegetationInstancedHDRP"
         // Distance thinning: instances with a high random value shrink away first, smoothly.
         float thin = saturate((dist - _VegThinning.x) / max(_VegThinning.y - _VegThinning.x, 0.001));
         float density = lerp(1.0, _VegThinning.z, thin) * _VegThinning.w;
+        uint state = instance.tile < (uint)_VegTileStateCount ? _VegTileStates[instance.tile] : 2u;
+        float snow = ((state >> 4) & 15u) / 15.0 * saturate(_GlobalSnowAmount) * _SnowStrength;
+        // Snow buries most of the grass; what is left stands lower.
+        float buried = snow * _VegModel.z;
+        density *= 1.0 - 0.55 * buried;
         float shrink = saturate((density - instance.random) / 0.08);
         if (shrink <= 0.0)
             return Culled();
 
-        uint state = instance.tile < (uint)_VegTileStateCount ? _VegTileStates[instance.tile] : 2u;
         uint fog = state & 3u;
         if (fog == 0u)
             return Culled();
@@ -173,7 +178,7 @@ Shader "Custom/VegetationInstancedHDRP"
         float s, c;
         sincos(instance.yaw, s, c);
         float scale = instance.scale * shrink;
-        float3 local = instance.position + RotateYaw(positionMS, s, c) * scale;
+        float3 local = instance.position + RotateYaw(positionMS, s, c) * scale * float3(1.0, 1.0 - 0.5 * buried, 1.0);
         local.y += dot(instance.slope, local.xz - instance.position.xz);
         float3 positionWS = mul(root, float4(local, 1.0)).xyz;
         float3 normalWS = normalize(mul((float3x3)root, RotateYaw(normalMS, s, c)));
@@ -208,8 +213,39 @@ Shader "Custom/VegetationInstancedHDRP"
         float hazeDistance = max(0.0, distance(positionWS, _VegCameraPositionWS.xyz) - 1.15 * abs(_VegCameraPositionWS.y - positionWS.y));
         o.haze = _LandHaze.z > 0.0 ? smoothstep(_LandHaze.x, max(_LandHaze.x + 0.01, _LandHaze.y), hazeDistance) : 0.0;
         o.shadowFade = saturate((_VegShadowDistance-dist)/max(0.01,_VegShadowDistance*0.17));
-        o.fade = float4(fadeIn, fadeOut, (float)fog, (state & 4u) != 0u ? 1.0 : 0.0);
+        o.fade = float4(fadeIn, fadeOut, (float)fog, snow);
+        o.snowPosition = positionMS / max(0.0001, _VegModel.x) + instance.random * 19.0;
         return o;
+    }
+
+    float SnowHash(float3 p)
+    {
+        p = frac(p * 0.3183099 + 0.1);
+        p *= 17.0;
+        return frac(p.x * p.y * p.z * (p.x + p.y + p.z));
+    }
+
+    float SnowNoise(float3 p)
+    {
+        float3 i = floor(p);
+        float3 f = frac(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return lerp(
+            lerp(lerp(SnowHash(i), SnowHash(i + float3(1, 0, 0)), f.x), lerp(SnowHash(i + float3(0, 1, 0)), SnowHash(i + float3(1, 1, 0)), f.x), f.y),
+            lerp(lerp(SnowHash(i + float3(0, 0, 1)), SnowHash(i + float3(1, 0, 1)), f.x), lerp(SnowHash(i + float3(0, 1, 1)), SnowHash(i + float3(1, 1, 1)), f.x), f.y), f.z);
+    }
+
+    // Snow lies on what faces the sky: the tops of crowns, branches and stones first, in patches, never underneath.
+    float SnowCover(Varyings input, float3 normalWS)
+    {
+        float amount = input.fade.w;
+        if (amount <= 0.004) return 0.0;
+        if (_VegModel.z > 0.5) return amount * lerp(0.62, 0.95, input.color.a);
+        float up = normalWS.y * 0.5 + 0.5;
+        float rest = _VegModel.w > 0.5 ? up * 0.62 + input.color.a * 0.38 : up;
+        float patchy = SnowNoise(input.snowPosition * 9.0) * 0.65 + SnowNoise(input.snowPosition * 23.0) * 0.35;
+        float edge = 1.0 - amount * 0.62;
+        return smoothstep(edge - 0.10, edge + 0.12, rest + (patchy - 0.5) * 0.34) * saturate(amount * 1.6) * 0.96;
     }
 
     float VegDither(float4 positionCS)
@@ -279,6 +315,8 @@ Shader "Custom/VegetationInstancedHDRP"
                 float3 albedo = texel.rgb * _BaseColor.rgb * input.color.rgb;
                 float3 n = normalize(input.normalWS);
                 if (!isFrontFace) n = -n;
+                float snow = SnowCover(input, n);
+                albedo = lerp(albedo, float3(0.82, 0.84, 0.88), snow);
 
                 // Same sun, sky and exposure as the ground, units and cities (see SceneLight.hlsl).
                 float3 lightDir = normalize(SceneSunDirection());
@@ -289,10 +327,10 @@ Shader "Custom/VegetationInstancedHDRP"
                 float3 lightColor = SceneSunColor() * SceneSunShadow(input.positionCS, input.positionRWS, float3(0.0, 1.0, 0.0), _VegShadowStrength);
                 float3 direct = ndotl * lightColor;
                 // Leaves let light through: a soft glow on the far side, strongest when looking toward the sun.
-                float leaf = saturate((albedo.g - max(albedo.r * 0.85, albedo.b)) * 14.0);
+                float leaf = saturate((albedo.g - max(albedo.r * 0.85, albedo.b)) * 14.0) * (1.0 - snow);
                 float3 viewDir = normalize(-input.positionRWS);
                 float through = saturate(dot(-n, lightDir)) * 0.6 + pow(saturate(dot(viewDir, -normalize(lightDir + n * 0.4))), 3.0);
-                float3 transmitted = through * (_Translucency + 0.35 * leaf) * float3(1.15, 1.1, 0.6) * lightColor;
+                float3 transmitted = through * (_Translucency * (1.0 - snow) + 0.35 * leaf) * float3(1.15, 1.1, 0.6) * lightColor;
                 // Crowns are darker inside and below, and everything darkens where it touches something.
                 float crown = _UseVertexColor > 0.5 ? 1.0 : lerp(0.75, 1.0, smoothstep(0.2, 0.95, input.color.a));
                 float contactAO = 1.0 - LOAD_TEXTURE2D_X(_AmbientOcclusionTexture, uint2(input.positionCS.xy)).x;
@@ -300,18 +338,8 @@ Shader "Custom/VegetationInstancedHDRP"
                 shade = min(shade, 2.5);
                 float3 color = albedo * shade;
 
-                if (input.fade.w > 0.5 && _VegModel.w > 0.5)
-                {
-                    float snow = saturate(n.y * 1.4 - 0.2) * _SnowStrength;
-                    color = lerp(color, float3(0.9, 0.92, 0.95) * shade, snow);
-                }
-
                 float luma = dot(color, float3(0.2126, 0.7152, 0.0722));
                 color = lerp(lerp(color, luma.xxx, input.haze * _LandHaze.w), _LandHazeColor.rgb, input.haze * _LandHaze.z);
-
-                // Explored but not currently visible: match the terrain's fog tint.
-                if (input.fade.z < 1.5)
-                    color = lerp(color, _VegFogColor.rgb, saturate(_VegFogColor.a));
 
                 return float4(color, 1.0);
             }

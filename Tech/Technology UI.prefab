@@ -134,7 +134,7 @@ MonoBehaviour:
   hoverPopupTitleFont: {fileID: 11400000, guid: 3f361fc091f69a748ae8db5ca0151f34, type: 2}
   useCustomLayout: 1
   layoutJson: {fileID: 4900000, guid: 20bfd133f61bc29439ac55055f7966ee, type: 3}
-  techNodeSize: {x: 430, y: 176}
+  techNodeSize: {x: 480, y: 196}
   selectedTechNameText: {fileID: 7975351787395115534}
   selectedTechDescriptionText: {fileID: 3613012985550846384}
   selectedTechCostText: {fileID: 514607570832196910}

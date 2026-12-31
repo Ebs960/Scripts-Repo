@@ -267,7 +267,7 @@ public class TechUI : MonoBehaviour
         if (techButtonUI == null) techButtonUI = techNode.AddComponent<TechButtonUI>();
         techButtonUI.Initialize(tech, this);
         techButtons.Add(techButtonUI);
-        if (unlockIndex != null) techButtonUI.SetDetails($"{tech.scienceCost:0} Science", unlockIndex.For(tech));
+        if (unlockIndex != null) techButtonUI.SetDetails(unlockIndex.For(tech));
 
         // Wire UI interactions for dynamically created tech node
         if (UIManager.Instance != null)
@@ -499,7 +499,7 @@ public class TechUI : MonoBehaviour
         bool completed = playerCiv?.researchedTechs != null && playerCiv.researchedTechs.Contains(tech);
         bool active = playerCiv != null && playerCiv.currentTech == tech;
         bool available = !completed && playerCiv != null && playerCiv.CanResearch(tech);
-        var info = ResearchPopupInfo.Create(tech.techName, tech.techIcon, tech.techAge,
+        var info = ResearchPopupInfo.Create(tech.techName, tech.techIcon,
             completed ? ResearchPopupStatus.Completed : active ? ResearchPopupStatus.Active : available ? ResearchPopupStatus.Available : ResearchPopupStatus.Locked,
             tech.scienceCost, active ? playerCiv.currentTechProgress : 0, GetTotalSciencePerTurn(playerCiv), "Science");
         info.description = tech.description;

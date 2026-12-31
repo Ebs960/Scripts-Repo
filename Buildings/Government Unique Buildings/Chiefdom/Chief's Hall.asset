@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Chief's Hall
   m_EditorClassIdentifier: Assembly-CSharp::BuildingData
   buildingName: Chief's Hall
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 752a9ea1290cd23e31e3b66d78178860, type: 3}
   description: A timber hall where the chief receives tribute, settles disputes, and directs communal labor through personal authority. Provides +2 Policy Points, +4 Order, +10% Production in this city, and +10% Gold in this city.
   buildingPrefab: {fileID: 0}
   civVisualOverrides: []

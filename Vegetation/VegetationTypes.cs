@@ -71,13 +71,15 @@ public static class VegetationTileState
     public const uint Explored = 1u;
     public const uint Visible = 2u;
     public const uint FogMask = 3u;
-    public const uint SnowBit = 4u;
     public const uint SeasonTintBit = 8u;
+    public const int SnowShift = 4;
+    public const uint SnowLevels = 15u;
 
-    public static uint Pack(int mergedFogState, bool snow, bool seasonTint = false)
+    /// <param name="winterSnow">How much snow lies here in winter, 0..1. The season itself comes from _GlobalSnowAmount.</param>
+    public static uint Pack(int mergedFogState, float winterSnow, bool seasonTint = false)
     {
         uint fog = mergedFogState >= 2 ? Visible : mergedFogState == 1 ? Explored : Hidden;
-        return fog | (snow ? SnowBit : 0u) | (seasonTint ? SeasonTintBit : 0u);
+        return fog | ((uint)Mathf.RoundToInt(Mathf.Clamp01(winterSnow) * SnowLevels) << SnowShift) | (seasonTint ? SeasonTintBit : 0u);
     }
 }
 
@@ -93,7 +95,6 @@ public struct VegetationLighting
     public Color skyAmbient;
     public Color groundAmbient;
     public float wrap;
-    public Color fogColor;
 
     public static VegetationLighting Default => new VegetationLighting
     {
@@ -104,7 +105,6 @@ public struct VegetationLighting
         skyAmbient = new Color(0.85f, 0.9f, 1f),
         groundAmbient = new Color(0.55f, 0.5f, 0.42f),
         wrap = 0.35f,
-        fogColor = new Color(0.08f, 0.09f, 0.1f, 0.55f),
     };
 
     public static VegetationLighting FromSun(Light sun)

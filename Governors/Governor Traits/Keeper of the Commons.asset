@@ -15,7 +15,7 @@ MonoBehaviour:
   traitName: Keeper of the Commons
   description: Sustained growth has convinced this governor that shared stores,
     meeting grounds, and neighborhood watches are one system of resilience.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 1621e46cd242bd7a0ec4060f5c90ade9, type: 3}
   triggerType: 10
   requiredValue: 8
   goldBonusModifier: 0

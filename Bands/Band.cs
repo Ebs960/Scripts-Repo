@@ -238,17 +238,18 @@ public sealed class Band : MonoBehaviour
         }
     }
 
-    /// <summary>0..1 share of forage and catch lost to the season. A crisis penalty replaces the ordinary winter one.</summary>
-    public float SeasonalForagePenalty
+    /// <summary>0..1 share of the forage lost to the season. Berries and other wild food are spared.</summary>
+    public float SeasonalForagePenalty => SeasonalPenalty(data != null ? data.winterForagePenalty : 0f);
+    /// <summary>0..1 share of the catch lost to the season.</summary>
+    public float SeasonalFishingPenalty => SeasonalPenalty(data != null ? data.winterFishingPenalty : 0f);
+    // A crisis penalty replaces the ordinary winter one.
+    private float SeasonalPenalty(float winter)
     {
-        get
-        {
-            float crisis = ClimateManager.Instance != null ? -ClimateManager.Instance.crisisForagingYieldModifier : 0f;
-            return Mathf.Clamp01(Mathf.Max(crisis, IsWinter && data != null ? data.winterForagePenalty : 0f));
-        }
+        float crisis = ClimateManager.Instance != null ? -ClimateManager.Instance.crisisForagingYieldModifier : 0f;
+        return Mathf.Clamp01(Mathf.Max(crisis, IsWinter ? winter : 0f));
     }
-    private float ForageMultiplier => Mathf.Max(0f, 1f + (owner != null ? owner.ActiveLegacyHuntingForagingYieldModifier : 0f)) *
-        (1f - SeasonalForagePenalty) * (1f - ForageClimatePenalty);
+    private float FoodMultiplier(float seasonalPenalty) => Mathf.Max(0f, 1f + (owner != null ? owner.ActiveLegacyHuntingForagingYieldModifier : 0f)) *
+        (1f - seasonalPenalty) * (1f - ForageClimatePenalty);
     public float ForageClimatePenalty
     {
         get
@@ -263,11 +264,29 @@ public sealed class Band : MonoBehaviour
         }
     }
     public int ForageMovementCost => data == null ? 1 : Mathf.Max(1, data.forageMovementCost);
-    public int ForageFood => data == null || data.baseForageFood <= 0 ? 0 : Mathf.Max(0, Mathf.RoundToInt(ForageMultiplier *
+    public int ForageFood => data == null || data.baseForageFood <= 0 ? 0 : Mathf.Max(0, Mathf.RoundToInt(FoodMultiplier(SeasonalForagePenalty) *
         Mathf.Max(1, data.baseForageFood + builtStructures.Where(x => x != null).Sum(x => x.forageBonus) +
             SumTech(x => x.bandForagingBonus) + ForageLandBonus)));
+    /// <summary>What grows on the Band's own tile and can be picked now, such as berries or honey. Null when there is nothing.</summary>
+    public ResourceData WildFood
+    {
+        get
+        {
+            var tile = CurrentTile;
+            var resource = tile?.resource;
+            // Forests feed a Band through the land bonus: foraging must not fell them.
+            if (owner == null || resource == null || !tile.isLand || tile.HasImprovement || !resource.canBeForaged || resource.forageFood <= 0 ||
+                resource.hideCampaignVisual || resource.requiresSpecialHarvester ||
+                (resource.requiredTech != null && !owner.researchedTechs.Contains(resource.requiredTech))) return null;
+            return ResourceManager.Instance != null && ResourceManager.Instance.GetResourceInstanceAtTile(currentTileIndex, planetIndex) != null ? resource : null;
+        }
+    }
+    /// <summary>Food in the berries or other wild food on the tile.</summary>
+    public int WildFoodAmount => WildFood is ResourceData wild ? Mathf.Max(0, Mathf.RoundToInt(wild.forageFood * FoodMultiplier(0f))) : 0;
+    /// <summary>All food one forage brings in here and now.</summary>
+    public int ForageTotal => (LandCanBeForaged ? ForageFood : 0) + WildFoodAmount;
     public int FishingMovementCost => data == null ? 1 : Mathf.Max(1, data.fishingMovementCost);
-    public int FishingFood => data == null ? 0 : Mathf.Max(0, Mathf.RoundToInt(ForageMultiplier *
+    public int FishingFood => data == null ? 0 : Mathf.Max(0, Mathf.RoundToInt(FoodMultiplier(SeasonalFishingPenalty) *
         (data.baseFishingFood + ActiveStructures.Sum(x => x.fishingBonus) +
             Mathf.Min(2, SurroundingTiles(true).Count(x => x.IsWaterTile && !x.isFrozen && x.resource != null && x.resource.forageFood > 0)))));
     public int GatherMovementCost => data == null ? 1 : Mathf.Max(1, data.gatherMovementCost);
@@ -628,17 +647,19 @@ public sealed class Band : MonoBehaviour
         if (data == null || owner == null) { reason = "This Band has no food-producing owner or data."; return false; }
         if (hasForagedThisTurn) { reason = "This Band has already foraged this turn."; return false; }
         if (currentMovePoints < ForageMovementCost) { reason = "Not enough movement to forage."; return false; }
-        if (ForageFood <= 0) { reason = "This Band cannot gather food."; return false; }
+        bool wild = WildFoodAmount > 0;
+        if (ForageFood <= 0 && !wild) { reason = "This Band cannot gather food."; return false; }
         var tile = CurrentTile;
         if (tile == null || !tile.isLand || !tile.isPassable) { reason = "Foraging requires passable land."; return false; }
         var manager = GameManager.Instance;
         if (manager == null) { reason = "Foraging is unavailable until the game is ready."; return false; }
-        var rule = GetBiomeSupplyRule(tile.biome);
-        int capacity = rule != null ? rule.forageCapacity : data.defaultForageSupplyCapacity;
-        if (capacity <= 0) { reason = "There is no forage in this biome."; return false; }
-        if (manager.BandGatheringSupplies.Available(planetIndex, currentTileIndex, ForageSupplyKey, CurrentTurn,
-            capacity, 1, GetForageRecoveryTurns(rule)) <= 0)
-        { reason = "This tile has been foraged out and needs time to recover."; return false; }
+        if (!wild && !LandCanBeForaged) { reason = "There is no forage in this biome."; return false; }
+        if (ForagesLeft <= 0)
+        {
+            int turns = manager.BandGatheringSupplies.TurnsUntilRested(planetIndex, currentTileIndex, ForageSupplyKey, CurrentTurn, data.forageRestTurns);
+            reason = $"This tile has been picked clean. Move on; it can be foraged again in {turns} {(turns == 1 ? "turn" : "turns")}.";
+            return false;
+        }
         return true;
     }
 
@@ -649,17 +670,18 @@ public sealed class Band : MonoBehaviour
             Debug.LogWarning($"[Band] Cannot forage: {reason}", this);
             return 0;
         }
-        int gathered = amount >= 0 ? Mathf.Min(amount, ForageFood) : ForageFood;
-        if (gathered == 0) return 0;
-        var tile = CurrentTile;
-        var rule = GetBiomeSupplyRule(tile.biome);
-        int capacity = rule != null ? rule.forageCapacity : data.defaultForageSupplyCapacity;
-        if (GameManager.Instance.BandGatheringSupplies.Take(planetIndex, currentTileIndex, ForageSupplyKey,
-            CurrentTurn, 1, capacity, 1, GetForageRecoveryTurns(rule)) != 1)
-            return 0;
+        if (amount == 0) return 0;
+        int gathered = LandCanBeForaged ? ForageFood : 0, picked = WildFoodAmount;
+        if (amount >= 0) gathered = Mathf.Min(amount, gathered);
+        if (gathered + picked <= 0 || !GameManager.Instance.BandGatheringSupplies.UseAndRest(planetIndex, currentTileIndex,
+            ForageSupplyKey, CurrentTurn, data.foragesPerTile, data.forageRestTurns)) return 0;
         currentMovePoints -= ForageMovementCost;
         hasForagedThisTurn = true;
-        owner.AddFood(gathered);
+        if (gathered > 0) owner.AddFood(gathered);
+        // The berries go into the stores as well and are gone until they have grown back.
+        if (picked > 0)
+            ResourceManager.Instance.ForageResource(ResourceManager.Instance.GetResourceInstanceAtTile(currentTileIndex, planetIndex), owner, picked);
+        gathered += picked;
         PlayPackedForageAnimation();
         BandForaged?.Invoke(this, gathered);
         NotifyChanged();
@@ -708,26 +730,11 @@ public sealed class Band : MonoBehaviour
     private BandBiomeSupplyRule GetBiomeSupplyRule(Biome biome) =>
         data?.biomeSupplyRules?.FirstOrDefault(x => x != null && x.biome == biome);
 
-    public int ForageSupplyAvailable
-    {
-        get
-        {
-            var tile = CurrentTile;
-            var manager = GameManager.Instance;
-            if (data == null || tile == null || manager == null) return 0;
-            var rule = GetBiomeSupplyRule(tile.biome);
-            int capacity = rule != null ? rule.forageCapacity : data.defaultForageSupplyCapacity;
-            return manager.BandGatheringSupplies.Available(planetIndex, currentTileIndex,
-                ForageSupplyKey, CurrentTurn, capacity, 1, GetForageRecoveryTurns(rule));
-        }
-    }
+    private bool LandCanBeForaged => data != null && CurrentTile is HexTileData tile && (GetBiomeSupplyRule(tile.biome)?.canForage ?? true);
 
-    private int GetForageRecoveryTurns(BandBiomeSupplyRule rule)
-    {
-        int turns = rule != null ? rule.forageRecoveryTurns : data.defaultForageRecoveryTurns;
-        return Mathf.Max(1, Mathf.CeilToInt(Mathf.Max(1, turns) *
-            (1f + SeasonalForagePenalty + ForageClimatePenalty)));
-    }
+    /// <summary>How often this tile can still be foraged before it needs a rest. All Bands share it.</summary>
+    public int ForagesLeft => data == null || GameManager.Instance == null ? 0 : GameManager.Instance.BandGatheringSupplies.UsesLeft(
+        planetIndex, currentTileIndex, ForageSupplyKey, CurrentTurn, data.foragesPerTile, data.forageRestTurns);
 
     /// <summary>Current tile stock and the quantities a single Gather action would collect.</summary>
     public List<GatheringOption> GetGatheringOptions(int tileIndex = -1)

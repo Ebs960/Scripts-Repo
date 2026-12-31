@@ -4,1393 +4,1393 @@
             "techName": "Fire",
             "position": {
                 "x": 295,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Shelter",
             "position": {
                 "x": 885,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Throwing Spear",
             "position": {
                 "x": 2065,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Tents",
             "position": {
                 "x": 2065,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Wood Cutting",
             "position": {
                 "x": 1475,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Tools",
             "position": {
                 "x": 885,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Trapping",
             "position": {
                 "x": 2065,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Fishing",
             "position": {
                 "x": 1475,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Pottery",
             "position": {
                 "x": 3410,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Animal Husbandry",
             "position": {
                 "x": 4110,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "The Hut",
             "position": {
                 "x": 2710,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Weaving",
             "position": {
                 "x": 4810,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Flint Working",
             "position": {
                 "x": 4810,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Path Making",
             "position": {
                 "x": 4110,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Bow and Arrow",
             "position": {
                 "x": 4110,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Canoe",
             "position": {
                 "x": 2710,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Composite Tools",
             "position": {
                 "x": 3410,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Agriculture",
             "position": {
                 "x": 3410,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Village Defense",
             "position": {
                 "x": 4810,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "The Sling",
             "position": {
                 "x": 6812,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Sails",
             "position": {
                 "x": 7284,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Mining",
             "position": {
                 "x": 5396,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Housing",
             "position": {
                 "x": 6340,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Copper Working",
             "position": {
                 "x": 5868,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Masonry",
             "position": {
                 "x": 5868,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Monuments",
             "position": {
                 "x": 7284,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Quarry",
             "position": {
                 "x": 5396,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Earthworks",
             "position": {
                 "x": 6812,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Annealing",
             "position": {
                 "x": 6340,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Wheel",
             "position": {
                 "x": 7870,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Bronze Working",
             "position": {
                 "x": 7870,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "City Walls",
             "position": {
                 "x": 9970,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Trade",
             "position": {
                 "x": 8570,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Plow",
             "position": {
                 "x": 9970,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Currency",
             "position": {
                 "x": 9270,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Irrigation",
             "position": {
                 "x": 8570,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Military Training",
             "position": {
                 "x": 8570,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Bronze Armor",
             "position": {
                 "x": 9270,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Carpentry",
             "position": {
                 "x": 11795,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Roads",
             "position": {
                 "x": 10615,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Iron Working",
             "position": {
                 "x": 10615,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Mathematics",
             "position": {
                 "x": 11795,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Astronomy",
             "position": {
                 "x": 12385,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Calendar",
             "position": {
                 "x": 12385,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Composite Bow",
             "position": {
                 "x": 12385,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Forts",
             "position": {
                 "x": 11205,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Cavalry",
             "position": {
                 "x": 11205,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "City Planning",
             "position": {
                 "x": 13004,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Ship Building",
             "position": {
                 "x": 13004,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Paved Roads",
             "position": {
                 "x": 13004,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Tactics",
             "position": {
                 "x": 14948,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Aqueducts",
             "position": {
                 "x": 13652,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Architecture",
             "position": {
                 "x": 14948,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Lighthouses",
             "position": {
                 "x": 13652,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Forge Welding",
             "position": {
                 "x": 13652,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Saddle",
             "position": {
                 "x": 15596,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Siege Weapons",
             "position": {
                 "x": 15596,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Mercenary Contracts",
             "position": {
                 "x": 14948,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Bazaar",
             "position": {
                 "x": 14300,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Heavy Plow",
             "position": {
                 "x": 14300,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Mosaics",
             "position": {
                 "x": 15596,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Motte and Bailey",
             "position": {
                 "x": 16892,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Mail Armor",
             "position": {
                 "x": 16244,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Hospitals",
             "position": {
                 "x": 16244,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Smithing",
             "position": {
                 "x": 17540,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Feudalism",
             "position": {
                 "x": 17540,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Refined Keel",
             "position": {
                 "x": 18188,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Silk Road",
             "position": {
                 "x": 18836,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Universities",
             "position": {
                 "x": 16892,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Feudal Levy",
             "position": {
                 "x": 18188,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Knights",
             "position": {
                 "x": 18188,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Construction",
             "position": {
                 "x": 18188,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Crossbow",
             "position": {
                 "x": 17540,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Castles",
             "position": {
                 "x": 18836,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Keep",
             "position": {
                 "x": 19455,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Paper Money",
             "position": {
                 "x": 19455,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Organs",
             "position": {
                 "x": 20045,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Royal Authority",
             "position": {
                 "x": 20045,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Windmills",
             "position": {
                 "x": 20635,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Acoustics",
             "position": {
                 "x": 20635,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Longbow",
             "position": {
                 "x": 21225,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Clockworks",
             "position": {
                 "x": 21225,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Steel",
             "position": {
                 "x": 21225,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Metallurgy",
             "position": {
                 "x": 21815,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Ocean Travel",
             "position": {
                 "x": 21815,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Printing Press",
             "position": {
                 "x": 22405,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Advanced Plate Armor",
             "position": {
                 "x": 22405,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Gunpowder",
             "position": {
                 "x": 22995,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Three Mast Sail",
             "position": {
                 "x": 22995,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Warehouses",
             "position": {
                 "x": 23585,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Cargo Ships",
             "position": {
                 "x": 23585,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Standing Army",
             "position": {
                 "x": 23585,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Colonies",
             "position": {
                 "x": 24175,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Horology",
             "position": {
                 "x": 24765,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Corporations",
             "position": {
                 "x": 24175,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Star Forts",
             "position": {
                 "x": 24765,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Watermills",
             "position": {
                 "x": 25355,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Black Powder",
             "position": {
                 "x": 25945,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Matchlock",
             "position": {
                 "x": 25355,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Naval Artillery",
             "position": {
                 "x": 25945,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Chemistry",
             "position": {
                 "x": 27990,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Copper Sheathing",
             "position": {
                 "x": 27290,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Threshing Machine",
             "position": {
                 "x": 26590,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Flintlock",
             "position": {
                 "x": 26590,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Cotton Gin",
             "position": {
                 "x": 27290,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Field Cannon",
             "position": {
                 "x": 27290,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Spinning Jenny",
             "position": {
                 "x": 27990,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Calculus",
             "position": {
                 "x": 28690,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Convoys",
             "position": {
                 "x": 28690,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Inoculation",
             "position": {
                 "x": 28690,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Percussion Cap",
             "position": {
                 "x": 30090,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Replaceable Parts",
             "position": {
                 "x": 30090,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Steam Engine",
             "position": {
                 "x": 29390,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Gatling Gun",
             "position": {
                 "x": 31490,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Hot Air Balloons",
             "position": {
                 "x": 30790,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Mass Production",
             "position": {
                 "x": 31490,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Railroad",
             "position": {
                 "x": 30790,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Telegraph",
             "position": {
                 "x": 30790,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Bessemer Process",
             "position": {
                 "x": 30090,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Vaccination",
             "position": {
                 "x": 29390,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Rifled Cannon",
             "position": {
                 "x": 32190,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Assembly Line",
             "position": {
                 "x": 32190,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Maxim Gun",
             "position": {
                 "x": 32890,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Oil Extraction",
             "position": {
                 "x": 32890,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Telephone",
             "position": {
                 "x": 32890,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Dreadnoughts",
             "position": {
                 "x": 32190,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Electricity",
             "position": {
                 "x": 34290,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Modern Medicine",
             "position": {
                 "x": 32190,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Bolt Action Rifle",
             "position": {
                 "x": 33590,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Flight",
             "position": {
                 "x": 33590,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Torpedo",
             "position": {
                 "x": 34290,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Automobiles",
             "position": {
                 "x": 34964,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Modern Warfare",
             "position": {
                 "x": 35612,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Radio",
             "position": {
                 "x": 34964,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Public Transit",
             "position": {
                 "x": 36260,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Radar",
             "position": {
                 "x": 36260,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Spinning Turret",
             "position": {
                 "x": 36260,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Aviation",
             "position": {
                 "x": 36908,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Mechanized Farming",
             "position": {
                 "x": 37556,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Motion Picture",
             "position": {
                 "x": 35612,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Jet Engine",
             "position": {
                 "x": 37556,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Rocketry",
             "position": {
                 "x": 36908,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Nuclear Energy",
             "position": {
                 "x": 37556,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Computers",
             "position": {
                 "x": 38930,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Genetics",
             "position": {
                 "x": 38230,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Stealth Aircraft",
             "position": {
                 "x": 38230,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Satellites",
             "position": {
                 "x": 38230,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Assault Rifles",
             "position": {
                 "x": 40330,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Drone Warfare",
             "position": {
                 "x": 38930,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Internet",
             "position": {
                 "x": 39630,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Video Games",
             "position": {
                 "x": 39630,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "CRISPR",
             "position": {
                 "x": 39630,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Cell Phones",
             "position": {
                 "x": 38930,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Smart Phones",
             "position": {
                 "x": 40330,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "WIFI",
             "position": {
                 "x": 40330,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Advanced Genetic Engineering",
             "position": {
                 "x": 42430,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Large Language Model",
             "position": {
                 "x": 41030,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Power Armor",
             "position": {
                 "x": 41030,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Deep Sea Mining",
             "position": {
                 "x": 41730,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Life Satellites",
             "position": {
                 "x": 43130,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Nanites",
             "position": {
                 "x": 42430,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Warbots",
             "position": {
                 "x": 41730,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Fusion Reactor",
             "position": {
                 "x": 43130,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Laser Weapons",
             "position": {
                 "x": 43130,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Nuclear Propulsion",
             "position": {
                 "x": 42430,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Planetary Settlement",
             "position": {
                 "x": 43130,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Early Terraforming",
             "position": {
                 "x": 44530,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Life Stations",
             "position": {
                 "x": 43830,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Deep Sea Habitation",
             "position": {
                 "x": 45230,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Mantle Mining",
             "position": {
                 "x": 45230,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Plasma Engine",
             "position": {
                 "x": 43830,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Plasma Weapons",
             "position": {
                 "x": 45230,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Orbital Fortifications",
             "position": {
                 "x": 44530,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Laser Swords",
             "position": {
                 "x": 45930,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Advanced Nanites",
             "position": {
                 "x": 45930,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Mega Bots",
             "position": {
                 "x": 45930,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Aquarian Military Doctrine",
             "position": {
                 "x": 45930,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Advanced Terraforming",
             "position": {
                 "x": 46575,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Force Fields",
             "position": {
                 "x": 46575,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Core Manipulation",
             "position": {
                 "x": 48345,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Gas Giant Colonization",
             "position": {
                 "x": 47165,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Gravity Control",
             "position": {
                 "x": 47755,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Oxygen Generators",
             "position": {
                 "x": 47755,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Dyson Pods",
             "position": {
                 "x": 47165,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "5D Computing",
             "position": {
                 "x": 47755,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Faster than Light Communication",
             "position": {
                 "x": 48345,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Light Speed Engine",
             "position": {
                 "x": 48345,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Black Hole Exploitation",
             "position": {
                 "x": 48345,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Antimatter Forging",
             "position": {
                 "x": 49612,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Dyson Sphere",
             "position": {
                 "x": 48964,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Faster Than Light Travel",
             "position": {
                 "x": 48964,
-                "y": -1217
+                "y": -1242.0
             }
         },
         {
             "techName": "Xenobiology",
             "position": {
                 "x": 48964,
-                "y": -805
+                "y": -810.0
             }
         },
         {
             "techName": "Anti Diamonds",
             "position": {
                 "x": 50260,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Super Nanites",
             "position": {
                 "x": 49612,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Black Hole Travel",
             "position": {
                 "x": 49612,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Post Scarcity",
             "position": {
                 "x": 50260,
-                "y": -393
+                "y": -378.0
             }
         },
         {
             "techName": "Dark Energy Manipulation",
             "position": {
                 "x": 50908,
-                "y": -1011
+                "y": -1026.0
             }
         },
         {
             "techName": "Immortality",
             "position": {
                 "x": 50908,
-                "y": -599
+                "y": -594.0
             }
         },
         {
             "techName": "Time Travel",
             "position": {
                 "x": 51556,
-                "y": -805
+                "y": -810.0
             }
         }
     ]

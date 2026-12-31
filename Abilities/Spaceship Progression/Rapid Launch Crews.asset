@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Rapid Launch Crews
   m_EditorClassIdentifier: Assembly-CSharp::AbilityData
   abilityName: Rapid Launch Crews
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 65a3ffe1ec9f5dbdc46969c740302065, type: 3}
   description: Carrier deck crews cycle strike craft faster during fleet actions.
   requiredLevel: 2
   attackModifier: 0

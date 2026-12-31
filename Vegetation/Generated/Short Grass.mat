@@ -32,7 +32,7 @@ Material:
     - _AlphaClip: 0
     - _AlphaCutoff: 0.5
     - _Cull: 0
-    - _SnowStrength: 0.65
+    - _SnowStrength: 1
     - _Translucency: 0.2
     - _UseVertexColor: 1
     m_Colors:

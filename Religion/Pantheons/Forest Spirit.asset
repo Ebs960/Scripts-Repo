@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PantheonData
   pantheonName: Forest Spirit
   description: Spirits dwell beneath the canopy and sustain those who respect the wild.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: de5b9af9eba7bc45d63f8731acc6ba7b, type: 3}
   faithCost: 12
   possibleFounderBeliefs: []
   tier: 0

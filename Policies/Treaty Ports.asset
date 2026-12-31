@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Treaty Ports
   m_EditorClassIdentifier: Assembly-CSharp::PolicyData
   policyName: Treaty Ports
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 7e262a26ca48da1dd79717e69cf241be, type: 3}
   description: Opens foreign harbors to national merchants under favorable terms. Benefits include more foreign trade and an extra trade route; however, it lowers public opinion.
   policyPointCost: 57
   requiredTechs: []

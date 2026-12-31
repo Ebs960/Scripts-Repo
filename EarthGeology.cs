@@ -87,6 +87,95 @@ public static class EarthGeology
         return land;
     }
 
+    /// <summary>
+    /// Lets land emerge around the continents until the given share of the map is dry. Coasts advance unevenly, so
+    /// bays and inland seas stay behind. Neighboring continents keep narrow straits with a few land bridges, and
+    /// continents of different worlds keep open ocean between them.
+    /// </summary>
+    /// <param name="plate">Continent every land tile belongs to, or -1. Filled in for the new land.</param>
+    /// <param name="worldOf">The world a continent belongs to.</param>
+    public static void Emerge(HexGrid grid, NoiseSampler noise, bool[] land, int[] plate, Func<int, int> worldOf, float share, int strait, int ocean, float offset)
+    {
+        int count = grid.TileCount;
+        var around = new int[count];
+        var cost = new float[count];
+        var from = new int[count];
+        var closed = new bool[count];
+        var open = new SortedSet<(float cost, int tile)>();
+        int dry = 0;
+        for (int i = 0; i < count; i++)
+        {
+            foreach (int n in grid.neighbors[i]) if (land[n]) around[i]++;
+            if (land[i] && around[i] == 6) dry++;
+            cost[i] = float.MaxValue;
+        }
+
+        // Rows between a tile and the upper or lower edge of the map. The outermost stay under water, some farther in than others.
+        int Margin(int i) => Mathf.Min(i / grid.Width, grid.Height - 1 - i / grid.Width);
+        bool Polar(int i) => Margin(i) < 9 && Margin(i) < 3 + Mathf.RoundToInt(16f * Mathf.Clamp01(Field(noise, grid, i, 7f, offset + 520f) - 0.4f));
+        float Hold(int i)
+        {
+            float bay = Field(noise, grid, i, 14f, offset), cove = Field(noise, grid, i, 6f, offset + 130f);
+            return 0.2f + 4.5f * bay * bay + 1.2f * cove * cove + 0.35f * Mathf.Max(0, 7 - Margin(i));
+        }
+        void Reach(int tile, float so, int owner)
+        {
+            foreach (int n in grid.neighbors[tile])
+            {
+                if (land[n] || closed[n] || Polar(n)) continue;
+                float next = so + Hold(n);
+                if (next >= cost[n]) continue;
+                if (cost[n] < float.MaxValue) open.Remove((cost[n], n));
+                cost[n] = next;
+                from[n] = owner;
+                open.Add((next, n));
+            }
+        }
+        for (int i = 0; i < count; i++) if (land[i] && plate[i] >= 0) Reach(i, 0f, plate[i]);
+
+        var ring = new List<int>();
+        var seen = new Dictionary<int, int>();
+        // Whether land here would close a strait or come too near to another world.
+        bool Crowded(int tile, int owner)
+        {
+            int world = worldOf(owner);
+            // The width of the ocean varies, or its shores would run side by side.
+            int wider = Mathf.RoundToInt(10f * Mathf.Clamp01(Field(noise, grid, tile, 8f, offset + 390f) - 0.35f));
+            int width = ocean + wider, narrow = strait > 1 ? strait + wider / 2 : strait;
+            ring.Clear(); seen.Clear();
+            ring.Add(tile); seen[tile] = 0;
+            for (int k = 0; k < ring.Count; k++)
+            {
+                int at = ring[k], steps = seen[at];
+                if (steps > 0 && land[at] && plate[at] != owner)
+                {
+                    if (plate[at] < 0) { if (steps == 1 && strait > 1) return true; } // islands stay islands
+                    else if (worldOf(plate[at]) != world) return true;
+                    else if (steps <= narrow && (strait > 1 || Field(noise, grid, tile, 9f, offset + 260f) < 0.6f)) return true;
+                }
+                if (steps == width) continue;
+                foreach (int n in grid.neighbors[at]) if (!seen.ContainsKey(n)) { seen[n] = steps + 1; ring.Add(n); }
+            }
+            return false;
+        }
+
+        int wanted = Mathf.RoundToInt(share * count);
+        while (open.Count > 0 && dry < wanted)
+        {
+            var next = open.Min;
+            open.Remove(next);
+            int tile = next.tile, owner = from[tile];
+            closed[tile] = true;
+            if (Crowded(tile, owner)) continue;
+            land[tile] = true;
+            plate[tile] = owner;
+            if (around[tile] == 6) dry++;
+            foreach (int n in grid.neighbors[tile])
+                if (++around[n] == 6 && land[n]) dry++;
+            Reach(tile, next.cost, owner);
+        }
+    }
+
     /// <summary>Turns small bodies of water that land encloses into land.</summary>
     public static void FillPonds(HexGrid grid, bool[] land, int largest)
     {

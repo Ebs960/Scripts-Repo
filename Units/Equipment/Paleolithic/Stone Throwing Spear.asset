@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EquipmentData
   stableId: legacy.equipment.stone.throwing.spear
   equipmentName: Throwing Spear
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: f17ba324e88a908ae49861c540b0755f, type: 3}
   equipmentPrefab: {fileID: 0}
   equipmentAge: 0
   equipmentType: 0

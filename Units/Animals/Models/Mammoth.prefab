@@ -250,8 +250,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e8c14eddfd65f6144936a9862450c897, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UnitLabel
-  iconImage: {fileID: 0}
-  tooltipRoot: {fileID: 0}
-  tooltipText: {fileID: 0}
-  alwaysShowText: 0
   offset: {x: 0, y: 8, z: 0}

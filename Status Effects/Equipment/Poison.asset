@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::StatusEffectData
   effectName: Poison
   description: Takes damage at the start of each turn.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 7d406ea36c7802c9430cd5eb9dfb7ad9, type: 3}
   effectType: 0
   stacking: 1
   baseDuration: 2

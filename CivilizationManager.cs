@@ -2871,6 +2871,13 @@ break; // Only propose one alliance per turn
             return -1;
         }
 
+        if (!enforceClimate)
+        {
+            // On a planet without the climate this people knows, anything is better than the eternal ice.
+            List<int> livable = candidates.FindAll(i => ts.GetTileData(i).biome != Biome.Arctic);
+            if (livable.Count > 0) candidates = livable;
+        }
+        candidates = PreferLargerLandmasses(candidates, planet.Grid, ts);
         int spread = Mathf.Clamp(GameSetupData.selectedStartingSpread, 0, 2);
         if (spread == 1 || occupied.Count == 0)
             return candidates[UnityEngine.Random.Range(0, candidates.Count)];
@@ -2898,6 +2905,31 @@ break; // Only propose one alliance per turn
             }
         }
         return bestTile;
+    }
+
+    // Nobody should start on an islet with no room for a second city, as long as there is anything larger.
+    private static List<int> PreferLargerLandmasses(List<int> candidates, HexGrid grid, TileSystem tiles)
+    {
+        if (tiles == null) return candidates;
+        var size = new Dictionary<int, int>();
+        var mass = new List<int>();
+        foreach (int start in candidates)
+        {
+            if (size.ContainsKey(start)) continue;
+            mass.Clear();
+            mass.Add(start);
+            size[start] = 0;
+            for (int k = 0; k < mass.Count; k++)
+                foreach (int n in grid.neighbors[mass[k]])
+                    if (!size.ContainsKey(n) && tiles.GetTileData(n) is HexTileData next && next.isLand) { size[n] = 0; mass.Add(n); }
+            foreach (int tile in mass) size[tile] = mass.Count;
+        }
+        foreach (int least in new[] { 24, 14, 7 })
+        {
+            List<int> roomy = candidates.FindAll(tile => size[tile] >= least);
+            if (roomy.Count > 0) return roomy;
+        }
+        return candidates;
     }
 
     /// <summary>
@@ -2963,32 +2995,10 @@ break; // Only propose one alliance per turn
             return;
         }
 
-        // Get the tile position in flat map space. Move camera two tiles south of the pioneer.
         var ts = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
-        Vector3 tileWorldPosition = Vector3.zero;
-        if (ts != null)
-        {
-            // Try to compute a tile four rows (south) from the pioneer's tile using the planet grid.
-            var grid = planet.Grid;
-            if (grid != null && grid.IsBuilt && pioneerTileIndex >= 0 && pioneerTileIndex < grid.TileCount)
-            {
-                int row = pioneerTileIndex / Mathf.Max(1, grid.Width);
-                int col = pioneerTileIndex % Mathf.Max(1, grid.Width);
-                int newRow = Mathf.Min(grid.Height - 1, row - 4); // four tiles south (decreasing row => south)
-                int southIndex = newRow * grid.Width + col;
-                tileWorldPosition = ts.GetTileCenterFlat(southIndex);
-            }
-            else
-            {
-                tileWorldPosition = ts.GetTileCenterFlat(pioneerTileIndex);
-            }
-        }
-
-        // Focus the camera on the pioneer and zoom in close (like Civilization start)
-        cameraManager.JumpToWorldPoint(tileWorldPosition);
-        // Zoom in to ~30% of the height range for a close-up start view
-        float startHeight = Mathf.Lerp(cameraManager.minHeight, cameraManager.maxHeight, 0.30f);
-        cameraManager.ZoomBy(cameraManager.CameraHeight - startHeight);
+        if (ts == null) return;
+        cameraManager.ResetHeight();
+        cameraManager.LookAtWorldPoint(ts.GetTileCenterFlat(pioneerTileIndex));
     }
 
     /// <summary>

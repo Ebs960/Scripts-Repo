@@ -11,7 +11,7 @@ using System.Collections.Generic;
 /// - A city is founded/captured
 /// - At the start of each turn
 /// </summary>
-public class UnitVisionManager : MonoBehaviour
+public class UnitVisionManager : MonoBehaviour, ISaveGameParticipant
 {
     public static UnitVisionManager Instance { get; private set; }
     
@@ -70,6 +70,51 @@ public class UnitVisionManager : MonoBehaviour
             Destroy(gameObject);
             return;
         }
+        SaveGameRegistry.Register(this);
+    }
+
+    void OnDestroy() => SaveGameRegistry.Unregister(this);
+
+    [System.Serializable]
+    private sealed class ExploredTiles
+    {
+        public int planet, civ;
+        public string tiles;
+    }
+
+    [System.Serializable]
+    private sealed class ExploredMaps
+    {
+        public List<ExploredTiles> maps = new List<ExploredTiles>();
+    }
+
+    public string SaveKey => "explored-map";
+
+    /// <summary>What each civilization has explored. Without it a loaded game would be under clouds again.</summary>
+    public string CaptureStateJson()
+    {
+        var save = new ExploredMaps();
+        var civs = CivilizationManager.Instance?.GetAllCivs();
+        if (civs != null && GameManager.Instance != null)
+            foreach (int planet in GameManager.Instance.GetPlanetData().Keys)
+            {
+                var tiles = TileSystem.GetForPlanet(planet);
+                if (tiles == null) continue;
+                foreach (var civ in civs)
+                {
+                    string packed = civ != null ? tiles.ExportExplored(civ.MapActorSlot) : null;
+                    if (packed != null) save.maps.Add(new ExploredTiles { planet = planet, civ = civ.MapActorSlot, tiles = packed });
+                }
+            }
+        return JsonUtility.ToJson(save);
+    }
+
+    public void RestoreStateJson(string json)
+    {
+        var save = string.IsNullOrEmpty(json) ? null : JsonUtility.FromJson<ExploredMaps>(json);
+        if (save?.maps == null) return;
+        foreach (var map in save.maps)
+            TileSystem.GetForPlanet(map.planet)?.ImportExplored(map.civ, map.tiles);
     }
     
     void Start()

@@ -85,7 +85,6 @@ public sealed class VegetationGpuRenderer : IDisposable
     private static readonly int LightColorId = Shader.PropertyToID("_VegLightColor");
     private static readonly int SkyAmbientId = Shader.PropertyToID("_VegSkyAmbient");
     private static readonly int GroundAmbientId = Shader.PropertyToID("_VegGroundAmbient");
-    private static readonly int FogColorId = Shader.PropertyToID("_VegFogColor");
 
     private readonly List<ModelBatch> _batches = new List<ModelBatch>();
     private readonly Dictionary<VegetationModel, ModelBatch> _batchByModel = new Dictionary<VegetationModel, ModelBatch>();
@@ -233,7 +232,6 @@ public sealed class VegetationGpuRenderer : IDisposable
         Shader.SetGlobalVector(LightColorId, new Vector4(lightColor.r, lightColor.g, lightColor.b, lighting.directionalStrength));
         Shader.SetGlobalVector(SkyAmbientId, new Vector4(sky.r, sky.g, sky.b, lighting.ambientFloor));
         Shader.SetGlobalVector(GroundAmbientId, new Vector4(bounce.r, bounce.g, bounce.b, lighting.wrap));
-        Shader.SetGlobalVector(FogColorId, lighting.fogColor);
         Shader.SetGlobalFloat(ShadowStrengthId, lighting.shadowStrength);
     }
 
@@ -289,7 +287,7 @@ public sealed class VegetationGpuRenderer : IDisposable
             float fade = Mathf.Max(0.001f, quality.fadeLength * unit);
             BuildLodSchedule(model, quality, unit, maxDistance);
             var thinning = new Vector4(Mathf.Min(quality.thinningStart * unit, maxDistance * 0.98f), maxDistance, quality.minimumDensity, grassFade);
-            var modelParams = new Vector4(model.nativeHeight, model.windResponse, 0f, VegetationCategories.IsFoliage(model.category) ? 1f : 0f);
+            var modelParams = new Vector4(model.nativeHeight, model.windResponse, grass ? 1f : 0f, VegetationCategories.IsFoliage(model.category) ? 1f : 0f);
 
             for (int l = 0; l < _lodIndices.Count; l++)
             {

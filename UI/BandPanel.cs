@@ -6,7 +6,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>Compact, prefab-authored management panel for the selected campaign Band.</summary>
-public sealed class BandPanel : MonoBehaviour
+public sealed partial class BandPanel : MonoBehaviour
 {
     [Serializable]
     private sealed class ProductionButtonBinding
@@ -153,10 +153,12 @@ public sealed class BandPanel : MonoBehaviour
     public void Show(Band value)
     {
         if (value != null && UIManager.Instance != null && !UIManager.Instance.TryShowPanel("BandPanel")) return;
+        if (docked && value != band && section != Section.None) Open(Section.None); // every Band starts with the low window
         band = value; selectedGarrison.Clear(); equipmentUnit = null; gameObject.SetActive(value != null);
         EnsureAdditionalStructureButtons(value);
         EnsureEquipmentProductionUI();
         EnsureGatheringButtons();
+        if (value != null) EnsureDock();
         if (value != null) Refresh();
     }
     public void Hide() { band = null; selectedGarrison.Clear(); equipmentUnit = null; gameObject.SetActive(false); UIManager.Instance?.HidePanel("BandPanel"); }
@@ -213,7 +215,7 @@ public sealed class BandPanel : MonoBehaviour
         Set(movementText, $"Movement  {band.CurrentMovePoints}/{band.StartingMovePoints}");
         SetYields(band.FoodPerTurn, yields.production, yields.gold, yields.science, yields.culture, yields.faith, yields.policyPoints);
         Set(structuresText, "Built  " + (band.BuiltStructures.Count == 0 ? "None" : string.Join(", ", band.BuiltStructures.Where(x => x != null).Select(x => x.structureName))));
-        RefreshProduction(band.GetProductionYield()); RefreshProductionButtons(); RefreshActions(); RefreshGarrison();
+        RefreshProduction(band.GetProductionYield()); RefreshProductionButtons(); RefreshActions(); RefreshGarrison(); RefreshDock();
     }
 
     private static readonly string[] YieldFallbackLabels = { "F", "P", "G", "S", "C", "Faith", "PP" };
@@ -386,13 +388,13 @@ public sealed class BandPanel : MonoBehaviour
         EnsureProductionPopup();
         var tooltip = binding.button.GetComponent<SimpleTooltipTarget>();
         if (tooltip == null) tooltip = binding.button.gameObject.AddComponent<SimpleTooltipTarget>();
-        var info = ResearchPopupInfo.Create(binding.nameText?.text, binding.icon?.sprite, TechAge.PaleolithicAge,
+        var info = ResearchPopupInfo.Create(binding.nameText?.text, binding.icon?.sprite,
             completed ? ResearchPopupStatus.Completed : inProgress ? ResearchPopupStatus.Active :
             available ? ResearchPopupStatus.Available : ResearchPopupStatus.Locked,
             binding.structure != null ? binding.structure.productionCost :
                 binding.equipment != null ? binding.equipment.productionCost : binding.unit?.bandProductionCost ?? 0,
             inProgress ? band.ProductionProgress : 0, band.GetProductionYield(binding.equipment), "Production");
-        info.age = binding.structure != null ? "Camp structure" : binding.equipment != null ? "Equipment" : "Recruitment";
+        info.kind = binding.structure != null ? "Camp structure" : binding.equipment != null ? "Equipment" : "Recruitment";
         info.description = binding.structure != null ? binding.structure.description :
             binding.equipment != null ? $"Manufacture one {binding.equipment.equipmentName} for the civilization inventory." : binding.unit?.description;
         info.bonuses = binding.structure != null ? BuildStructureDetails(binding.structure) :
@@ -428,6 +430,7 @@ public sealed class BandPanel : MonoBehaviour
         if (equipment.policyPointsPerTurn != 0) lines.Add($"{equipment.policyPointsPerTurn:+0;-0} Policy points per turn");
         if (equipment.reducesWeatherDamage && equipment.weatherDamageReduction > 0f)
             lines.Add($"{equipment.weatherDamageReduction:P0} less weather damage");
+        lines.AddRange(equipment.GetAbilityLines(true));
         if (lines.Count == 0) lines.Add("No stat bonuses listed.");
         return string.Join("\n", lines);
     }
@@ -604,15 +607,19 @@ public sealed class BandPanel : MonoBehaviour
         SetAction(packEncampButton, canChangeCampState);
         bool canForage = band.CanForage(out string forageReason);
         SetAction(forageButton, canForage);
-        string season = band.SeasonalForagePenalty > 0f ? $"\nSeason: -{band.SeasonalForagePenalty:P0}." : string.Empty;
-        if (band.ForageClimatePenalty > 0f) season += $"\nLocal climate: -{band.ForageClimatePenalty:P0}.";
+        ResourceData wild = band.WildFood;
+        string climate = band.ForageClimatePenalty > 0f ? $"\nLocal climate: -{band.ForageClimatePenalty:P0}." : string.Empty;
+        string season = band.SeasonalForagePenalty > 0f
+            ? $"\nSeason: -{band.SeasonalForagePenalty:P0}{(wild != null ? $", except on {wild.resourceName}" : "")}." : string.Empty;
+        if (wild != null)
+            season = $"\n{wild.resourceName}: +{band.WildFoodAmount} food" + (wild.regrowthTime > 0 ? $". They grow back in {wild.regrowthTime} turns, but not in winter." : ".") + season;
         string land = band.ForageLandBonus != 0 ? $"\nLocal land: {band.ForageLandBonus:+0;-0} food." : string.Empty;
         BindActionTooltip(forageButton, "Forage", (canForage
-            ? $"Add {band.ForageFood} food to civilization storage. {band.ForageSupplyAvailable} forage actions remain on this tile; costs {band.ForageMovementCost} movement."
-            : forageReason) + land + season);
+            ? $"Add {band.ForageTotal} food to civilization storage. Costs {band.ForageMovementCost} movement.\nThis tile: {band.ForagesLeft} of {data.foragesPerTile} forages left, then it rests for {data.forageRestTurns} turns."
+            : forageReason) + land + season + climate);
         bool canFish = band.CanFish(out string fishReason); SetAction(fishButton, canFish);
         BindActionTooltip(fishButton, "Fish", canFish
-            ? $"Catch {band.FishingFood} food from nearby water. Once per turn; costs {band.FishingMovementCost} movement.{season}"
+            ? $"Catch {band.FishingFood} food from nearby water. Once per turn; costs {band.FishingMovementCost} movement.{(band.SeasonalFishingPenalty > 0f ? $"\nSeason: -{band.SeasonalFishingPenalty:P0}." : "")}{climate}"
             : fishReason);
         bool canGather = band.CanGatherResources(out string gatherReason); SetAction(gatherButton, canGather);
         var gatheringOptions = band.GetGatheringOptions();
@@ -696,7 +703,7 @@ public sealed class BandPanel : MonoBehaviour
                 ? unit.GetEquippedWeapon(slot.projectile.Value) : unit.GetEquippedItem(slot.type);
             AddGarrisonEquipmentRow($"{slot.name}: {current?.equipmentName ?? "None"}" +
                 (current != null ? "  [Unequip]" : string.Empty), current != null,
-                current != null ? string.Join("\n", current.GetStatLines()) : "No item equipped.",
+                current != null ? string.Join("\n", current.GetStatLines().Concat(current.GetAbilityLines(true))) : "No item equipped.",
                 () => ChangeGarrisonEquipment(unit, slot.type, slot.projectile, null));
             var choices = owner.equipmentInventory.Where(x => x.Key != null && x.Value > 0 &&
                          x.Key.equipmentType == slot.type &&
@@ -712,7 +719,7 @@ public sealed class BandPanel : MonoBehaviour
                 var displacedShield = choice.equipmentType == EquipmentType.Weapon && choice.isTwoHanded
                     ? unit.equippedShield : null;
                 string delta = EquipmentDelta(choice, current, displacedShield);
-                string details = "Item modifier changes may differ from final unit stats.\n" + string.Join("\n", choice.GetStatLines());
+                string details = "Item modifier changes may differ from final unit stats.\n" + string.Join("\n", choice.GetStatLines().Concat(choice.GetAbilityLines(true)));
                 if (choice.isTwoHanded && unit.equippedShield != null)
                     details += "\nEquipping this weapon returns the shield to inventory.";
                 bool compatibleHands = slot.type != EquipmentType.Shield ||

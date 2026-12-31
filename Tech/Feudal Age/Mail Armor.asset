@@ -15,7 +15,7 @@ MonoBehaviour:
   techName: Mail Armor
   techAge: 7
   description: "A shirt of linked iron rings turns aside a blade and still lets a man move freely. A good one is passed from father to son."
-  techIcon: {fileID: 0}
+  techIcon: {fileID: 21300000, guid: 56cb16ef06028134d40284402db7e24b, type: 3}
   positionHint: 0
   category: 0
   techColor: {r: 1, g: 1, b: 1, a: 1}

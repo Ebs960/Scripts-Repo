@@ -1,10 +1,9 @@
+using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 /// <summary>
-/// Highlights the currently hovered tile via shader uniform.
-/// Directly uses WorldPicker for tile detection — no dependency on TileHoverSystem.
-/// Works with the shared terrain shader (uses the HexMapChunkManager shared material).
+/// Marks the tile under the cursor: gold, or red when an enemy stands there. The land, the sheet over the water
+/// and the orbit sheet draw the mark; this only tells them which tile and in which color.
 /// </summary>
 public class TileHighlighter : MonoBehaviour
 {
@@ -16,257 +15,138 @@ public class TileHighlighter : MonoBehaviour
 
     [Header("Highlight Settings")]
     [SerializeField] private bool enableHighlight = true;
-    [SerializeField] private Color highlightColor = new Color(0.78f, 0.59f, 0.25f, 0.18f);
-    [SerializeField] private float highlightWidth = 0.08f;
-    [SerializeField] private float pulseSpeed = 2f;
-    [SerializeField] private float pulseMin = 0.2f;
-    [SerializeField] private float pulseMax = 0.4f;
-    [SerializeField] private bool enablePulse = true;
+    [SerializeField] private Color tileColor = new Color(0.94f, 0.79f, 0.48f);
+    [Tooltip("Used while an enemy stands on the tile.")]
+    [SerializeField] private Color enemyColor = new Color(0.93f, 0.2f, 0.14f);
+    [Tooltip("Strength of the glow inside the rim. It breathes between these two.")]
+    [SerializeField, Range(0f, 1f)] private float glowMin = 0.2f;
+    [SerializeField, Range(0f, 1f)] private float glowMax = 0.34f;
+    [SerializeField] private float glowSpeed = 2f;
 
-    // Shader property IDs
     private static readonly int HighlightTileIndexID = Shader.PropertyToID("_HighlightTileIndex");
     private static readonly int HighlightColorID = Shader.PropertyToID("_HighlightColor");
-    private static readonly int HighlightWidthID = Shader.PropertyToID("_HighlightWidth");
-    private static readonly int EnableHighlightID = Shader.PropertyToID("_EnableTileHighlight");
+    private const float EnemyCheckSeconds = 0.15f;
 
-    // State
-    private int currentHighlightedTile = -1;
-    private Material terrainMaterial;
-    private Material orbitOverlayMaterial;
-    private Material waterSurfaceOverlayMaterial;
-    private LayerManager cachedLayerManager;
+    private readonly List<BaseUnit> units = new List<BaseUnit>();
+    private readonly List<Band> bands = new List<Band>();
+    private int tile = -1;
+    private bool enemy;
+    private float nextCheck;
+    private HexMapChunkManager map;
+    private LayerManager layers;
+    private TileSystem subscribed;
 
     private void Awake()
     {
         if (Instance == null)
             Instance = this;
         else if (Instance != this)
-        {
             Destroy(gameObject);
-            return;
-        }
-    }
-
-    private TileSystem _subscribedTS;
-
-    private void Start()
-    {
-        if (worldPicker == null)
-            worldPicker = FindAnyObjectByType<WorldPicker>();
-
-        FindTerrainMaterial();
-        SubscribeToTileSystem();
+        Shader.SetGlobalFloat(HighlightTileIndexID, -1f); // no tile yet
     }
 
     private void OnDisable()
     {
         ClearHighlight();
-        UnsubscribeFromTileSystem();
+        Subscribe(null);
     }
 
-    private void SubscribeToTileSystem()
+    private void Subscribe(TileSystem next)
     {
-        if (worldPicker == null)
-            worldPicker = FindAnyObjectByType<WorldPicker>();
-        if (worldPicker == null) return;
-
-        var ts = TileSystem.Instance;
-        if (ts == null) return;
-        if (_subscribedTS == ts) return;
-        UnsubscribeFromTileSystem();
-        _subscribedTS = ts;
-        ts.OnTileHovered += OnTileHovered;
-        ts.OnTileHoverExited += OnTileHoverExited;
-    }
-
-    private void UnsubscribeFromTileSystem()
-    {
-        if (_subscribedTS != null)
+        if (subscribed == next) return;
+        if (subscribed != null)
         {
-            _subscribedTS.OnTileHovered -= OnTileHovered;
-            _subscribedTS.OnTileHoverExited -= OnTileHoverExited;
-            _subscribedTS = null;
+            subscribed.OnTileHovered -= OnTileHovered;
+            subscribed.OnTileHoverExited -= ClearHighlight;
         }
+        subscribed = next;
+        if (subscribed != null)
+        {
+            subscribed.OnTileHovered += OnTileHovered;
+            subscribed.OnTileHoverExited += ClearHighlight;
+        }
+        ClearHighlight();
     }
 
     private void OnTileHovered(int tileIndex, Vector3 worldPos)
     {
-        if (!enableHighlight) return;
-        if (tileIndex >= 0 && tileIndex != currentHighlightedTile)
-            SetHighlightedTile(tileIndex);
-    }
-
-    private void OnTileHoverExited()
-    {
-        if (currentHighlightedTile >= 0)
-            ClearHighlight();
-    }
-
-    private void Update()
-    {
-        // Re-subscribe if TileSystem was recreated (planet switch)
-        if (_subscribedTS == null || _subscribedTS != TileSystem.Instance)
-            SubscribeToTileSystem();
-
-        // Pulse effect — only material color write, no raycast
-        if (enablePulse && currentHighlightedTile >= 0)
-        {
-            float pulse = Mathf.Lerp(pulseMin, pulseMax, (Mathf.Sin(Time.time * pulseSpeed) + 1f) * 0.5f);
-            Color pulsedColor = highlightColor;
-            pulsedColor.a = pulse;
-
-            var layer = GetActiveViewLayer();
-            bool isOrbit = layer == GameManager.PlanetLayerType.Orbit;
-
-            // Determine if the current tile is water (for surface view routing)
-            bool isSurfaceWater = false;
-            if (!isOrbit && layer == GameManager.PlanetLayerType.Surface)
-            {
-                var ts = TileSystem.Instance;
-                if (ts != null)
-                {
-                    var td = ts.GetTileData(currentHighlightedTile);
-                    if (td != null && td.waterType != TileWaterType.None)
-                        isSurfaceWater = true;
-                }
-            }
-
-            if (isOrbit && orbitOverlayMaterial != null)
-                orbitOverlayMaterial.SetColor(HighlightColorID, pulsedColor);
-            else if (isSurfaceWater && waterSurfaceOverlayMaterial != null)
-                waterSurfaceOverlayMaterial.SetColor(HighlightColorID, pulsedColor);
-            else if (terrainMaterial != null)
-                terrainMaterial.SetColor(HighlightColorID, pulsedColor);
-        }
-    }
-
-    private void FindTerrainMaterial()
-    {
-        var chunkManager = FindAnyObjectByType<HexMapChunkManager>();
-        if (chunkManager != null)
-        {
-            if (chunkManager.SharedMaterial != null)
-                terrainMaterial = chunkManager.SharedMaterial;
-            if (chunkManager.OrbitOverlayMaterial != null)
-                orbitOverlayMaterial = chunkManager.OrbitOverlayMaterial;
-            if (chunkManager.WaterSurfaceOverlayMaterial != null)
-                waterSurfaceOverlayMaterial = chunkManager.WaterSurfaceOverlayMaterial;
-        }
-    }
-
-    private GameManager.PlanetLayerType GetActiveViewLayer()
-    {
-        if (cachedLayerManager == null)
-            cachedLayerManager = FindAnyObjectByType<LayerManager>();
-        if (cachedLayerManager != null)
-            return cachedLayerManager.ActiveViewLayer;
-        return GameManager.PlanetLayerType.Surface;
+        if (enableHighlight && tileIndex >= 0) SetHighlightedTile(tileIndex);
     }
 
     public void SetHighlightedTile(int tileIndex)
     {
-        currentHighlightedTile = tileIndex;
-
-        if (terrainMaterial == null)
-            FindTerrainMaterial();
-
-        var layer = GetActiveViewLayer();
-        bool isOrbit = layer == GameManager.PlanetLayerType.Orbit;
-        bool isSurfaceWater = false;
-
-        // In surface view, check if the hovered tile is water so we highlight on the
-        // water surface overlay instead of the ocean-floor terrain mesh.
-        if (!isOrbit && layer == GameManager.PlanetLayerType.Surface)
-        {
-            var ts = TileSystem.Instance;
-            if (ts != null)
-            {
-                var td = ts.GetTileData(tileIndex);
-                if (td != null && td.waterType != TileWaterType.None)
-                    isSurfaceWater = true;
-            }
-        }
-
-        // Terrain material: highlight on land surface or underwater, clear otherwise
-        if (terrainMaterial != null)
-        {
-            if (!isOrbit && !isSurfaceWater)
-            {
-                terrainMaterial.SetFloat(EnableHighlightID, 1f);
-                terrainMaterial.SetInt(HighlightTileIndexID, tileIndex);
-                terrainMaterial.SetColor(HighlightColorID, highlightColor);
-                terrainMaterial.SetFloat(HighlightWidthID, highlightWidth);
-            }
-            else
-            {
-                terrainMaterial.SetFloat(EnableHighlightID, 0f);
-                terrainMaterial.SetInt(HighlightTileIndexID, -1);
-            }
-        }
-
-        // Water surface overlay: highlight when on a water tile in surface view
-        if (waterSurfaceOverlayMaterial != null)
-        {
-            if (isSurfaceWater)
-            {
-                waterSurfaceOverlayMaterial.SetFloat(HighlightTileIndexID, tileIndex);
-                waterSurfaceOverlayMaterial.SetColor(HighlightColorID, highlightColor);
-            }
-            else
-            {
-                waterSurfaceOverlayMaterial.SetFloat(HighlightTileIndexID, -1f);
-            }
-        }
-
-        // Orbit overlay material: highlight when in orbit, clear otherwise
-        if (orbitOverlayMaterial != null)
-        {
-            if (isOrbit)
-            {
-                orbitOverlayMaterial.SetFloat(HighlightTileIndexID, tileIndex);
-                orbitOverlayMaterial.SetColor(HighlightColorID, highlightColor);
-            }
-            else
-            {
-                orbitOverlayMaterial.SetFloat(HighlightTileIndexID, -1f);
-            }
-        }
-
-        // Globals for any shader that uses them
-        Shader.SetGlobalInt(HighlightTileIndexID, tileIndex);
-        Shader.SetGlobalColor(HighlightColorID, highlightColor);
-        Shader.SetGlobalFloat(EnableHighlightID, 1f);
+        if (tileIndex == tile) return;
+        tile = tileIndex;
+        nextCheck = 0f;
+        Show();
     }
 
     public void ClearHighlight()
     {
-        currentHighlightedTile = -1;
-
-        if (terrainMaterial != null)
-        {
-            terrainMaterial.SetFloat(EnableHighlightID, 0f);
-            terrainMaterial.SetInt(HighlightTileIndexID, -1);
-        }
-
-        if (waterSurfaceOverlayMaterial != null)
-            waterSurfaceOverlayMaterial.SetFloat(HighlightTileIndexID, -1f);
-
-        if (orbitOverlayMaterial != null)
-            orbitOverlayMaterial.SetFloat(HighlightTileIndexID, -1f);
-
-        Shader.SetGlobalFloat(EnableHighlightID, 0f);
-        Shader.SetGlobalInt(HighlightTileIndexID, -1);
+        if (tile < 0) return;
+        tile = -1;
+        Show();
     }
 
-    /// <summary>
-    /// Set highlight color at runtime.
-    /// </summary>
-    public void SetHighlightColor(Color color)
+    private void Update()
     {
-        highlightColor = color;
-        if (terrainMaterial != null && currentHighlightedTile >= 0)
+        if (worldPicker == null) worldPicker = FindAnyObjectByType<WorldPicker>();
+        // Another planet has another TileSystem.
+        Subscribe(worldPicker != null ? TileSystem.Instance : null);
+        if (tile >= 0) Show();
+    }
+
+    private void Show()
+    {
+        if (map == null) map = FindAnyObjectByType<HexMapChunkManager>();
+        if (tile >= 0 && Time.unscaledTime >= nextCheck)
         {
-            terrainMaterial.SetColor(HighlightColorID, color);
+            // Units come and go while the cursor rests.
+            nextCheck = Time.unscaledTime + EnemyCheckSeconds;
+            enemy = EnemyOn(tile);
         }
+        Color color = enemy ? enemyColor : tileColor;
+        color.a = Mathf.Lerp(glowMin, glowMax, (Mathf.Sin(Time.unscaledTime * glowSpeed) + 1f) * 0.5f);
+
+        if (map != null)
+        {
+            if (layers == null) layers = FindAnyObjectByType<LayerManager>();
+            bool orbit = layers != null && layers.ActiveViewLayer == GameManager.PlanetLayerType.Orbit;
+            Mark(map.SharedMaterial, orbit ? -1 : tile, color);
+            Mark(map.WaterSurfaceOverlayMaterial, orbit ? -1 : tile, color);
+            Mark(map.OrbitOverlayMaterial, orbit ? tile : -1, color);
+        }
+        // The clouds over unexplored land draw the mark as well.
+        Shader.SetGlobalFloat(HighlightTileIndexID, tile);
+        Shader.SetGlobalVector(HighlightColorID, color.linear);
+    }
+
+    private static void Mark(Material material, int tileIndex, Color color)
+    {
+        if (material == null) return;
+        material.SetFloat(HighlightTileIndexID, tileIndex);
+        material.SetColor(HighlightColorID, color);
+    }
+
+    // Anyone the player can see there who is neither his own nor an ally.
+    private bool EnemyOn(int tileIndex)
+    {
+        Civilization player = CivilizationManager.Instance != null ? CivilizationManager.Instance.playerCiv : null;
+        if (player == null || subscribed == null || FogOfWarSight.StateOf(subscribed, tileIndex) != 2) return false;
+        int planet = subscribed.planetIndex;
+        WorldSpatialIndex.QueryUnits(planet, tileIndex, 0, units, subscribed);
+        foreach (BaseUnit unit in units)
+            if (unit != null && IsEnemy(player, unit.owner)) return true;
+        WorldSpatialIndex.QueryBands(planet, tileIndex, 0, bands, subscribed);
+        foreach (Band band in bands)
+            if (band != null && IsEnemy(player, band.Owner)) return true;
+        return false;
+    }
+
+    private static bool IsEnemy(Civilization player, Civilization owner)
+    {
+        if (owner == null) return true; // wild animals and raiders
+        var relation = CampaignMapModeDataService.ClassifyDiplomacy(player, owner);
+        return relation != CampaignDiplomacyCategory.Self && relation != CampaignDiplomacyCategory.Friendly;
     }
 }

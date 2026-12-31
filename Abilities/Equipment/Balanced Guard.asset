@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Balanced Guard
   m_EditorClassIdentifier: Assembly-CSharp::AbilityData
   abilityName: Balanced Guard
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 7c965fccc1af9e4195397ec759aca159, type: 3}
   description: Controlled weapon handling improves melee defense without sacrificing attack.
   requiredLevel: 1
   attackModifier: 0

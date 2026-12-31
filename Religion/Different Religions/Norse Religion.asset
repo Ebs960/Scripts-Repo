@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ReligionData
   religionName: Norse Religion
   description: The pre-Christian religious traditions of the North Germanic world, involving gods, ancestors, ritual feasts, oath-taking, sacred places, and relationships with the natural world.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 3950b4209dfd517c4e747b067f592d69, type: 3}
   pantheonRequirementMode: 2
   minimumPantheonTier: 1
   compatiblePantheons: []

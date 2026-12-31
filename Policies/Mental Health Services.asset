@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Mental Health Services
   m_EditorClassIdentifier: Assembly-CSharp::PolicyData
   policyName: Mental Health Services
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: a01207c050476e27f8d0ea0bc13b25e9, type: 3}
   description: Funds clinics and counselors as part of ordinary public care. Benefits include less unrest and better public opinion; however, it brings less gold.
   policyPointCost: 63
   requiredTechs: []

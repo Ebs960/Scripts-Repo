@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -137,7 +138,7 @@ public class GovernorPanel : MonoBehaviour
         {
             if (gov.Traits != null && gov.Traits.Count > 0)
             {
-                governorTraitsText.text = string.Join("\n", gov.Traits.ConvertAll(t => t.traitName));
+                governorTraitsText.text = string.Join("\n", gov.Traits.Where(t => t != null).Select(t => InlineIcon.Label(t.icon, t.traitName)));
             }
             else
             {
@@ -191,7 +192,7 @@ public class GovernorPanel : MonoBehaviour
             var costText = entry.transform.Find("Cost")?.GetComponent<TextMeshProUGUI>();
             var assignButton = entry.transform.Find("AssignButton")?.GetComponent<Button>() ?? entry.GetComponentInChildren<Button>();
 
-            if (nameText != null) nameText.text = trait.traitName;
+            if (nameText != null) nameText.text = InlineIcon.Label(trait.icon, trait.traitName);
             if (descText != null) descText.text = trait.description;
             if (costText != null) costText.text = "Cost: 1 Policy Point";
 

@@ -105,10 +105,10 @@ public class TechButtonUI : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
         RefreshColor();
     }
 
-    public void SetDetails(string cost, System.Collections.Generic.IReadOnlyList<ResearchUnlockIndex.Entry> unlocks)
+    public void SetDetails(System.Collections.Generic.IReadOnlyList<ResearchUnlockIndex.Entry> unlocks)
     {
         if (nodeVisual == null) return;
-        nodeVisual.SetDetails(backgroundImage, techNameText, cost, unlocks);
+        nodeVisual.SetDetails(backgroundImage, techNameText, unlocks);
         RefreshColor();
     }
 

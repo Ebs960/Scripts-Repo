@@ -102,6 +102,10 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _SeaCliffTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _ShoreDistanceTex:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
@@ -164,6 +168,7 @@ Material:
     - _AlphaSrcBlend: 1
     - _Anisotropy: 0
     - _BlendMode: 0
+    - _Caustics: 0.35
     - _CoastalDepth: 0.5
     - _CoatMask: 0
     - _ColorVariation: 0.12
@@ -197,7 +202,7 @@ Material:
     - _EnergyConservingSpecularColor: 1
     - _FlowSpeed: 1.6
     - _FreezeOpaqueThreshold: 0.9
-    - _FreezeProgress: 0
+    - _FreezeProgress: 1
     - _FresnelPower: 4
     - _HeightAmplitude: 0.02
     - _HeightCenter: 0.5
@@ -250,6 +255,7 @@ Material:
     - _SpecularAAScreenSpaceVariance: 0.1
     - _SpecularAAThreshold: 0.2
     - _SpecularOcclusionMode: 1
+    - _SprayHeight: 1.5
     - _SrcBlend: 1
     - _StencilRef: 0
     - _StencilRefDepth: 8
@@ -262,7 +268,9 @@ Material:
     - _SubsurfaceMask: 1
     - _SunGlint: 0.5
     - _SupportDecals: 1
+    - _SurfStrength: 0.85
     - _SurfaceType: 0
+    - _SwellStrength: 0.6
     - _TexWorldScale: 1
     - _TexWorldScaleEmissive: 1
     - _Thickness: 1

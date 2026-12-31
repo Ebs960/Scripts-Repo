@@ -19,20 +19,19 @@ public class TreeNodeVisual : MonoBehaviour
     public Sprite activeSprite;
     public Sprite completedSprite;
     private const int UnlockSlots = 5;
-    private const float CardPadding = 16f;
-    private const float NameSizeMin = 22f, NameSizeMax = 24f;
+    private const float CardPadding = 13f;
+    private const float NameSizeMin = 25f, NameSizeMax = 28f;
+    private const float NameShare = 0.46f; // of the card height; the unlocks fill the rest
     private bool detailed;
-    private TextMeshProUGUI costText, unlockText;
+    private TextMeshProUGUI unlockText;
     private readonly List<Image> unlockIcons = new List<Image>();
 
-    /// <summary>Turns the node into a card: large portrait, name, cost and a row of unlocks.</summary>
-    public void SetDetails(Image background, TMP_Text label, string cost, IReadOnlyList<ResearchUnlockIndex.Entry> unlocks)
+    /// <summary>Turns the node into a card: large portrait, name and a row of unlocks.</summary>
+    public void SetDetails(Image background, TMP_Text label, IReadOnlyList<ResearchUnlockIndex.Entry> unlocks)
     {
         if (background == null || label == null) return;
         detailed = true;
-        if (costText == null) costText = CreateText("Cost", background.transform, label);
         if (unlockText == null) unlockText = CreateText("Unlocks", background.transform, label);
-        costText.text = cost;
         foreach (var image in unlockIcons) if (image != null) Destroy(image.gameObject);
         unlockIcons.Clear();
 
@@ -40,8 +39,11 @@ public class TreeNodeVisual : MonoBehaviour
         for (int i = 0; i < count; i++) if (unlocks[i].icon != null) pictured++;
         int shown = count <= UnlockSlots ? pictured : Mathf.Min(pictured, UnlockSlots - 1);
         Vector2 size = background.rectTransform.rect.size;
-        float portrait = PortraitSize(size), left = CardPadding * 1.6f + portrait, width = size.x - left - CardPadding;
-        float gap = 7f, slot = Mathf.Min(size.y * 0.3f, (width - gap * (UnlockSlots - 1)) / UnlockSlots);
+        float portrait = PortraitSize(size), left = CardPadding * 1.9f + portrait, width = size.x - left - CardPadding;
+        // A single unlock gets a larger picture than five of them.
+        int slots = Mathf.Max(shown + (count > shown ? 1 : 0), 3);
+        float gap = 7f, slot = Mathf.Min(size.y * 0.35f, (width - gap * (slots - 1)) / slots);
+        float row = size.y * (1f + NameShare) * 0.5f - CardPadding * 0.4f - slot * 0.5f;
         for (int i = 0; i < shown; i++)
         {
             var image = new GameObject("Unlock Icon", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
@@ -49,7 +51,7 @@ public class TreeNodeVisual : MonoBehaviour
             image.sprite = unlocks[i].icon;
             image.preserveAspect = true;
             image.raycastTarget = false;
-            Place(image.rectTransform, left + i * (slot + gap), size.y - CardPadding - slot, slot, slot);
+            Place(image.rectTransform, left + i * (slot + gap), row, slot, slot);
             unlockIcons.Add(image);
         }
         // Whatever has no picture or no slot is counted; a card without any pictures lists names instead.
@@ -59,11 +61,10 @@ public class TreeNodeVisual : MonoBehaviour
         else if (count > shown) rest = "+" + (count - shown);
         unlockText.text = rest;
         float used = shown * (slot + gap);
-        Place(unlockText.rectTransform, left + used, size.y - CardPadding - slot, Mathf.Max(1f, width - used), slot);
-        Place(costText.rectTransform, left, size.y * 0.42f, width, size.y * 0.16f);
+        Place(unlockText.rectTransform, left + used, row, Mathf.Max(1f, width - used), slot);
     }
 
-    private static float PortraitSize(Vector2 size) => Mathf.Min(size.y - CardPadding * 2f, size.x * 0.31f);
+    private static float PortraitSize(Vector2 size) => Mathf.Min(size.y - CardPadding * 2f, size.x * 0.34f);
 
     private static void Place(RectTransform rect, float x, float y, float width, float height)
     {
@@ -79,8 +80,8 @@ public class TreeNodeVisual : MonoBehaviour
         text.font = source.font;
         text.raycastTarget = false;
         text.enableAutoSizing = true;
-        text.fontSizeMin = 17;
-        text.fontSizeMax = 19;
+        text.fontSizeMin = 19;
+        text.fontSizeMax = 23;
         text.alignment = TextAlignmentOptions.MidlineLeft;
         text.overflowMode = TextOverflowModes.Ellipsis;
         return text;
@@ -120,8 +121,8 @@ public class TreeNodeVisual : MonoBehaviour
                 if (detailed)
                 {
                     Vector2 card = background.rectTransform.rect.size;
-                    float left = CardPadding * 1.6f + PortraitSize(card);
-                    Place(label.rectTransform, left, CardPadding * 0.6f, card.x - left - CardPadding * 0.7f, card.y * 0.365f);
+                    float left = CardPadding * 1.9f + PortraitSize(card);
+                    Place(label.rectTransform, left, CardPadding * 0.8f, card.x - left - CardPadding * 0.7f, card.y * NameShare - CardPadding * 0.8f);
                     // One narrow range, so every title reads as the same size; long names wrap to a second line.
                     label.fontSizeMin = NameSizeMin;
                     label.fontSizeMax = NameSizeMax;
@@ -145,13 +146,12 @@ public class TreeNodeVisual : MonoBehaviour
                 {
                     size = PortraitSize(background.rectTransform.rect.size);
                     icon.rectTransform.sizeDelta = new Vector2(size, size);
-                    icon.rectTransform.anchoredPosition = new Vector2(CardPadding * 0.8f + size * 0.5f, 0);
+                    icon.rectTransform.anchoredPosition = new Vector2(CardPadding + size * 0.5f, 0);
                 }
             }
         }
         if (detailed)
         {
-            costText.color = state == 3 ? new Color(0.62f, 0.56f, 0.42f) : new Color(0.93f, 0.8f, 0.5f);
             unlockText.color = state == 3 ? new Color(0.58f, 0.61f, 0.65f) : new Color(0.82f, 0.86f, 0.92f);
             foreach (var image in unlockIcons)
                 if (image != null) image.color = state == 3 ? new Color(0.62f, 0.64f, 0.68f) : Color.white;

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: National Parks
   m_EditorClassIdentifier: Assembly-CSharp::PolicyData
   policyName: National Parks
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 24fd3f64118ac21f22cf506cc63aa22b, type: 3}
   description: Sets land aside from farming, logging, and mining. Benefits include more culture and greater appeal to migrants; however, it brings less production.
   policyPointCost: 64
   requiredTechs: []

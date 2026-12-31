@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Weatherproof
   m_EditorClassIdentifier: Assembly-CSharp::AbilityData
   abilityName: Weatherproof
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 9f0062e5b068fc3b9a8fc93ba1afdcb0, type: 3}
   description: Protective field gear helps troops remain effective in hostile weather.
   requiredLevel: 1
   attackModifier: 0

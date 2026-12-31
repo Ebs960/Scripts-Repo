@@ -464,7 +464,8 @@ public class TileSystem : MonoBehaviour
         int start = ownerColors != null ? ownerColors.Length : 0;
         for (int i = start; i < requiredCapacity; i++)
         {
-            float h = (i * 0.61803398875f) % 1f;
+            // The first civilization is the player: blue, so that red is left for enemies.
+            float h = (0.58f + i * 0.61803398875f) % 1f;
             arr[i] = Color.HSVToRGB(h, 0.65f, 0.95f);
         }
 
@@ -675,6 +676,29 @@ public class TileSystem : MonoBehaviour
 
     #region Fog
     public byte[] GetMergedFogArray() => mergedFog;
+    /// <summary>The tiles a civilization has ever seen, packed into text for a save.</summary>
+    public string ExportExplored(int civ)
+    {
+        byte[] fog = GetFogForCiv(civ);
+        if (fog == null) return null;
+        var bits = new byte[(fog.Length + 7) / 8];
+        bool any = false;
+        for (int i = 0; i < fog.Length; i++)
+            if (fog[i] > 0) { bits[i >> 3] |= (byte)(1 << (i & 7)); any = true; }
+        return any ? Convert.ToBase64String(bits) : null;
+    }
+
+    public void ImportExplored(int civ, string packed)
+    {
+        byte[] fog = GetFogForCiv(civ);
+        if (fog == null || string.IsNullOrEmpty(packed)) return;
+        byte[] bits = Convert.FromBase64String(packed);
+        if (bits.Length != (fog.Length + 7) / 8) return; // another map size
+        for (int i = 0; i < fog.Length; i++)
+            if (fog[i] == 0 && (bits[i >> 3] & (1 << (i & 7))) != 0) fog[i] = 1;
+        if (civ == localPlayerCivId || alliedCivs.Contains(civ)) RefreshMergedFogPerspective();
+    }
+
     public byte[] GetFogForCiv(int civ) => (civ>=0 && civ < civCapacity) ? fogByCiv[civ] : null;
 
     public void RevealTiles(int civId, IEnumerable<int> tilesEnum)

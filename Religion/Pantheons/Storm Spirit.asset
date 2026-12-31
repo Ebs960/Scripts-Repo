@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PantheonData
   pantheonName: Storm Spirit
   description: Thunder and wind embody speed, danger, and sudden violence.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: d5fffdc451fda70f19f39b76eb928ed2, type: 3}
   faithCost: 12
   tier: 0
   canUpgradeToGod: 1

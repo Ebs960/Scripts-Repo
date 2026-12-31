@@ -38,7 +38,7 @@ public static class EquipmentVisualPool
             return;
         }
         foreach (var renderer in instance.GetComponentsInChildren<Renderer>(true))
-            if (renderer != null && !renderer.enabled) renderer.enabled = true;
+            if (renderer != null) { if (!renderer.enabled) renderer.enabled = true; renderer.forceRenderingOff = false; }
     }
 
     private static Transform PoolRoot

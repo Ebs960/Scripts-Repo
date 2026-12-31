@@ -15,7 +15,7 @@ MonoBehaviour:
   traitName: Master Trader
   description: A web of dependable routes lets this governor move grain with the
     same confidence as coin, enriching markets without neglecting provisioning.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 871e1f71b3c61a7513e5e39a3334f788, type: 3}
   triggerType: 1
   requiredValue: 4
   goldBonusModifier: 8

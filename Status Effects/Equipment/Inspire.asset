@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::StatusEffectData
   effectName: Inspire
   description: Inspired by nearby military leadership.
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: a8299fb0b4c25143b08cb38f705c4bc3, type: 3}
   effectType: 11
   stacking: 1
   baseDuration: 1

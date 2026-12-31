@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Entrenched Fire
   m_EditorClassIdentifier: Assembly-CSharp::AbilityData
   abilityName: Entrenched Fire
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 09be1e95e885fbe0b58339055c3c585d, type: 3}
   description: Prepared firing positions improve defense and ranged accuracy.
   requiredLevel: 1
   attackModifier: 0

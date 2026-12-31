@@ -31,8 +31,8 @@ public sealed class BandGatherableResource
 public sealed class BandBiomeSupplyRule
 {
     public Biome biome;
-    [Min(0)] public int forageCapacity = 3;
-    [Min(1)] public int forageRecoveryTurns = 3;
+    [Tooltip("Off where the land itself feeds no one. Berries and other wild food can still be picked there.")]
+    public bool canForage = true;
     [Min(0)] public int scavengedWoodAmount;
     [Min(0)] public int scavengedWoodCapacity = 3;
     [Min(1)] public int scavengedWoodRecoveryTurns = 5;
@@ -68,11 +68,15 @@ public sealed class BandData : ScriptableObject
     [Min(0)] public int encampMovementCost = 1;
     [Min(1)] public int forageMovementCost = 1;
     [Min(0)] public int baseForageFood = 5;
-    [Min(0)] public int defaultForageSupplyCapacity = 3;
-    [Min(1)] public int defaultForageRecoveryTurns = 3;
+    [Min(1), Tooltip("How often a tile can be foraged before it is picked clean. All Bands share it.")]
+    public int foragesPerTile = 2;
+    [Min(1), Tooltip("Turns without foraging a tile needs until it is full again.")]
+    public int forageRestTurns = 3;
     public List<BandBiomeSupplyRule> biomeSupplyRules = new List<BandBiomeSupplyRule>();
-    [Range(0f, 1f), Tooltip("Foraging and fishing penalty in an ordinary winter. A harsher crisis penalty replaces it.")]
-    public float winterForagePenalty = .1f;
+    [Range(0f, 1f), Tooltip("Share of the forage lost in an ordinary winter. Berries and other wild food are spared. A harsher crisis penalty replaces it.")]
+    public float winterForagePenalty = .6f;
+    [Range(0f, 1f), Tooltip("Share of the catch lost in an ordinary winter. A harsher crisis penalty replaces it.")]
+    public float winterFishingPenalty = .1f;
     [Tooltip("Technology that enables the Fish action next to open water.")]
     public TechData fishingTechnology;
     [Min(1)] public int fishingMovementCost = 1;
