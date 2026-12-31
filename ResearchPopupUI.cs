@@ -1,13 +1,13 @@
 using System.Collections;
 using System.Collections.Generic;
-using System.Text;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using TMPro;
 
 /// <summary>
-/// Small popup that displays when a technology or culture is researched.
-/// UIManager instantiates the authored completion panel.
+/// The window that opens when a technology or culture is completed: see <see cref="RoyalDiscoveryPage"/> for its looks.
+/// UIManager instantiates the authored completion panel, which only stands in when there is no canvas to draw on.
 /// Subscribes to TechManager.OnTechResearchCompleted and CultureManager.OnCultureResearchCompleted.
 /// </summary>
 public class ResearchPopupUI : MonoBehaviour
@@ -24,7 +24,12 @@ public class ResearchPopupUI : MonoBehaviour
     [Tooltip("How long (seconds) the popup remains visible. 0 = wait for click to dismiss.")]
     [SerializeField] private float autoHideSeconds = 5f;
 
+    private const float LeastSeconds = 14f; // there is more to read than on the authored panel
+
     private Coroutine hideRoutine;
+    private RoyalScreen royalScreen;
+    private RectTransform royalFrame;
+    private CanvasGroup authoredLooks;
     private TechManager subscribedTech;
     private CultureManager subscribedCulture;
     private readonly Queue<UnlockNotice> pendingNotices = new Queue<UnlockNotice>();
@@ -32,9 +37,10 @@ public class ResearchPopupUI : MonoBehaviour
     private struct UnlockNotice
     {
         public Sprite icon;
-        public string title;
+        public string title, name;
         public string description;
-        public string details;
+        public Civilization civ;
+        public ScriptableObject research;
     }
 
     void Awake()
@@ -46,6 +52,7 @@ public class ResearchPopupUI : MonoBehaviour
     void Update()
     {
         Subscribe();
+        if (royalScreen != null && royalScreen.Visible && !CanShowNotice()) Hide(); // another screen was opened
         if (popupRoot != null && !popupRoot.activeSelf && pendingNotices.Count > 0 && CanShowNotice())
             ShowNextNotice();
     }
@@ -81,6 +88,7 @@ public class ResearchPopupUI : MonoBehaviour
     void OnDestroy()
     {
         if (closeButton != null) closeButton.onClick.RemoveListener(Hide);
+        if (royalScreen != null && royalScreen.Host != null) Destroy(royalScreen.Host.gameObject);
     }
 
     private void OnTechCompleted(Civilization civ, TechData tech)
@@ -103,9 +111,8 @@ public class ResearchPopupUI : MonoBehaviour
         QueueNotice(new UnlockNotice
         {
             icon = tech.techIcon,
-            title = $"Technology unlocked: {tech.techName}",
-            description = tech.description,
-            details = BuildTechDetails(tech)
+            title = $"Technology unlocked: {tech.techName}", name = tech.techName,
+            description = tech.description, civ = civ, research = tech
         });
     }
 
@@ -115,9 +122,8 @@ public class ResearchPopupUI : MonoBehaviour
         QueueNotice(new UnlockNotice
         {
             icon = cult.cultureIcon,
-            title = $"Culture unlocked: {cult.cultureName}",
-            description = cult.description,
-            details = BuildCultureDetails(cult)
+            title = $"Culture unlocked: {cult.cultureName}", name = cult.cultureName,
+            description = cult.description, civ = civ, research = cult
         });
     }
 
@@ -145,93 +151,144 @@ public class ResearchPopupUI : MonoBehaviour
         iconImage.enabled = notice.icon != null;
         titleText.text = notice.title;
         if (descriptionText != null) descriptionText.text = notice.description;
-        if (detailsText != null) detailsText.text = notice.details;
+        if (detailsText != null) detailsText.text = string.Empty;
         popupRoot.SetActive(true);
-        if (autoHideSeconds > 0f) hideRoutine = StartCoroutine(AutoHide(autoHideSeconds));
+        bool royal = DrawRoyal(notice);
+        if (autoHideSeconds > 0f) hideRoutine = StartCoroutine(AutoHide(royal ? Mathf.Max(LeastSeconds, autoHideSeconds) : autoHideSeconds));
+    }
+
+    private bool DrawRoyal(UnlockNotice notice)
+    {
+        Canvas canvas = Application.isPlaying ? GetComponentInParent<Canvas>(true) : null;
+        if (canvas == null && Application.isPlaying) canvas = popupRoot.GetComponentInParent<Canvas>(true);
+        if (canvas == null) return false;
+        if (royalScreen == null || royalScreen.Host == null) royalScreen = new RoyalScreen("Royal Discovery", canvas.rootCanvas.transform, 1920f, 1080f, 0f);
+        if (authoredLooks == null && !popupRoot.TryGetComponent(out authoredLooks)) authoredLooks = popupRoot.AddComponent<CanvasGroup>();
+        authoredLooks.alpha = 0f;
+        authoredLooks.interactable = authoredLooks.blocksRaycasts = false;
+        royalFrame = RoyalDiscoveryPage.Draw(royalScreen, Describe(notice));
+        royalScreen.Visible = true;
+        royalScreen.Host.SetAsLastSibling();
+        UIManager.Instance?.WireUIInteractions(royalScreen.Host.gameObject);
+        return true;
+    }
+
+    private bool MouseOver()
+    {
+        if (royalScreen == null || !royalScreen.Visible || royalFrame == null || Mouse.current == null) return false;
+        Canvas canvas = royalFrame.GetComponentInParent<Canvas>();
+        Camera eye = canvas != null && canvas.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.rootCanvas.worldCamera : null;
+        return RectTransformUtility.RectangleContainsScreenPoint(royalFrame, Mouse.current.position.ReadValue(), eye);
     }
 
     private IEnumerator AutoHide(float seconds)
     {
-        yield return new WaitForSecondsRealtime(seconds);
+        // Nothing disappears while somebody is reading it.
+        for (float left = seconds; left > 0f; left -= MouseOver() ? 0f : Mathf.Min(0.1f, Time.unscaledDeltaTime)) yield return null;
         Hide();
     }
 
     public void Hide()
     {
         if (hideRoutine != null) { StopCoroutine(hideRoutine); hideRoutine = null; }
+        if (royalScreen != null && royalScreen.Host != null) royalScreen.Visible = false;
         if (popupRoot != null) popupRoot.SetActive(false);
     }
 
-    private string BuildTechDetails(TechData tech)
+    // ---- what the window shows ----
+
+    private static ResearchUnlockIndex unlockIndex;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void Forget() => unlockIndex = null;
+
+    private RoyalDiscovery Describe(UnlockNotice notice)
     {
-        var sb = new StringBuilder();
-        if (tech == null) return string.Empty;
-
-        // Flat bonuses
-        if (tech.flatFoodBonus != 0) sb.AppendLine($"+{tech.flatFoodBonus} Food / turn");
-        if (tech.flatProductionBonus != 0) sb.AppendLine($"+{tech.flatProductionBonus} Production / turn");
-        if (tech.flatGoldBonus != 0) sb.AppendLine($"+{tech.flatGoldBonus} Gold / turn");
-        if (tech.flatScienceBonus != 0) sb.AppendLine($"+{tech.flatScienceBonus} Science / turn");
-        if (tech.flatCultureBonus != 0) sb.AppendLine($"+{tech.flatCultureBonus} Culture / turn");
-        if (tech.flatFaithBonus != 0) sb.AppendLine($"+{tech.flatFaithBonus} Faith / turn");
-
-        // Percentage modifiers
-        if (tech.foodModifier != 0f) sb.AppendLine($"Food: {tech.foodModifier:P0}");
-        if (tech.productionModifier != 0f) sb.AppendLine($"Production: {tech.productionModifier:P0}");
-        if (tech.goldModifier != 0f) sb.AppendLine($"Gold: {tech.goldModifier:P0}");
-        if (tech.scienceModifier != 0f) sb.AppendLine($"Science: {tech.scienceModifier:P0}");
-        if (tech.cultureModifier != 0f) sb.AppendLine($"Culture: {tech.cultureModifier:P0}");
-        if (tech.faithModifier != 0f) sb.AppendLine($"Faith: {tech.faithModifier:P0}");
-
-        // Unlocks
-        int governmentUnlocks = System.Linq.Enumerable.Count(ResourceCache.GetAllGovernmentData() ?? new GovernmentData[0],
-            g => g != null && g.requiredTechs != null && System.Array.IndexOf(g.requiredTechs, tech) >= 0);
-        if (governmentUnlocks > 0)
-            sb.AppendLine($"Unlocks Governments: {governmentUnlocks}");
-        if (tech.unlockedReligions != null && tech.unlockedReligions.Length > 0)
-            sb.AppendLine($"Unlocks Religions: {tech.unlockedReligions.Length}");
-        if (tech.unlockedLeaders != null && tech.unlockedLeaders.Length > 0)
-            sb.AppendLine($"Unlocks Leaders: {tech.unlockedLeaders.Length}");
-        if (tech.unlocksReligion) sb.AppendLine("Unlocks Religion mechanics");
-
-        // Misc
-        if (tech.cityCapIncrease != 0) sb.AppendLine($"+{tech.cityCapIncrease} City Capacity");
-        if (tech.pantheonCapIncrease != 0) sb.AppendLine($"+{tech.pantheonCapIncrease} Pantheon Capacity");
-
-        var details = sb.ToString().Trim();
-        if (string.IsNullOrEmpty(details)) details = "(No immediate bonuses)";
-        return details;
+        var found = new RoyalDiscovery
+        {
+            icon = notice.icon, kind = notice.research is CultureData ? "New culture" : "New technology", name = notice.name,
+            treeLabel = notice.research is CultureData ? "Culture Tree" : "Technology Tree", close = Hide
+        };
+        ReadWords(notice.description, out found.words, out found.source);
+        Civilization civ = notice.civ;
+        if (civ != null && UIManager.Instance != null)
+            found.openTree = () => { Hide(); if (notice.research is CultureData) UIManager.Instance.ShowCulturePanel(civ); else UIManager.Instance.ShowTechPanel(civ); };
+        AddUnlocks(notice.research, found);
+        AddEffects(notice.research, found);
+        return found;
     }
 
-    private string BuildCultureDetails(CultureData cult)
+    // The last line of a quotation says whose it is.
+    private static void ReadWords(string text, out string words, out string source)
     {
-        var sb = new StringBuilder();
-        if (cult == null) return string.Empty;
+        words = (text ?? string.Empty).Trim();
+        source = null;
+        int line = words.LastIndexOf('\n');
+        if (line < 0) return;
+        string last = words.Substring(line + 1).Trim();
+        if (last.Length < 2 || last[0] != '-' && last[0] != '\u2013' && last[0] != '\u2014') return;
+        source = last.Substring(1).Trim();
+        words = words.Substring(0, line).Trim();
+    }
 
-        if (cult.flatFoodBonus != 0) sb.AppendLine($"+{cult.flatFoodBonus} Food / turn");
-        if (cult.flatProductionBonus != 0) sb.AppendLine($"+{cult.flatProductionBonus} Production / turn");
-        if (cult.flatGoldBonus != 0) sb.AppendLine($"+{cult.flatGoldBonus} Gold / turn");
-        if (cult.flatScienceBonus != 0) sb.AppendLine($"+{cult.flatScienceBonus} Science / turn");
-        if (cult.flatCultureBonus != 0) sb.AppendLine($"+{cult.flatCultureBonus} Culture / turn");
-        if (cult.flatFaithBonus != 0) sb.AppendLine($"+{cult.flatFaithBonus} Faith / turn");
+    private static void AddUnlocks(ScriptableObject research, RoyalDiscovery found)
+    {
+        void Add(string name, Sprite icon, string tip = null)
+        {
+            if (!string.IsNullOrWhiteSpace(name) && !found.unlocks.Exists(u => u.title == name))
+                found.unlocks.Add(new RoyalItem { title = name, icon = icon, tip = tip });
+        }
+        if (unlockIndex == null) unlockIndex = new ResearchUnlockIndex();
+        List<string> stats = ResearchStatIcons.StatsOf(research);
+        foreach (var entry in unlockIndex.For(research))
+            if (!stats.Contains(entry.name) || entry.icon != ResearchStatIcons.Find(entry.name)) Add(entry.name, entry.icon); // the tree fills up with stats, here they stand below
 
-        if (cult.foodModifier != 0f) sb.AppendLine($"Food: {cult.foodModifier:P0}");
-        if (cult.productionModifier != 0f) sb.AppendLine($"Production: {cult.productionModifier:P0}");
-        if (cult.goldModifier != 0f) sb.AppendLine($"Gold: {cult.goldModifier:P0}");
-        if (cult.scienceModifier != 0f) sb.AppendLine($"Science: {cult.scienceModifier:P0}");
-        if (cult.cultureModifier != 0f) sb.AppendLine($"Culture: {cult.cultureModifier:P0}");
-        if (cult.faithModifier != 0f) sb.AppendLine($"Faith: {cult.faithModifier:P0}");
+        var tech = research as TechData;
+        var culture = research as CultureData;
+        foreach (var structure in Resources.FindObjectsOfTypeAll<BandStructureData>())
+            if (structure != null && (tech != null && structure.requiredTech == tech || culture != null && structure.requiredCulture == culture))
+                Add(string.IsNullOrEmpty(structure.structureName) ? structure.name : structure.structureName, structure.icon, structure.description);
+        if (tech != null)
+            foreach (var band in Resources.FindObjectsOfTypeAll<BandData>())
+                if (band != null && band.fishingTechnology == tech) Add("Fishing", ResearchStatIcons.Find("Food"), "Bands can fish next to open water.");
+        if (tech != null && tech.unlocksReligion || culture != null && culture.unlocksReligion) Add("Religion", RoyalUi.Art("Religion"), "Your people can found a religion.");
+        if (culture == null) return;
+        if (culture.unlocksPantheon) Add("Pantheons", ResearchStatIcons.Find("Faith"), "Your people can choose a pantheon.");
+        if (culture.enablesGovernors) Add("Governors", ResearchStatIcons.Find("Governors"), "You can appoint governors.");
+        if (culture.enablesTradeSystem) Add("Trade", RoyalUi.Art("Trade"), "You can trade with other peoples.");
+    }
 
-        if (cult.unlocksPantheon) sb.AppendLine("Unlocks Pantheon mechanics");
-        if (cult.unlocksReligion) sb.AppendLine("Unlocks Religion mechanics");
-        if (cult.enablesGovernors) sb.AppendLine("Enables Governors");
-
-        if (cult.additionalGovernorSlots != 0) sb.AppendLine($"+{cult.additionalGovernorSlots} Governor Slots");
-        if (cult.grantedBandCap > 0) sb.AppendLine($"Band cap: {Mathf.Clamp(cult.grantedBandCap, 1, 3)}");
-
-        var details = sb.ToString().Trim();
-        if (string.IsNullOrEmpty(details)) details = "(No immediate bonuses)";
-        return details;
+    private static void AddEffects(ScriptableObject research, RoyalDiscovery found)
+    {
+        void Add(string words, string stat)
+        {
+            if (string.IsNullOrWhiteSpace(words) || found.effects.Contains(words)) return;
+            found.effects.Add(words);
+            found.effectIcons.Add(ResearchStatIcons.Find(stat));
+        }
+        float Of(string field) => research.GetType().GetField(field)?.GetValue(research) is object value ? value is int whole ? whole : value is float number ? number : 0f : 0f;
+        foreach (string stat in new[] { "Food", "Production", "Gold", "Science", "Culture", "Faith" })
+        {
+            float flat = Of($"flat{stat}Bonus"), share = Of($"{stat.ToLowerInvariant()}Modifier");
+            if (flat != 0f) Add($"{flat:+0.#;-0.#} {stat} per turn", stat);
+            if (share != 0f) Add($"{share * 100f:+0.#;-0.#}% {stat}", stat);
+        }
+        void Lines(string text, string separator)
+        {
+            foreach (string line in (text ?? string.Empty).Split(new[] { separator }, System.StringSplitOptions.RemoveEmptyEntries))
+                if (!line.StartsWith("Governor trait:")) Add(line.Trim(), ResearchStatIcons.StatOf(line));
+        }
+        Lines(ResearchPopupInfo.FormatBonuses(Of("attackBonus"), Of("defenseBonus"), Of("movementBonus")), ", ");
+        Lines(research is TechData known ? ResearchBonusText.Describe(known) : ResearchBonusText.Describe(research as CultureData), "\n");
+        if (research is TechData tech)
+        {
+            if (tech.bandPopulationCapacityBonus > 0) Add($"+{tech.bandPopulationCapacityBonus} people in a Band", "Population");
+            if (tech.bandPopulationGrowthBonus > 0) Add($"+{tech.bandPopulationGrowthBonus} Band growth per turn", "Population");
+            if (tech.bandWinterResistanceBonus > 0) Add($"+{tech.bandWinterResistanceBonus} winter protection", "Resilience");
+            if (tech.bandForagingBonus > 0) Add($"+{tech.bandForagingBonus * 2} Food when foraging", "Food");
+            if (tech.bandGatheringBonus > 0) Add($"+{tech.bandGatheringBonus} of each gathered resource", "Labor");
+        }
+        if (research is CultureData culture && culture.grantedBandCap > 0) Add($"Up to {Mathf.Clamp(culture.grantedBandCap, 1, 3)} Bands", "Bands");
     }
 
     private bool IsPlayerCivilization(Civilization civ)

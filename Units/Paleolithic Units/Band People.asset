@@ -16,16 +16,18 @@ MonoBehaviour:
   buildableByBand: 0
   bandProductionCost: 20
   unitName: Band
-  description: The men and women of the Band. They are no warriors, but there are many of them, and they are fighting for everything they have.
+  description: The men and women of the Band. They are no warriors, but there are
+    many of them, and they are fighting for everything they have.
   unitType: 3
   tacticalUnitProfile: {fileID: 0}
+  selectSound: {fileID: 8300000, guid: 1ff291a4d59df464e8803b509d348e9e, type: 3}
+  selectPitchVariation: 0.08
+  movementSound: 0
   weaponAnimations:
   - {fileID: 11400000, guid: bcddca120fb426a4f0152077ba57a7a5, type: 2}
   - {fileID: 11400000, guid: cf67389ab5f445099c2e50ef29f899dc, type: 2}
   - {fileID: 11400000, guid: 6c9ac826090578abfe764ca85e9a4501, type: 2}
   - {fileID: 11400000, guid: 142a1c2862078f91982d2d3c67fb523c, type: 2}
-  selectSound: {fileID: 8300000, guid: 1ff291a4d59df464e8803b509d348e9e, type: 3}
-  selectPitchVariation: 0.08
   _iconDirect: {fileID: 21300000, guid: 3115485b89b2b064fb333507fc530884, type: 3}
   addressableAddress: Assets/Units/Paleolithic Units/Clubman.prefab
   requiresAirport: 0
@@ -35,6 +37,7 @@ MonoBehaviour:
   spawnLayers: 0
   canTransitionSurfaceUnderwater: 0
   canTransitionSurfaceAtmosphere: 0
+  canCrossMountains: 0
   canAirJump: 0
   airJumpRange: 0
   airJumpConsumesAction: 1
@@ -197,7 +200,7 @@ MonoBehaviour:
   baseSpaceAttack: 0
   baseMovePoints: 2
   baseDefense: 1
-  baseHealth: 80
+  baseHealth: 55
   baseRange: 1
   baseMeleeArmorPenetration: 0
   baseRangedArmorPenetration: 0
@@ -230,27 +233,9 @@ MonoBehaviour:
     - {fileID: 11400000, guid: 73e83ecce69652148b3804c218dcd832, type: 2}
     armor:
     - {fileID: 11400000, guid: 30c268b887398f790ba463e35444bca3, type: 2}
-    shields:
-    - {fileID: 11400000, guid: 913192bf21f467d4f8d99e244b14a629, type: 2}
-    - {fileID: 11400000, guid: 6c7f2576424099e50daed5eac2b2bbf8, type: 2}
-    - {fileID: 11400000, guid: 41e352429e3004d41eeb0b156c0545d6, type: 2}
-    - {fileID: 11400000, guid: 49f61492a03019bc297184c9bdc0329d, type: 2}
-    - {fileID: 11400000, guid: 994d5124ffc3ad91ee78e2bd7f684842, type: 2}
-    - {fileID: 11400000, guid: bd20e443cbbc7430adb839017f7cbe16, type: 2}
-    - {fileID: 11400000, guid: a5e1450c0aa08354e9206e59be7c5c14, type: 2}
-    - {fileID: 11400000, guid: 7ca15aa1e25462e4a926426fb0c2e039, type: 2}
-    - {fileID: 11400000, guid: 50031bf2eef7d26a2bcc3b91674c12b2, type: 2}
-    - {fileID: 11400000, guid: 9c3c615d9887fa3d4b07f4b3ddd19f05, type: 2}
-    - {fileID: 11400000, guid: 348c5e80737e73a4ca97de7cdf274abc, type: 2}
-    - {fileID: 11400000, guid: ff7943145a5813749b22d50a680284f5, type: 2}
+    shields: []
     tools: []
     miscellaneous:
-    - {fileID: 11400000, guid: 6ff5dc37f4100ee07a3987d81668d995, type: 2}
-    - {fileID: 11400000, guid: 29de445e6e4b3fcb43be7a582ec03e62, type: 2}
-    - {fileID: 11400000, guid: 6f6e0397231221a386a55ec4bf24fd39, type: 2}
-    - {fileID: 11400000, guid: c5b798767c4cc19024725e3e379b6607, type: 2}
-    - {fileID: 11400000, guid: 7decd0339497cc59ba9157420617a258, type: 2}
-    - {fileID: 11400000, guid: 776a6db89adcc06faa37e39901605d9d, type: 2}
     - {fileID: 11400000, guid: 99bfff7b3de6f831333afb0523784f60, type: 2}
   defaultWeapon: {fileID: 0}
   defaultSpecialAttackProfile: {fileID: 0}
@@ -258,7 +243,11 @@ MonoBehaviour:
   defaultArmor: {fileID: 0}
   defaultMiscellaneous: {fileID: 0}
   defaultProjectileWeapon: {fileID: 0}
-  foodOnKill: 2
+  foodOnKill: 6
+  resourcesOnKill: []
+  huntingFoodBonusPct: 0
+  buildableTraps: []
+  trapMovementCost: 1
   foodPerTurn: 0
   goldPerTurn: 0
   sciencePerTurn: 0

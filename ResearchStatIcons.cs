@@ -41,6 +41,21 @@ public sealed class ResearchStatIcons : ScriptableObject
         return stats;
     }
 
+    /// <summary>The stat a described effect is about, or null: "+5% Melee Attack for Clubman" is about Attack.</summary>
+    public static string StatOf(string effect)
+    {
+        string words = (effect ?? string.Empty).Replace(" ", string.Empty).ToLowerInvariant();
+        string best = null;
+        int first = int.MaxValue;
+        // What is named first counts, not what it is for.
+        foreach (var rule in Rules)
+        {
+            int at = rule.stat != null ? words.IndexOf(rule.part, StringComparison.Ordinal) : -1;
+            if (at >= 0 && at < first) { first = at; best = rule.stat; }
+        }
+        return best;
+    }
+
     public static Sprite Find(string stat)
     {
         if (instance == null) instance = Resources.Load<ResearchStatIcons>("Research Stat Icons");

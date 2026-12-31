@@ -116,7 +116,7 @@ public sealed partial class Band
         if (enemy == owner) { reason = "These are your own people."; return false; }
         if (enemy != null && !AircraftMissionManager.IsHostile(enemy, owner)) { reason = $"You are not at war with {enemy.civData?.civName ?? "them"}."; return false; }
         if (tiles.GetWrappedHexDistance(currentTileIndex, targetTile) != 1) { reason = "Too far away. Move the Band next to them first."; return false; }
-        if (garrison.All(x => x == null || x.currentHealth <= 0)) { reason = "The Band needs fighters in its garrison to attack."; return false; }
+        if (Fighters.Count == 0) { reason = "Nobody in this Band can fight."; return false; }
         if (!HexEdgeTraversal.CanCross(tiles, currentTileIndex, targetTile)) { reason = "A cliff is in the way."; return false; }
         if (attackedThisTurn) { reason = "This Band has already attacked this turn."; return false; }
         if (currentMovePoints <= 0) { reason = "The Band has no movement left this turn."; return false; }
@@ -141,6 +141,9 @@ public sealed partial class Band
         way.y = 0f;
         // Across the seam of the world the short way is the other one.
         if (way.sqrMagnitude > 1e-4f && HexEdgeTraversal.TryGetDirection(tiles, currentTileIndex, tile, out int direction) && way.magnitude < 40f)
-            transform.rotation = packedTargetFacing = Quaternion.LookRotation(way, Vector3.up);
+        {
+            packedTargetFacing = Quaternion.LookRotation(way, Vector3.up);
+            SmoothTurn.Toward(transform, way);
+        }
     }
 }

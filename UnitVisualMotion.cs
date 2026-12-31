@@ -6,9 +6,11 @@ internal static class UnitVisualMotion
 {
     public const float CornerCut = .35f;
     public const int SamplesPerTile = 8;
-    public const float RampSeconds = .3f;
-    public const float Lookahead = .75f;
-    public const float TurnSpeed = 10f;
+    /// <summary>Time to get up to speed on a long way; a short one uses half of its length for it.</summary>
+    public const float RampSeconds = .65f;
+    public const float Lookahead = 1.3f;
+    /// <summary>How long a body takes to swing round, and the fastest it does so in degrees a second.</summary>
+    public const float TurnSeconds = .2f, FastestTurn = 300f;
 
     public static void AppendCurve(List<Vector3> points, List<float> distances,
         Vector3 start, Vector3 control, Vector3 end, int samples)
@@ -31,14 +33,23 @@ internal static class UnitVisualMotion
         return ramp > .0001f ? cruise / ramp : float.PositiveInfinity;
     }
 
+    /// <summary>One step along the way. Setting off begins gently and grows, and the last bit is walked ever slower.</summary>
     public static void Advance(float cruise, float acceleration, float length, float deltaTime,
         ref float speed, ref float travelled)
     {
-        float targetSpeed = float.IsInfinity(acceleration)
-            ? cruise : Mathf.Min(cruise, Mathf.Sqrt(2f * acceleration * (length - travelled)));
-        speed = float.IsInfinity(acceleration) ? targetSpeed : Mathf.MoveTowards(speed, targetSpeed, acceleration * deltaTime);
-        travelled = Mathf.Min(length, travelled + Mathf.Max(speed, cruise * .15f) * deltaTime);
+        if (float.IsInfinity(acceleration)) speed = cruise;
+        else
+        {
+            float reached = Mathf.Clamp01(speed / Mathf.Max(cruise, .01f));
+            speed = Mathf.MoveTowards(speed, cruise, acceleration * (.35f + 2.6f * reached * (1f - reached)) * deltaTime);
+            float braking = cruise * cruise / (2f * acceleration), left = length - travelled;
+            if (left < braking) speed = Mathf.Min(speed, cruise * Mathf.Pow(Mathf.Max(0f, left) / braking, 2f / 3f));
+        }
+        travelled = Mathf.Min(length, travelled + Mathf.Max(speed, cruise * .04f) * deltaTime);
     }
+
+    /// <summary>Nobody runs at full speed while still looking the other way.</summary>
+    public static float WhileTurning(float cruise, float degreesAway) => cruise * Mathf.Lerp(1f, .3f, Mathf.InverseLerp(35f, 130f, degreesAway));
 
     public static Vector3 Sample(List<Vector3> points, List<float> distances, float travelled)
     {
@@ -50,14 +61,17 @@ internal static class UnitVisualMotion
         return points[points.Count - 1];
     }
 
-    public static void Turn(Transform visual, List<Vector3> points, List<float> distances,
-        float travelled, float lookahead, float turnSpeed, float deltaTime)
+    /// <summary>Turns toward where the way leads; the swing itself starts and ends softly. Returns the degrees still missing.</summary>
+    public static float Turn(Transform visual, List<Vector3> points, List<float> distances,
+        float travelled, float lookahead, ref float spin, float deltaTime)
     {
-        if (visual == null || points.Count < 2) return;
+        if (visual == null || points.Count < 2) return 0f;
         Vector3 heading = Sample(points, distances, travelled + lookahead) - Sample(points, distances, travelled);
         heading.y = 0f;
-        if (heading.sqrMagnitude > .001f)
-            visual.rotation = Quaternion.Slerp(visual.rotation, Quaternion.LookRotation(heading, Vector3.up),
-                1f - Mathf.Exp(-turnSpeed * deltaTime));
+        if (heading.sqrMagnitude <= .001f) return 0f;
+        float wanted = Mathf.Atan2(heading.x, heading.z) * Mathf.Rad2Deg, yaw = visual.eulerAngles.y;
+        if (deltaTime > 0f) yaw = Mathf.SmoothDampAngle(yaw, wanted, ref spin, TurnSeconds, FastestTurn, deltaTime);
+        visual.rotation = Quaternion.Euler(0f, yaw, 0f);
+        return Mathf.Abs(Mathf.DeltaAngle(yaw, wanted));
     }
 }

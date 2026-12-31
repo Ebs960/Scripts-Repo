@@ -691,7 +691,7 @@ public sealed partial class BandPanel : MonoBehaviour
     {
         var owner = band.Owner;
         if (owner == null || garrisonEntriesRoot == null) return;
-        AddGarrisonEquipmentRow($"Current: ATK {unit.CurrentAttack}  DEF {unit.CurrentDefense}  " +
+        AddGarrisonEquipmentRow($"Current: ATK {Mathf.Max(unit.CurrentMeleeAttack, unit.CurrentRangedAttack)}  DEF {unit.CurrentDefense}  " +
             $"MOVE {unit.GetTurnMovementBudget()}  WEATHER {unit.GetEquipmentWeatherDamageReduction():P0}", false,
             "Current unit stats. Equipment changes below show raw item modifier differences.", () => { });
         var slots = new[]

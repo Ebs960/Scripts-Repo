@@ -9,8 +9,8 @@ public enum WeatherKind
 }
 
 /// <summary>
-/// Weather that lies over a whole world for some turns. For now there is one kind: in most years it rains for two turns in
-/// spring. The ground turns soft, so everyone on foot loses a point of movement, and more grows to be gathered.
+/// Weather that lies over a whole world for some turns. For now there is one kind: each turn of
+/// spring may bring rain. The ground turns soft, so everyone on foot loses a point of movement, and more grows to be gathered.
 /// New kinds need an entry in <see cref="WeatherKind"/>, a turn that calls <see cref="Plan"/> and their effects below.
 /// Kept by <see cref="ClimateManager"/>, which also saves it.
 /// </summary>
@@ -24,11 +24,12 @@ public static class Weather
         public bool Covers(int round) => round >= from && round < from + turns;
     }
 
-    public const float RainChance = 0.8f;
-    public const int RainTurns = 2;
+    /// <summary>For every turn of spring anew.</summary>
+    public const float RainChance = 0.35f;
     private const int RainMovementLoss = 1, RainForageFood = 1;
 
     private static readonly List<Spell> spells = new List<Spell>();
+    private static readonly Dictionary<int, int> plannedSprings = new Dictionary<int, int>();
     private static int round;
 
     /// <summary>Planet and kind, whenever the weather of a planet turns.</summary>
@@ -38,6 +39,7 @@ public static class Weather
     private static void Forget()
     {
         spells.Clear();
+        plannedSprings.Clear();
         round = 0;
         Changed = null;
     }
@@ -45,6 +47,7 @@ public static class Weather
     public static void Clear()
     {
         spells.Clear();
+        plannedSprings.Clear();
         round = 0;
     }
 
@@ -95,14 +98,15 @@ public static class Weather
         spells.Add(new Spell { planet = planet, kind = (int)kind, from = from, turns = turns });
     }
 
-    /// <summary>Called when spring begins on a planet. The rain can start in any turn of it, but not in the first of a game.</summary>
+    /// <summary>Called when spring begins on a planet. Every turn of it has its own chance of rain, only the first of a game stays dry.</summary>
     public static void PlanSpring(int planet, int springStart, int springTurns)
     {
         foreach (var spell in spells)
             if (spell.planet == planet && spell.kind == (int)WeatherKind.SpringRain && spell.from + spell.turns > springStart) return; // this spring has its rain
-        if (UnityEngine.Random.value >= RainChance) return;
-        int first = Mathf.Max(springStart, 2), last = Mathf.Max(first, springStart + Mathf.Max(1, springTurns) - 1);
-        Plan(planet, WeatherKind.SpringRain, UnityEngine.Random.Range(first, last + 1), RainTurns);
+        if (plannedSprings.TryGetValue(planet, out int known) && known == springStart) return; // the dice are only thrown once
+        plannedSprings[planet] = springStart;
+        for (int turn = Mathf.Max(springStart, 2); turn < springStart + Mathf.Max(1, springTurns); turn++)
+            if (UnityEngine.Random.value < RainChance) Plan(planet, WeatherKind.SpringRain, turn, 1);
     }
 
     /// <summary>Called once at the start of every round, before anybody moves.</summary>
@@ -125,7 +129,7 @@ public static class Weather
         if (GameManager.Instance == null || GameManager.Instance.currentPlanetIndex != spell.planet || UIManager.Instance == null) return;
         if ((WeatherKind)spell.kind == WeatherKind.SpringRain)
             UIManager.Instance.ShowNotification(
-                $"Spring rain. For {spell.turns} turns everyone on land has {RainMovementLoss} less movement, and Bands forage {RainForageFood} more food.");
+                $"Spring rain. {(spell.turns == 1 ? "This turn" : $"For {spell.turns} turns")} everyone on land has {RainMovementLoss} less movement, and Bands forage {RainForageFood} more food.");
     }
 
     // ---- saved games ----

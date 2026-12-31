@@ -60,7 +60,7 @@ public sealed partial class CampaignArmyPanel
         if (selectedArmy == null) return string.Empty;
         var words = new System.Text.StringBuilder(selectedArmy.MilitaryFormationName);
         words.Append(GetCommanderLabel(selectedArmy)).Append(CampaignArmyService.IsInDefenseMode(selectedArmy)).Append(selectedArmy.isMoving);
-        foreach (CombatUnit unit in CampaignArmyService.GetMembers(selectedArmy)) if (unit != null) words.Append('|').Append(unit.currentHealth).Append('/').Append(unit.MaxHealth).Append(' ').Append(unit.currentMovePoints).Append(' ').Append(unit.experience);
+        foreach (CombatUnit unit in CampaignArmyService.GetMembers(selectedArmy)) if (unit != null) words.Append('|').Append(unit.currentHealth).Append('/').Append(unit.MaxHealth).Append(' ').Append(unit.currentMovePoints).Append(' ').Append(unit.experience).Append(' ').Append(unit.CurrentMeleeAttack).Append(unit.IsGoldMaintenanceSatisfied);
         foreach (WorkerUnit unit in CampaignArmyService.GetArmyWorkers(selectedArmy)) if (unit != null) words.Append('|').Append(unit.currentHealth).Append(' ').Append(unit.currentMovePoints).Append(' ').Append(unit.currentWorkPoints);
         return words.ToString();
     }
@@ -88,8 +88,13 @@ public sealed partial class CampaignArmyPanel
         if (all.Count > 0)
         {
             model.chips.Add(new RoyalFact("moves left", $"{all.Min(u => u.currentMovePoints)} / {all.Min(u => u.GetTurnMovementBudget())}", all.Min(u => u.currentMovePoints) > 0 ? RoyalTone.Plain : RoyalTone.Muted));
-            model.chips.Add(new RoyalFact("attack", combat.Sum(u => Mathf.Max(u.CurrentAttack, Mathf.Max(u.CurrentMeleeAttack, u.CurrentRangedAttack))).ToString()));
-            model.chips.Add(new RoyalFact("defense", combat.Sum(u => u.CurrentDefense).ToString()));
+            // The same numbers a battle counts with.
+            int unpaid = combat.Count(u => !u.IsGoldMaintenanceSatisfied);
+            RoyalTone tone = unpaid > 0 ? RoyalTone.Bad : RoyalTone.Plain;
+            string why = unpaid == 0 ? null : (combat.Count == 1 ? "This unit was" : $"{unpaid} of {combat.Count} units were") + " not paid this turn and " + (unpaid == 1 ? "fights" : "fight") + " at half strength.\nThey need " +
+                $"{combat.Where(u => !u.IsGoldMaintenanceSatisfied && u.data != null).Sum(u => u.data.goldMaintenancePerTurn)} gold in the treasury when the turn begins.";
+            model.chips.Add(new RoyalFact(unpaid > 0 ? "unpaid" : "attack", combat.Sum(u => Mathf.Max(u.CurrentMeleeAttack, u.CurrentRangedAttack)).ToString(), tone, why ?? string.Join("\n", combat.Select(u => ExplainAttack(u, u.CurrentRangedAttack > u.CurrentMeleeAttack, combat.Count > 1)))));
+            model.chips.Add(new RoyalFact("defense", combat.Sum(u => u.CurrentDefense).ToString(), tone, why));
             model.chipIcons.AddRange(new[] { RoyalUi.Art("Boot"), RoyalUi.Art("Swords"), RoyalUi.Art("Shield") });
         }
         foreach (BaseUnit unit in all)
@@ -122,6 +127,22 @@ public sealed partial class CampaignArmyPanel
             model.member = details != null ? details.RoyalMember() : null;
         }
         return model;
+    }
+
+    /// <summary>Where an attack number comes from: "Attack 9: 8 own, +0.5 from weapons, +10% in all".</summary>
+    internal static string ExplainAttack(CombatUnit unit, bool ranged, bool named = false)
+    {
+        UnitAttackBreakdown b = unit.GetAttackBreakdown(ranged);
+        int total = ranged ? unit.CurrentRangedAttack : unit.CurrentMeleeAttack;
+        float paid = unit.IsGoldMaintenanceSatisfied ? 1f : 0.5f, factor = b.Multiplier / paid;
+        float weapon = b.Multiplier > 0.001f ? total / b.Multiplier - b.BaseAttack - b.FlatModifiers : 0f;
+        string words = $"{(named ? unit.UnitName : ranged ? "Ranged attack" : "Attack")} {total}: {b.BaseAttack:0.#} own";
+        EquipmentData held = ranged ? unit.equippedProjectileWeapon : unit.equippedWeapon;
+        if (weapon > 0.25f && held != null) words += $", +{(ranged ? held.attackBonus + held.rangedAttackBonus : held.attackBonus + held.meleeAttackBonus):0.#} from {held.equipmentName}";
+        if (Mathf.Abs(b.FlatModifiers) > 0.05f) words += $", {b.FlatModifiers:+0.#;-0.#} from skills and learning";
+        if (Mathf.Abs(factor - 1f) > 0.005f) words += $", {factor - 1f:+0%;-0%} from knowledge, tiredness and supplies";
+        if (paid < 1f) words += ", halved because this unit was not paid";
+        return words;
     }
 
     internal static Sprite Icon(BaseUnit unit) => unit is CombatUnit soldier && soldier.data != null ? soldier.data.GetIcon(soldier.owner)
@@ -197,12 +218,12 @@ public partial class UnitInfoPanel
         member.level = needed > 0 ? Mathf.Clamp01(experience / (float)needed) : 1f;
         member.levelWords = needed > 0 ? $"Level {level}  ·  {experience} / {needed}" : $"Level {level}";
 
-        void Stat(string icon, string label, string value) { member.stats.Add(new RoyalFact(label, value)); member.statIcons.Add(RoyalUi.Art(icon)); }
+        void Stat(string icon, string label, string value, string tip = null) { member.stats.Add(new RoyalFact(label, value, tip != null && soldier != null && !soldier.IsGoldMaintenanceSatisfied ? RoyalTone.Bad : RoyalTone.Plain, tip)); member.statIcons.Add(RoyalUi.Art(icon)); }
         if (soldier != null)
         {
-            Stat("Sword", "Melee", soldier.CurrentMeleeAttack.ToString());
-            Stat("Bow", "Ranged", soldier.CurrentRangedAttack.ToString());
-            Stat("Shield", "Defense", soldier.CurrentDefense.ToString());
+            Stat("Sword", "Melee", soldier.CurrentMeleeAttack.ToString(), CampaignArmyPanel.ExplainAttack(soldier, false));
+            Stat("Bow", "Ranged", soldier.CurrentRangedAttack.ToString(), CampaignArmyPanel.ExplainAttack(soldier, true));
+            Stat("Shield", "Defense", soldier.CurrentDefense.ToString(), soldier.IsGoldMaintenanceSatisfied ? "Taken off every hit the unit receives." : "Halved because this unit was not paid.");
             Stat("World", "Range", soldier.CurrentRange.ToString("0.#"));
             Stat("Boot", "Moves", $"{unit.currentMovePoints} / {unit.GetTurnMovementBudget()}");
             Stat("Swords", "Attacks left", $"{soldier.CurrentAttackPoints} / {soldier.MaxAttackPoints}");

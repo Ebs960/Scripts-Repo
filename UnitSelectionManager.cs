@@ -1588,6 +1588,25 @@ public class UnitSelectionManager : MonoBehaviour
             }
         }
 
+        // --- An enemy city: its garrison fights for it, without one it falls ---
+        if (!(targetUnit is CombatUnit) && selectedUnit is CombatUnit stormer && stormer.currentLayer == TileLayer.Surface
+            && CampaignEngagementService.HostileCityAt(stormer.planetIndex, targetTileIndex, stormer.owner) is City hostileCity)
+        {
+            var land = TileSystem.GetForPlanet(stormer.planetIndex) ?? TileSystem.Instance;
+            bool beside = land != null && land.GetWrappedHexDistance(stormer.currentTileIndex, targetTileIndex) == 1 && HexEdgeTraversal.CanCross(land, stormer.currentTileIndex, targetTileIndex, stormer);
+            if (beside && (CampaignEngagementService.DefenderOf(hostileCity) != null || !stormer.CanMoveTo(targetTileIndex)))
+            {
+                stormer.moveOrderPath = null;
+                stormer.moveOrderNextStep = 0;
+                pendingAttackTarget = null;
+                ClearPreviewVisuals();
+                CampaignEngagementService.AttackCity(stormer, hostileCity, out string trouble);
+                if (!string.IsNullOrEmpty(trouble)) UIManager.Instance?.ShowNotification(trouble);
+                RefreshQueuedPathPreview();
+                return;
+            }
+        }
+
         // --- Attack path ---
         if (isEnemy)
         {
@@ -1794,11 +1813,13 @@ public class UnitSelectionManager : MonoBehaviour
         if (enemy != null && enemy.crisisActorTags != CrisisActorTag.None && CrisisManager.Instance != null && !CrisisManager.Instance.IsCrisisActorHostileTo(selectedBand.Owner, enemy)) enemy = null;
         Band camp = GetBandOnTile(targetTile);
         if (camp != null && (camp.Owner == selectedBand.Owner || FogOfWarSight.IsConcealed(camp))) camp = null;
-        if (enemy == null && camp == null) return false;
+        City city = enemy == null && camp == null ? CampaignEngagementService.HostileCityAt(selectedBand.PlanetIndex, targetTile, selectedBand.Owner) : null;
+        if (enemy == null && camp == null && city == null) return false;
         ClearPreviewVisuals();
         string reason;
         if (enemy != null) CampaignEngagementService.AttackArmy(selectedBand, enemy, out reason);
-        else CampaignEngagementService.AttackBand(selectedBand, camp, out reason);
+        else if (camp != null) CampaignEngagementService.AttackBand(selectedBand, camp, out reason);
+        else CampaignEngagementService.AttackCity(selectedBand, city, out reason);
         if (!string.IsNullOrEmpty(reason)) UIManager.Instance?.ShowNotification(reason);
         return true;
     }

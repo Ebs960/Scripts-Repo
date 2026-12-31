@@ -662,6 +662,8 @@ if (UIManager.Instance != null)
         ApplyDisasterTurnEffects();
         RefreshCityVisual();
         TickBuildingRepairs();
+        // The walls are mended a little every turn
+        if (defenseRating > 0 && defenseRating < maxDefense) defenseRating = Mathf.Min(maxDefense, defenseRating + Mathf.Max(1, maxDefense / 20));
         // 6) Check surrender (only if defense was reduced by attacks, not just decay)
         // Surrender is handled in TakeDamage() when a unit attacks
         // If defense reaches 0 from other means, check for units on tile
@@ -4177,12 +4179,22 @@ Destroy(oldTuple.instance);
         }
     }
     
+    /// <summary>The city falls to a victor who won the battle for it or found it without defenders.</summary>
+    public void CaptureBy(Civilization victor)
+    {
+        if (victor == null || victor == owner) return;
+        OnAttackedBy(victor);
+        TakeDamage(defenseRating, victor);
+    }
+
     /// <summary>
     /// Handle city surrender - transfers ownership to the capturing civilization
     /// </summary>
     /// <param name="capturingCiv">The civilization that captured the city (from the unit that attacked). If null, will find from units on the city tile.</param>
     void HandleSurrender(Civilization capturingCiv = null)
     {
+        if (capturingCiv == owner) capturingCiv = null;
+        if (lastAttackingCiv == owner) lastAttackingCiv = null;
 // Find the capturing civilization - prioritize the one that actually attacked
         Civilization attackerCiv = capturingCiv ?? lastAttackingCiv;
         
@@ -4269,7 +4281,9 @@ Destroy(oldTuple.instance);
                 }
             }
             
-            // 5) Reset loyalty and morale
+            // 5) Reset loyalty and morale. The walls are patched up, or the city would fall again every turn.
+            defenseRating = Mathf.Max(1, maxDefense / 2);
+            lastAttackingCiv = null;
             loyalty = 50f;
         orderRating = Mathf.Max(50, orderRating); // Start with moderate loyalty to new owner
             moraleRating = Mathf.Max(50, moraleRating); // Boost morale slightly after surrender

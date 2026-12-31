@@ -62,6 +62,9 @@ public sealed partial class Band : MonoBehaviour
     private Transform visualMovementRoot;
     private Vector3 visualMovementRestingLocalPosition;
     private bool queuedTravelVisualActive;
+    private Vector3 visualShown, visualSpeed; // where the travellers are seen, a little behind where they should be
+    private float visualSpin;
+    private bool visualStepDone; // the order may take the next tile while the figures still drift on
     private Civilization owner;
     private bool lifecycleCleanedUp;
     private BandWorldUI worldUi;
@@ -109,7 +112,7 @@ public sealed partial class Band : MonoBehaviour
     public IReadOnlyList<int> MoveOrderPath => moveOrderPath;
     public int MoveOrderNextStep => moveOrderNextStep;
     public bool HasMoveOrder => moveOrderDestination >= 0 && moveOrderPath != null && moveOrderNextStep < moveOrderPath.Count;
-    public bool IsVisualStepMoving => visualMoveRoutine != null;
+    public bool IsVisualStepMoving => visualMoveRoutine != null && !visualStepDone;
     public IReadOnlyList<CombatUnit> Garrison => garrison;
     public IReadOnlyList<BandStructureData> BuiltStructures => builtStructures;
     public bool HasBuiltStructure(BandStructureData required)
@@ -678,7 +681,7 @@ public sealed partial class Band : MonoBehaviour
     public void EndQueuedTravelVisual()
     {
         queuedTravelVisualActive = false;
-        SetPackedAnimatorsMoving(false);
+        if (visualMoveRoutine == null) SetPackedAnimatorsMoving(false);
     }
 
     public bool CanForage(out string reason)
@@ -1525,9 +1528,11 @@ public sealed partial class Band : MonoBehaviour
             : movementRoot.localPosition;
         if (visualMoveRoutine != null) StopCoroutine(visualMoveRoutine);
 
+        if (visualMoveRoutine == null) { visualSpeed = Vector3.zero; visualSpin = 0f; }
+        visualStepDone = false;
         visualMovementRoot = movementRoot;
         visualMovementRestingLocalPosition = restingLocalPosition;
-        movementRoot.position = startWorldPosition;
+        movementRoot.position = visualShown = startWorldPosition;
         SetPackedAnimatorsMoving(true);
         UnitSounds.Moves(this, movementRoot);
         visualMoveRoutine = StartCoroutine(MovePackedVisualToRest(movementRoot, restingLocalPosition));
@@ -1538,7 +1543,9 @@ public sealed partial class Band : MonoBehaviour
         Vector3 startWorldPosition = movementRoot.position;
         float duration = Mathf.Max(0.01f, visualMoveDuration);
         float elapsed = 0f;
-        while (elapsed < duration)
+        // The figures follow a point that goes straight from tile to tile. That rounds off the corners, the start and the end.
+        bool GoesOn() => queuedTravelVisualActive && HasMoveOrder && currentMovePoints > 0 && state == BandState.Packed;
+        while (elapsed < duration || (elapsed < duration + 1.5f && (GoesOn() || !Arrived())))
         {
             if (movementRoot == null)
             {
@@ -1550,22 +1557,30 @@ public sealed partial class Band : MonoBehaviour
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             elapsed += dt;
             float t = Mathf.Clamp01(elapsed / duration);
-            // Chained queued steps keep a constant pace; a lone step eases in and out.
-            float s = queuedTravelVisualActive ? t : t * t * (3f - 2f * t);
-            if (hasPackedTargetFacing)
-                transform.rotation = Quaternion.Slerp(transform.rotation, packedTargetFacing, 1f - Mathf.Exp(-8f * dt));
+            if (t >= 1f) visualStepDone = true;
+            if (hasPackedTargetFacing && dt > 0f)
+                transform.rotation = Quaternion.Euler(0f, Mathf.SmoothDampAngle(transform.eulerAngles.y, packedTargetFacing.eulerAngles.y, ref visualSpin, 0.26f, UnitVisualMotion.FastestTurn, dt), 0f);
             Transform parent = movementRoot.parent;
             Vector3 restWorldPosition = parent != null ? parent.TransformPoint(restingLocalPosition) : restingLocalPosition;
-            movementRoot.position = Vector3.Lerp(startWorldPosition, restWorldPosition, s);
+            if (dt > 0f) visualShown = Vector3.SmoothDamp(visualShown, Vector3.Lerp(startWorldPosition, restWorldPosition, t), ref visualSpeed, 0.2f, float.PositiveInfinity, dt);
+            movementRoot.position = visualShown;
             yield return null;
         }
 
+        visualMoveRoutine = null;
         if (hasPackedTargetFacing && !queuedTravelVisualActive) transform.rotation = packedTargetFacing;
         movementRoot.localPosition = restingLocalPosition;
         if (!queuedTravelVisualActive) SetPackedAnimatorsMoving(false);
-        visualMoveRoutine = null;
         visualMovementRoot = null;
+
+        bool Arrived()
+        {
+            Transform parent = movementRoot != null ? movementRoot.parent : null;
+            Vector3 rest = parent != null ? parent.TransformPoint(restingLocalPosition) : restingLocalPosition;
+            return (visualShown - rest).sqrMagnitude < 0.0009f && (!hasPackedTargetFacing || Quaternion.Angle(transform.rotation, packedTargetFacing) < 1.5f);
+        }
     }
+
 
     /// <summary>Reconstructs encamped attachments exclusively from builtStructures.</summary>
     public void RefreshStructureVisuals()

@@ -106,7 +106,11 @@ public class AIPlanner
             if (band == null || band.CurrentTileIndex < 0 ||
                 !CanDeployAtCamp(band.gameObject, band.PlanetIndex, band.CurrentTileIndex)) continue;
             var available = band.Garrison.Where(x => x != null && x.currentHealth > 0).ToList();
-            var defender = available.FirstOrDefault(x => x.data == null || x.data.huntingFoodBonusPct <= 0f)
+            // A guard stays behind, unless the people are hungry, nobody dangerous is about and they can look after themselves.
+            var ground = TileSystem.GetForPlanet(band.PlanetIndex) ?? TileSystem.Instance;
+            bool allHunt = civ.GetNetFoodPerTurn() < 0 && band.People != null && band.People.currentHealth * 2 > band.People.MaxHealth && ground != null &&
+                !IsBandThreatened(civ, band, ground, TileOccupancyManager.GetForPlanet(band.PlanetIndex) ?? TileOccupancyManager.Instance, null);
+            var defender = allHunt ? null : available.FirstOrDefault(x => x.data == null || x.data.huntingFoodBonusPct <= 0f)
                 ?? available.FirstOrDefault();
             var surplus = available.Where(x => x != defender)
                 .OrderByDescending(x => x.data != null && x.data.huntingFoodBonusPct > 0f).Take(capacity).ToList();
@@ -171,6 +175,8 @@ public class AIPlanner
             if (structure != null && structure.requiredTech == tech)
                 score += structure.isShelterStructure ? (harshWinter ? 20f : 12f)
                     : 4f + (structure.yields.food + structure.forageBonus + structure.populationGrowthBonus) * 2f;
+        if (tech == data.fishingTechnology) score += 6f;
+        score += tech.bandForagingBonus * 10f + tech.flatFoodBonus * (civ.GetNetFoodPerTurn() < 0 ? 7f : 3f);
         score += tech.bandPopulationCapacityBonus * .4f + tech.trappingFoodBonus + tech.huntingYieldModifier * 20f;
         return score;
     }
@@ -349,7 +355,10 @@ public class AIPlanner
                     .ThenBy(x => Mathf.Max(1, x.bandProductionCost))
                     .ThenBy(x => x.goldCost)
                     .FirstOrDefault();
-                if (band.Garrison.Count == 0 && recruit != null)
+                // Fighters who are out hunting still count, or every hunt would bring one more mouth to feed.
+                int fighters = civ.combatUnits?.Count(x => x != null && x.currentHealth > 0) ?? 0;
+                bool wantsFood = civ.GetNetFoodPerTurn() < 0 && band.Data.allowedStructures.Any(x => x != null && x.yields.food + x.forageBonus > 0 && band.CanQueueStructure(x, out _));
+                if (band.Garrison.Count == 0 && fighters < civ.bands.Count && recruit != null && !wantsFood)
                 {
                     band.QueueMilitaryUnit(recruit);
                 }
@@ -357,7 +366,7 @@ public class AIPlanner
                 {
                     // A roof has to stand before the snow comes, and it takes some turns to build.
                     bool needsRoof = !band.HasShelterStructure && (preparing ||
-                        (ClimateManager.Instance != null && ClimateManager.Instance.GetTurnsUntilWinter(band.PlanetIndex) <= 5));
+                        (ClimateManager.Instance != null && ClimateManager.Instance.GetTurnsUntilWinter(band.PlanetIndex) <= 4));
                     var structure = band.Data.allowedStructures
                         .Where(x => x != null && band.CanQueueStructure(x, out _))
                         .OrderByDescending(x => ScoreBandStructure(x, foodDanger || civ.GetNetFoodPerTurn() < 0, band, preparing) +
@@ -395,7 +404,8 @@ public class AIPlanner
         {
             int left = Mathf.Max(0, band.QueuedStructure.productionCost - band.ProductionProgress);
             int turns = Mathf.CeilToInt(left / (float)Mathf.Max(1, band.GetCurrentYields().production));
-            if (turns <= 2 && civ.food >= deficit * (turns + 2)) return false; // it is nearly finished and there is enough to eat
+            bool feeds = band.QueuedStructure.yields.food + band.QueuedStructure.forageBonus > 0;
+            if (turns <= (feeds ? 5 : 2) && civ.food >= deficit * (turns + (feeds ? 1 : 2))) return false; // it is soon finished and there is enough to eat
         }
         return foodDanger || civ.food < deficit * 6;
     }

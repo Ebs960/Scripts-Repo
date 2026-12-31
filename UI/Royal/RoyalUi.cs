@@ -24,8 +24,10 @@ public sealed class RoyalItem
 public struct RoyalFact
 {
     public string label, value;
+    /// <summary>Shown under the mouse where a screen offers it.</summary>
+    public string tip;
     public RoyalTone tone;
-    public RoyalFact(string label, string value, RoyalTone tone = RoyalTone.Plain) { this.label = label; this.value = value; this.tone = tone; }
+    public RoyalFact(string label, string value, RoyalTone tone = RoyalTone.Plain, string tip = null) { this.label = label; this.value = value; this.tone = tone; this.tip = tip; }
 }
 
 /// <summary>A button: its name, its picture, and why it cannot be pressed when it cannot.</summary>
@@ -297,6 +299,15 @@ public sealed class RoyalArea
     {
         if (click != null) MakeButton(face, click, true); else face.raycastTarget = true;
         Tip(face.gameObject, title, words);
+    }
+
+    /// <summary>An invisible spot that explains what is drawn there.</summary>
+    public void Explain(string title, string words, float x, float y, float w, float h)
+    {
+        if (string.IsNullOrWhiteSpace(words)) return;
+        Image spot = Picture("Explanation", x, y, w, h, null, new Color(0f, 0f, 0f, 0f), false);
+        spot.raycastTarget = true;
+        Tip(spot.gameObject, title, words);
     }
 
     public Button IconButton(Sprite sprite, float x, float y, float size, Action click, string tip)

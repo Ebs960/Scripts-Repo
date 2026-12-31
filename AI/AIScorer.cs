@@ -206,7 +206,41 @@ public static class AIScorer
     }
 
     /// <summary>Strength of the attacker's army compared to the defender's. Above one the attacker is the stronger.</summary>
-    public static float Odds(BaseUnit attacker, BaseUnit defender) => ArmyStrength(attacker) / ArmyStrength(defender);
+    public static float Odds(BaseUnit attacker, BaseUnit defender)
+    {
+        if (!(attacker is CombatUnit one) || !(defender is CombatUnit other)) return ArmyStrength(attacker) / ArmyStrength(defender);
+        // How long each side lasts under the blows of the other. Defense is taken off every single hit, so it counts for much.
+        Muster(one, out float ownHealth, out float ownDefense);
+        float theirBlows = Blows(other, ownDefense);
+        Muster(other, out float theirHealth, out float theirDefense);
+        float ownBlows = Blows(one, theirDefense);
+        return Mathf.Sqrt(Mathf.Max(0.0001f, ownHealth * ownBlows) / Mathf.Max(0.0001f, theirHealth * theirBlows));
+    }
+
+    private static void Muster(CombatUnit army, out float health, out float defense)
+    {
+        CampaignArmyService.GetMembers(army, ranks);
+        health = defense = 0f;
+        foreach (var member in ranks)
+        {
+            if (member == null || member.currentHealth <= 0) continue;
+            health += member.currentHealth;
+            defense += member.currentHealth * member.CurrentDefense;
+        }
+        defense = health > 0f ? defense / health : 0f;
+        ranks.Clear();
+    }
+
+    // Damage an army deals in a round, with the same numbers a battle counts with.
+    private static float Blows(CombatUnit army, float against)
+    {
+        CampaignArmyService.GetMembers(army, ranks);
+        float sum = 0f;
+        foreach (var member in ranks)
+            if (member != null && member.currentHealth > 0) sum += Mathf.Max(1f, Mathf.Max(member.CurrentMeleeAttack, member.CurrentRangedAttack) - against);
+        ranks.Clear();
+        return Mathf.Max(1f, sum);
+    }
 
     public static float ScoreAttack(BaseUnit attacker, BaseUnit defender, DangerMap dangerMap)
     {

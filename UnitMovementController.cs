@@ -21,12 +21,11 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
     [SerializeField] private float moveSpeed = 5f;
     // Authored for the original tile size; crossing a tile takes the same time at any map scale.
     private float TravelSpeed => moveSpeed * GameManager.MapPhysicalScale;
-    [SerializeField] private float rotationSpeed = UnitVisualMotion.TurnSpeed;
-    [SerializeField, Min(0f)] private float movementRampSeconds = UnitVisualMotion.RampSeconds;
+    [SerializeField, Min(0f)] private float softStartSeconds = UnitVisualMotion.RampSeconds;
     [SerializeField] private AnimationCurve movementCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
     [SerializeField, Range(0f, 0.45f)] private float visualCornerCutFraction = UnitVisualMotion.CornerCut;
     [SerializeField, Min(2)] private int visualCurveSamplesPerTile = UnitVisualMotion.SamplesPerTile;
-    [SerializeField, Min(0.05f)] private float rotationLookaheadDistance = UnitVisualMotion.Lookahead;
+    [SerializeField, Min(0.05f)] private float turnLookahead = UnitVisualMotion.Lookahead;
 
     private const int MaxPathSearchNodes = 10000;
 
@@ -635,6 +634,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         int mpBefore = unit.currentMovePoints;
         bool orderCancelled = false;
         string breakReason = null;
+        City stormed = null;
 
         // PHASE 1: Commit as many steps as MP allows (no animation, no yields)
         while (stepIndex < path.Count)
@@ -694,6 +694,21 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
                 orderCancelled = true;
                 breakReason = $"an army member cannot enter tile {targetTile} at step {stepIndex}";
                 break;
+            }
+
+            // The city of an enemy: soldiers inside have to be beaten first, without any it falls to whoever walks in.
+            City hostileCity = combatUnit != null && unit.currentLayer == TileLayer.Surface
+                ? CampaignEngagementService.HostileCityAt(pIndex, targetTile, unit.owner) : null;
+            if (hostileCity != null)
+            {
+                bool defended = CampaignEngagementService.DefenderOf(hostileCity) != null;
+                if (defended || !CampaignEngagementService.CanTakeCities(combatUnit))
+                {
+                    orderCancelled = true;
+                    breakReason = $"enemy city at tile {targetTile} cannot be walked into";
+                    if (defended && stepIndex == path.Count - 1) stormed = hostileCity;
+                    break;
+                }
             }
 
             // Independent army representatives never share a tile. Friendly contact requests
@@ -795,6 +810,8 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
             }
             catch { }
 
+            if (hostileCity != null) hostileCity.CaptureBy(unit.owner);
+
             // Check whether the unit has stepped onto an ancient ruin.
             try
             {
@@ -834,6 +851,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
 
         Debug.Log($"[UnitMoveCtrl] ExecuteMovement {unit.name} committed={committedTiles.Count} mpBefore={mpBefore} mpRemaining={unit.currentMovePoints} step={stepIndex}/{path.Count} orderDone={unit.moveOrderPath == null} cancelled={orderCancelled} breakReason=\"{breakReason}\" isMoving={unit.isMoving} stackSize={stackCompanions.Count + 1}");
 
+        if (stormed != null) StartCoroutine(StormOnArrival(combatUnit, stormed));
         if (committedTiles.Count == 0) return;
 
         SyncUnitWrapRegistration(unit, committedTiles[committedTiles.Count - 1]);
@@ -851,6 +869,18 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         var c = StartCoroutine(AnimateAlongPath(unit, committedTiles));
         try { _activeMoveCoroutines[unit.GetRuntimeId()] = c; } catch { }
 
+    }
+
+    // The march ended before a defended city: the battle begins when the army has got there.
+    private IEnumerator StormOnArrival(CombatUnit army, City city)
+    {
+        yield return null;
+        while (army != null && army.isMoving) yield return null;
+        if (army == null || city == null || army.currentHealth <= 0 || !AircraftMissionManager.IsHostile(city.owner, army.owner) || CampaignArmyService.HasInitiatedBattleThisTurn(army)) yield break;
+        var ts = TileSystem.GetForPlanet(army.planetIndex) ?? TileSystem.Instance;
+        if (ts == null || ts.GetWrappedHexDistance(army.currentTileIndex, city.centerTileIndex) != 1) yield break;
+        CampaignEngagementService.AttackCity(army, city, out string trouble);
+        if (!string.IsNullOrEmpty(trouble) && army.owner != null && army.owner.isPlayerControlled) UIManager.Instance?.ShowNotification(trouble);
     }
 
     /// <summary>
@@ -989,16 +1019,16 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
 
                 // Constant cruise speed with short accelerate/decelerate ramps, so long marches do not
                 // crawl at the ends of an ease curve stretched over the whole route.
-                float acceleration = UnitVisualMotion.Acceleration(TravelSpeed, totalVisualDistance, movementRampSeconds);
-                float travelled = 0f, speed = 0f;
+                float acceleration = UnitVisualMotion.Acceleration(TravelSpeed, totalVisualDistance, softStartSeconds);
+                float travelled = 0f, speed = 0f, spin = 0f, away = 0f;
 
                 while (travelled < totalVisualDistance - 0.0001f)
                 {
                     float dt = Mathf.Min(Time.deltaTime, 0.05f);
-                    UnitVisualMotion.Advance(TravelSpeed, acceleration, totalVisualDistance, dt, ref speed, ref travelled);
+                    UnitVisualMotion.Advance(UnitVisualMotion.WhileTurning(TravelSpeed, away), acceleration, totalVisualDistance, dt, ref speed, ref travelled);
                     var sample = UnitVisualMotion.Sample(visualPoints, visualDistances, travelled);
                     unitTransform.position = ts.ResolveTerrainRenderer()?.VisibleImage(sample) ?? sample;
-                    UnitVisualMotion.Turn(unitTransform, visualPoints, visualDistances, travelled, rotationLookaheadDistance, rotationSpeed, dt);
+                    away = UnitVisualMotion.Turn(unitTransform, visualPoints, visualDistances, travelled, turnLookahead, ref spin, dt);
                     while (reachedSteps < stepEndDistances.Length && travelled >= stepEndDistances[reachedSteps] - 0.0001f)
                     {
                         reachedSteps++;
@@ -1230,8 +1260,8 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         BuildSmoothedVisualPath(null, ts, path, herd.transform.position,
             out var points, out var distances, out var stepEnds);
         float total = distances.Count > 0 ? distances[distances.Count - 1] : 0f;
-        float travelled = 0f, speed = 0f;
-        float acceleration = TravelSpeed / Mathf.Max(0.05f, movementRampSeconds);
+        float travelled = 0f, speed = 0f, spin = 0f, away = 0f;
+        float acceleration = UnitVisualMotion.Acceleration(TravelSpeed, total, softStartSeconds);
         int nextStep = 0;
         UnitSounds.Moves(herd);
 
@@ -1239,12 +1269,10 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         {
             if (herd == null) yield break;
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
-            float remaining = total - travelled;
-            speed = Mathf.MoveTowards(speed, Mathf.Min(TravelSpeed, Mathf.Sqrt(2f * acceleration * Mathf.Max(0f, remaining))), acceleration * dt);
-            travelled = Mathf.Min(total, travelled + Mathf.Max(speed, TravelSpeed * 0.15f) * dt);
+            UnitVisualMotion.Advance(UnitVisualMotion.WhileTurning(TravelSpeed, away), acceleration, total, dt, ref speed, ref travelled);
             var visualSample = UnitVisualMotion.Sample(points, distances, travelled);
             herd.transform.position = (ts.ResolveTerrainRenderer()?.VisibleImage(visualSample) ?? visualSample) + Vector3.up * 0.02f;
-            UnitVisualMotion.Turn(herd.transform, points, distances, travelled, rotationLookaheadDistance, rotationSpeed, dt);
+            away = UnitVisualMotion.Turn(herd.transform, points, distances, travelled, turnLookahead, ref spin, dt);
 
             // Hand occupancy over as the herd passes each tile on the continuous route.
             while (nextStep < path.Count && (travelled >= stepEnds[nextStep] - 0.0001f || travelled >= total - 0.0001f))

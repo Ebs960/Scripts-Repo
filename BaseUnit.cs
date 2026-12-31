@@ -2927,8 +2927,7 @@ public abstract class BaseUnit : MonoBehaviour
             {
                 var toAttacker = attacker.transform.position - transform.position;
                 toAttacker.y = 0f;
-                if (toAttacker.sqrMagnitude > 0.0001f)
-                    transform.rotation = Quaternion.LookRotation(toAttacker.normalized, Vector3.up);
+                SmoothTurn.Toward(transform, toAttacker);
             }
         }
         catch { }

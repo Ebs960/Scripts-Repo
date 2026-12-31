@@ -223,6 +223,7 @@ public static class AIStatecraft
     {
         gains = null;
         leadsTo = null;
+        ways.Clear();
         forPlayer.Clear();
         askedPlayer.Clear();
     }
@@ -301,6 +302,8 @@ public static class AIStatecraft
     {
         if (gains == null) Learn();
         var needs = Look(civ);
+        // Wanderers without a town want to learn how to found one before anything else; a full realm wants room for one more.
+        if (!civ.CanFoundMoreCities() && WayToNextCity(civ).Contains(research)) ownEffects += needs.cities == 0 ? 32f : 9f;
         float worth = ownEffects + (gains.TryGetValue(research, out var gain) ? gain.Sum(needs) : 0f);
         if (leadsTo.TryGetValue(research, out var next))
         {
@@ -311,6 +314,47 @@ public static class AIStatecraft
         }
         float turns = cost / (float)Mathf.Max(1, perTurn);
         return worth * Mathf.Pow(12f / (12f + turns), 0.8f);
+    }
+
+    private static readonly Dictionary<Civilization, (int known, HashSet<ScriptableObject> steps)> ways = new Dictionary<Civilization, (int, HashSet<ScriptableObject>)>();
+
+    // Everything still to be learned for the technology or culture that allows one more city and can be reached the soonest.
+    private static HashSet<ScriptableObject> WayToNextCity(Civilization civ)
+    {
+        int known = (civ.researchedTechs?.Count ?? 0) * 1000 + (civ.researchedCultures?.Count ?? 0);
+        if (ways.TryGetValue(civ, out var way) && way.known == known) return way.steps;
+        var best = new HashSet<ScriptableObject>();
+        int least = int.MaxValue;
+
+        void Collect(ScriptableObject research, HashSet<ScriptableObject> steps, ref int cost)
+        {
+            if (research == null || cost >= least) return;
+            var tech = research as TechData;
+            var culture = research as CultureData;
+            if (tech != null ? civ.researchedTechs?.Contains(tech) == true : civ.researchedCultures?.Contains(culture) == true) return;
+            if (!steps.Add(research)) return;
+            cost += Mathf.Max(1, tech != null ? tech.scienceCost : culture.cultureCost);
+            foreach (var from in (tech != null ? tech.requiredTechnologies : culture.requiredTechnologies) ?? System.Array.Empty<TechData>()) Collect(from, steps, ref cost);
+            foreach (var from in (tech != null ? tech.requiredCultures : culture.requiredCultures) ?? System.Array.Empty<CultureData>()) Collect(from, steps, ref cost);
+        }
+
+        void Try(ScriptableObject goal, int gain, bool done)
+        {
+            if (gain <= 0 || done) return;
+            var steps = new HashSet<ScriptableObject>();
+            int cost = 0;
+            Collect(goal, steps, ref cost);
+            if (cost >= least) return;
+            least = cost;
+            best = steps;
+        }
+
+        foreach (var tech in ResourceCache.GetAllTechData() ?? System.Array.Empty<TechData>())
+            if (tech != null) Try(tech, tech.cityCapIncrease, civ.researchedTechs?.Contains(tech) == true);
+        foreach (var culture in ResourceCache.GetAllCultureData() ?? System.Array.Empty<CultureData>())
+            if (culture != null) Try(culture, culture.cityCapIncrease, civ.researchedCultures?.Contains(culture) == true);
+        ways[civ] = (known, best);
+        return best;
     }
 
     // ---- government, laws and governors ----

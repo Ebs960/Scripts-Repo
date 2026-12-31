@@ -83,6 +83,7 @@ public static class RoyalArmyPage
             bar.Icon(i < m.chipIcons.Count ? m.chipIcons[i] : null, x + 4f, 23f, 32f);
             bar.Text(m.chips[i].value, x + 42f, 15f, w - 42f, 28f, 20f, RoyalUi.Of(m.chips[i].tone), RoyalUi.Strong);
             bar.Text(m.chips[i].label, x + 42f, 40f, w - 42f, 20f, 13f, RoyalUi.Soft, RoyalUi.Body);
+            bar.Explain(null, m.chips[i].tip, x, 12f, w, 50f);
         }
         bar.Picture("Line", left, 78f, right - left, 1.5f, null, new Color(0.9f, 0.7f, 0.35f, 0.38f), false);
 
@@ -137,6 +138,7 @@ public static class RoyalArmyPage
             plate.Icon(i < u.statIcons.Count ? u.statIcons[i] : null, x, y + 3f, 34f);
             plate.Text(u.stats[i].value, x + 42f, y - 2f, 92f, 26f, 19f, RoyalUi.Of(u.stats[i].tone), RoyalUi.Strong);
             plate.Text(u.stats[i].label, x + 42f, y + 20f, 92f, 20f, 13f, RoyalUi.Soft, RoyalUi.Body);
+            plate.Explain(u.stats[i].label, u.stats[i].tip, x, y - 2f, 134f, 42f);
         }
         plate.Buttons(u.actions, 22f, tall - 56f, Width - 44f, 38f, Mathf.Max(4, u.actions.Count), 15f);
     }

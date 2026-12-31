@@ -48,6 +48,63 @@ public static class CampaignEngagementService
         return preview;
     }
 
+    // ---------------------------------------------------------------- cities
+
+    /// <summary>The city standing on this tile when it belongs to somebody the attacker is at war with, otherwise null.</summary>
+    public static City HostileCityAt(int planet, int tile, Civilization attacker)
+    {
+        if (tile < 0 || attacker == null) return null;
+        City city = (TileSystem.GetForPlanet(planet) ?? TileSystem.Instance)?.GetTileData(tile)?.controllingCity;
+        return city != null && city.centerTileIndex == tile && city.planetIndex == planet && AircraftMissionManager.IsHostile(city.owner, attacker) ? city : null;
+    }
+
+    /// <summary>Whoever defends a city: the army standing in it, or else any soldier inside. Null when nobody does.</summary>
+    public static CombatUnit DefenderOf(City city)
+    {
+        if (city == null || city.owner?.combatUnits == null) return null;
+        CombatUnit inside = null;
+        foreach (CombatUnit unit in city.owner.combatUnits)
+        {
+            if (unit == null || unit.currentHealth <= 0 || unit.planetIndex != city.planetIndex || unit.currentTileIndex != city.centerTileIndex ||
+                unit.isStored || unit.IsTransported || unit.IsBandGarrisoned || unit.storedInHerd != null || unit.currentLayer != TileLayer.Surface ||
+                unit.data == null || CombatUnitData.IsAirCategory(unit.data.unitType)) continue;
+            if (CampaignArmyService.IsRepresentative(unit)) return unit;
+            if (inside == null) inside = unit;
+        }
+        return inside;
+    }
+
+    /// <summary>Soldiers on foot, on horses and on wheels take cities; ships, aircraft and animals do not.</summary>
+    public static bool CanTakeCities(CombatUnit unit) => unit != null && unit.owner != null && unit.data != null && unit.currentLayer == TileLayer.Surface &&
+        unit.data.unitType != CombatCategory.Animal && !CombatUnitData.IsAirCategory(unit.data.unitType) && !CombatUnitData.IsNavalCategory(unit.data.unitType);
+
+    /// <summary>A battle against the garrison, or the city itself when it has none.</summary>
+    public static bool AttackCity(CombatUnit attacker, City city, out string reason)
+    {
+        reason = string.Empty;
+        if (attacker == null || city == null) { reason = "There is no city to attack."; return false; }
+        CombatUnit defender = DefenderOf(city);
+        if (defender != null) return attacker.TryRequestBattle(defender, out reason);
+        if (!CanTakeCities(attacker)) { reason = "Only soldiers on land can take a city."; return false; }
+        if (!attacker.TryConsumeAttackPoint()) { reason = "This army has no attack left this turn."; return false; }
+        attacker.FaceTile(city.centerTileIndex);
+        city.CaptureBy(attacker.owner);
+        return true;
+    }
+
+    public static bool AttackCity(Band attacker, City city, out string reason)
+    {
+        reason = string.Empty;
+        if (attacker == null || city == null) { reason = "There is no city to attack."; return false; }
+        CombatUnit defender = DefenderOf(city);
+        if (defender != null) return AttackArmy(attacker, defender, out reason)?.IsValid == true;
+        if (!attacker.CanAttackTile(city.centerTileIndex, city.owner, out reason)) return false;
+        attacker.FaceTile(city.centerTileIndex);
+        attacker.SpendAttack();
+        city.CaptureBy(attacker.Owner);
+        return true;
+    }
+
     public static EngagementPreview AttackHerd(CombatUnit attacker, Herd defender, out string reason)
     {
         reason = string.Empty;

@@ -131,6 +131,7 @@ public static class TacticalEvaluator
     /// </summary>
     private static void AddMarch(CombatUnit unit, UnitAssignment assignment, DangerMap dangerMap, List<AICommand> commands)
     {
+        AddOpenCities(unit, commands);
         if (assignment == null || assignment.TargetTile < 0 || (assignment.Role != UnitRole.Attacker && assignment.Role != UnitRole.Defender)) return;
         if (assignment.Role == UnitRole.Attacker)
         {
@@ -150,6 +151,23 @@ public static class TacticalEvaluator
         }
         if (best < 0) return;
         commands.Add(new AIMoveCommand { unit = unit, targetTileIndex = best, planetIndex = unit.planetIndex, score = assignment.Role == UnitRole.Defender ? 9f : 12f });
+    }
+
+    // A city of the enemy next door: walk in when it is empty, storm it when the garrison looks beatable.
+    private static void AddOpenCities(CombatUnit unit, List<AICommand> commands)
+    {
+        if (!CampaignEngagementService.CanTakeCities(unit) || unit.currentMovePoints <= 0) return;
+        var ts = TileSystem.GetForPlanet(unit.planetIndex) ?? TileSystem.Instance;
+        int[] around = ts != null ? ts.GetNeighbors(unit.currentTileIndex) : null;
+        if (around == null) return;
+        foreach (int tile in around)
+        {
+            var city = CampaignEngagementService.HostileCityAt(unit.planetIndex, tile, unit.owner);
+            if (city == null || !unit.CanMoveTo(tile)) continue;
+            var garrison = CampaignEngagementService.DefenderOf(city);
+            float odds = garrison != null ? AIScorer.Odds(unit, garrison) : 10f;
+            if (odds >= 0.9f) commands.Add(new AIMoveCommand { unit = unit, targetTileIndex = tile, planetIndex = unit.planetIndex, score = garrison == null ? 60f : 20f + 10f * Mathf.Min(odds, 2f) });
+        }
     }
 
     private static bool IsAnimal(BaseUnit unit) => unit is CombatUnit wild && wild.data != null && wild.data.unitType == CombatCategory.Animal;

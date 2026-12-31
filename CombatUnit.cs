@@ -2125,7 +2125,7 @@ public class CombatUnit : BaseUnit
         // Across the seam of the world the short way is the other one.
         float width = ts.ResolveTerrainRenderer() != null ? ts.ResolveTerrainRenderer().MapWidth : 0f;
         if (width > 0f && Mathf.Abs(way.x) > width * 0.5f) way.x -= Mathf.Sign(way.x) * width;
-        if (way.sqrMagnitude > 1e-4f) transform.rotation = Quaternion.LookRotation(way, Vector3.up);
+        SmoothTurn.Toward(transform, way);
         if (soldierGroup != null) soldierGroup.Alert(12f);
     }
 
@@ -3399,7 +3399,7 @@ public class CombatUnit : BaseUnit
                 // Fallback notification if UnitInfoPanel is not available
                 if (UIManager.Instance.unitInfoPanel == null || !UIManager.Instance.unitInfoPanel.activeInHierarchy)
                 {
-                    string msg = $"{data.unitName} (Combat)\nHealth: {currentHealth}/{MaxHealth}\nAttack: {CurrentAttack}  Defense: {CurrentDefense}";
+                    string msg = $"{data.unitName} (Combat)\nHealth: {currentHealth}/{MaxHealth}\nAttack: {Mathf.Max(CurrentMeleeAttack, CurrentRangedAttack)}{(goldMaintenanceSatisfied ? string.Empty : " (unpaid, half strength)")}  Defense: {CurrentDefense}";
                     UIManager.Instance.ShowNotification(msg);
                 }
             }

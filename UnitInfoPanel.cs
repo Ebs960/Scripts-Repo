@@ -798,7 +798,7 @@ public partial class UnitInfoPanel : MonoBehaviour
             ? $"XP: {currentCombatUnit.experience}/{xpTable[xpIndex]}"
             : $"XP: {currentCombatUnit.experience}";
         
-        attackText.text = $"{currentCombatUnit.CurrentAttack}";
+        attackText.text = $"{Mathf.Max(currentCombatUnit.CurrentMeleeAttack, currentCombatUnit.CurrentRangedAttack)}";
         defenseText.text = $"{currentCombatUnit.CurrentDefense}";
         healthText.text = $"{currentCombatUnit.currentHealth}/{currentCombatUnit.MaxHealth}";
         if (movePointsText != null) movePointsText.text = $"{currentCombatUnit.currentMovePoints}/{currentCombatUnit.GetTurnMovementBudget()}";

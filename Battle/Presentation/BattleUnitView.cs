@@ -145,7 +145,7 @@ public sealed class BattleUnitView : MonoBehaviour
         {
             float cruise = Mathf.Max(.1f, speed) * BattleBoardLayout.Scale * .8f;
             float acceleration = UnitVisualMotion.Acceleration(cruise, length, UnitVisualMotion.RampSeconds);
-            float travelled = 0f, velocity = 0f;
+            float travelled = 0f, velocity = 0f, spin = 0f;
             animationAdapter?.SetWalking(true);
             UnitSounds.Moves(this, Snapshot?.UnitData, Snapshot?.SourceUnit != null ? Snapshot.SourceUnit.equippedArmor : null);
             while (travelled < length - .0001f)
@@ -156,7 +156,7 @@ public sealed class BattleUnitView : MonoBehaviour
                 if (groundRelief != null) position.y += groundRelief(position);
                 transform.position = position;
                 UnitVisualMotion.Turn(figureRoot, points, distances, travelled,
-                    UnitVisualMotion.Lookahead * BattleBoardLayout.Scale, UnitVisualMotion.TurnSpeed, dt);
+                    UnitVisualMotion.Lookahead * BattleBoardLayout.Scale, ref spin, dt);
                 animationAdapter?.SetLocomotionScale(Mathf.Lerp(.55f, 1f, velocity / cruise));
                 if (travelled < length - .0001f) yield return null;
             }

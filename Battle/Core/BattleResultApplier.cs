@@ -154,8 +154,7 @@ public sealed class BattleResultApplier
         Civilization attacker=preview.Attacker?.owner??preview.AttackerParty?.Owner;
         if(city==null||attacker==null||city.owner==attacker)return;
         // Reuse the authoritative City surrender/territory transfer flow rather than duplicating ownership mutation.
-        city.OnAttackedBy(attacker);
-        city.TakeDamage(city.defenseRating,attacker);
+        city.CaptureBy(attacker);
     }
 
     private static void ApplyCivilianFormationFate(BattleResult result, EngagementPreview preview)
