@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 90d10fed4b13467284f91014f3f648f1, type: 3}
+  m_Name: Rider Controller Slots
+  m_EditorClassIdentifier:
+  family: 0
+  grip: 0
+  rig: 2
+  mount: 0
+  shield: 0
+  idle: {fileID: 360770127628340535, guid: aba8bb3169eb9eefc4e94ae9a3673b80, type: 3}
+  locomotion: {fileID: 7872562226174950293, guid: aba8bb3169eb9eefc4e94ae9a3673b80, type: 3}
+  meleeAttack: {fileID: -4124055092645279131, guid: aba8bb3169eb9eefc4e94ae9a3673b80, type: 3}
+  rangedAttack: {fileID: -4156608077737123355, guid: aba8bb3169eb9eefc4e94ae9a3673b80, type: 3}
+  hit: {fileID: -1286281176160834016, guid: aba8bb3169eb9eefc4e94ae9a3673b80, type: 3}
+  death: {fileID: 3787821304050805651, guid: aba8bb3169eb9eefc4e94ae9a3673b80, type: 3}
+  victory: {fileID: -4967025578521435538, guid: aba8bb3169eb9eefc4e94ae9a3673b80, type: 3}
+  speed: 1
+  projectileReleaseSeconds: 0.35

@@ -94,6 +94,8 @@ public sealed class VegetationDatabase : ScriptableObject
     public bool useProceduralFallbacks = true;
 
     [Header("Forests")]
+    [Tooltip("On: the trees of the campaign map are grown in code (light on the graphics card; they can grow, be planted and be felled). Off: the authored tree models above.")]
+    public bool codeMadeTrees = true;
     [Tooltip("Tiles with these resources render a forest of individual trees and hide the resource's fallback prefab.")]
     public ResourceData[] woodResources = Array.Empty<ResourceData>();
     public Vector2Int treesPerWoodTile = new Vector2Int(7, 9);

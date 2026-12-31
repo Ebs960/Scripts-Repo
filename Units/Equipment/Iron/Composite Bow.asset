@@ -30,7 +30,7 @@ MonoBehaviour:
   projectileNockName: ProjectileNock
   useEquipmentProjectileSpawn: 1
   isTwoHanded: 0
-  animationFamily: 0
+  animationFamily: 6
   animationProfileOverride: {fileID: 0}
   backEquipmentPrefab: {fileID: 0}
   attackBonusAgainst: []

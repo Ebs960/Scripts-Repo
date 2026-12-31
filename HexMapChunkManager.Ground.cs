@@ -57,6 +57,47 @@ public partial class HexMapChunkManager
         return new Vector4(moisture, cover, earth, stone);
     }
 
+    /// <summary>
+    /// How deep the water of a swamp stands in the middle of it. Below zero the ground is dry. The same sum as
+    /// SwampDepth in BiomeTerrainHDRP.shader, where the pools are painted.
+    /// </summary>
+    internal float SwampDepth(float x, float z)
+    {
+        float radius = VegetationHexRadius;
+        if (radius <= 0f || mapWidth <= 0f || mapHeight <= 0f) return -1f;
+        float across = mapWidth / radius, along = mapHeight / radius;
+        float u = x / mapWidth + 0.5f, v = z / mapHeight + 0.5f;
+        float Noise(float atU, float atV, float cells, float seed)
+        {
+            float period = Mathf.Max(1f, Mathf.Round(across * cells)), px = atU * period, py = atV * Mathf.Max(along * cells, 1f) + seed;
+            return 0.65f * WrappedNoise(px, py, period) + 0.35f * WrappedNoise(px * 3f, py * 3f, period * 3f) - 0.5f;
+        }
+        float bendU = 0.48f * Noise(u, v, 1.7f, 71f) + 0.144f * Noise(u, v, 6.1f, 19f), bendV = 0.48f * Noise(u, v, 1.7f, 113f) + 0.144f * Noise(u, v, 6.1f, 47f);
+        u += bendU / across;
+        v += bendV / along;
+        return 0.04f - Noise(u, v, 1.05f, 11f) - 0.34f * Noise(u, v, 3.3f, 29f);
+    }
+
+    // CampaignWrappedValueNoise and CampaignHash21 of the shader
+    static float WrappedNoise(float x, float y, float period)
+    {
+        float ix = Mathf.Floor(x), iy = Mathf.Floor(y), fx = x - ix, fy = y - iy;
+        fx *= fx * (3f - 2f * fx);
+        fy *= fy * (3f - 2f * fy);
+        float x0 = ix - period * Mathf.Floor(ix / period), x1 = x0 + 1f >= period ? 0f : x0 + 1f;
+        return Mathf.Lerp(Mathf.Lerp(NoiseHash(x0, iy), NoiseHash(x1, iy), fx), Mathf.Lerp(NoiseHash(x0, iy + 1f), NoiseHash(x1, iy + 1f), fx), fy);
+    }
+
+    static float NoiseHash(float x, float y)
+    {
+        x *= 0.1031f; x -= Mathf.Floor(x);
+        y *= 0.1030f; y -= Mathf.Floor(y);
+        float add = x * (y + 33.33f) + y * (x + 33.33f);
+        x += add; y += add;
+        float h = (x + y) * x;
+        return h - Mathf.Floor(h);
+    }
+
     void BindGround(Material material, CampaignTerrainStyleProfile p)
     {
         if (grid != null && grid.IsBuilt)

@@ -27,5 +27,8 @@ MonoBehaviour:
   statusEffect: {fileID: 0}
   statusEffectDuration: 0
   statusEffectName:
+  projectilePrefab: {fileID: 5629953917337430021, guid: 85f9166ff077228fa077bffa8f3b18f6, type: 3}
+  heldLocalScale: {x: 0.5556, y: 0.5556, z: 0.5556}
+  nockedLocalScale: {x: 0.5556, y: 0.5556, z: 0.5556}
   launchSound: {fileID: 8300000, guid: 037220d162d62884b9f7b0076bb5b9a6, type: 3}
   impactSound: {fileID: 8300000, guid: bc22cac934bd28d4bbcfa1ae098ef936, type: 3}

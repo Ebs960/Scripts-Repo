@@ -22,9 +22,18 @@ MonoBehaviour:
     - {fileID: 9100000, guid: 937db298d2db09646b680c997a1b7001, type: 2}
   - rig: 5
     mountSpecies: 1
-    controller: {fileID: 9100000, guid: c1b1bd25a7ee442409602ac8b2e351b8, type: 2}
-    slots: {fileID: 11400000, guid: 063590e3d87949f9bdc73feaaf375740, type: 2}
+    controller: {fileID: 9100000, guid: 7dc3188e179a11ec86e09ee2516b9fe4, type: 2}
+    slots: {fileID: 11400000, guid: 0bd56237e55cc7d785ebcbb6de00c7bc, type: 2}
+  - rig: 2
+    controller: {fileID: 9100000, guid: 6c696abebb8849f730fec31baccfac9b, type: 2}
+    slots: {fileID: 11400000, guid: 45dc8337cbc280519758fdcbeac31507, type: 2}
+  - rig: 3
+    controller: {fileID: 9100000, guid: 0d83d2c17ef563bec9415794b580104a, type: 2}
+    slots: {fileID: 11400000, guid: d73442070dcf0382b90484cf638846ac, type: 2}
   profiles:
   - {fileID: 11400000, guid: cf67389ab5f445099c2e50ef29f899dc, type: 2}
   - {fileID: 11400000, guid: 60c6200da1ef42f0b7da1fea9d78cde7, type: 2}
   - {fileID: 11400000, guid: 599c789a96e248bcaf95f5b41cd570ff, type: 2}
+  - {fileID: 11400000, guid: d2fc77b75ac8618d872f7c3d7993c1e5, type: 2}
+  - {fileID: 11400000, guid: 50186eca3d22df931c21bfaeacf3a989, type: 2}
+  - {fileID: 11400000, guid: 61833e973de433961843639f3b31d84b, type: 2}

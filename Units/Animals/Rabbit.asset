@@ -31,6 +31,7 @@ MonoBehaviour:
   spawnLayers: 0
   canTransitionSurfaceUnderwater: 0
   canTransitionSurfaceAtmosphere: 0
+  canCrossMountains: 0
   canAirJump: 0
   airJumpRange: 0
   airJumpConsumesAction: 1
@@ -223,7 +224,7 @@ MonoBehaviour:
   defaultArmor: {fileID: 0}
   defaultMiscellaneous: {fileID: 0}
   defaultProjectileWeapon: {fileID: 0}
-  foodOnKill: 5
+  foodOnKill: 7
   resourcesOnKill: []
   huntingFoodBonusPct: 0
   buildableTraps: []

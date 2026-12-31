@@ -795,17 +795,11 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
             }
             catch { }
 
-            // Check whether the unit has stepped into a ruin discovery radius.
+            // Check whether the unit has stepped onto an ancient ruin.
             try
             {
                 if (AncientRuinsManager.Instance != null && unit.owner != null)
-                {
-                    var ts2 = TileSystem.GetForPlanet(pIndex) ?? TileSystem.Instance;
-                    Vector3 tileWorldPos = (ts2 != null && ts2.IsReady())
-                        ? ts2.GetTileSurfacePosition(targetTile)
-                        : unit.transform.position;
-                    AncientRuinsManager.Instance.CheckForRuinDiscovery(pIndex, tileWorldPos, unit.owner);
-                }
+                    AncientRuinsManager.Instance.CheckForRuinDiscovery(pIndex, targetTile, unit.owner);
             }
             catch { }
 

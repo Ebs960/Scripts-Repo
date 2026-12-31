@@ -31,10 +31,11 @@ public static class MapTypeNameGenerator
     private static readonly string[] islandRelief = { "Lowland", "Rolling", "", "Highland", "Alpine" };
 
     // The tables below have one row per terrain roughness option, in dropdown order, and one column per kind of moisture.
+    // The middle row is standard terrain, a mix of everything, so its names promise neither plains nor mountains.
     private static readonly string[][] elevationTerrain = {
         new[] { "Flats", "Steppe", "Plains", "Lowlands", "Meadows", "Basin", "Floodplains" },
         new[] { "Dunes", "Downs", "Prairie", "Dales", "Glades", "Vales", "Fens" },
-        new[] { "Badlands", "Bluffs", "Hills", "Highlands", "Uplands", "Ridges", "Hollows" },
+        new[] { "Wastes", "Reaches", "Country", "Wilds", "Lands", "Hinterland", "Wetlands" },
         new[] { "Crags", "Buttes", "Range", "Mountains", "Peaks", "Summits", "Gorges" },
         new[] { "Spires", "Needles", "Pinnacles", "Sierra", "Massif", "Horns", "Cataracts" }
     };
@@ -42,7 +43,7 @@ public static class MapTypeNameGenerator
     private static readonly string[][] elevationTerrainContinents = {
         new[] { "Salt Flats", "Tablelands", "Great Plains", "Heartlands", "Grasslands", "Great Basin", "Deltas" },
         new[] { "Sandhills", "Rangelands", "Open Country", "Countryside", "Midlands", "Low Country", "Bottomlands" },
-        new[] { "Canyonlands", "Mesas", "Plateaus", "Continental Rise", "Escarpments", "High Country", "Backcountry" },
+        new[] { "Interior", "Outlands", "Territories", "Continents", "Homelands", "Wildlands", "Backcountry" },
         new[] { "Stone Ranges", "Dividing Range", "Great Range", "Cordillera", "High Ranges", "Cloud Ranges", "Storm Ranges" },
         new[] { "Bone Horns", "Titan Range", "Skyreach", "High Massif", "Cloud Crest", "Thunder Peaks", "Stormhorns" }
     };
@@ -54,7 +55,7 @@ public static class MapTypeNameGenerator
     private static readonly string[][] pangaeaMods = {
         new[] { "Endless", "Vast", "Boundless", "Great", "Sweeping", "Ancient", "Primeval" },
         new[] { "Quiet", "Open", "Drifting", "Gentle", "Soft", "Calm", "Mellow" },
-        new[] { "Rugged", "Untamed", "Broad", "Rolling", "Wild", "Tangled", "Shrouded" },
+        new[] { "Stark", "Untamed", "Broad", "Storied", "Wild", "Tangled", "Shrouded" },
         new[] { "Sheer", "Monolithic", "Towering", "Majestic", "Mighty", "Colossal", "Brooding" },
         new[] { "Jagged", "Skybound", "Titanic", "Cloudpiercing", "Soaring", "Thundering", "Stormcrowned" }
     };

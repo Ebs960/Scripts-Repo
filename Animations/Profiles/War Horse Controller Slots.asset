@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 90d10fed4b13467284f91014f3f648f1, type: 3}
+  m_Name: War Horse Controller Slots
+  m_EditorClassIdentifier:
+  family: 0
+  grip: 0
+  rig: 5
+  mount: 1
+  shield: 0
+  idle: {fileID: -3100369314251171874, guid: ee35bf4643013b5a61e57f037b39d65f, type: 3}
+  locomotion: {fileID: 8123587720533757873, guid: ee35bf4643013b5a61e57f037b39d65f, type: 3}
+  meleeAttack: {fileID: -1641964344254412445, guid: ee35bf4643013b5a61e57f037b39d65f, type: 3}
+  hit: {fileID: -1304387373167265313, guid: ee35bf4643013b5a61e57f037b39d65f, type: 3}
+  death: {fileID: 4348485665485846014, guid: ee35bf4643013b5a61e57f037b39d65f, type: 3}
+  speed: 1
+  projectileReleaseSeconds: 0.35

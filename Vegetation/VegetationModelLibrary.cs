@@ -33,6 +33,12 @@ public sealed class VegetationModel
     public float weight = 1f;
     public Biome[] biomes = Array.Empty<Biome>();
     public bool isFallback;
+    /// <summary>Grown by <see cref="ProceduralTreeMeshes"/>.</summary>
+    public bool codeMade;
+    /// <summary>Trunk thickness in model units. Sizes the stump that is left when the tree is felled.</summary>
+    public float trunkRadius = 0.05f;
+    /// <summary>Distances (hex radii) at which this model changes to its second and third level of detail. Zero: the quality profile decides.</summary>
+    public Vector2 lodDistances;
     /// <summary>Dense, stable index assigned by the GPU renderer.</summary>
     public int runtimeIndex = -1;
 
@@ -82,6 +88,8 @@ public sealed class VegetationModelLibrary : IDisposable
     private VegetationDatabase _database;
 
     public IReadOnlyList<VegetationModel> Models => _models;
+    /// <summary>What a felled tree leaves behind. Null when the trees are authored models.</summary>
+    public VegetationModel Stump { get; private set; }
     public Shader Shader => _shader;
     public bool IsValid => _shader != null && _shader.isSupported;
 
@@ -148,10 +156,13 @@ public sealed class VegetationModelLibrary : IDisposable
 
     private void Build()
     {
+        bool codeMade = campaignOnly && _database != null && _database.codeMadeTrees;
+        if (codeMade) BuildCodeMadeTrees();
         if (_database != null)
         {
             foreach (VegetationModelEntry entry in _database.models)
             {
+                if (codeMade && entry != null && (entry.category == VegetationCategory.Tree || entry.category == VegetationCategory.DeadTree)) continue;
                 if (entry == null || !entry.IsAssigned || (campaignOnly && entry.category != VegetationCategory.Tree && entry.category != VegetationCategory.DeadTree)) continue;
                 VegetationModel model = BuildFromPrefab(entry.prefab, entry.lodPrefabs, entry.billboardTexture,
                     entry.category, entry.id);
@@ -419,6 +430,108 @@ public sealed class VegetationModelLibrary : IDisposable
         return lod;
     }
 
+    // ------------------------------------------------------------------ trees grown in code
+
+    private const int TreeVariants = 3;
+
+    private void BuildCodeMadeTrees()
+    {
+        const int size = 512;
+        var surface = new Texture2D(size, size, TextureFormat.RGBA32, true, false)
+        {
+            name = "Leaves and Bark (Runtime)",
+            wrapModeU = TextureWrapMode.Clamp,
+            wrapModeV = TextureWrapMode.Repeat,
+            filterMode = FilterMode.Trilinear,
+            anisoLevel = 4,
+        };
+        surface.SetPixels(ProceduralTreeMeshes.PaintSurface(size));
+        surface.Apply(true, true);
+        _owned.Add(surface);
+
+        Material Skin(string name, float translucency)
+        {
+            var material = new Material(_shader) { name = name };
+            material.SetTexture("_BaseColorMap", surface);
+            material.SetFloat("_UseVertexColor", 1f);
+            material.SetFloat("_Cull", (float)CullMode.Back);
+            material.SetFloat("_Translucency", translucency);
+            _owned.Add(material);
+            return material;
+        }
+
+        Material leafy = Skin("Code Made Trees (Runtime)", 0.15f), bare = Skin("Code Made Dead Wood (Runtime)", 0f);
+        var temperate = new[] { Biome.Temperate, Biome.Plains };
+        var cold = new[] { Biome.Tundra, Biome.Glacier, Biome.Arctic, Biome.IcicleField };
+        var tropical = new[] { Biome.Tropical };
+        var dry = new[] { Biome.Savannah, Biome.Desert };
+        var wet = new[] { Biome.Swamp };
+        var burnt = new[] { Biome.Ashlands };
+
+        void Plant(TreeSpecies species, VegetationCategory category, Biome[] biomes, float weight, float wind, float trunk)
+        {
+            for (int v = 0; v < TreeVariants; v++)
+            {
+                VegetationModel model = GrowModel(species, v + 1, category, category == VegetationCategory.DeadTree ? bare : leafy);
+                model.biomes = biomes;
+                model.weight = weight / TreeVariants;
+                model.windResponse = wind;
+                model.trunkRadius = trunk;
+                Register(model, true);
+            }
+        }
+
+        Plant(TreeSpecies.Oak, VegetationCategory.Tree, temperate, 1f, 0.18f, 0.052f);
+        Plant(TreeSpecies.Birch, VegetationCategory.Tree, temperate, 0.8f, 0.2f, 0.027f);
+        Plant(TreeSpecies.Linden, VegetationCategory.Tree, temperate, 0.8f, 0.18f, 0.04f);
+        Plant(TreeSpecies.Spruce, VegetationCategory.Tree, cold, 1f, 0.12f, 0.026f);
+        Plant(TreeSpecies.Pine, VegetationCategory.Tree, cold, 0.7f, 0.13f, 0.028f);
+        Plant(TreeSpecies.Kapok, VegetationCategory.Tree, tropical, 1f, 0.15f, 0.052f);
+        Plant(TreeSpecies.Palm, VegetationCategory.Tree, tropical, 0.35f, 0.28f, 0.03f);
+        Plant(TreeSpecies.Acacia, VegetationCategory.Tree, dry, 1f, 0.15f, 0.034f);
+        Plant(TreeSpecies.Baobab, VegetationCategory.Tree, dry, 0.45f, 0.1f, 0.15f);
+        Plant(TreeSpecies.Mangrove, VegetationCategory.Tree, wet, 1f, 0.15f, 0.03f);
+        Plant(TreeSpecies.DeadSpire, VegetationCategory.DeadTree, burnt, 1f, 0.05f, 0.034f);
+        Plant(TreeSpecies.DeadOak, VegetationCategory.DeadTree, burnt, 1f, 0.05f, 0.06f);
+
+        Stump = GrowModel(TreeSpecies.Stump, 1, VegetationCategory.DeadTree, bare);
+        Stump.trunkRadius = 0.05f;
+        Register(Stump, false);
+    }
+
+    private VegetationModel GrowModel(TreeSpecies species, int seed, VegetationCategory category, Material material)
+    {
+        var model = new VegetationModel
+        {
+            name = $"{species} {seed}",
+            category = category,
+            codeMade = true,
+            groundOffset = -0.004f,
+            lodDistances = new Vector2(7f, 22f),
+        };
+        for (int level = 0; level < ProceduralTreeMeshes.Levels; level++)
+        {
+            ProceduralTreeMeshes.MeshData data = ProceduralTreeMeshes.Grow(species, seed, level);
+            var mesh = new Mesh { name = $"{species} {seed} LOD{level}" };
+            mesh.SetVertices(data.vertices);
+            mesh.SetNormals(data.normals);
+            mesh.SetColors(data.colors);
+            mesh.SetUVs(0, data.uvs);
+            mesh.SetTriangles(data.triangles, 0);
+            mesh.RecalculateBounds();
+            if (level == 0)
+            {
+                Bounds bounds = mesh.bounds;
+                model.nativeHeight = Mathf.Max(0.01f, bounds.max.y);
+                model.nativeFootprint = Mathf.Max(bounds.size.x, bounds.size.z);
+            }
+            mesh.UploadMeshData(true);
+            _owned.Add(mesh);
+            AddSingleMeshLod(model, mesh, material);
+        }
+        return model;
+    }
+
     // ------------------------------------------------------------------ grass
 
     private VegetationModel BuildGrass(ProceduralGrassEntry entry)
@@ -548,5 +661,6 @@ public sealed class VegetationModelLibrary : IDisposable
         foreach (List<VegetationModel> list in _byCategory) list?.Clear();
         _vertexColorMaterial = null;
         _plainMaterial = null;
+        Stump = null;
     }
 }

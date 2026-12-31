@@ -77,6 +77,7 @@ public sealed partial class MenuPlanetGlobe
         });
         // The wind shifts north and south over the years, which spreads the rain across the rows.
         wet = new float[DN];
+        short[] m40 = Memory(40, DN), m41 = Memory(41, DN), m42 = Memory(42, DN);
         Parallel.For(0, DH, y =>
         {
             for (int x = 0; x < DW; x++)
@@ -89,12 +90,12 @@ public sealed partial class MenuPlanetGlobe
                     sum += w * (rain[yy * DW + x] * 2f + rain[yy * DW + (x + 3) % DW] + rain[yy * DW + (x + DW - 3) % DW]) * 0.25f;
                     weights += w;
                 }
-                Vec d = DrainDirection(x, y);
-                float away = MathF.Abs(MathF.Asin(d.y)) + 0.05f * Fbm(d, 3f, 2, 40), sine = MathF.Abs(d.y);
-                float belt = 0.20f + 0.80f * Bell(away / 0.23f) + 0.52f * Bell((away - 0.92f) / 0.32f);
                 int i = y * DW + x;
-                wet[i] = Clamp01(0.10f + sum / weights * (0.46f + 1.05f * belt) + 0.17f * Fbm(d, 2.6f, 3, 41));
-                warm[i] = equator - towardPole * MathF.Pow(sine, 1.75f) + 0.05f * Fbm(d, 2.2f, 2, 42);
+                Vec d = DrainDirection(x, y);
+                float away = MathF.Abs(MathF.Asin(d.y)) + 0.05f * Fbm(m40, i, d, 3f, 2, 40), sine = MathF.Abs(d.y);
+                float belt = 0.20f + 0.80f * Bell(away / 0.23f) + 0.52f * Bell((away - 0.92f) / 0.32f);
+                wet[i] = Clamp01(0.10f + sum / weights * (0.46f + 1.05f * belt) + 0.17f * Fbm(m41, i, d, 2.6f, 3, 41));
+                warm[i] = equator - towardPole * MathF.Pow(sine, 1.75f) + 0.05f * Fbm(m42, i, d, 2.2f, 2, 42);
             }
         });
 
@@ -338,20 +339,29 @@ public sealed partial class MenuPlanetGlobe
 
     // ---------------------------------------------------------------- drainage
 
-    private void LetWaterFlow()
+    // Where the lakes lie and which way the water runs. The climate has no say in this.
+    private void FindCourses()
     {
         Reseed(4);
-        Lakes = 0; Rivers = 0;
-        shore = (float[])field.Clone();
-        plume = new float[N];
-        river = new byte[MapWidth * MapHeight];
-        bank = new byte[river.Length];
+        Lakes = 0;
         least = Waterways(115f, 52f, 27f);
         DrawLakes();
         FindDrainingLand();
         RaiseGround();
         FillHollows();
-        Drain();
+        FindOutlets();
+    }
+
+    // How much water there is, and the rivers it makes.
+    private void LetWaterFlow()
+    {
+        Reseed(6);
+        Rivers = 0;
+        shore = (float[])field.Clone();
+        plume = new float[N];
+        if (river == null) { river = new byte[MapWidth * MapHeight]; bank = new byte[river.Length]; }
+        else { Array.Clear(river, 0, river.Length); Array.Clear(bank, 0, bank.Length); }
+        GatherWater();
         DrawRivers();
     }
 
@@ -370,6 +380,7 @@ public sealed partial class MenuPlanetGlobe
     {
         var hold = new float[DN]; // how hard the land is to climb: bends the way to the sea and parts it at the mountains
         var rough = new float[DN];
+        short[] m60 = Memory(60, DN), m61 = Memory(61, DN), m62 = Memory(62, DN);
         Parallel.For(0, DH, y =>
         {
             for (int x = 0; x < DW; x++)
@@ -377,8 +388,8 @@ public sealed partial class MenuPlanetGlobe
                 int i = y * DW + x, g = y * 2 * W + x * 2;
                 if (!draining[i]) continue;
                 Vec d = DrainDirection(x, y);
-                hold[i] = MathF.Max(0.15f, 1f + 1.35f * Fbm(d, 1.8f, 3, 60) + 0.55f * Fbm(d, 8f, 3, 61) + 3.2f * range[g]);
-                rough[i] = 0.10f * Fbm(d, 11f, 3, 62) + 2.2f * range[g] + (lake[g] > 0f || lake[g + W + 1] > 0f ? -6f : 0f);
+                hold[i] = MathF.Max(0.15f, 1f + 1.35f * Fbm(m60, i, d, 1.8f, 3, 60) + 0.55f * Fbm(m61, i, d, 8f, 3, 61) + 3.2f * range[g]);
+                rough[i] = 0.10f * Fbm(m62, i, d, 11f, 3, 62) + 2.2f * range[g] + (lake[g] > 0f || lake[g + W + 1] > 0f ? -6f : 0f);
             }
         });
         var inland = new float[DN];
@@ -445,20 +456,14 @@ public sealed partial class MenuPlanetGlobe
         }
     }
 
-    private void Drain()
+    private void FindOutlets()
     {
         var liking = new float[DN];
-        flow = new float[DN];
         outlet = new sbyte[DN];
+        short[] m63 = Memory(63, DN);
         Parallel.For(0, DH, y =>
         {
-            for (int x = 0; x < DW; x++)
-            {
-                int i = y * DW + x;
-                Vec d = DrainDirection(x, y);
-                liking[i] = 1f + 0.45f * Fbm(d, 17f, 2, 63);
-                if (draining[i]) flow[i] = (0.10f + 1.9f * wet[i] * wet[i]) * CosLat[y * 2];
-            }
+            for (int x = 0; x < DW; x++) { int i = y * DW + x; liking[i] = 1f + 0.45f * Fbm(m63, i, DrainDirection(x, y), 17f, 2, 63); }
         });
         for (int i = 0; i < DN; i++)
         {
@@ -473,6 +478,12 @@ public sealed partial class MenuPlanetGlobe
                 if (score > best) { best = score; outlet[i] = (sbyte)k; }
             }
         }
+    }
+
+    private void GatherWater()
+    {
+        flow = new float[DN];
+        for (int i = 0; i < DN; i++) if (draining[i]) flow[i] = (0.10f + 1.9f * wet[i] * wet[i]) * CosLat[i / DW * 2];
         for (int o = orderCount - 1; o >= 0; o--)
         {
             int i = order[o];

@@ -1137,6 +1137,52 @@ Shader "Custom/BiomeTerrainHDRP"
                 return saturate(result / max(total, 1e-5));
             }
 
+            // ===================== Swamps =====================
+
+            // How deep the water of a swamp stands at a place, in no particular unit. Below zero the ground is dry.
+            // HexMapChunkManager.SwampDepth works out the same on the CPU, so that grass keeps out of the pools.
+            float SwampDepth(float2 uv, float marsh, float lowSpot)
+            {
+                float2 perRadius = _HexLattice.z / float2(_MapWidth, _MapHeight);
+                float2 cells = 1.0 / perRadius;
+                float2 bend = 0.48 * float2(CampaignMacroNoise(uv, cells * 1.7, 71.0), CampaignMacroNoise(uv, cells * 1.7, 113.0))
+                            + 0.144 * float2(CampaignMacroNoise(uv, cells * 6.1, 19.0), CampaignMacroNoise(uv, cells * 6.1, 47.0));
+                float2 at = uv + bend * perRadius;
+                float ground = CampaignMacroNoise(at, cells * 1.05, 11.0) + 0.34 * CampaignMacroNoise(at, cells * 3.3, 29.0) + 0.10 * lowSpot;
+                return -0.62 + 0.66 * smoothstep(0.30, 0.80, marsh) - ground;
+            }
+
+            // Dark, still water that mirrors the sky, with duckweed drifting on it. Already lit.
+            float3 SwampWater(float2 uv, float3 worldPos, float3 V, float depth, float3 sunDirection, float3 sun, float3 shade, float ice)
+            {
+                float2 cells = float2(_MapWidth, _MapHeight) / _HexLattice.z;
+                float2 ripple = worldPos.xz * (9.0 / _HexLattice.z);
+                float drift = _Time.y * 0.35;
+                float3 N = normalize(float3(
+                    0.020 * (CampaignWrappedValueNoise(ripple + float2(drift, 3.0), 8192.0) - 0.5) + 0.012 * (CampaignWrappedValueNoise(ripple * 2.6 - drift, 8192.0) - 0.5), 1.0,
+                    0.020 * (CampaignWrappedValueNoise(ripple + float2(17.0, -drift), 8192.0) - 0.5)));
+                float facing = max(dot(N, V), 0.03);
+                float3 R = reflect(-V, N);
+                float3 body = lerp(float3(0.105, 0.088, 0.040), float3(0.020, 0.026, 0.013), smoothstep(0.0, 0.22, depth));
+
+                // Clouds in the mirror slide as the camera moves, which is what makes it read as water.
+                float2 sky = worldPos.xz * (0.10 / _HexLattice.z) + R.xz / max(R.y, 0.15) * 0.9 + _Time.y * 0.01 + 40.0;
+                float cloud = smoothstep(0.42, 0.72, 0.6 * CampaignWrappedValueNoise(sky * 2.1, 8192.0) + 0.4 * CampaignWrappedValueNoise(sky * 5.3, 8192.0));
+                float3 mirrored = SceneSky(float3(0.0, 1.0, 0.0)) * lerp(1.0, 2.2, cloud * 0.75) + cloud * 0.18 * sun;
+                float mirror = 0.095 + 0.905 * pow(1.0 - saturate(facing), 5.0);
+                float glint = min(pow(saturate(dot(N, normalize(sunDirection + V))), 700.0) * 2.5, 1.4);
+
+                float weed = smoothstep(0.13, 0.21, CampaignMacroNoise(uv, cells * 2.3, 91.0) + 0.35 * CampaignMacroNoise(uv, cells * 9.0, 7.0))
+                    * smoothstep(0.0, 0.03, depth) * (1.0 - 0.5 * smoothstep(0.16, 0.30, depth)) * 0.82;
+                float3 leaves = float3(0.133, 0.164, 0.020) * (0.75 + 0.5 * CampaignWrappedValueNoise(worldPos.xz * (30.0 / _HexLattice.z), 8192.0));
+
+                // In winter the pools freeze over and carry a dusting of snow.
+                float3 frozen = lerp(float3(0.30, 0.37, 0.40), _SnowColor.rgb, 0.25 + 0.6 * smoothstep(-0.1, 0.25, CampaignMacroNoise(uv, cells * 2.9, 5.0)));
+                body = lerp(lerp(body, leaves, weed), frozen, ice);
+                float open = (1.0 - weed) * (1.0 - 0.75 * ice);
+                return body * shade * (1.0 - mirror * open) + (mirrored * mirror + glint * sun) * open;
+            }
+
             // ===================== Fragment Shader =====================
 
             float4 frag(Varyings input) : SV_Target
@@ -1585,6 +1631,26 @@ Shader "Custom/BiomeTerrainHDRP"
                 }
 
                 // ==========================================================
+                // SWAMP
+                // Pools between hummocks of moss. Biomes with a wetness of 1 stand under water like this.
+                // ==========================================================
+                float swampWater = 0.0, swampDepth = 0.0;
+                [branch] if (campaignStyle && groundShare > 0.5 && _HexLattice.z > 0.0)
+                {
+                    float marsh = dot(groundWeights, step(0.9, float4(_BiomeParams[groundIds.x].z, _BiomeParams[groundIds.y].z,
+                        _BiomeParams[groundIds.z].z, _BiomeParams[groundIds.w].z)));
+                    [branch] if (marsh > 0.2)
+                    {
+                        swampDepth = SwampDepth(uv, marsh, clamp(crevice, -0.5, 0.5));
+                        float level = smoothstep(0.93, 0.98, meshNormal.y); // water does not stand on slopes
+                        float mud = smoothstep(-0.17, -0.01, swampDepth) * smoothstep(0.2, 0.6, marsh) * lerp(0.35, 1.0, level);
+                        seasonalAlbedo = lerp(seasonalAlbedo, seasonalAlbedo * 0.22 + float3(0.065, 0.052, 0.031), mud * 0.92 * (1.0 - 0.8 * snowMask));
+                        smoothness = lerp(smoothness, 0.62, mud * (1.0 - snowMask));
+                        swampWater = smoothstep(0.0, 0.022 + 1.2 * (length(groundDx) + length(groundDy)) / _HexLattice.z, swampDepth) * level;
+                    }
+                }
+
+                // ==========================================================
                 // FROZEN WATER BLEND
                 // ==========================================================
                 if (_EnableFreezeVisuals > 0.5 && freezeAmount > 0.001 && (lakeMask > 0.001 || riverMask > 0.001))
@@ -1767,6 +1833,14 @@ Shader "Custom/BiomeTerrainHDRP"
                     simpleCampaignLit += saturate(_CampaignSpecularStrength) * campaignAO * contactAO *
                         (min(highlight, 2.0) * campaignShadow * sceneSun
                          + skyShine * 2.0 * SceneSky(float3(0.0, 1.0, 0.0)));
+                }
+
+                [branch] if (swampWater > 0.001)
+                {
+                    float3 pool = SwampWater(uv, worldPos, V, swampDepth, campaignLightDir, sceneSun * campaignShadow,
+                        (campaignAmbient + saturate(campaignLightDir.y) * campaignShadow * sceneSun) * contactAO,
+                        saturate(_GlobalSnowAmount * biomeWinterSnow * 1.5));
+                    simpleCampaignLit = lerp(simpleCampaignLit, pool * heightShade, swampWater);
                 }
 
                 if (terrainDebugMode == 4)

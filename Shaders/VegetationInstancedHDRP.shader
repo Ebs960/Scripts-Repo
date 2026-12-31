@@ -46,6 +46,7 @@ Shader "Custom/VegetationInstancedHDRP"
         uint tile;
         uint tint;
         float2 slope; // ground rise per world unit along x and z, for clumps wider than a single plant
+        float2 life;  // x share of the size still to grow, y moment of felling (positive) or planting (negative)
     };
 
     struct VegRange
@@ -60,9 +61,11 @@ Shader "Custom/VegetationInstancedHDRP"
     StructuredBuffer<VegInstance> _VegInstances;
     StructuredBuffer<VegRange> _VegRanges;
     StructuredBuffer<uint> _VegTileStates;
+    StructuredBuffer<uint2> _VegPlants; // trees picked one by one: instance, entry of _VegRanges with its root
 
     // Per draw (MaterialPropertyBlock).
     int _VegRangeCount;
+    int _VegPicked;        // 1 when _VegPlants lists what to draw
     int _VegTileStateCount;
     float4x4 _VegPartMatrix;
     float _VegShadowDistance;
@@ -73,6 +76,8 @@ Shader "Custom/VegetationInstancedHDRP"
 
     // Globals (Shader.SetGlobal*) written by the active vegetation renderer.
     float4 _VegCameraPositionWS;
+    float _VegClock;        // Time.time, for falling and sprouting trees
+    float4 _VegSunDirWS;    // toward the light that casts the shadows
     float4 _VegWind;        // xy direction, z speed, w intensity
     float4 _VegWindParams;  // x phase frequency (1/world), y enabled
     float4 _VegLightDirWS;
@@ -108,6 +113,13 @@ Shader "Custom/VegetationInstancedHDRP"
 
     bool ResolveInstance(uint id, out VegInstance instance, out float4x4 root)
     {
+        if (_VegPicked > 0)
+        {
+            uint2 plant = _VegPlants[id];
+            instance = _VegInstances[plant.x];
+            root = _VegRanges[plant.y].root;
+            return true;
+        }
         int lo = 0;
         int hi = _VegRangeCount - 1;
         [loop] while (lo < hi)
@@ -138,6 +150,18 @@ Shader "Custom/VegetationInstancedHDRP"
     float3 RotateYaw(float3 v, float s, float c)
     {
         return float3(c * v.x + s * v.z, v.y, -s * v.x + c * v.z);
+    }
+
+    // Felled trees tip over, bounce once, lie for a while and sink away.
+    void Fall(float age, inout float3 position, inout float3 normal, inout float scale)
+    {
+        float t = saturate(age / 1.7);
+        float bounce = age > 1.7 ? 0.055 * abs(sin((age - 1.7) * 7.0)) * exp(-(age - 1.7) * 4.0) : 0.0;
+        float s, c;
+        sincos(1.50 * t * t * t - bounce, s, c);
+        position = float3(c * position.x + s * position.y, c * position.y - s * position.x, position.z);
+        normal = float3(c * normal.x + s * normal.y, c * normal.y - s * normal.x, normal.z);
+        scale *= 1.0 - smoothstep(5.0, 6.5, age);
     }
 
     Varyings VegVert(Attributes input)
@@ -178,7 +202,22 @@ Shader "Custom/VegetationInstancedHDRP"
         float s, c;
         sincos(instance.yaw, s, c);
         float scale = instance.scale * shrink;
-        float3 local = instance.position + RotateYaw(positionMS, s, c) * scale * float3(1.0, 1.0 - 0.5 * buried, 1.0);
+        float3 posed = positionMS;
+        float stands = 1.0;
+        if (instance.life.x > 0.0 || instance.life.y != 0.0)
+        {
+            float age = _VegClock - abs(instance.life.y);
+            float grown = 1.0 - saturate(instance.life.x);
+            if (instance.life.y < 0.0) grown *= smoothstep(0.0, 1.0, saturate(age / 5.0)) * 0.92 + 0.08;
+            scale *= grown;
+            posed.xz *= lerp(0.72, 1.0, grown); // saplings are slender
+            if (instance.life.y > 0.0 && age > 0.0)
+            {
+                stands = 1.0 - saturate(age);
+                Fall(age, posed, normalMS, scale);
+            }
+        }
+        float3 local = instance.position + RotateYaw(posed, s, c) * scale * float3(1.0, 1.0 - 0.5 * buried, 1.0);
         local.y += dot(instance.slope, local.xz - instance.position.xz);
         float3 positionWS = mul(root, float4(local, 1.0)).xyz;
         float3 normalWS = normalize(mul((float3x3)root, RotateYaw(normalMS, s, c)));
@@ -195,7 +234,7 @@ Shader "Custom/VegetationInstancedHDRP"
             float gust = sin(t + phase) * 0.55 + sin(t * 2.37 + phase * 1.7) * 0.2 + 0.35;
             float flutter = sin(t * 5.3 + phase * 3.1 + positionMS.x * 7.0) * 0.12;
             float height = _VegModel.x * scale;
-            float amount = _VegWind.w * _VegModel.y * weight * height * 0.22;
+            float amount = _VegWind.w * _VegModel.y * weight * height * 0.22 * stands;
             positionWS.xz += direction * (gust + flutter) * amount;
             positionWS.y -= abs(gust) * amount * 0.3 * weight;
         }
@@ -215,6 +254,19 @@ Shader "Custom/VegetationInstancedHDRP"
         o.shadowFade = saturate((_VegShadowDistance-dist)/max(0.01,_VegShadowDistance*0.17));
         o.fade = float4(fadeIn, fadeOut, (float)fog, snow);
         o.snowPosition = positionMS / max(0.0001, _VegModel.x) + instance.random * 19.0;
+        return o;
+    }
+
+    // Trees far from the camera cast the shadow of a simpler shape. Moved along the light it falls on the same ground
+    // but does not cover the leaves it belongs to.
+    Varyings VegShadowVert(Attributes input)
+    {
+        Varyings o = VegVert(input);
+        if (_VegPicked > 0 && o.positionCS.w != 0.0)
+        {
+            o.positionRWS -= _VegSunDirWS.xyz * _VegSunDirWS.w;
+            o.positionCS = TransformWorldToHClip(o.positionRWS);
+        }
         return o;
     }
 
@@ -357,7 +409,7 @@ Shader "Custom/VegetationInstancedHDRP"
             ColorMask 0
 
             HLSLPROGRAM
-            #pragma vertex VegVert
+            #pragma vertex VegShadowVert
             #pragma fragment frag
 
             float4 frag(Varyings input) : SV_Target

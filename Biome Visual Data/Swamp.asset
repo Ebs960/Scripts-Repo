@@ -39,6 +39,5 @@ MonoBehaviour:
   tint: {r: 1, g: 1, b: 1, a: 1}
   emissiveTint: {r: 1, g: 1, b: 1, a: 1}
   emissiveIntensity: 0
-  snowRetention: 0.157
-  wetnessResponse: 0.472
+  inherentWetness: 1
   isWaterBiome: 0

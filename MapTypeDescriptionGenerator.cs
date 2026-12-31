@@ -1,6 +1,6 @@
 using UnityEngine;
 
-/// <summary>The text about a world in the setup menu: its climate, its land, its animals, its water and its people.</summary>
+/// <summary>The text about a world in the setup menu: its climate, its land, its animals, its water, its riches and its people.</summary>
 public static class MapTypeDescriptionGenerator
 {
     // One row per climate, one column per kind of moisture, in the order of MapTypeNameGenerator.
@@ -111,11 +111,19 @@ public static class MapTypeDescriptionGenerator
         "Abundant rivers and lakes carve many routes through the land, shaping camps and migrations."
     };
 
+    private static readonly string[] resources =
+    {
+        "Good stone, salt, and ore are hard to find, and peoples have gone to war over a single quarry.",
+        "Stone, salt, and ore turn up often enough for those who look.",
+        "The ground is generous with stone, salt, and ore, and few camps lie far from something worth digging for.",
+        "Few lands are this rich. Ore lies open on the surface, and something worth taking waits a short walk from almost any camp."
+    };
+
     public static string GetDescription(int climate, int moisture, int landType, int elevation, int aiCivCount, int cityStateCount,
-        int tribeCount, int animalPrevalence, int waterwaysPreset)
+        int tribeCount, int animalPrevalence, int waterwaysPreset, int resourcesPreset)
     {
         return string.Join(" ", Pick(moods[Mathf.Clamp(climate, 0, moods.Length - 1)], moisture), Pick(lands, landType), Pick(reliefs, elevation),
-            Wildlife(animalPrevalence), Pick(waterways, waterwaysPreset), Peoples(aiCivCount + 1, cityStateCount, tribeCount));
+            Wildlife(animalPrevalence), Pick(waterways, waterwaysPreset), Pick(resources, resourcesPreset), Peoples(aiCivCount + 1, cityStateCount, tribeCount));
     }
 
     private static string Pick(string[] texts, int index) => texts[Mathf.Clamp(index, 0, texts.Length - 1)];

@@ -1,6 +1,5 @@
 /// <summary>
-/// How much of a world is land, by land preset. The planet in the menu and the real map both follow this, so the
-/// preview does not promise a world the game will not deliver.
+/// How much of a world is land, by land preset. The planet in the menu and the real map both follow this.
 /// </summary>
 public static class WorldLandShare
 {
@@ -11,6 +10,9 @@ public static class WorldLandShare
     private const int Standard = 2, LargeContinents = 3, Terrestrial = 5;
 
     public static float Of(int landPreset) => Shares[System.Math.Max(0, System.Math.Min(Shares.Length - 1, landPreset))];
+
+    /// <summary>The planet in the menu shows Terrestrial worlds with even less sea, because a globe hides half of its land.</summary>
+    public static float OnMenuPlanet(int landPreset) => landPreset == Terrestrial ? 0.88f : Of(landPreset);
 
     /// <summary>Whether the map generator has to grow its land until the share is reached.</summary>
     public static bool IsEnforced(int landPreset) => landPreset == Standard || landPreset == LargeContinents || landPreset == Terrestrial;

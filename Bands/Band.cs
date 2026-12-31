@@ -603,7 +603,7 @@ public sealed class Band : MonoBehaviour
         occ?.SetOccupant(tileIndex, gameObject, TileLayer.Surface); BandMoved?.Invoke(this); RefreshOwnerVision(owner);
         // Bands explore ancient ruins for their civilization the same way units do.
         if (owner != null && AncientRuinsManager.Instance != null)
-            AncientRuinsManager.Instance.CheckForRuinDiscovery(planetIndex, destinationWorldPosition, owner);
+            AncientRuinsManager.Instance.CheckForRuinDiscovery(planetIndex, tileIndex, owner);
         NotifyChanged(); return true;
     }
 

@@ -36,11 +36,11 @@ public static class VegetationCategories
         category != VegetationCategory.Rock && category != VegetationCategory.DeadTree;
 }
 
-/// <summary>GPU layout shared with VegetationInstancedHDRP.shader (40 bytes).</summary>
+/// <summary>GPU layout shared with VegetationInstancedHDRP.shader (48 bytes).</summary>
 [StructLayout(LayoutKind.Sequential)]
 public struct VegetationInstance
 {
-    public const int Stride = 40;
+    public const int Stride = 48;
 
     /// <summary>Base position in the space of the chunk root the instance is drawn with.</summary>
     public Vector3 position;
@@ -56,6 +56,16 @@ public struct VegetationInstance
     public uint tint;
     /// <summary>Rise of the ground per unit along x and z. Lets a wide clump follow a hillside; zero for single plants.</summary>
     public Vector2 slope;
+    /// <summary>
+    /// x: share of the full size still to grow (0 = grown up). y: a moment on the Time.time clock, positive when the
+    /// tree is felled at that moment, negative when it began to grow then. All zero for an ordinary standing plant.
+    /// </summary>
+    public Vector2 life;
+
+    /// <summary>Seconds a felled tree takes to fall, lie and disappear. The shader uses the same numbers.</summary>
+    public const float FellSeconds = 6.5f;
+    /// <summary>Seconds a freshly planted tree takes to reach its size.</summary>
+    public const float SproutSeconds = 5f;
 
     public static uint PackTint(Color color)
     {

@@ -28,6 +28,8 @@ public struct VegetationRenderContext
 /// buffer per model when they change, and drawn with <see cref="Graphics.RenderMeshPrimitives"/>:
 /// one draw per model LOD part covering every visible chunk copy, with chunk frustum/distance
 /// culling on the CPU and per-instance distance thinning, LOD crossfade and fog of war on the GPU.
+/// Trees are heavier and fewer, so they are picked one by one: only those in view are drawn, each at the one
+/// level of detail that fits its distance, and their shadows come from the simpler levels.
 /// No GameObjects, MonoBehaviours or colliders are created for decorative instances.
 /// </summary>
 public sealed class VegetationGpuRenderer : IDisposable
@@ -51,12 +53,60 @@ public sealed class VegetationGpuRenderer : IDisposable
         public float maxDistance;
     }
 
+    private struct Plant
+    {
+        public const int Stride = 8;
+        public uint instance;
+        public uint copy;
+    }
+
+    /// <summary>The trees picked for one draw call.</summary>
+    private sealed class PlantList
+    {
+        public Plant[] items = new Plant[64];
+        public int count;
+        public GraphicsBuffer buffer;
+        public Vector3 min, max;
+
+        public void Clear()
+        {
+            count = 0;
+            min = Vector3.positiveInfinity;
+            max = Vector3.negativeInfinity;
+        }
+
+        public void Add(int instance, int copy, Vector3 position)
+        {
+            if (count == items.Length) Array.Resize(ref items, count * 2);
+            items[count++] = new Plant { instance = (uint)instance, copy = (uint)copy };
+            min = Vector3.Min(min, position);
+            max = Vector3.Max(max, position);
+        }
+
+        public void Upload()
+        {
+            if (count == 0) return;
+            if (buffer == null || buffer.count < count)
+            {
+                buffer?.Release();
+                buffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, Mathf.NextPowerOfTwo(count), Plant.Stride);
+            }
+            buffer.SetData(items, 0, 0, count);
+        }
+    }
+
     private sealed class ModelBatch
     {
         public VegetationModel model;
+        /// <summary>Trees: picked one by one. Everything else is drawn by the chunk.</summary>
+        public bool picked;
+        public VegetationInstance[] all = Array.Empty<VegetationInstance>();
+        public readonly List<PlantList> plants = new(); // one list per level of detail in use
+        public readonly PlantList[] shadows = { new PlantList(), new PlantList() }; // near, far
         public List<VegetationInstance>[] chunks = Array.Empty<List<VegetationInstance>>();
         public int[] chunkStart = Array.Empty<int>();
         public int total;
+        public float largest; // biggest instance scale, to keep the draw bounds safe
         public bool dirty;
         public readonly HashSet<int> dirtyChunks = new();
         public GraphicsBuffer instances;
@@ -85,12 +135,17 @@ public sealed class VegetationGpuRenderer : IDisposable
     private static readonly int LightColorId = Shader.PropertyToID("_VegLightColor");
     private static readonly int SkyAmbientId = Shader.PropertyToID("_VegSkyAmbient");
     private static readonly int GroundAmbientId = Shader.PropertyToID("_VegGroundAmbient");
+    private static readonly int PlantsId = Shader.PropertyToID("_VegPlants");
+    private static readonly int PickedId = Shader.PropertyToID("_VegPicked");
+    private static readonly int ClockId = Shader.PropertyToID("_VegClock");
+    private static readonly int SunDirId = Shader.PropertyToID("_VegSunDirWS");
 
     private readonly List<ModelBatch> _batches = new List<ModelBatch>();
     private readonly Dictionary<VegetationModel, ModelBatch> _batchByModel = new Dictionary<VegetationModel, ModelBatch>();
     private readonly List<Matrix4x4> _roots = new List<Matrix4x4>(4);
     private readonly List<VisibleCopy> _visible = new List<VisibleCopy>(256);
     private readonly Plane[] _planes = new Plane[6];
+    private readonly Vector4[] _sides = new Vector4[6]; // the same planes, quicker to test thousands of trees against
     private readonly MaterialPropertyBlock _block = new MaterialPropertyBlock();
     private readonly List<int> _lodIndices = new List<int>(4);
     private readonly List<float> _lodStarts = new List<float>(4);
@@ -98,6 +153,9 @@ public sealed class VegetationGpuRenderer : IDisposable
     private bool[] _chunkHasBounds = Array.Empty<bool>();
     private GraphicsBuffer _tileStates;
     private int _tileStateCount;
+    private uint[] _tileStateValues = Array.Empty<uint>();
+    private GraphicsBuffer _roots80, _noPlants;
+    private RangeData[] _rootValues = new RangeData[64];
     private bool _disposed;
 
     public VegetationModelLibrary Library { get; }
@@ -121,6 +179,9 @@ public sealed class VegetationGpuRenderer : IDisposable
         Library = library;
         _tileStates = new GraphicsBuffer(GraphicsBuffer.Target.Structured, 1, sizeof(uint));
         _tileStates.SetData(new[] { VegetationTileState.Visible });
+        // Some platforms skip a draw when any buffer of the shader is unset.
+        _noPlants = new GraphicsBuffer(GraphicsBuffer.Target.Structured, 1, Plant.Stride);
+        _noPlants.SetData(new[] { new Plant() });
     }
 
     /// <summary>Clears every instance and resizes the chunk table.</summary>
@@ -182,6 +243,18 @@ public sealed class VegetationGpuRenderer : IDisposable
         return total;
     }
 
+    /// <summary>Copies the trees standing on one tile into <paramref name="found"/>.</summary>
+    public void GetTrees(int chunk, uint tile, List<(VegetationModel model, VegetationInstance instance)> found)
+    {
+        if ((uint)chunk >= (uint)_chunkBounds.Length) return;
+        foreach (ModelBatch batch in _batches)
+        {
+            if (!batch.picked || batch.model == Library.Stump || batch.chunks[chunk] == null) continue;
+            foreach (VegetationInstance instance in batch.chunks[chunk])
+                if (instance.tile == tile) found.Add((batch.model, instance));
+        }
+    }
+
     /// <summary>Iterates stored instances (tests and debugging).</summary>
     public IEnumerable<(VegetationModel model, int chunk, VegetationInstance instance)> EnumerateInstances()
     {
@@ -196,6 +269,7 @@ public sealed class VegetationGpuRenderer : IDisposable
     public void SetTileStates(uint[] states, int count)
     {
         if (_disposed) return;
+        visibilityDirty = true; // trees in the dark are not even picked
         count = states == null ? 0 : Mathf.Min(count, states.Length);
         if (count <= 0)
         {
@@ -209,6 +283,7 @@ public sealed class VegetationGpuRenderer : IDisposable
         }
         _tileStates.SetData(states, 0, 0, count);
         _tileStateCount = count;
+        _tileStateValues = states;
     }
 
     public static void SetGlobals(Camera camera, VegetationDatabase database, VegetationQualityPreset preset,
@@ -233,6 +308,10 @@ public sealed class VegetationGpuRenderer : IDisposable
         Shader.SetGlobalVector(SkyAmbientId, new Vector4(sky.r, sky.g, sky.b, lighting.ambientFloor));
         Shader.SetGlobalVector(GroundAmbientId, new Vector4(bounce.r, bounce.g, bounce.b, lighting.wrap));
         Shader.SetGlobalFloat(ShadowStrengthId, lighting.shadowStrength);
+        Shader.SetGlobalFloat(ClockId, Time.time);
+        Light sun = RenderSettings.sun;
+        Vector3 toSun = sun != null ? -sun.transform.forward : light;
+        Shader.SetGlobalVector(SunDirId, new Vector4(toSun.x, toSun.y, toSun.z, 0.09f * distanceUnit));
     }
 
     Matrix4x4 lastView, lastMap;
@@ -256,10 +335,13 @@ public sealed class VegetationGpuRenderer : IDisposable
         foreach (var quality in context.preset.categories)
             if (quality != null) distance = Mathf.Max(distance, quality.maxDistance);
         distance = (distance + context.preset.crossfadeBand) * unit;
+        bool pick = false;
         if (visibilityDirty || context.wrapRevision != lastRevision || lastView != view ||
             context.mapTransform != lastMap || context.preset != lastPreset || lastDistance != distance || context.mapTransform == default(Matrix4x4))
         {
             CollectVisibleCopies(context);
+            UploadRoots();
+            pick = true;
             visibilityDirty = false;
             lastDistance = distance;
             lastView = view;
@@ -288,6 +370,13 @@ public sealed class VegetationGpuRenderer : IDisposable
             BuildLodSchedule(model, quality, unit, maxDistance);
             var thinning = new Vector4(Mathf.Min(quality.thinningStart * unit, maxDistance * 0.98f), maxDistance, quality.minimumDensity, grassFade);
             var modelParams = new Vector4(model.nativeHeight, model.windResponse, grass ? 1f : 0f, VegetationCategories.IsFoliage(model.category) ? 1f : 0f);
+            if (batch.picked)
+            {
+                float shadowDistance = quality.castShadows ? quality.shadowDistance * unit : 0f;
+                if (pick) PickPlants(batch, context.camera.transform.position, thinning, band, fade, shadowDistance);
+                DrawPlants(batch, context, thinning, modelParams, band, fade, shadowDistance);
+                continue;
+            }
 
             for (int l = 0; l < _lodIndices.Count; l++)
             {
@@ -328,6 +417,8 @@ public sealed class VegetationGpuRenderer : IDisposable
                 _block.SetBuffer(InstancesId, batch.instances);
                 _block.SetBuffer(RangesId, ranges);
                 _block.SetInteger(RangeCountId, rangeCount);
+                _block.SetInteger(PickedId, 0);
+                _block.SetBuffer(PlantsId, _noPlants);
                 _block.SetBuffer(TileStatesId, _tileStates);
                 _block.SetInteger(TileStateCountId, _tileStateCount);
                 _block.SetFloat(ShadowDistanceId,quality.shadowDistance*unit);
@@ -355,6 +446,153 @@ public sealed class VegetationGpuRenderer : IDisposable
         }
     }
 
+    /// <summary>The placement of every visible chunk copy, for trees that are picked one by one.</summary>
+    private void UploadRoots()
+    {
+        int count = _visible.Count;
+        if (count == 0) return;
+        if (_rootValues.Length < count) _rootValues = new RangeData[Mathf.NextPowerOfTwo(count)];
+        for (int i = 0; i < count; i++) _rootValues[i].root = _visible[i].root;
+        if (_roots80 == null || _roots80.count < count)
+        {
+            _roots80?.Release();
+            _roots80 = new GraphicsBuffer(GraphicsBuffer.Target.Structured, Mathf.NextPowerOfTwo(count), RangeData.Stride);
+        }
+        _roots80.SetData(_rootValues, 0, 0, count);
+    }
+
+    /// <summary>
+    /// Sorts the trees of a model into the levels of detail by the distances of <see cref="BuildLodSchedule"/>, leaving out
+    /// what is outside the view, hidden by fog of war, too far away or thinned out. Matches the tests in the shader.
+    /// </summary>
+    private void PickPlants(ModelBatch batch, Vector3 eye, Vector4 thinning, float band, float fade, float shadowDistance)
+    {
+        int levels = _lodIndices.Count;
+        while (batch.plants.Count < levels) batch.plants.Add(new PlantList());
+        foreach (PlantList list in batch.plants) list.Clear();
+        batch.shadows[0].Clear();
+        batch.shadows[1].Clear();
+
+        float maxDistance = thinning.y;
+        // Halfway through the change to the second level its shape casts the shadow as well.
+        float nearShadow = levels > 1 ? _lodStarts[1] : float.MaxValue;
+        uint states = (uint)Mathf.Min(_tileStateCount, _tileStateValues.Length);
+        VegetationInstance[] all = batch.all;
+        for (int v = 0; v < _visible.Count; v++)
+        {
+            VisibleCopy copy = _visible[v];
+            if (copy.minDistance > maxDistance) continue;
+            int start = batch.chunkStart[copy.chunk], end = batch.chunkStart[copy.chunk + 1];
+            if (start == end) continue;
+            Matrix4x4 m = copy.root;
+            float size = Mathf.Max(0.0001f, Mathf.Sqrt(m.m01 * m.m01 + m.m11 * m.m11 + m.m21 * m.m21));
+            float halfHeight = batch.model.nativeHeight * 0.5f * size, reach = Mathf.Max(batch.model.nativeHeight, batch.model.nativeFootprint) * 0.72f * size;
+            for (int i = start; i < end; i++)
+            {
+                ref VegetationInstance plant = ref all[i];
+                if (plant.tile < states && (_tileStateValues[plant.tile] & VegetationTileState.FogMask) == 0u) continue;
+                Vector3 p = plant.position;
+                var foot = new Vector3(
+                    m.m00 * p.x + m.m01 * p.y + m.m02 * p.z + m.m03,
+                    m.m10 * p.x + m.m11 * p.y + m.m12 * p.z + m.m13,
+                    m.m20 * p.x + m.m21 * p.y + m.m22 * p.z + m.m23);
+                float dx = foot.x - eye.x, dy = foot.y - eye.y, dz = foot.z - eye.z;
+                float distance = Mathf.Sqrt(dx * dx + dy * dy + dz * dz);
+                if (distance > maxDistance) continue;
+                float thin = Mathf.Clamp01((distance - thinning.x) / Mathf.Max(0.001f, thinning.y - thinning.x));
+                if (Mathf.Lerp(1f, thinning.z, thin) * thinning.w <= plant.random) continue;
+
+                float radius = reach * plant.scale;
+                // A felled tree reaches a full height to the side.
+                if (plant.life.y > 0f) radius *= 2f;
+                // Shadows reach into the picture from trees that stand just outside of it.
+                float outside = -radius - 3f * halfHeight * plant.scale;
+                float inside = Inside(foot.x, foot.y + halfHeight * plant.scale, foot.z, outside);
+                if (inside <= outside) continue;
+                if (inside > -radius)
+                    for (int l = 0; l < levels; l++)
+                    {
+                        float near = _lodStarts[l];
+                        bool last = l == levels - 1;
+                        float far = last ? maxDistance - fade * 0.5f : _lodStarts[l + 1];
+                        if (distance >= near - band * 0.5f && distance < far + (last ? fade : band) * 0.5f) batch.plants[l].Add(i, v, foot);
+                    }
+                if (distance < shadowDistance)
+                    batch.shadows[distance < nearShadow ? 0 : 1].Add(i, v, foot);
+            }
+        }
+        foreach (PlantList list in batch.plants) list.Upload();
+        batch.shadows[0].Upload();
+        batch.shadows[1].Upload();
+    }
+
+    /// <summary>Distance to the nearest side of the view, negative outside. Stops looking once it falls below the limit.</summary>
+    private float Inside(float x, float y, float z, float limit)
+    {
+        float nearest = float.MaxValue;
+        for (int i = 0; i < _sides.Length; i++)
+        {
+            ref Vector4 side = ref _sides[i];
+            float d = side.x * x + side.y * y + side.z * z + side.w;
+            if (d >= nearest) continue;
+            nearest = d;
+            if (d <= limit) break;
+        }
+        return nearest;
+    }
+
+    private void DrawPlants(ModelBatch batch, in VegetationRenderContext context, Vector4 thinning, Vector4 modelParams, float band, float fade, float shadowDistance)
+    {
+        int levels = Mathf.Min(_lodIndices.Count, batch.plants.Count);
+        for (int l = 0; l < levels; l++)
+        {
+            bool last = l == levels - 1;
+            var range = new Vector4(l == 0 ? -1e9f : _lodStarts[l], last ? thinning.y - fade * 0.5f : _lodStarts[l + 1], band, last ? fade : band);
+            DrawPlants(batch, batch.plants[l], _lodIndices[l], ShadowCastingMode.Off, range, context, thinning, modelParams, shadowDistance);
+        }
+        int simplest = batch.model.MeshLodCount - 1;
+        var whole = new Vector4(-1e9f, 1e9f, band, band);
+        DrawPlants(batch, batch.shadows[0], Mathf.Min(1, simplest), ShadowCastingMode.ShadowsOnly, whole, context, thinning, modelParams, shadowDistance);
+        DrawPlants(batch, batch.shadows[1], simplest, ShadowCastingMode.ShadowsOnly, whole, context, thinning, modelParams, shadowDistance);
+    }
+
+    private void DrawPlants(ModelBatch batch, PlantList list, int lodIndex, ShadowCastingMode shadows, Vector4 lodRange,
+        in VegetationRenderContext context, Vector4 thinning, Vector4 modelParams, float shadowDistance)
+    {
+        if (list.count == 0 || list.buffer == null || _roots80 == null || lodIndex < 0) return;
+        float room = Mathf.Max(batch.model.nativeHeight, batch.model.nativeFootprint) * 2f * Mathf.Max(1f, batch.largest);
+        var bounds = new Bounds((list.min + list.max) * 0.5f, list.max - list.min + Vector3.one * (room * 2f));
+
+        _block.Clear();
+        _block.SetBuffer(InstancesId, batch.instances);
+        _block.SetBuffer(RangesId, _roots80);
+        _block.SetInteger(RangeCountId, _visible.Count);
+        _block.SetInteger(PickedId, 1);
+        _block.SetBuffer(PlantsId, list.buffer);
+        _block.SetBuffer(TileStatesId, _tileStates);
+        _block.SetInteger(TileStateCountId, _tileStateCount);
+        _block.SetFloat(ShadowDistanceId, shadowDistance);
+        _block.SetVector(LodRangeId, lodRange);
+        _block.SetVector(ThinningId, thinning);
+        _block.SetVector(ModelId, modelParams);
+        _block.SetVector(SeasonTintId, context.seasonTint);
+        foreach (VegetationPart part in batch.model.lods[lodIndex].parts)
+        {
+            if (part.mesh == null || part.material == null) continue;
+            _block.SetMatrix(PartMatrixId, part.partMatrix);
+            var renderParams = new RenderParams(part.material)
+            {
+                worldBounds = bounds,
+                shadowCastingMode = shadows,
+                receiveShadows = true,
+                layer = context.layer,
+                camera = context.camera,
+                matProps = _block,
+            };
+            Graphics.RenderMeshPrimitives(renderParams, part.mesh, part.submesh, list.count);
+        }
+    }
+
     public void Dispose()
     {
         if (_disposed) return;
@@ -364,6 +602,10 @@ public sealed class VegetationGpuRenderer : IDisposable
         _batchByModel.Clear();
         _tileStates?.Release();
         _tileStates = null;
+        _roots80?.Release();
+        _roots80 = null;
+        _noPlants?.Release();
+        _noPlants = null;
     }
 
     private ModelBatch GetBatch(VegetationModel model)
@@ -372,6 +614,7 @@ public sealed class VegetationGpuRenderer : IDisposable
         batch = new ModelBatch
         {
             model = model,
+            picked = model.category == VegetationCategory.Tree || model.category == VegetationCategory.DeadTree,
             chunks = new List<VegetationInstance>[_chunkBounds.Length],
             chunkStart = new int[_chunkBounds.Length + 1],
             ranges = new GraphicsBuffer[Mathf.Max(1, model.lods.Count)],
@@ -388,6 +631,8 @@ public sealed class VegetationGpuRenderer : IDisposable
         {
             instances += batch.total;
             if (batch.instances != null) bytes += (long)batch.instances.count * batch.instances.stride;
+            foreach (var list in batch.plants)
+                if (list.buffer != null) bytes += (long)list.buffer.count * Plant.Stride;
             if (batch.ranges == null) continue;
             foreach (var range in batch.ranges)
                 if (range != null) bytes += (long)range.count * range.stride;
@@ -415,11 +660,21 @@ public sealed class VegetationGpuRenderer : IDisposable
             batch.instances?.Release();
             batch.instances = new GraphicsBuffer(GraphicsBuffer.Target.Structured, Mathf.NextPowerOfTwo(total), VegetationInstance.Stride);
         }
+        if (batch.picked && batch.all.Length < total)
+        {
+            batch.all = new VegetationInstance[Mathf.NextPowerOfTwo(total)];
+            changedOffset = 0;
+        }
         for (int c = 0; c < batch.chunks.Length; c++)
         {
             List<VegetationInstance> list = batch.chunks[c];
             if (list != null && list.Count > 0 && (c >= changedOffset || batch.dirtyChunks.Contains(c)))
+            {
                 batch.instances.SetData(list, 0, batch.chunkStart[c], list.Count);
+                if (!batch.picked) continue;
+                list.CopyTo(0, batch.all, batch.chunkStart[c], list.Count);
+                foreach (VegetationInstance instance in list) batch.largest = Mathf.Max(batch.largest, instance.scale);
+            }
         }
         batch.dirtyChunks.Clear();
     }
@@ -428,6 +683,11 @@ public sealed class VegetationGpuRenderer : IDisposable
     {
         _visible.Clear();
         GeometryUtility.CalculateFrustumPlanes(context.camera, _planes);
+        for (int i = 0; i < 6; i++)
+        {
+            Vector3 normal = _planes[i].normal;
+            _sides[i] = new Vector4(normal.x, normal.y, normal.z, _planes[i].distance);
+        }
         Vector3 cameraPosition = context.camera.transform.position;
         float maxCategory = 0f;
         foreach (VegetationCategoryQuality quality in context.preset.categories)
@@ -525,8 +785,16 @@ public sealed class VegetationGpuRenderer : IDisposable
             lastStart = start;
         }
 
-        if (meshLods > 1) TryAdd(1, quality.lod1Distance);
-        if (meshLods > 2) TryAdd(2, quality.lod2Distance);
+        // Models may bring distances of their own; better quality settings push them out in the same proportion.
+        float first = quality.lod1Distance, second = quality.lod2Distance;
+        if (model.lodDistances.x > 0f)
+        {
+            float richness = first > 0f ? first / 22f : 1f;
+            first = model.lodDistances.x * richness;
+            second = model.lodDistances.y * richness;
+        }
+        if (meshLods > 1) TryAdd(1, first);
+        if (meshLods > 2) TryAdd(2, second);
         if (model.HasBillboard) TryAdd(model.lods.Count - 1, quality.billboardDistance);
     }
 
@@ -565,6 +833,13 @@ public sealed class VegetationGpuRenderer : IDisposable
     {
         batch.instances?.Release();
         batch.instances = null;
+        batch.plants.AddRange(batch.shadows);
+        foreach (PlantList list in batch.plants)
+        {
+            list.buffer?.Release();
+            list.buffer = null;
+        }
+        batch.plants.Clear();
         if (batch.ranges == null) return;
         for (int i = 0; i < batch.ranges.Length; i++)
         {

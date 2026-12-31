@@ -27,7 +27,7 @@ public sealed partial class MenuPlanetGlobe
     {
         Reseed(1);
         pieces.Clear(); volcanoes.Clear(); shallows.Clear();
-        float share = WorldLandShare.Of(settings.land), all = 4f * MathF.PI * share;
+        float share = WorldLandShare.OnMenuPlanet(settings.land), all = 4f * MathF.PI * share;
         float gap = 0.05f;
         switch (settings.land)
         {
@@ -40,8 +40,7 @@ public sealed partial class MenuPlanetGlobe
         }
         DrawLand(gap);
         SettleSeaLevel(share);
-        coast = DistanceToCoast(field);
-        margin = Soften(DistanceToCoast(broad), 0.028f);
+        Parallel.Invoke(() => coast = DistanceToCoast(field), () => margin = Soften(DistanceToCoast(broad), 0.028f));
     }
 
     // Continents are strings of rounded pieces with peninsulas at the rim and gulfs bitten into it.
@@ -316,6 +315,7 @@ public sealed partial class MenuPlanetGlobe
             reach[i] = MathF.Max(all[i].along, all[i].across) * (all[i].island ? 1.7f : 1.75f) + (all[i].island ? 0.05f : 0.2f);
             latitude[i] = MathF.Asin(Math.Max(-1f, Math.Min(1f, all[i].center.y)));
         }
+        short[] m1 = Memory(1, N), m2 = Memory(2, N), m3 = Memory(3, N), m4 = Memory(4, N), m5 = Memory(5, N), m6 = Memory(6, N), m7 = Memory(7, N), m8 = Memory(8, N), m9 = Memory(9, N), m10 = Memory(10, N);
         Parallel.For(0, H, y =>
         {
             float lat = MathF.Asin(SinLat[y]);
@@ -325,8 +325,9 @@ public sealed partial class MenuPlanetGlobe
             for (int x = 0; x < W; x++)
             {
                 Vec d = Direction(x, y);
-                var broadWind = new Vec(Fbm(d, 1.7f, 2, 1), Fbm(d, 1.7f, 2, 2), Fbm(d, 1.7f, 2, 3));
-                var fineWind = new Vec(Fbm(d, 7f, 3, 4), Fbm(d, 7f, 3, 5), Fbm(d, 7f, 3, 6));
+                int cell = y * W + x;
+                var broadWind = new Vec(Fbm(m1, cell, d, 1.7f, 2, 1), Fbm(m2, cell, d, 1.7f, 2, 2), Fbm(m3, cell, d, 1.7f, 2, 3));
+                var fineWind = new Vec(Fbm(m4, cell, d, 7f, 3, 4), Fbm(m5, cell, d, 7f, 3, 5), Fbm(m6, cell, d, 7f, 3, 6));
                 Vec far = (d + broadWind * 0.20f + fineWind * 0.055f).Unit, close = (d + fineWind * 0.020f).Unit;
                 Array.Clear(sums, 0, continents);
                 float island = -1.2f;
@@ -345,12 +346,11 @@ public sealed partial class MenuPlanetGlobe
                 float first = 0f, second = 0f;
                 for (int c = 0; c < continents; c++) { if (sums[c] > first) { second = first; first = sums[c]; } else if (sums[c] > second) second = sums[c]; }
                 float main = MathF.Min(first - 0.42f, (first - second) * 1.4f - gap * 4f);
-                float wild = Smooth(-0.25f, 0.45f, Fbm(d, 2.4f, 2, 7)); // some coasts are ragged, others are smooth
-                float detail = Fbm(d, 5.5f, 3, 8), fine = Fbm(d, 26f, 4, 9);
-                int cell = y * W + x;
+                float wild = Smooth(-0.25f, 0.45f, Fbm(m7, cell, d, 2.4f, 2, 7)); // some coasts are ragged, others are smooth
+                float detail = Fbm(m8, cell, d, 5.5f, 3, 8), fine = Fbm(m9, cell, d, 26f, 4, 9);
                 broad[cell] = MathF.Max(main + 0.10f * detail, island * 0.7f);
                 field[cell] = MathF.Max(main + 0.36f * detail + (0.06f + 0.17f * wild) * fine, island * 0.7f + 0.20f * detail * Smooth(-0.9f, 0.1f, island) + (0.10f + 0.14f * wild) * fine * Smooth(-0.8f, 0.2f, island));
-                shelf[cell] = 0.014f + 0.075f * Smooth(-0.3f, 0.6f, Fbm(d, 1.9f, 2, 10));
+                shelf[cell] = 0.014f + 0.075f * Smooth(-0.3f, 0.6f, Fbm(m10, cell, d, 1.9f, 2, 10));
             }
         });
         if (settings.land == 0) for (int i = 0; i < N; i++) shelf[i] = 0.012f; // volcanoes rise straight out of the deep
@@ -424,26 +424,24 @@ public sealed partial class MenuPlanetGlobe
         void Take(int i, Vec d, int from)
         {
             int c = near[from];
-            if (c < 0) return;
+            if (c < 0 || c == near[i]) return;
             Vec o = d - Direction(c);
             float s = o.Dot(o);
             if (s < square[i]) { square[i] = s; near[i] = c; }
         }
-        for (int pass = 0; pass < 2; pass++)
-        {
-            for (int y = 0; y < H; y++) Row(y, y - 1);
-            for (int y = H - 1; y >= 0; y--) Row(y, y + 1);
-        }
+        for (int y = 0; y < H; y++) Row(y, y - 1);
+        for (int y = H - 1; y >= 0; y--) Row(y, y + 1);
         void Row(int y, int before)
         {
-            for (int x = 0; x < W; x++)
+            const int Round = W + W / 5; // a little more than once around, so that nothing stops at the edge of the map
+            for (int o = 0; o < Round; o++)
             {
-                int i = y * W + x;
+                int x = o & W - 1, i = y * W + x;
                 Vec d = Direction(x, y);
                 if (before >= 0 && before < H) { Take(i, d, before * W + x); Take(i, d, before * W + (x + 1) % W); Take(i, d, before * W + (x + W - 1) % W); }
                 Take(i, d, y * W + (x + W - 1) % W);
             }
-            for (int x = W - 1; x >= 0; x--) Take(y * W + x, Direction(x, y), y * W + (x + 1) % W);
+            for (int o = Round - 1; o >= 0; o--) { int x = o & W - 1; Take(y * W + x, Direction(x, y), y * W + (x + 1) % W); }
         }
         var distance = new float[N];
         for (int i = 0; i < N; i++) distance[i] = MathF.Sqrt(square[i]) * (land[i] > 0f ? 1f : -1f);
@@ -484,7 +482,8 @@ public sealed partial class MenuPlanetGlobe
 
     // ---------------------------------------------------------------- mountains
 
-    private static readonly float[] RangeHeight = { 0.30f, 0.55f, 0.85f, 1.05f, 1.2f }, RangeWidth = { 0.7f, 0.85f, 1f, 1.3f, 1.7f }, RangeReach = { -0.15f, -0.05f, 0f, 0.1f, 0.22f };
+    private static readonly float[] RangeHeight = { 0.05f, 0.55f, 0.85f, 1.05f, 1.2f }, RangeWidth = { 0.45f, 0.85f, 1f, 1.3f, 1.7f }, RangeReach = { -0.35f, -0.05f, 0f, 0.1f, 0.22f }, HillHeight = { 0.12f, 0.9f, 1f, 1f, 1f };
+    private const float FlatRanges = 0.10f; // what is left of the mountain ranges on a flat world
 
     // Two kinds of ranges: long ones behind the coasts that a plate pushes against, and old seams across the interior.
     private void RaiseMountains()
@@ -492,9 +491,11 @@ public sealed partial class MenuPlanetGlobe
         Reseed(2);
         height = new float[N]; range = new float[N];
         int preset = Math.Max(0, Math.Min(4, settings.terrain));
-        float tall = RangeHeight[preset], wide = RangeWidth[preset], more = RangeReach[preset];
+        float tall = RangeHeight[preset], wide = RangeWidth[preset], more = RangeReach[preset], hilly = HillHeight[preset];
         Vec pole = AnyDirection(), second = AnyDirection();
         bool islands = settings.land <= 1;
+        short[] m20 = Memory(20, N), m21 = Memory(21, N), m22 = Memory(22, N), m23 = Memory(23, N), m24 = Memory(24, N), m25 = Memory(25, N), m26 = Memory(26, N),
+            m27 = Memory(27, N), m28 = Memory(28, N), m31 = Memory(31, N), m32 = Memory(32, N);
         Parallel.For(0, H, y =>
         {
             int above = Math.Max(0, y - 1) * W, below = Math.Min(H - 1, y + 1) * W;
@@ -505,29 +506,30 @@ public sealed partial class MenuPlanetGlobe
                 Vec d = Direction(x, y);
                 float eastward = (margin[y * W + (x + 1) % W] - margin[y * W + (x + W - 1) % W]) / MathF.Max(0.05f, CosLat[y]), northward = margin[above + x] - margin[below + x];
                 float inland = MathF.Max(0f, margin[i]), shore = MathF.Max(0f, coast[i]);
-                Vec push = (d.Cross(pole) + d.Cross(second) * (0.8f * Fbm(d, 0.8f, 1, 20))).Unit, toCoast = (East(d) * -eastward + North(d) * -northward).Unit;
-                float active = Smooth(0.1f - more, 0.65f - more, push.Dot(toCoast) + 0.25f * Fbm(d, 3f, 2, 21));
-                float line = 0.070f + 0.030f * Fbm(d, 4f, 2, 22);
-                float thick = 0.034f * wide * (1f + 0.5f * Fbm(d, 3.2f, 1, 32)), beside = (inland - line) / thick;
+                Vec push = (d.Cross(pole) + d.Cross(second) * (0.8f * Fbm(m20, i, d, 0.8f, 1, 20))).Unit, toCoast = (East(d) * -eastward + North(d) * -northward).Unit;
+                float active = Smooth(0.1f - more, 0.65f - more, push.Dot(toCoast) + 0.25f * Fbm(m21, i, d, 3f, 2, 21));
+                float line = 0.070f + 0.030f * Fbm(m22, i, d, 4f, 2, 22);
+                float thick = 0.034f * wide * (1f + 0.5f * Fbm(m32, i, d, 3.2f, 1, 32)), beside = (inland - line) / thick;
                 float coastal = active * (Bell(beside) + 0.22f * Bell(beside * 0.42f));
-                float seam = MathF.Abs(Fbm(d, 1.35f, 2, 23) + 0.10f * Fbm(d, 7f, 2, 24)) / (0.042f * wide);
-                float inner = (Bell(seam) + 0.22f * Bell(seam * 0.42f)) * Smooth(0.02f - more, 0.30f - more, Fbm(d, 1.15f, 1, 25)) * Smooth(0.04f, 0.12f, inland);
-                float belt = Clamp01(MathF.Max(coastal, inner) * (0.80f + 0.42f * Fbm(d, 7f, 2, 26)));
+                float seam = MathF.Abs(Fbm(m23, i, d, 1.35f, 2, 23) + 0.10f * Fbm(m24, i, d, 7f, 2, 24)) / (0.042f * wide);
+                float inner = (Bell(seam) + 0.22f * Bell(seam * 0.42f)) * Smooth(0.02f - more, 0.30f - more, Fbm(m25, i, d, 1.15f, 1, 25)) * Smooth(0.04f, 0.12f, inland);
+                float belt = Clamp01(MathF.Max(coastal, inner) * (0.80f + 0.42f * Fbm(m26, i, d, 7f, 2, 26)));
                 if (islands) belt *= 0.35f;
+                if (preset == 0) belt *= FlatRanges;
                 range[i] = belt;
-                float upland = Smooth(-0.05f, 0.6f, Fbm(d, 3.4f, 2, 31) + more); // plains and hill country take turns
-                float hills = (0.010f + 0.075f * upland * Mix(0.4f, 1f, tall)) * (0.75f + 0.8f * Fbm(d, 8f, 3, 27)) * Smooth(0f, 0.03f, shore);
-                height[i] = 0.10f * Smooth(0f, 0.30f, inland) + hills + belt * tall * (0.26f + 0.62f * Crests(d, 21f, 4, 28)) * Smooth(0f, 0.02f, shore);
+                float upland = Smooth(-0.05f, 0.6f, Fbm(m31, i, d, 3.4f, 2, 31) + more); // plains and hill country take turns
+                float hills = hilly * (0.010f + 0.075f * upland * Mix(0.4f, 1f, tall)) * (0.75f + 0.8f * Fbm(m27, i, d, 8f, 3, 27)) * Smooth(0f, 0.03f, shore);
+                height[i] = 0.10f * Smooth(0f, 0.30f, inland) + hills + belt * tall * (0.26f + 0.62f * Crests(m28, i, d, 21f, 4, 28)) * Smooth(0f, 0.02f, shore);
             }
         });
-        float cone = 0.45f + 0.35f * Clamp01(tall);
+        float cone = (0.45f + 0.35f * Clamp01(tall)) * Mix(0.35f, 1f, hilly);
         foreach (Volcano v in volcanoes)
             Around(v.center, v.reach * 1.5f, (i, d) =>
             {
                 if (field[i] <= 0f) return;
                 float r = (d - v.center).Length / v.reach * (1f + 0.35f * Fbm(d, 1.6f / v.reach, 2, 29));
                 float rise = MathF.Max(0f, 1f - r);
-                range[i] = MathF.Max(range[i], v.height * rise * 0.9f);
+                range[i] = MathF.Max(range[i], v.height * rise * 0.9f * Mix(0.3f, 1f, hilly));
                 height[i] = MathF.Max(height[i], height[i] * 0.4f + v.height * cone * MathF.Pow(rise, 1.25f) * (0.75f + 0.35f * Crests(d, 1.8f / v.reach, 3, 30)));
             });
     }

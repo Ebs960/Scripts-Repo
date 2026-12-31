@@ -9,6 +9,9 @@ public sealed class UnitAnimationRigBinding : MonoBehaviour
     public GameObject visualRoot;
     public Animator humanoidOrRider;
     public Animator mount;
+    [Tooltip("Further animals of the same species, such as the second horse of a chariot.")]
+    public Animator[] team;
+    [Tooltip("Companions of the lead figure. They keep the controller set on their own Animator.")]
     public Animator[] crew;
     public Animator mechanical;
     public UnitAnimationProfile mountLocomotion, mechanicalLocomotion;

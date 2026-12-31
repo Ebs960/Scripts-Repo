@@ -605,7 +605,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MenuPlanetPreviewWorldGeneratorV2
   mapWidth: 2048
   mapHeight: 1024
-  regenerationDelay: 0.15
   topologyWidth: 256
   topologyHeight: 128
   coastlineDeformationWidthCells: 24

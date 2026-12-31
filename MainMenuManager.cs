@@ -754,6 +754,7 @@ public class MainMenuManager : MonoBehaviour
     {
         selectedResourcesPreset = Mathf.Clamp(value, 0, 3);
         UpdatePlanetPreview();
+        UpdateMapTypeName();
     }
     private void OnStartingSpreadChanged(int value) => selectedStartingSpread = Mathf.Clamp(value, 0, 2);
     private void OnRandomSeedToggleChanged(bool isRandom)
@@ -798,7 +799,7 @@ public class MainMenuManager : MonoBehaviour
         // Update the map type description
         if (mapTypeDescription != null)
         {
-            string description = MapTypeDescriptionGenerator.GetDescription(climateIndex, moistureIndex, landIndex, elevationCategory, aiCount, cityStateCount, tribeCount, selectedAnimalPrevalence, selectedWaterwaysPreset);
+            string description = MapTypeDescriptionGenerator.GetDescription(climateIndex, moistureIndex, landIndex, elevationCategory, aiCount, cityStateCount, tribeCount, selectedAnimalPrevalence, selectedWaterwaysPreset, selectedResourcesPreset);
             mapTypeDescription.text = description;
         }
 

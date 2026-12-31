@@ -24,6 +24,40 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
 
     public static void NotifyTilesChanged(int planetIndex, int tileIndex) => TilesChanged?.Invoke(planetIndex, tileIndex);
 
+    private static event Action<int, int> ForestFelled;
+    private static event Action<int, int, float> ForestGrowthChanged;
+
+    /// <summary>
+    /// Shows the trees of a tile being cut down: they tip over one after the other, lie for a moment and leave stumps.
+    /// Only the picture. Removing the wood resource from the tile does this by itself.
+    /// </summary>
+    public static void FellForest(int planetIndex, int tileIndex) => ForestFelled?.Invoke(planetIndex, tileIndex);
+
+    /// <summary>
+    /// How far the trees of a tile have grown: 0 is a seedling, 1 a grown tree. Not saved; whoever tracks the growth of a
+    /// forest calls this again after loading. A wood resource that appears during play sprouts by itself.
+    /// </summary>
+    public static void SetForestGrowth(int planetIndex, int tileIndex, float growth) => ForestGrowthChanged?.Invoke(planetIndex, tileIndex, growth);
+
+    private const float StumpSeconds = 120f;
+
+    /// <summary>A tree on its way down, or the stump it left.</summary>
+    private struct Remains
+    {
+        public int chunk;
+        public int tile;
+        public VegetationModel model;
+        public VegetationInstance instance;
+        public float until;
+    }
+
+    private readonly List<Remains> _remains = new List<Remains>();
+    private readonly List<(VegetationModel model, VegetationInstance instance)> _standing = new List<(VegetationModel, VegetationInstance)>();
+    private readonly Dictionary<int, float> _planted = new Dictionary<int, float>();
+    private readonly Dictionary<int, float> _growth = new Dictionary<int, float>();
+    private float _nextRemainsCheck;
+    private float _settledAt = float.MaxValue;
+
     private struct TileContext
     {
         public int index;
@@ -93,6 +127,8 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
         ClimateManager.OnPlanetSeasonChanged += HandleSeasonChanged;
         ClimateManager.OnPlanetFreezeProgressChanged += HandleFreezeProgress;
         TilesChanged += HandleTilesChanged;
+        ForestFelled += HandleForestFelled;
+        ForestGrowthChanged += HandleForestGrowth;
     }
 
     private void OnDisable()
@@ -102,6 +138,8 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
         ClimateManager.OnPlanetSeasonChanged -= HandleSeasonChanged;
         ClimateManager.OnPlanetFreezeProgressChanged -= HandleFreezeProgress;
         TilesChanged -= HandleTilesChanged;
+        ForestFelled -= HandleForestFelled;
+        ForestGrowthChanged -= HandleForestGrowth;
         UnsubscribeImprovements();
         BindFog(null);
         ClearVegetation();
@@ -153,6 +191,8 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
         _queued.Clear();
         _chunks.Clear();
         _chunkIndex.Clear();
+        _remains.Clear();
+        _settledAt = float.MaxValue;
         _renderer?.Reset(1);
     }
 
@@ -223,6 +263,8 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
             SubscribeImprovements();
 
         ProcessBuildQueue();
+        if (_buildQueue.Count == 0 && _settledAt == float.MaxValue) _settledAt = Time.time;
+        ClearRemains();
 
         if (_renderer == null || !_renderer.IsValid)
             return;
@@ -310,6 +352,43 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
         if (chunk == null) return;
         foreach (int tileIndex in chunk.TileIndices)
             PlaceTile(chunkIndex, chunk, tileIndex);
+        foreach (Remains left in _remains)
+            if (left.chunk == chunkIndex) _renderer.Add(chunkIndex, left.model, left.instance);
+    }
+
+    /// <summary>Lets the standing trees of a tile fall and puts stumps in their place.</summary>
+    private void Fell(int tileIndex)
+    {
+        HexMapChunk chunk = _manager != null ? _manager.GetForestChunkForTile(tileIndex) : null;
+        if (_renderer == null || _library == null || chunk == null || !_chunkIndex.TryGetValue(chunk, out int chunkIndex)) return;
+        _standing.Clear();
+        _renderer.GetTrees(chunkIndex, (uint)tileIndex, _standing);
+        for (int i = 0; i < _standing.Count; i++)
+        {
+            (VegetationModel model, VegetationInstance instance) = _standing[i];
+            if (instance.life.y > 0f) continue; // already on its way down
+            float start = Time.time + 0.2f + 1.8f * ForestDistribution.UnitValue(tileIndex, 0x2F6B, i);
+            VegetationInstance stump = instance;
+            instance.life.y = start;
+            _remains.Add(new Remains { chunk = chunkIndex, tile = tileIndex, model = model, instance = instance, until = start + VegetationInstance.FellSeconds });
+            if (_library.Stump == null) continue;
+            stump.scale *= model.trunkRadius / _library.Stump.trunkRadius * (1f - Mathf.Clamp01(instance.life.x));
+            stump.scale = Mathf.Min(stump.scale, instance.scale * 1.6f);
+            stump.life = Vector2.zero;
+            _remains.Add(new Remains { chunk = chunkIndex, tile = tileIndex, model = _library.Stump, instance = stump, until = start + StumpSeconds });
+        }
+    }
+
+    private void ClearRemains()
+    {
+        if (_remains.Count == 0 || Time.time < _nextRemainsCheck) return;
+        _nextRemainsCheck = Time.time + 0.5f;
+        for (int i = _remains.Count - 1; i >= 0; i--)
+        {
+            if (Time.time < _remains[i].until) continue;
+            Enqueue(_remains[i].chunk);
+            _remains.RemoveAt(i);
+        }
     }
 
     private void PlaceTile(int chunkIndex, HexMapChunk chunk, int tileIndex)
@@ -327,6 +406,9 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
         bool wood = _database.IsWoodResource(tile.resource);
         if (wood) HideFallback(tileIndex);
         if (tile.controllingCity != null && tile.controllingCity.centerTileIndex == tileIndex) return;
+        if (tile.district != null || (tile.improvement != null && !tile.improvement.isRoad))
+            for (int i = _remains.Count - 1; i >= 0; i--) // nobody builds around old stumps
+                if (_remains[i].tile == tileIndex && _remains[i].model == _library.Stump) _remains.RemoveAt(i);
 
         VegetationQualityPreset preset = _quality.ActivePreset;
         VegetationBiomeRule rule = _database.GetRule(tile.biome);
@@ -492,6 +574,12 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
                 }
 
                 Vector3 world = context.center + new Vector3(offset.x, 0f, offset.y);
+                float waterline = -1f; // depth of the swamp water at this spot
+                if (category == VegetationCategory.Grass && biome == Biome.Swamp && ground == context.rule)
+                {
+                    waterline = _manager.SwampDepth(world.x, world.z);
+                    if (waterline > 0.05f) continue; // open water; a few blades stand in the shallows
+                }
                 if (_manager.EnvironmentMap != null && (category == VegetationCategory.Tree || category == VegetationCategory.Grass))
                 {
                     Vector4 localEnv = _manager.EnvironmentMap.Sample(world.x, world.z);
@@ -540,7 +628,7 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
                 // Trees keep their authored prefab dimensions. Grass sizes are authored in hex radii of the
                 // original map, so neither follows the physical tile size.
                 float scale = authored
-                    ? _database.authoredTreeScale
+                    ? _database.authoredTreeScale * (model.codeMade ? Mathf.Lerp(0.86f, 1.14f, size) : 1f)
                     : model.ScaleForHeight(Mathf.Lerp(model.heightRange.x, model.heightRange.y, size) * authoredRadius);
                 world.y = groundY + model.groundOffset * authoredRadius;
                 Vector3 local = world - chunkOrigin;
@@ -560,10 +648,26 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
                     // Patches of taller, sunburnt grass between shorter, greener ones.
                     float meadow = _manager.MeadowNoise(world.x, world.z);
                     scale *= 1f + 0.22f * meadow;
+                    if (waterline > -0.12f && biome == Biome.Swamp && ground == context.rule)
+                    {   // tall sedge around the pools
+                        scale *= 1.45f;
+                        tint *= new Color(1.12f, 0.98f, 0.72f, 1f);
+                    }
                     tint *= new Color(1.05f + 0.2f * meadow, 1f + 0.06f * meadow, 0.95f - 0.12f * meadow, 1f);
                 }
                 if (category == VegetationCategory.Grass)
                     tint *= Color.Lerp(new Color(1.12f, 1.02f, 0.78f), Color.white, Mathf.Clamp01(context.tile.moisture * 1.6f));
+
+                Vector2 life = Vector2.zero;
+                if (authored)
+                {
+                    if (_growth.TryGetValue(context.index, out float grown)) life.x = 0.92f * (1f - grown);
+                    if (_planted.TryGetValue(context.index, out float planted))
+                    {
+                        if (Time.time > planted + VegetationInstance.SproutSeconds + 2f) _planted.Remove(context.index);
+                        else life.y = -(planted + 0.01f + 1.5f * jitter);
+                    }
+                }
 
                 _renderer.Add(chunkIndex, model, new VegetationInstance
                 {
@@ -574,6 +678,7 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
                     tile = (uint)context.index,
                     tint = VegetationInstance.PackTint(tint),
                     slope = slope,
+                    life = life,
                 });
                 context.placed++;
                 break;
@@ -767,7 +872,19 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
     private void HandleResourceChanged(int tileIndex, ResourceData oldResource, ResourceData newResource, int planetIndex)
     {
         if (!IsOurPlanet(planetIndex)) return;
-        bool forestChanged = _database != null && (_database.IsWoodResource(oldResource) || _database.IsWoodResource(newResource));
+        bool was = _database != null && _database.IsWoodResource(oldResource), will = _database != null && _database.IsWoodResource(newResource);
+        bool forestChanged = was || will;
+        // Forests that change while the map is still being set up are simply there or not.
+        if (was != will && Time.time > _settledAt + 2f)
+        {
+            if (was)
+            {
+                Fell(tileIndex);
+                _growth.Remove(tileIndex);
+                _planted.Remove(tileIndex);
+            }
+            else _planted[tileIndex] = Time.time;
+        }
         MarkTileDirty(tileIndex, forestChanged);
     }
 
@@ -789,6 +906,23 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
     private void HandleTilesChanged(int planetIndex, int tileIndex)
     {
         if (IsOurPlanet(planetIndex)) MarkTileDirty(tileIndex, false);
+    }
+
+    private void HandleForestFelled(int planetIndex, int tileIndex)
+    {
+        if (!IsOurPlanet(planetIndex)) return;
+        Fell(tileIndex);
+        // The wood is still on the tile, so the forest grows back as seedlings around the stumps.
+        _planted[tileIndex] = Time.time + VegetationInstance.FellSeconds;
+        MarkTileDirty(tileIndex, false);
+    }
+
+    private void HandleForestGrowth(int planetIndex, int tileIndex, float growth)
+    {
+        if (!IsOurPlanet(planetIndex)) return;
+        if (growth >= 1f) _growth.Remove(tileIndex);
+        else _growth[tileIndex] = Mathf.Clamp01(growth);
+        MarkTileDirty(tileIndex, false);
     }
 
     private void HandleFogChanged(int civId, List<int> changedTiles) => _tileStatesDirty = true;

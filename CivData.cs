@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.AddressableAssets;
 using System.Collections.Generic;
 
 public enum CultureGroup
@@ -28,11 +29,12 @@ public class CivData : ScriptableObject
     [Tooltip("Optional cinematic illustration for faction selection. Use a 16:9 landscape master; the civilization emblem remains in icon.")]
     public Sprite factionSelectionArtwork;
 
+    // Loaded when the match ends. As plain sprites the pictures of all civilizations would sit in memory the whole time.
     [Header("Endgame Illustrations")]
     [Tooltip("Full-screen 16:9 illustration shown when the player wins the match as this civilization.")]
-    public Sprite victoryIllustration;
+    public AssetReferenceSprite victoryIllustration;
     [Tooltip("Full-screen 16:9 illustration shown when the player loses the match as this civilization.")]
-    public Sprite defeatIllustration;
+    public AssetReferenceSprite defeatIllustration;
 
     public List<string> cityNames; // List of historical or thematic city names
     public List<string> herdNames; // List of thematic herd names (used when spawning new herds)

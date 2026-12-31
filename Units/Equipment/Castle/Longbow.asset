@@ -21,6 +21,7 @@ MonoBehaviour:
   gameplayTags:
   - weapon
   - general
+  animationFamily: 6
   equipmentType: 0
   category: 5
   projectileData: {fileID: 11400000, guid: cb3af800668e7a4c42f6dc19a17f043a, type: 2}

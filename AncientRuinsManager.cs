@@ -465,62 +465,15 @@ public class AncientRuinsManager : MonoBehaviour
         return true;
     }
 
-    // Civ 5 style methods for discovering and exploring ruins
-    public void CheckForRuinDiscovery(int planetIndex, Vector3 unitPosition, Civilization civilization)
+    /// <summary>Gives a civilization the ruin on the tile that one of its units or Bands has just stepped on.</summary>
+    public void CheckForRuinDiscovery(int planetIndex, int tileIndex, Civilization civilization)
     {
-        if (!CivCanExploreRuins(civilization)) return;
-
-        foreach (var ruin in generatedRuins)
-        {
-            if (ruin.planetIndex != planetIndex || ruin.isDiscovered)
-                continue;
-
-            // Prefer tile-step (hex) distance for discovery
-            var ts = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
-            int unitTile = -1;
-            int ruinTile = -1;
-            bool usedTileCheck = false;
-            if (ts != null && ts.IsReady())
-            {
-                PlanetGenerator pg = null;
-                if (civilization != null)
-                {
-                    try { pg = civilization.GetPlanetGeneratorForIndex(planetIndex); } catch { pg = null; }
-                    if (pg == null)
-                        Debug.LogWarning($"[AncientRuinsManager] Civilization '{civilization.civData?.civName ?? civilization.name}' returned null for planet {planetIndex}; falling back to GameManager.");
-                }
-                if (pg == null)
-                {
-                    pg = GameManager.Instance != null ? GameManager.Instance.GetPlanetGenerator(planetIndex) : null;
-                    if (pg == null)
-                        Debug.LogWarning($"[AncientRuinsManager] GameManager has no PlanetGenerator for index {planetIndex} when checking ruins.");
-                }
-                if (pg != null && pg.Grid != null)
-                {
-                    unitTile = pg.Grid.GetTileAtPosition(unitPosition);
-                    ruinTile = ResolveTileIndex(ruin, pg.Grid);
-                    if (unitTile >= 0 && ruinTile >= 0)
-                    {
-                        int steps = ts.GetWrappedHexDistance(unitTile, ruinTile);
-                        if (steps <= 2)
-                        {
-                            DiscoverRuin(ruin, civilization);
-                        }
-                        usedTileCheck = true;
-                    }
-                }
-            }
-
-            // If we couldn't map to tiles, fall back to world-space distance
-            if (!usedTileCheck)
-            {
-                float distance = Vector3.Distance(unitPosition, ruin.position);
-                if (distance <= 2.0f) // Discovery range (world-space fallback)
-                {
-                    DiscoverRuin(ruin, civilization);
-                }
-            }
-        }
+        if (tileIndex < 0 || !CivCanExploreRuins(civilization)) return;
+        var generator = GameManager.Instance != null ? GameManager.Instance.GetPlanetGenerator(planetIndex) : null;
+        HexGrid grid = generator != null ? generator.Grid : null;
+        foreach (var ruin in generatedRuins.ToArray())
+            if (ruin.planetIndex == planetIndex && !ruin.isDiscovered && ResolveTileIndex(ruin, grid) == tileIndex)
+                DiscoverRuin(ruin, civilization);
     }
 
     public void DiscoverRuin(RuinSite ruin, Civilization civ)

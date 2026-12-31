@@ -22,8 +22,22 @@ Add a Unit Animation Rig Binding to the visual root when possible. Assign the ri
 
 Mounted riders, camel and elephant rigs, chariots, and siege crews still need their compatible master controllers, slot assets, clips, and prefab bindings. In particular, author seated idle and locomotion clips and the rider attacks appropriate to each mount and weapon. Assign mount and mechanical locomotion profiles separately so rider equipment changes do not select animal or vehicle motions. Generic models need animation clips that target their specific imported hierarchy. Keep their authored controller until a compatible family is available.
 
+## Horses and chariots
+
+Horse motions come from two files in `Animations/Horses and Chariots`: one for the bare horse (`Horse_001`, used by the war horse and wild horses) and one for the working horse skeleton (used by chariot teams). Both contain Idle, Walk, Trot, Canter, Gallop, Rear, Hit, Death and Graze and are played by `War Horse.controller` and `Chariot Horse.controller`. `HorseGait` picks the gait and its pace from the real speed of the unit.
+
+A chariot prefab uses rig Chariot: the archer is the lead figure, the driver is the crew and keeps his own controller, the first horse is the mount and the second is in Team. `ChariotRig` turns the wheels, lays the yoke on the horses and draws the reins.
+
 ## Attachments and release
 
 Assign weapon, projectile weapon, shield, miscellaneous, and back holders in the binding. Set Projectile Spawn and Projectile Nock where the rig supplies them. Weapon prefab spawn and nock points remain supported for existing content. Use profile pose offsets for foot and mounted grips. Assign back equipment on the weapon or the matching family profile and supply the quiver, javelin bundle, or other prefab for that family. The initial profiles leave these models unassigned.
 
 For an event-driven ranged clip, place `Anim_ReleaseProjectile` on the lead attack clip at the release frame. Existing load, nock, and clear event names remain available. Formation extras and tactical figures never release campaign projectiles. Set Projectile Release Seconds for clips without a release event and for culled or unavailable Animators. The supplied bow and firearm timings are fallback defaults and can be adjusted to match authored release frames.
+
+## Animals
+
+Each animal in `Units/Animals/Rigged` is one FBX with its own skeleton and all of its clips (Idle, Walk, Trot, Run, Attack, Hit, Death, Eat; the wild horse uses the horse clips). Its controller is `Animations/Controllers/Animal <name>.controller`. `HorseGait` on the prefab picks the gait from the real speed: `gaitSpeeds` holds the speed of each gait in back heights per second, `freeAnimal` lets it eat now and then, `walksByItself` is for animals no unit script moves (the packed herd).
+
+## Trees
+
+`Vegetation/ProceduralTreeMeshes.cs` grows the campaign trees. `codeMadeTrees` on the Campaign Vegetation Database switches back to the authored models. `CampaignVegetationRenderer.FellForest(planet, tile)` shows a forest being cut down, `SetForestGrowth(planet, tile, 0..1)` shows a young one. When a wood resource is removed or added during play the trees fall or sprout by themselves.

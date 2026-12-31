@@ -8,8 +8,6 @@ using UnityEngine;
 /// </summary>
 public class MenuPlanetPreviewWorldGeneratorV2 : MonoBehaviour
 {
-    [Tooltip("Seconds to wait after a change of the settings, so that several changes in a row make one planet.")]
-    [SerializeField] private float regenerationDelay = 0.15f;
     [SerializeField] private bool logWorldGenerationDiagnostics = true;
 
     public Texture2D Surface { get; private set; }
@@ -20,16 +18,20 @@ public class MenuPlanetPreviewWorldGeneratorV2 : MonoBehaviour
 
     private readonly MenuPlanetGlobe globe = new MenuPlanetGlobe();
     private MenuPlanetGlobe.Settings wanted, making;
+    private byte[] shownClouds;
     private Task work;
-    private float dueAt = -1f, startedAt;
+    private volatile bool due;      // somebody waits for a new planet
+    private bool lookingAhead, lookedAhead;
+    private float startedAt, shownAt;
 
-    public void Show(MenuPlanetGlobe.Settings settings, bool atOnce = false)
+    /// <summary>Asks for a planet. Several changes within one frame make one planet.</summary>
+    public void Show(MenuPlanetGlobe.Settings settings)
     {
         wanted = settings;
-        dueAt = Time.unscaledTime + (atOnce ? 0f : regenerationDelay);
+        due = true;
     }
 
-    private void Update()
+    private void LateUpdate()
     {
         if (work != null)
         {
@@ -37,20 +39,32 @@ public class MenuPlanetPreviewWorldGeneratorV2 : MonoBehaviour
             bool failed = work.IsFaulted;
             if (failed) Debug.LogException(work.Exception, this);
             work = null;
-            if (!failed && dueAt < 0f) Display();
+            if (lookingAhead) lookingAhead = false;
+            else if (!failed && !due) Display();
         }
-        if (dueAt < 0f || Time.unscaledTime < dueAt) return;
-        dueAt = -1f;
-        startedAt = Time.realtimeSinceStartup;
-        making = wanted;
-        work = Task.Run(() => globe.Make(making));
+        if (due)
+        {
+            due = false;
+            if (wanted.seed != making.seed) lookedAhead = false;
+            startedAt = Time.realtimeSinceStartup;
+            making = wanted;
+            work = Task.Run(() => globe.Make(making));
+        }
+        else if (IsReady && !lookedAhead && Time.realtimeSinceStartup - shownAt > 0.5f)
+        {
+            // Nobody is waiting, so get ready for the next change.
+            lookingAhead = lookedAhead = true;
+            work = Task.Run(() => { globe.LookAhead(() => due); if (due) lookedAhead = false; });
+        }
     }
 
     private void Display()
     {
         Surface = Upload(Surface, globe.surface, MenuPlanetGlobe.MapWidth, MenuPlanetGlobe.MapHeight, TextureFormat.RGBA32, false, "Menu Planet Surface");
         Relief = Upload(Relief, globe.relief, MenuPlanetGlobe.MapWidth, MenuPlanetGlobe.MapHeight, TextureFormat.RGBA32, true, "Menu Planet Relief");
-        Clouds = Upload(Clouds, globe.clouds, MenuPlanetGlobe.CloudWidth, MenuPlanetGlobe.CloudHeight, TextureFormat.R8, true, "Menu Planet Clouds");
+        if (shownClouds != globe.clouds)
+            Clouds = Upload(Clouds, shownClouds = globe.clouds, MenuPlanetGlobe.CloudWidth, MenuPlanetGlobe.CloudHeight, TextureFormat.R8, true, "Menu Planet Clouds");
+        shownAt = Time.realtimeSinceStartup;
         if (logWorldGenerationDiagnostics)
             Debug.Log($"[MenuPlanetPreview] Land {globe.LandShare:P0}, {globe.Rivers} rivers, {globe.Lakes} lake systems after {(Time.realtimeSinceStartup - startedAt) * 1000f:F0} ms");
         Finished?.Invoke();

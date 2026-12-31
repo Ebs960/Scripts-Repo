@@ -215,10 +215,10 @@ MonoBehaviour:
   captureHerdCount: 0
   captureSpecies: 7
   foodConsumptionPerTurn: 2
-  soldierCount: 5
+  soldierCount: 3
   formationType: 1
   soldierVariants: []
-  formationSpacing: 0.5
+  formationSpacing: 1.15
   civVisualOverrides: []
   uniqueAbilities:
     isElephant: 0

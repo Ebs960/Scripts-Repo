@@ -2526,7 +2526,8 @@ public abstract class BaseUnit : MonoBehaviour
             if (found != null)
                 return found;
 
-            Debug.LogWarning($"{name}: Bow/projectile weapon {weapon.name} is missing {weapon.projectileSpawnName}; falling back to unit holders.");
+            if (animationRig == null || animationRig.projectileSpawn == null)
+                Debug.LogWarning($"{name}: Bow/projectile weapon {weapon.name} is missing {weapon.projectileSpawnName}; falling back to unit holders.");
         }
 
         if (animationRig != null && animationRig.projectileSpawn != null) return animationRig.projectileSpawn;

@@ -65,7 +65,7 @@ MonoBehaviour:
   selectSound: {fileID: 0}
   selectPitchVariation: 0.08
   _iconDirect: {fileID: 21300000, guid: 7545c85fecffc0c4f9e8463d0ae30e3e, type: 3}
-  addressableAddress: 
+  addressableAddress: Assets/Units/Western Models/Chariot Archer Western (Hellenic).prefab
   requiresAirport: 0
   requiresSpaceport: 0
   nativeLayer: 0
@@ -226,3 +226,76 @@ MonoBehaviour:
   soldierVariants: []
   formationSpacing: 0.5
   civVisualOverrides: []
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/Western Models/Chariot Archer Western (Hellenic).prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 1
+    formationType: 0
+    formationSpacing: 0.5
+    soldierVariants: []
+  - cultureGroup: 1
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/Western Models/Chariot Archer Western (Celtic).prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 1
+    formationType: 0
+    formationSpacing: 0.5
+    soldierVariants: []
+  - cultureGroup: 2
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/East Asian Models/Chariot Archer East Asian.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 1
+    formationType: 0
+    formationSpacing: 0.5
+    soldierVariants: []
+  - cultureGroup: 3
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/West African Models/Chariot Archer West African.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 1
+    formationType: 0
+    formationSpacing: 0.5
+    soldierVariants: []
+  - cultureGroup: 4
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/East African Models/Chariot Archer East African.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 1
+    formationType: 0
+    formationSpacing: 0.5
+    soldierVariants: []
+  - cultureGroup: 9
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/Mesoamerican Models/Chariot Archer Mesoamerican.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 1
+    formationType: 0
+    formationSpacing: 0.5
+    soldierVariants: []
+  - cultureGroup: 10
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/North American Native Models/Chariot Archer North American Native.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 1
+    formationType: 0
+    formationSpacing: 0.5
+    soldierVariants: []
+  - cultureGroup: 12
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/Middle Eastern Models/Chariot Archer Middle Eastern.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 1
+    formationType: 0
+    formationSpacing: 0.5
+    soldierVariants: []
+  - cultureGroup: 13
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/South Asian Models/Chariot Archer South Asian.prefab
+    overrideSoldierDisplay: 0
+    soldierCount: 1
+    formationType: 0
+    formationSpacing: 0.5
+    soldierVariants: []

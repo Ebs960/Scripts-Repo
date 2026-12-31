@@ -1,0 +1,262 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &3366685412265810670
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2210593845591306229}
+  - component: {fileID: 7583534456478417245}
+  - component: {fileID: 2338869030141567254}
+  - component: {fileID: -7977627887311551911}
+  - component: {fileID: 5111591070838127081}
+  - component: {fileID: 5111591070838127082}
+  m_Layer: 0
+  m_Name: Cataphract Horse
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2210593845591306229
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3366685412265810670}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1.75, y: 1.75, z: 1.75}
+  m_ConstrainProportionsScale: 1
+  m_Children:
+  - {fileID: 5111591070838127079}
+  - {fileID: 453337010173416681}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!95 &7583534456478417245
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3366685412265810670}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 0}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
+--- !u!65 &2338869030141567254
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3366685412265810670}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &-7977627887311551911
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3366685412265810670}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e8c14eddfd65f6144936a9862450c897, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::UnitLabel
+  offset: {x: 0, y: 8, z: 0}
+--- !u!1 &5385566121295991278
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 453337010173416681}
+  m_Layer: 0
+  m_Name: AttachmentPoint
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &453337010173416681
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5385566121295991278}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.546, z: -0.005}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2210593845591306229}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &3399686920497015354
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 2210593845591306229}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: 63c0ad577bf29bf561d828f28ffb26c1, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 63c0ad577bf29bf561d828f28ffb26c1, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.369
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 63c0ad577bf29bf561d828f28ffb26c1, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 63c0ad577bf29bf561d828f28ffb26c1, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 63c0ad577bf29bf561d828f28ffb26c1, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.707107
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 63c0ad577bf29bf561d828f28ffb26c1, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 63c0ad577bf29bf561d828f28ffb26c1, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.707107
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 63c0ad577bf29bf561d828f28ffb26c1, type: 3}
+      propertyPath: m_Name
+      value: Horse
+      objectReference: {fileID: 0}
+    - target: {fileID: 5866666021909216657, guid: 63c0ad577bf29bf561d828f28ffb26c1, type: 3}
+      propertyPath: m_Controller
+      value: 
+      objectReference: {fileID: 9100000, guid: 85cf36cc36cc2713fd116cfa28c0b5cc, type: 2}
+    - target: {fileID: 5866666021909216657, guid: 63c0ad577bf29bf561d828f28ffb26c1, type: 3}
+      propertyPath: m_ApplyRootMotion
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 63c0ad577bf29bf561d828f28ffb26c1, type: 3}
+--- !u!4 &5111591070838127079 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 63c0ad577bf29bf561d828f28ffb26c1, type: 3}
+  m_PrefabInstance: {fileID: 3399686920497015354}
+  m_PrefabAsset: {fileID: 0}
+--- !u!95 &5111591070838127080 stripped
+Animator:
+  m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: 63c0ad577bf29bf561d828f28ffb26c1, type: 3}
+  m_PrefabInstance: {fileID: 3399686920497015354}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &5111591070838127090 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -1681984851062849233, guid: 63c0ad577bf29bf561d828f28ffb26c1, type: 3}
+  m_PrefabInstance: {fileID: 3399686920497015354}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &5111591070838127091 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -4028936726523014042, guid: 63c0ad577bf29bf561d828f28ffb26c1, type: 3}
+  m_PrefabInstance: {fileID: 3399686920497015354}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &5111591070838127092 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -1360673258244255561, guid: 63c0ad577bf29bf561d828f28ffb26c1, type: 3}
+  m_PrefabInstance: {fileID: 3399686920497015354}
+  m_PrefabAsset: {fileID: 0}
+--- !u!137 &5111591070838127093 stripped
+SkinnedMeshRenderer:
+  m_CorrespondingSourceObject: {fileID: -5324531855699944674, guid: 63c0ad577bf29bf561d828f28ffb26c1, type: 3}
+  m_PrefabInstance: {fileID: 3399686920497015354}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &5111591070838127081
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3366685412265810670}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 05b8ed14100135b574d943e04cfe9706, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HorseGait
+  animator: {fileID: 5111591070838127080}
+  backHeight: 0.52
+  startingGait: 3
+  strideOffset: 0
+--- !u!114 &5111591070838127082
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3366685412265810670}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a89b21f617ef086d209abe6b77abb0f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MountSeat
+  horse: {fileID: 5111591070838127079}
+  seat: {fileID: 453337010173416681}
+  withers: {fileID: 5111591070838127090}
+  neck: {fileID: 5111591070838127091}
+  jaw: {fileID: 5111591070838127092}
+  seatOffset: {x: 0.05771, y: 0.1282, z: -0.00195}
+  pommelOffset: {x: -0.01329, y: 0.1832, z: -0.00195}
+  withersRest: {x: -0, y: -0, z: 0, w: 1}
+  lean: 0.5
+  leftNeck: {x: 0.01026, y: -0.01936, z: -0.07995}
+  rightNeck: {x: 0.01026, y: -0.01936, z: 0.07605}
+  leftBit: {x: 0.01972, y: -0.03155, z: -0.07528}
+  rightBit: {x: 0.01972, y: -0.03155, z: 0.01672}
+  reinMaterial: {fileID: 2100000, guid: e39f858a5f6b8da31e5dc9edcc1ea680, type: 2}
+  reinWidth: 0.006
+  reins: []
+  body: {fileID: 5111591070838127093}
+  coats:
+  - {fileID: 2100000, guid: 24c59f38e2ba9e143a0ef406e18662dd, type: 2}
+  - {fileID: 2100000, guid: 2a4e78c7cdf3fe7b6ea97e1afbed5cc1, type: 2}
+  - {fileID: 2100000, guid: 8f3728347f41db98df8811904415439e, type: 2}
+  - {fileID: 2100000, guid: 195b202300a96b98eb339056588f0b40, type: 2}
+  - {fileID: 2100000, guid: a88619ae74d99f3291046d5d0793c1a1, type: 2}
+  coatChosen: 0

@@ -21,6 +21,7 @@ public sealed class UnitAnimationDriver
         public float appliedSpeed = 1f;
         public RuntimeAnimatorController managed;
         public UnitAnimationRig rig;
+        public bool keepsController;
 
         public void Refresh()
         {
@@ -89,7 +90,12 @@ public sealed class UnitAnimationDriver
             Lead = binding.humanoidOrRider != null ? binding.humanoidOrRider : fallback;
             Add(Lead, binding.rig);
             Add(binding.mount, UnitAnimationRig.Mount);
-            foreach (var animator in binding.crew ?? Array.Empty<Animator>()) Add(animator, binding.rig);
+            // A mount prefab may carry its Animator on the model inside it.
+            if (binding.mount != null)
+                foreach (var animator in binding.mount.GetComponentsInChildren<Animator>(true))
+                    if (Lead == null || !animator.transform.IsChildOf(Lead.transform)) Add(animator, UnitAnimationRig.Mount);
+            foreach (var animator in binding.team ?? Array.Empty<Animator>()) Add(animator, UnitAnimationRig.Mount);
+            foreach (var animator in binding.crew ?? Array.Empty<Animator>()) Add(animator, binding.rig, keepsController: true);
             Add(binding.mechanical, UnitAnimationRig.Mechanical);
         }
         else
@@ -125,7 +131,7 @@ public sealed class UnitAnimationDriver
         return fallback;
     }
 
-    private void Add(Animator animator, UnitAnimationRig rig)
+    private void Add(Animator animator, UnitAnimationRig rig, bool keepsController = false)
     {
         if (animator == null || entries.Exists(item => item.animator == animator)) return;
         if (rig != UnitAnimationRig.Any)
@@ -133,7 +139,7 @@ public sealed class UnitAnimationDriver
             animator.applyRootMotion = false;
             if (!unscaled) animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
         }
-        entries.Add(new Entry { animator = animator, legacy = animator.runtimeAnimatorController, managed = animator.runtimeAnimatorController, rig = rig });
+        entries.Add(new Entry { animator = animator, legacy = animator.runtimeAnimatorController, managed = animator.runtimeAnimatorController, rig = rig, keepsController = keepsController });
     }
 
     public UnitAnimationProfile Resolve(EquipmentData weapon, bool shield) => resolvedRig != UnitAnimationRig.Any
@@ -178,7 +184,8 @@ public sealed class UnitAnimationDriver
                 entry.rig == UnitAnimationRig.Mechanical ? binding.mechanicalLocomotion : profile;
             if (entry.animator.runtimeAnimatorController != entry.managed)
                 entry.legacy = entry.animator.runtimeAnimatorController;
-            var controller = registry != null ? registry.GetController(entry.rig, binding != null ? binding.mountSpecies : UnitMountSpecies.Any, selected, entry.legacy) : entry.legacy;
+            // The crew does its own work: a driver does not draw the archer's bow.
+            var controller = registry != null && !entry.keepsController ? registry.GetController(entry.rig, binding != null ? binding.mountSpecies : UnitMountSpecies.Any, selected, entry.legacy) : entry.legacy;
             if (entry.animator.runtimeAnimatorController != controller)
                 entry.animator.runtimeAnimatorController = controller;
             entry.managed = controller;

@@ -56,22 +56,99 @@ public sealed partial class MenuPlanetGlobe
 
     /// <summary>
     /// Makes the planet for the settings. Whatever has not changed since the last call on the same object is kept:
-    /// another climate does not move the coasts, and other waterways do not move the mountains.
+    /// another climate does not move the coasts or the lakes, and other waterways do not move the mountains.
     /// </summary>
     public void Make(Settings next)
     {
         bool newLand = field == null || next.seed != settings.seed || next.land != settings.land;
         bool newRelief = newLand || next.terrain != settings.terrain;
         bool newClimate = newRelief || next.temperature != settings.temperature || next.moisture != settings.moisture;
-        bool newWaters = newClimate || next.waterways != settings.waterways;
+        bool newCourses = newRelief || next.waterways != settings.waterways;
         bool newSky = clouds == null || next.seed != settings.seed;
         settings = next;
-        if (newSky) GatherClouds();
+        if (newSky) { ForgetNoise(); GatherClouds(); }
         if (newLand) RaiseLand();
         if (newRelief) RaiseMountains();
         if (newClimate) BlowWinds();
-        if (newWaters) LetWaterFlow();
+        if (newCourses) FindCourses();
+        if (newCourses || newClimate) LetWaterFlow();
         Paint();
+    }
+
+    // ---------------------------------------------------------------- noise that is worked out once
+
+    // Most of the work is noise that depends on nothing but the seed. Every place remembers its value, so another
+    // climate or another kind of land finds it ready. Zero means that nobody has asked for the place yet.
+    private readonly Dictionary<int, short[]> remembered = new Dictionary<int, short[]>();
+
+    private void ForgetNoise() { foreach (short[] values in remembered.Values) Array.Clear(values, 0, values.Length); }
+
+    private short[] Memory(int channel, int size)
+    {
+        if (!remembered.TryGetValue(channel, out short[] values)) remembered[channel] = values = new short[size];
+        return values;
+    }
+
+    /// <summary>
+    /// Works out the noise that the present planet did not need, but the next one may: the sea of this planet is the
+    /// land of another. Meant for quiet moments. Ends early when somebody wants a planet.
+    /// </summary>
+    public void LookAhead(Func<bool> interrupted)
+    {
+        const int Count = MapWidth * MapHeight;
+        short[] m70 = Memory(70, Count), m71 = Memory(71, Count), m74 = Memory(74, Count), m75 = Memory(75, Count), m76 = Memory(76, Count), m80 = Memory(80, Count), m81 = Memory(81, Count);
+        short[] m20 = Memory(20, N), m21 = Memory(21, N), m22 = Memory(22, N), m23 = Memory(23, N), m24 = Memory(24, N), m25 = Memory(25, N), m26 = Memory(26, N),
+            m27 = Memory(27, N), m28 = Memory(28, N), m31 = Memory(31, N), m32 = Memory(32, N);
+        var gently = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 3) };
+        Parallel.For(0, H, gently, y =>
+        {
+            if (interrupted()) return;
+            for (int x = 0; x < W; x++) MountainNoise(y * W + x, Direction(x, y), m20, m21, m22, m23, m24, m25, m26, m27, m28, m31, m32);
+        });
+        Parallel.For(0, MapHeight, gently, py =>
+        {
+            if (interrupted()) return;
+            float lat = (0.5f - (py + 0.5f) / MapHeight) * MathF.PI, high = MathF.Sin(lat), round = MathF.Cos(lat);
+            for (int px = 0, i = py * MapWidth; px < MapWidth; px++, i++)
+            {
+                var d = new Vec(round * ColumnCosine[px], high, round * ColumnSine[px]);
+                CoastNoise(m70, i, d); BumpNoise(m71, i, d); DesertNoise(m74, i, d); DuneNoise(m75, i, d); GrainNoise(m76, i, d); RidgeNoise(m80, i, d); SeabedNoise(m81, i, d);
+            }
+        });
+    }
+
+    private void MountainNoise(int i, Vec d, short[] m20, short[] m21, short[] m22, short[] m23, short[] m24, short[] m25, short[] m26, short[] m27, short[] m28, short[] m31, short[] m32)
+    {
+        Fbm(m20, i, d, 0.8f, 1, 20); Fbm(m21, i, d, 3f, 2, 21); Fbm(m22, i, d, 4f, 2, 22); Fbm(m23, i, d, 1.35f, 2, 23); Fbm(m24, i, d, 7f, 2, 24); Fbm(m25, i, d, 1.15f, 1, 25);
+        Fbm(m26, i, d, 7f, 2, 26); Fbm(m27, i, d, 8f, 3, 27); Crests(m28, i, d, 21f, 4, 28); Fbm(m31, i, d, 3.4f, 2, 31); Fbm(m32, i, d, 3.2f, 1, 32);
+    }
+
+    // The noises of the picture that are used in more than one place
+    private float CoastNoise(short[] memory, int i, Vec d) => Fbm(memory, i, d, 105f, 2, 70);
+    private float BumpNoise(short[] memory, int i, Vec d) => Fbm(memory, i, d, 62f, 3, 71);
+    private float DesertNoise(short[] memory, int i, Vec d) => Fbm(memory, i, d, 5f, 2, 74);
+    private float DuneNoise(short[] memory, int i, Vec d) => Fbm(memory, i, new Vec(d.x * 0.35f, d.y, d.z * 1.3f), 95f, 2, 75);
+    private float GrainNoise(short[] memory, int i, Vec d) => Fbm(memory, i, d, 150f, 2, 76);
+    private float RidgeNoise(short[] memory, int i, Vec d) => Crests(memory, i, d, 2.6f, 2, 80);
+    private float SeabedNoise(short[] memory, int i, Vec d) => Fbm(memory, i, d, 7f, 3, 81);
+
+    private static float Remember(short[] memory, int i, float value)
+    {
+        int v = (int)MathF.Round(Math.Max(-4f, Math.Min(4f, value)) * 8000f);
+        memory[i] = (short)(v == 0 ? 1 : v);
+        return memory[i] * (1f / 8000f);
+    }
+
+    private float Fbm(short[] memory, int i, Vec d, float scale, int layers, int channel)
+    {
+        short v = memory[i];
+        return v != 0 ? v * (1f / 8000f) : Remember(memory, i, Fbm(d, scale, layers, channel));
+    }
+
+    private float Crests(short[] memory, int i, Vec d, float scale, int layers, int channel)
+    {
+        short v = memory[i];
+        return v != 0 ? v * (1f / 8000f) : Remember(memory, i, Crests(d, scale, layers, channel));
     }
 
     // Every step draws from its own series of random numbers, so that one step cannot disturb the next.

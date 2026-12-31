@@ -7404,6 +7404,8 @@ public partial class HexMapChunkManager : MonoBehaviour
             UpdateSeasonMasksBatched(season, chunksPerBatch);
         }
 
+        // Unity keeps global shader values between games, so the plants would still wear the snow of the last one.
+        Shader.SetGlobalFloat(_GlobalSnowAmountID, _currentGlobalSnowAmount);
         if (!targetChanged && Mathf.Approximately(_currentGlobalSnowAmount, _targetGlobalSnowAmount))
             return;
 

@@ -204,7 +204,7 @@ public static class BattleUnitVisualFactory
                 Object.DestroyImmediate(child.gameObject);
         foreach (var behaviour in clone.GetComponentsInChildren<MonoBehaviour>(true))
         {
-            if (behaviour == null || behaviour is UnitAnimationRigBinding) continue;
+            if (behaviour == null || behaviour is UnitAnimationRigBinding || behaviour is IUnitVisualPart) continue;
             if (stripGameplay)
                 Object.DestroyImmediate(behaviour);
             else behaviour.enabled = false;

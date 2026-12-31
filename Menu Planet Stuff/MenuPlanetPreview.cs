@@ -104,7 +104,7 @@ public class MenuPlanetPreview : MonoBehaviour
 
         worldGenerator.Finished += ShowWorld;
         ApplyLook();
-        RequestWorld(true);
+        RequestWorld();
     }
 
     private void OnDestroy()
@@ -139,14 +139,14 @@ public class MenuPlanetPreview : MonoBehaviour
 
     // ---------------------------------------------------------------- world
 
-    private void RequestWorld(bool atOnce = false)
+    private void RequestWorld()
     {
         if (worldGenerator == null) return;
         worldGenerator.Show(new MenuPlanetGlobe.Settings
         {
             seed = seed, land = landPreset, terrain = terrainPreset, waterways = waterwaysPreset,
             temperature = temperature, moisture = moisture, style = mapStyle,
-        }, atOnce);
+        });
     }
 
     private void ShowWorld()

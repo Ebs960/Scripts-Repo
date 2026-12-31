@@ -265,63 +265,63 @@ MonoBehaviour:
   captureHerdCount: 0
   captureSpecies: 7
   foodConsumptionPerTurn: 2
-  soldierCount: 5
+  soldierCount: 3
   formationType: 1
   soldierVariants: []
-  formationSpacing: 0.5
+  formationSpacing: 1.15
   civVisualOverrides: []
   cultureGroupVisualOverrides:
   - cultureGroup: 0
     addressableAddress: Assets/Units/Western Models/Magnate Cataphract Western (Hellenic).prefab
     overrideSoldierDisplay: 0
     soldierCount: 1
-    formationType: 0
-    formationSpacing: 0.5
+    formationType: 1
+    formationSpacing: 1.15
   - cultureGroup: 1
     addressableAddress: Assets/Units/Western Models/Magnate Cataphract Western (Celtic).prefab
     overrideSoldierDisplay: 0
     soldierCount: 1
-    formationType: 0
-    formationSpacing: 0.5
+    formationType: 1
+    formationSpacing: 1.15
   - cultureGroup: 2
     addressableAddress: Assets/Units/East Asian Models/Magnate Cataphract East Asian.prefab
     overrideSoldierDisplay: 0
     soldierCount: 1
-    formationType: 0
-    formationSpacing: 0.5
+    formationType: 1
+    formationSpacing: 1.15
   - cultureGroup: 3
     addressableAddress: Assets/Units/West African Models/Magnate Cataphract West African.prefab
     overrideSoldierDisplay: 0
     soldierCount: 1
-    formationType: 0
-    formationSpacing: 0.5
+    formationType: 1
+    formationSpacing: 1.15
   - cultureGroup: 4
     addressableAddress: Assets/Units/East African Models/Magnate Cataphract East African.prefab
     overrideSoldierDisplay: 0
     soldierCount: 1
-    formationType: 0
-    formationSpacing: 0.5
+    formationType: 1
+    formationSpacing: 1.15
   - cultureGroup: 9
     addressableAddress: Assets/Units/Mesoamerican Models/Magnate Cataphract Mesoamerican.prefab
     overrideSoldierDisplay: 0
     soldierCount: 1
-    formationType: 0
-    formationSpacing: 0.5
+    formationType: 1
+    formationSpacing: 1.15
   - cultureGroup: 10
     addressableAddress: Assets/Units/North American Native Models/Magnate Cataphract North American Native.prefab
     overrideSoldierDisplay: 0
     soldierCount: 1
-    formationType: 0
-    formationSpacing: 0.5
+    formationType: 1
+    formationSpacing: 1.15
   - cultureGroup: 12
     addressableAddress: Assets/Units/Middle Eastern Models/Magnate Cataphract Middle Eastern.prefab
     overrideSoldierDisplay: 0
     soldierCount: 1
-    formationType: 0
-    formationSpacing: 0.5
+    formationType: 1
+    formationSpacing: 1.15
   - cultureGroup: 13
     addressableAddress: Assets/Units/South Asian Models/Magnate Cataphract South Asian.prefab
     overrideSoldierDisplay: 0
     soldierCount: 1
-    formationType: 0
-    formationSpacing: 0.5
+    formationType: 1
+    formationSpacing: 1.15

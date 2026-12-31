@@ -15,8 +15,18 @@ MonoBehaviour:
   civName: France
   icon: {fileID: 21300000, guid: 3b0aad6b46c135d469aface69653b410, type: 3}
   factionSelectionArtwork: {fileID: 21300000, guid: 23a6c798e81c4c8881d75d481e42c565, type: 3}
-  victoryIllustration: {fileID: 21300000, guid: 7be23d19ac0b4184093b7b4fbcac8cf0, type: 3}
-  defeatIllustration: {fileID: 21300000, guid: 0f098662b2f35294ab4e77f107f343cb, type: 3}
+  victoryIllustration:
+    m_AssetGUID: 7be23d19ac0b4184093b7b4fbcac8cf0
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
+  defeatIllustration:
+    m_AssetGUID: 0f098662b2f35294ab4e77f107f343cb
+    m_SubObjectName: 
+    m_SubObjectType: 
+    m_SubObjectGUID: 
+    m_EditorAssetChanged: 0
   cityNames:
   - Orleans
   - Paris
