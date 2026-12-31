@@ -121,6 +121,8 @@ public sealed class VegetationDatabase : ScriptableObject
     [Min(0f)] public float rockDensity = 1f;
     [Min(0f)] public float fernDensity = 1f;
     [Min(0f)] public float undergrowthDensity = 1f;
+    [Min(0f), Tooltip("Cactuses on an ordinary desert tile without wood. They stand in loose groups, so some tiles have none.")]
+    public float cactusesPerDesertTile = 2.6f;
 
     [Header("Environment Response")]
     [Tooltip("Grass/bush multiplier by tile moisture (0..1).")]

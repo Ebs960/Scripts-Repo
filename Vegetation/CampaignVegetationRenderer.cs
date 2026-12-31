@@ -412,7 +412,7 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
 
         VegetationQualityPreset preset = _quality.ActivePreset;
         VegetationBiomeRule rule = _database.GetRule(tile.biome);
-        if (rule == null && !wood) return;
+        if (rule == null && !wood && tile.biome != Biome.Desert) return;
 
         var context = new TileContext
         {
@@ -488,6 +488,9 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
             Place(ref context, chunkIndex, chunk, burnt ? VegetationCategory.DeadTree : VegetationCategory.Tree, trees,
                 burnt ? 13 : 1, biome, uncapped: true, clustered: false);
         }
+        else if (biome == Biome.Desert && !tile.isRiver)
+            Place(ref context, chunkIndex, chunk, VegetationCategory.Cactus, _database.cactusesPerDesertTile * elevation * patch * patch, 17, biome,
+                clustered: false);
 
         // Sow for the lushest ground around. Place() thins the clumps to what each spot carries.
         float grass = Rule(r => r.grass);
@@ -595,6 +598,8 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
                 }
                 float groundY = _manager.SampleRenderedTerrainSurfaceY(context.index, world.x, world.z);
                 if (groundY < seaLevel - 0.0005f) continue;
+                if (category == VegetationCategory.Cactus && _manager.Shoreline != null &&
+                    _manager.Shoreline.TrySample(context.index, offset.x, offset.y, out var beach) && beach.distance < BeachWidth) continue;
                 Vector2 slope = Vector2.zero;
                 if (category == VegetationCategory.Grass)
                 {
@@ -624,7 +629,7 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
 
                 float size = ForestDistribution.UnitValue(seed ^ 0x2A65C3D1, context.index, item);
                 var style = _manager.ActiveTerrainStyle;
-                bool authored = category == VegetationCategory.Tree || category == VegetationCategory.DeadTree;
+                bool authored = category == VegetationCategory.Tree || category == VegetationCategory.DeadTree || category == VegetationCategory.Cactus;
                 // Trees keep their authored prefab dimensions. Grass sizes are authored in hex radii of the
                 // original map, so neither follows the physical tile size.
                 float scale = authored
@@ -637,7 +642,7 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
                     ? Mathf.Clamp01(0.92f - size * 0.75f + jitter * 0.08f) // small rocks thin out first
                     : ForestDistribution.UnitValue(seed ^ 0x165667B1, context.index, item);
 
-                Color tint = model.tint * (ground != null ? ground.tint : Color.white) * Mathf.Lerp(0.88f, 1.1f, jitter);
+                Color tint = model.tint * (ground != null && category != VegetationCategory.Cactus ? ground.tint : Color.white) * Mathf.Lerp(0.88f, 1.1f, jitter);
                 if (style != null && (category == VegetationCategory.Tree || category == VegetationCategory.Bush))
                 {
                     float warmth = (jitter * 2f - 1f) * style.leafTintVariation;

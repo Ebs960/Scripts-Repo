@@ -24,6 +24,7 @@ public class AnimalManager : MonoBehaviour
 
     public static AnimalManager Instance { get; private set; }
     private const float SpawnRateMultiplier = 1.35f;
+    private const float StartingAnimals = 1.5f; // how many more there are when a world begins; later births are not affected
 
     [System.Serializable]
     public class AnimalSpawnRule
@@ -221,7 +222,7 @@ public class AnimalManager : MonoBehaviour
             if (effectiveMult <= 0f) continue;
             int count = Mathf.CeilToInt(rule.initialCount * effectiveMult);
             if (count < 1 && effectiveMult > 0f) count = 1;
-            count = ScaleSpawnCount(count);
+            count = ScaleSpawnCount(count, StartingAnimals);
 
             // Build candidate list once for this rule (avoid rescanning the map per spawn)
             var candidates = new List<int>();
@@ -724,9 +725,9 @@ public class AnimalManager : MonoBehaviour
         }
     }
 
-    private static int ScaleSpawnCount(int baselineCount)
+    private static int ScaleSpawnCount(int baselineCount, float more = 1f)
     {
-        float scaled = baselineCount * SpawnRateMultiplier;
+        float scaled = baselineCount * SpawnRateMultiplier * more;
         int count = Mathf.FloorToInt(scaled);
         float remainder = scaled - count;
         // Stochastic rounding avoids turning a 35% increase into a doubling for one-animal spawn rules.

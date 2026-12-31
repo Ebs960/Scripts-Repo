@@ -802,6 +802,8 @@ public partial class HexMapChunkManager : MonoBehaviour
         terrainShader != null && terrainShader.name == "Custom/BiomeTerrainHDRP";
 
     internal bool UsesCampaignTerrainStyle => Style.profileActive;
+    /// <summary>The style the land is painted with, for battles that show the same land up close. Null without one.</summary>
+    internal CampaignTerrainStyleProfile TerrainStyle => _activeStyle;
     internal bool SmoothTopNormals => Style.smoothTopNormals;
     public MountainVisualRenderer MountainRenderer => mountainVisualRenderer;
     internal GameManager.PlanetLayerType CurrentTerrainLayer => currentViewLayer;
@@ -3222,6 +3224,20 @@ public partial class HexMapChunkManager : MonoBehaviour
         return worldPosition;
     }
 
+    /// <summary>Height of the ground below any point of the map, in any of its wrapped copies.</summary>
+    internal bool TryGetGround(Vector3 world, out float height)
+    {
+        height = 0f;
+        if (grid == null || !grid.IsBuilt) return false;
+        Vector3 local = transform.InverseTransformPoint(world);
+        local.x -= Mathf.Round(local.x / grid.HorizontalPeriod) * grid.HorizontalPeriod;
+        int tile = grid.GetTileAtPosition(local);
+        if (tile < 0) return false;
+        local.y = SampleRenderedTerrainSurfaceY(tile, local.x, local.z);
+        height = transform.TransformPoint(local).y;
+        return true;
+    }
+
     // Periodic in map X by construction: only integer harmonics of the wrapped angle are used.
     // Z is deliberately not wrapped. This avoids global Random state and is stable per planet.
     private float SampleSurfaceUndulation(float worldX, float worldZ)
@@ -4502,6 +4518,7 @@ public partial class HexMapChunkManager : MonoBehaviour
             clouds.enabled = enableTerrainFogVisuals;
             if (!TryGetComponent(out TerritoryBorders _)) gameObject.AddComponent<TerritoryBorders>();
             if (!TryGetComponent(out AmbientBirds _)) gameObject.AddComponent<AmbientBirds>();
+            if (!TryGetComponent(out DesertAmbience _)) gameObject.AddComponent<DesertAmbience>();
         }
     }
 

@@ -45,6 +45,8 @@ public sealed class UnitAnimationDriver
     private readonly bool unscaled;
     private readonly UnitAnimationRig resolvedRig;
     private bool configured;
+    /// <summary>How this figure stands and moves when its unit brings its own way of fighting.</summary>
+    public UnitAnimationProfile OwnProfile;
     private EquipmentData standardWeapon;
     private bool shielded, refreshPending, dead;
     private float busyUntil, attackStartedAt;
@@ -171,7 +173,7 @@ public sealed class UnitAnimationDriver
     {
         if (!refreshPending || dead || Now < busyUntil) return;
         refreshPending = false;
-        Apply(Resolve(standardWeapon, shielded));
+        Apply(OwnProfile != null ? OwnProfile : Resolve(standardWeapon, shielded));
     }
 
     private void Apply(UnitAnimationProfile profile)
@@ -212,6 +214,7 @@ public sealed class UnitAnimationDriver
     private void WriteBool(int hash, bool value)
     {
         boolValues[hash] = value;
+        if (dead) return; // the dead do not go back to standing around
         foreach (var entry in entries)
         {
             if (entry.animator == null) continue;
@@ -248,26 +251,49 @@ public sealed class UnitAnimationDriver
         busyUntil = 0;
         overlappingAttack = false;
         refreshPending = true;
+        // Back to the first pose: not every controller has a way out of dying.
+        foreach (var entry in entries)
+        {
+            if (entry.animator == null || !entry.animator.isActiveAndEnabled || entry.animator.runtimeAnimatorController == null) continue;
+            entry.animator.Rebind();
+            entry.Refresh();
+            foreach (var pair in boolValues) if (entry.bools.Contains(pair.Key)) entry.animator.SetBool(pair.Key, pair.Value);
+        }
         Tick();
     }
 
     public void Play(UnitAnimationAction action)
     {
         if (dead) return;
+        if (action == UnitAnimationAction.Death && BattleAftermath.Holding) { BattleAftermath.WhenSeen(() => Play(UnitAnimationAction.Death)); return; }
         if (action == UnitAnimationAction.Death)
         {
             dead = true;
             Revision++;
+            LetGo();
         }
         if (action == UnitAnimationAction.Rout) SetBool(LegacyRouting, true);
         Trigger(ActionHashes[(int)action], action);
+    }
+
+    // Controllers leave the dying pose at once while they are told to stand, walk or hold a shield up, and a blow that was
+    // still waiting would interrupt it. So nothing of that is left when somebody falls.
+    private void LetGo()
+    {
+        foreach (var entry in entries)
+        {
+            if (entry.animator == null || entry.animator.runtimeAnimatorController == null) continue;
+            entry.Refresh();
+            foreach (int hash in entry.bools) entry.animator.SetBool(hash, false);
+            foreach (int hash in entry.triggers) entry.animator.ResetTrigger(hash);
+        }
     }
 
     public void TriggerLegacy(int hash)
     {
         int index = Array.IndexOf(ActionHashes, hash);
         if (index >= 0) Play((UnitAnimationAction)index);
-        else Trigger(hash, null);
+        else if (!dead) Trigger(hash, null);
     }
 
     private void Trigger(int hash, UnitAnimationAction? action, bool secondaryOnly = false)

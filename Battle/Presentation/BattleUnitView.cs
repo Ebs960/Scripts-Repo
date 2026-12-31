@@ -24,8 +24,16 @@ public sealed class BattleUnitView : MonoBehaviour
     private bool hasDesiredFacing;
     public VisualLifecycle Lifecycle { get; private set; }
 
-    public void Initialize(BattleUnitState state,Camera camera=null)
+    // How high the ground is at any point. Null for ships, aircraft and boards of plain cells.
+    private System.Func<Vector3, float> ground;
+    private readonly List<Vector3> places = new();
+    private Vector3 groundedAt;
+    private Quaternion groundedTurn;
+    private BattleGroundRing ring;
+
+    public void Initialize(BattleUnitState state,Camera camera=null,System.Func<Vector3, float> groundUnder=null)
     {
+        ground=groundUnder;
         tacticalCamera=camera;
         BattleUnitId = state != null ? state.UnitId : -1;
         Snapshot = state?.Snapshot;
@@ -36,16 +44,31 @@ public sealed class BattleUnitView : MonoBehaviour
         BattleUnitVisualFactory.Populate(this, state, figureRoot, figures);
         animationAdapter = gameObject.AddComponent<BattleUnitAnimator>();
         animationAdapter.Rebuild(figures, Snapshot);
-        selectionRing = BattleUnitVisualFactory.CreateSelectionRing(transform, state?.Side ?? BattleSide.Attacker);
-        selectionRing.SetActive(true);
-        CreateHealthBar(BattleUnitVisualFactory.MeasureFigureHeight(figures, transform));
+        foreach (var figure in figures) places.Add(figure != null ? figure.transform.localPosition : Vector3.zero);
+        ring = BattleGroundRing.Create(transform, (state?.Side ?? BattleSide.Attacker) == BattleSide.Attacker
+            ? new Color(.25f, .58f, 1f, .95f) : new Color(1f, .27f, .18f, .95f), 3.05f, ground);
+        selectionRing = ring.gameObject;
+        FigureHeight = BattleUnitVisualFactory.MeasureFigureHeight(figures, transform);
+        CreateHealthBar(FigureHeight);
     }
 
     public void Face(Vector3 target)=>FaceDirection(target-transform.position);
     public void FaceDirection(Vector3 direction){direction.y=0f;if(direction.sqrMagnitude>.001f&&figureRoot!=null){desiredFacing=Quaternion.LookRotation(direction,Vector3.up);hasDesiredFacing=true;figureRoot.rotation=desiredFacing;}}
+    // Where the enemy is. Whoever has nothing else to do looks that way.
+    private Vector3 enemyDirection;
+    public void Watch(Vector3 enemy) { enemyDirection = enemy - transform.position; enemyDirection.y = 0f; }
+    /// <summary>Height of the tallest figure.</summary>
+    public float FigureHeight { get; private set; } = 1f;
     public void PlayAttack(int weaponIndex, bool ranged) => animationAdapter?.PlayAttack(Snapshot, weaponIndex, ranged);
     public void PlayHit() => animationAdapter?.Play(UnitAnimationAction.Hit);
-    public void PlayDeath() => animationAdapter?.Play(UnitAnimationAction.Death);
+    public void PlayDeath()
+    {
+        Lifecycle = VisualLifecycle.Dying;
+        if (selectionRing != null) selectionRing.SetActive(false);
+        if (healthBar != null) healthBar.gameObject.SetActive(false);
+        animationAdapter?.Play(UnitAnimationAction.Death);
+    }
+    public void PlayVictory() => animationAdapter?.Play(UnitAnimationAction.Victory);
     public void PlayRout() => animationAdapter?.Play(UnitAnimationAction.Rout);
     public Vector3 ProjectileOrigin => animationAdapter != null
         ? animationAdapter.ProjectileOrigin(transform.position + Vector3.up * (.35f * BattleBoardLayout.Scale)) : transform.position + Vector3.up * (.35f * BattleBoardLayout.Scale);
@@ -55,8 +78,34 @@ public sealed class BattleUnitView : MonoBehaviour
     }
     public void BeginPresentation(bool dying=false,bool retreating=false)
     { Lifecycle=dying?VisualLifecycle.Dying:retreating?VisualLifecycle.Retreating:VisualLifecycle.PresentingAction; gameObject.SetActive(true); }
+    private const float FallenStay = 2.4f; // seconds the fallen lie on the field
+    private readonly HashSet<int> fallen = new();
+    private bool counted, vanishing;
+
+    private System.Collections.IEnumerator Vanish()
+    {
+        yield return new WaitForSecondsRealtime(FallenStay);
+        vanishing = false;
+        Lifecycle = VisualLifecycle.Hidden;
+        gameObject.SetActive(false);
+    }
+
+    private System.Collections.IEnumerator HideFallen(int figure)
+    {
+        yield return new WaitForSecondsRealtime(FallenStay);
+        if (fallen.Contains(figure) && figures[figure] != null) figures[figure].SetActive(false);
+    }
+
     public void FinishPresentation(bool hide=false)
     {
+        if (vanishing) return;
+        if (hide && Lifecycle == VisualLifecycle.Dying && gameObject.activeInHierarchy)
+        {   // the whole unit has fallen; the battle goes on around it
+            vanishing = true;
+            deferredFigureCount = -1;
+            StartCoroutine(Vanish());
+            return;
+        }
         Lifecycle=hide?VisualLifecycle.Hidden:VisualLifecycle.Normal;
         if(deferredFigureCount>=0){SetFigureCount(deferredFigureCount);deferredFigureCount=-1;}
         if(hide)gameObject.SetActive(false);
@@ -98,6 +147,7 @@ public sealed class BattleUnitView : MonoBehaviour
             float acceleration = UnitVisualMotion.Acceleration(cruise, length, UnitVisualMotion.RampSeconds);
             float travelled = 0f, velocity = 0f;
             animationAdapter?.SetWalking(true);
+            UnitSounds.Moves(this, Snapshot?.UnitData, Snapshot?.SourceUnit != null ? Snapshot.SourceUnit.equippedArmor : null);
             while (travelled < length - .0001f)
             {
                 float dt = Mathf.Min(Time.unscaledDeltaTime, .05f);
@@ -131,7 +181,7 @@ public sealed class BattleUnitView : MonoBehaviour
         if (!visible && !preserve)
             return;
 
-        if(!presenting) targetPosition = worldPosition;
+        if(!presenting && Lifecycle != VisualLifecycle.Dying) targetPosition = worldPosition;
         if (!hasPosition)
         {
             transform.position = targetPosition;
@@ -145,11 +195,8 @@ public sealed class BattleUnitView : MonoBehaviour
             : 0;
         if(preserve)deferredFigureCount=desiredFigures;else SetFigureCount(desiredFigures);
 
-        if (selectionRing != null)
-            selectionRing.transform.localScale = (selected
-                ? new Vector3(0.62f, 0.014f, 0.62f)
-                : new Vector3(0.48f, 0.01f, 0.48f)) * BattleBoardLayout.Scale;
-        if(healthBar!=null){float ratio=Mathf.Clamp01(state.CurrentHealth/(float)Mathf.Max(1,state.Snapshot?.MaximumHealth??1));healthFill.localScale=new Vector3(.6f*ratio,.045f,.018f);healthFill.localPosition=new Vector3((ratio-1f)*.3f,0f,-.012f);healthBar.gameObject.SetActive(visible);}
+        if (ring != null) ring.SetSelected(selected);
+        if(healthBar!=null){float ratio=Mathf.Clamp01(state.CurrentHealth/(float)Mathf.Max(1,state.Snapshot?.MaximumHealth??1));healthFill.localScale=new Vector3(.6f*ratio,.045f,.018f);healthFill.localPosition=new Vector3((ratio-1f)*.3f,0f,-.012f);SetColor(healthFill.gameObject,ratio>.6f?new Color(.36f,.78f,.3f):ratio>.3f?new Color(.95f,.7f,.2f):new Color(.92f,.26f,.18f));healthBar.gameObject.SetActive(visible);}
     }
 
     private void CreateHealthBar(float figureHeight)
@@ -157,12 +204,37 @@ public sealed class BattleUnitView : MonoBehaviour
         const float s=BattleBoardLayout.Scale;
         // Floats just above the tallest figure, so it suits both people and large creatures or vehicles.
         healthBar=new GameObject("Compact HP Bar").transform;healthBar.SetParent(transform,false);healthBar.localPosition=new Vector3(0f,figureHeight>.01f?figureHeight+.25f*s:.9f*s,0f);healthBar.localScale=Vector3.one*s;
-        var background=GameObject.CreatePrimitive(PrimitiveType.Cube);background.name="Background";background.transform.SetParent(healthBar,false);background.transform.localScale=new Vector3(.64f,.075f,.025f);Destroy(background.GetComponent<Collider>());SetColor(background,new Color(.04f,.04f,.04f,.9f));
-        var fill=GameObject.CreatePrimitive(PrimitiveType.Cube);fill.name="Health";fill.transform.SetParent(healthBar,false);fill.transform.localScale=new Vector3(.6f,.045f,.018f);fill.transform.localPosition=new Vector3(0f,0f,-.006f);Destroy(fill.GetComponent<Collider>());SetColor(fill,new Color(.18f,.8f,.25f));healthFill=fill.transform;
+        if(barMaterial==null)barMaterial=BattlefieldScenery.MarkMaterial("Battle Health Bar",true,20);
+        if(fillMaterial==null)fillMaterial=BattlefieldScenery.MarkMaterial("Battle Health",true,21);
+        var background=GameObject.CreatePrimitive(PrimitiveType.Cube);background.name="Background";background.transform.SetParent(healthBar,false);background.transform.localScale=new Vector3(.64f,.075f,.025f);Destroy(background.GetComponent<Collider>());Use(background,barMaterial);SetColor(background,new Color(.04f,.04f,.04f,.9f));
+        var fill=GameObject.CreatePrimitive(PrimitiveType.Cube);fill.name="Health";fill.transform.SetParent(healthBar,false);fill.transform.localScale=new Vector3(.6f,.045f,.018f);fill.transform.localPosition=new Vector3(0f,0f,-.006f);Destroy(fill.GetComponent<Collider>());Use(fill,fillMaterial);SetColor(fill,new Color(.18f,.8f,.25f));healthFill=fill.transform;
     }
-    private static void SetColor(GameObject go,Color color){var renderer=go.GetComponent<Renderer>();var block=new MaterialPropertyBlock();block.SetColor("_BaseColor",color);block.SetColor("_Color",color);renderer.SetPropertyBlock(block);}
+    private static Material barMaterial, fillMaterial;
+    private static void Use(GameObject go,Material material){if(material==null)return;var renderer=go.GetComponent<Renderer>();renderer.sharedMaterial=material;renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;}
+    private static void SetColor(GameObject go,Color color){var renderer=go.GetComponent<Renderer>();var block=new MaterialPropertyBlock();block.SetColor("_BaseColor",color);block.SetColor("_Color",color);block.SetVector("_Shape",new Vector4(1f,2f,0f,1f));renderer.SetPropertyBlock(block);}
 
-    private void SetFigureCount(int count){for(int i=0;i<figures.Count;i++)if(figures[i]!=null)figures[i].SetActive(i<count);}
+    // As a unit loses health its soldiers fall one by one, from the last rank forward.
+    private void SetFigureCount(int count)
+    {
+        bool first = !counted;
+        counted = true;
+        for (int i = 0; i < figures.Count; i++)
+        {
+            GameObject figure = figures[i];
+            if (figure == null) continue;
+            if (i < count)
+            {
+                if (fallen.Remove(i)) animationAdapter?.Rise(i);
+                figure.SetActive(true);
+            }
+            else if (first || !gameObject.activeInHierarchy || !figure.activeSelf) figure.SetActive(false);
+            else if (fallen.Add(i))
+            {
+                animationAdapter?.Fall(i);
+                StartCoroutine(HideFallen(i));
+            }
+        }
+    }
 
     private void Update()
     {
@@ -180,8 +252,28 @@ public sealed class BattleUnitView : MonoBehaviour
             desiredFacing = Quaternion.LookRotation(movement.normalized, Vector3.up);
             hasDesiredFacing = true;
         }
+        else if (Lifecycle == VisualLifecycle.Normal && enemyDirection.sqrMagnitude > 0.01f)
+        {
+            desiredFacing = Quaternion.LookRotation(enemyDirection, Vector3.up);
+            hasDesiredFacing = true;
+        }
         if (hasDesiredFacing)
             figureRoot.rotation = Quaternion.Slerp(figureRoot.rotation, desiredFacing, 1f - Mathf.Exp(-8f * Time.unscaledDeltaTime));
     }
-    private void LateUpdate(){if(healthBar!=null&&tacticalCamera!=null)healthBar.rotation=tacticalCamera.transform.rotation;}
+    // Everybody stands on the ground below his own feet, also on a slope.
+    private void StandOnGround()
+    {
+        if (ground == null || figureRoot == null) return;
+        if ((transform.position - groundedAt).sqrMagnitude < 1e-7f && Quaternion.Angle(figureRoot.rotation, groundedTurn) < .1f) return;
+        groundedAt = transform.position;
+        groundedTurn = figureRoot.rotation;
+        for (int i = 0; i < figures.Count; i++)
+        {
+            if (figures[i] == null) continue;
+            Vector3 spot = figureRoot.TransformPoint(places[i]);
+            figures[i].transform.localPosition = places[i] + Vector3.up * (ground(spot) - transform.position.y);
+        }
+    }
+
+    private void LateUpdate(){StandOnGround();if(healthBar!=null&&tacticalCamera!=null)healthBar.rotation=tacticalCamera.transform.rotation;}
 }

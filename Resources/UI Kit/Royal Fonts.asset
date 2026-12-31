@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e2f2e884fb64922a8998d2f1b9b7ae4d, type: 3}
+  m_Name: Royal Fonts
+  m_EditorClassIdentifier: Assembly-CSharp::RoyalUiFonts
+  title: {fileID: 11400000, guid: 3f361fc091f69a748ae8db5ca0151f34, type: 2}
+  body: {fileID: 11400000, guid: 089860d799c8a4146bdb45677ef0c23f, type: 2}
+  strong: {fileID: 11400000, guid: 2ef182ade9190de429fa6821aa410f5a, type: 2}

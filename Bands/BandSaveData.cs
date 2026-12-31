@@ -34,6 +34,8 @@ public sealed class BandSaveData
     public string queuedEquipmentId;
     public int productionProgress;
     public List<string> garrisonCombatUnitPersistentIds = new List<string>();
+    public BandPeopleSaveData people = new BandPeopleSaveData();
+    public bool hasAttackedThisTurn;
 }
 
 [Serializable]

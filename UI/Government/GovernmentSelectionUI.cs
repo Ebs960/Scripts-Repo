@@ -8,7 +8,7 @@ using UnityEngine.UI;
 /// Government choices plus a detail view (large artwork, effects, requirements with exact failure reasons, council
 /// outlook). Selecting a government only previews it; adoption is confirmed and routed through PolicyManager.
 /// </summary>
-public class GovernmentSelectionUI : GovernmentScreenBase
+public partial class GovernmentSelectionUI : GovernmentScreenBase
 {
     [Header("List")]
     [SerializeField] private Transform listRoot;
@@ -59,6 +59,7 @@ public class GovernmentSelectionUI : GovernmentScreenBase
     public override void Refresh()
     {
         if (civ == null || PolicyManager.Instance == null) return;
+        if (panel != null && panel.UsesRoyalStyle) { panel.RedrawRoyal(); return; }
         EnsureWired();
 
         var entries = BuildEntries();

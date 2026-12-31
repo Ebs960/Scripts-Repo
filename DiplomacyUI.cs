@@ -14,7 +14,7 @@ using UnityEngine.EventSystems;
 ///   - Centre-bottom: Deal table (two columns – "Our Offer" / "Their Offer")
 ///   - Bottom bar: action buttons (Propose Deal, Accept, Reject, Declare War, Make Peace, Cancel)
 /// </summary>
-public class DiplomacyUI : MonoBehaviour
+public partial class DiplomacyUI : MonoBehaviour
 {
     // ────────────────────────── Inspector References ──────────────────────────
     [Header("Main Panel")]
@@ -334,6 +334,7 @@ public class DiplomacyUI : MonoBehaviour
             return;
         }
 
+        if (ClosePick()) return;
         if (itemPickerPanel != null && itemPickerPanel.activeInHierarchy)
         {
             CloseItemPicker();
@@ -360,6 +361,8 @@ public class DiplomacyUI : MonoBehaviour
 
     private void SetActiveTab(LedgerTab tab)
     {
+        royalProblem = null;
+        royalDirty = true;
         if (tab == LedgerTab.Subjects && !HasRelevantSubjectContract())
         {
             RefreshSubjectSummary();
@@ -457,6 +460,8 @@ public class DiplomacyUI : MonoBehaviour
 
     private void UpdateCivilizationList()
     {
+        royalDirty = true;
+        if (royalStyle) return;
         if (CivilizationManager.Instance == null || civListItemPrefab == null || civListContainer == null) return;
 
         var civilizations = CivilizationManager.Instance.GetAllCivs()
@@ -601,6 +606,8 @@ public class DiplomacyUI : MonoBehaviour
 
     private void RefreshLeaderPresentation()
     {
+        royalDirty = true;
+        if (royalStyle) return;
         if (selectedCiv == null) return;
         var leader = selectedCiv.leader;
 
@@ -680,7 +687,8 @@ public class DiplomacyUI : MonoBehaviour
     public void SetLeaderMood(LeaderMood mood)
     {
         currentMood = mood;
-        if (selectedCiv == null) return;
+        royalDirty = true;
+        if (selectedCiv == null || royalStyle) return;
         if (selectedCiv.leader == null) { UpdateElectedRulerVisual(null); return; }
         if (selectedCiv.electionState?.currentOffice?.governorId >= 0)
         {
@@ -750,6 +758,8 @@ public class DiplomacyUI : MonoBehaviour
 
     public void SetDialogue(string text)
     {
+        royalWords = text;
+        royalDirty = true;
         if (leaderDialogueText != null) leaderDialogueText.text = text;
     }
 
@@ -769,6 +779,8 @@ public class DiplomacyUI : MonoBehaviour
 
     private void RefreshDealTable()
     {
+        royalDirty = true;
+        if (royalStyle) return;
         ClearDealColumn(ourOfferItems, ourOfferContainer);
         ClearDealColumn(theirOfferItems, theirOfferContainer);
 
@@ -866,6 +878,8 @@ public class DiplomacyUI : MonoBehaviour
 
     private void RefreshActionButtons()
     {
+        royalDirty = true;
+        if (royalStyle) return;
         bool hasCiv = selectedCiv != null;
         var relation = hasCiv && DiplomacyManager.Instance != null
             ? DiplomacyManager.Instance.GetRelationship(playerCiv, selectedCiv)
@@ -1233,6 +1247,8 @@ public class DiplomacyUI : MonoBehaviour
 
     private void SetDealError(string message)
     {
+        royalProblem = message;
+        royalDirty = true;
         if (dealStatusText != null) dealStatusText.text = message;
         if (itemPickerPanel != null && itemPickerPanel.activeInHierarchy && itemPickerDetailText != null)
             itemPickerDetailText.text = message;
@@ -1501,6 +1517,8 @@ public class DiplomacyUI : MonoBehaviour
     private void ReportSubjectAction(SubjectActionResult result, string successMessage)
     {
         string message = result.success ? successMessage : result.reason;
+        royalProblem = message;
+        royalDirty = true;
         if (dealStatusText != null && activeTab == LedgerTab.Subjects) dealStatusText.text = message;
         UIManager.Instance?.ShowNotification(message);
         if (result.success)

@@ -472,7 +472,7 @@ public sealed class VegetationModelLibrary : IDisposable
         {
             for (int v = 0; v < TreeVariants; v++)
             {
-                VegetationModel model = GrowModel(species, v + 1, category, category == VegetationCategory.DeadTree ? bare : leafy);
+                VegetationModel model = GrowModel(species, v + 1, category, category == VegetationCategory.DeadTree || category == VegetationCategory.Cactus ? bare : leafy);
                 model.biomes = biomes;
                 model.weight = weight / TreeVariants;
                 model.windResponse = wind;
@@ -493,6 +493,13 @@ public sealed class VegetationModelLibrary : IDisposable
         Plant(TreeSpecies.Mangrove, VegetationCategory.Tree, wet, 1f, 0.15f, 0.03f);
         Plant(TreeSpecies.DeadSpire, VegetationCategory.DeadTree, burnt, 1f, 0.05f, 0.034f);
         Plant(TreeSpecies.DeadOak, VegetationCategory.DeadTree, burnt, 1f, 0.05f, 0.06f);
+
+        // Cactuses stand on their own in the desert and never in a wood.
+        var desert = new[] { Biome.Desert };
+        Plant(TreeSpecies.Saguaro, VegetationCategory.Cactus, desert, 1f, 0.02f, 0.034f);
+        Plant(TreeSpecies.OrganPipe, VegetationCategory.Cactus, desert, 0.45f, 0.02f, 0.06f);
+        Plant(TreeSpecies.PricklyPear, VegetationCategory.Cactus, desert, 1.1f, 0.03f, 0.05f);
+        Plant(TreeSpecies.BarrelCactus, VegetationCategory.Cactus, desert, 0.7f, 0f, 0.05f);
 
         Stump = GrowModel(TreeSpecies.Stump, 1, VegetationCategory.DeadTree, bare);
         Stump.trunkRadius = 0.05f;

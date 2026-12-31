@@ -9,7 +9,7 @@ using UnityEngine.UI;
 /// Governor roster and detail view. Titles come from the current government; council actions use
 /// PoliticalActionRules so button state and disabled reasons share one source of truth.
 /// </summary>
-public class GovernmentGovernorsUI : GovernmentScreenBase
+public partial class GovernmentGovernorsUI : GovernmentScreenBase
 {
     [Header("Roster")]
     [SerializeField] private Transform listRoot;
@@ -89,6 +89,7 @@ public class GovernmentGovernorsUI : GovernmentScreenBase
     public override void Refresh()
     {
         if (civ == null) return;
+        if (panel != null && panel.UsesRoyalStyle) { panel.RedrawRoyal(); return; }
         EnsureWired();
 
         string plural = GovernmentPresentation.GetGovernorTitlePlural(civ);

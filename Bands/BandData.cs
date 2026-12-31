@@ -87,6 +87,10 @@ public sealed class BandData : ScriptableObject
     public List<BandGatherableResource> gatherableResources = new List<BandGatherableResource>();
     [Min(0)] public int visionRange = 2;
 
+    [Header("Battle")]
+    [Tooltip("The people of the Band as a unit in battles. If they fall, the Band is lost.")]
+    public CombatUnitData peopleUnit;
+
     [Header("Garrison and production")]
     [Min(0)] public int baseGarrisonCapacity = 4;
     public List<StartingBandGarrisonEntry> startingGarrison = new List<StartingBandGarrisonEntry>();

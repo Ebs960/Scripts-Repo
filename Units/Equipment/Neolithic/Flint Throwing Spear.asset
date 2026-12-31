@@ -19,11 +19,11 @@ MonoBehaviour:
   gameplayTags:
   - legacy
   icon: {fileID: 21300000, guid: a2e354fd5618d5dce0793083afdc345b, type: 3}
-  equipmentPrefab: {fileID: 0}
+  equipmentPrefab: {fileID: 1175738298557715584, guid: fd2b6fa9b0841a344b4b66ee8ce848bc, type: 3}
   equipmentType: 0
   category: 5
-  projectileData: {fileID: 0}
-  projectileCategory: 0
+  projectileData: {fileID: 11400000, guid: 6bf7e2377eec3e17eb7f48f886ebaa33, type: 2}
+  projectileCategory: 5
   usesProjectiles: 0
   projectileSpawnName: ProjectileSpawn
   useEquipmentProjectileSpawn: 1

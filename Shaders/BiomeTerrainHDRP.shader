@@ -101,6 +101,9 @@ Shader "Custom/BiomeTerrainHDRP"
 
         // ============== NEW PROPERTIES ==============
 
+        [Header(Deserts)]
+        _DesertSand ("Biome Number, Ripples, Drifting Sand", Vector) = (2, 1, 1, 0)
+
         _SurfaceHeightScale ("Surface Height Scale", Range(0, 2)) = 0.05
 
         
@@ -242,6 +245,7 @@ Shader "Custom/BiomeTerrainHDRP"
     float _TriTiling;
     float _TriBlend;
     float _UseTriplanar;
+    float4 _DesertSand; // x = number of the desert biome, y = ripples, z = sand in the wind
     float _MapWidth;
     float _MapHeight;
     float _BiomeCount;
@@ -1183,6 +1187,49 @@ Shader "Custom/BiomeTerrainHDRP"
                 return body * shade * (1.0 - mirror * open) + (mirrored * mirror + glint * sun) * open;
             }
 
+            // ===================== Deserts =====================
+
+            // A row of sand ridges: a long slope that faces the wind and a short, steep one behind the crest.
+            float SandRidge(float phase)
+            {
+                float t = frac(phase);
+                return smoothstep(0.0, 0.72, t) * (1.0 - smoothstep(0.72, 1.0, t));
+            }
+
+            // Dunes, and the ripples the wind draws on them once they are large enough to be seen.
+            // xy = slope toward x and z, z = height around zero. pixel = size of a pixel in hex radii.
+            float3 DesertSand(float2 uv, float pixel)
+            {
+                const float DUNES = 1.55, RIPPLES = 12.0; // ridges per hex radius
+                const float2 WIND = float2(0.94, 0.34);
+                float2 cells = float2(_MapWidth, _MapHeight) / _HexLattice.z, p = uv * cells;
+                float broad = CampaignMacroNoise(uv, cells * 0.42, 23.0), middle = CampaignMacroNoise(uv, cells * 1.6, 59.0);
+                // A whole number of ridges goes around the world, so that it closes on itself.
+                float dune = p.x * round(DUNES * WIND.x * cells.x) / cells.x + p.y * DUNES * WIND.y + 2.6 * broad + 0.75 * middle;
+                float ripple = p.x * round(RIPPLES * WIND.x * cells.x) / cells.x + p.y * RIPPLES * WIND.y + 8.0 * broad + 3.6 * middle
+                    + 0.9 * CampaignMacroNoise(uv, cells * 5.0, 91.0);
+                // Flat sheets of sand lie between the dunes.
+                float2 shown = float2(1.0 - smoothstep(0.20, 0.45, pixel * DUNES), 1.0 - smoothstep(0.22, 0.50, pixel * RIPPLES));
+                shown.x *= smoothstep(-0.24, 0.10, CampaignMacroNoise(uv, cells * 0.8, 7.0));
+                shown.y *= 0.35 + 0.65 * smoothstep(-0.2, 0.2, CampaignMacroNoise(uv, cells * 1.1, 41.0));
+                const float STEP = 0.04;
+                float2 slope = float2(SandRidge(dune + STEP) - SandRidge(dune - STEP), SandRidge(ripple + STEP) - SandRidge(ripple - STEP)) / (2.0 * STEP);
+                float2 height = float2(SandRidge(dune), SandRidge(ripple)) - 0.45;
+                return float3(WIND * dot(slope * float2(0.075, 0.052), shown), dot(height * float2(1.0, 0.4), shown));
+            }
+
+            // Sand that the wind drives over the ground in thin, long streaks; gusts come and go.
+            float DriftingSand(float2 uv)
+            {
+                float2 cells = float2(_MapWidth, _MapHeight) / _HexLattice.z;
+                float time = _Time.y, bend = 0.8 * CampaignMacroNoise(uv, cells * 0.6, 3.0), row = uv.y * cells.y - 0.36 * uv.x + bend;
+                float longStreaks = max(1.0, round(cells.x * 0.55)), shortStreaks = max(1.0, round(cells.x * 1.3)), gusts = max(1.0, round(cells.x * 0.16));
+                float streak = 0.6 * CampaignWrappedValueNoise(float2(uv.x * longStreaks - time * 0.62, row * 7.0), longStreaks)
+                             + 0.4 * CampaignWrappedValueNoise(float2(uv.x * shortStreaks - time * 1.5, row * 17.0 + 30.0), shortStreaks);
+                float gust = CampaignWrappedValueNoise(float2(uv.x * gusts - time * 0.13, row * 0.30 + time * 0.03), gusts);
+                return smoothstep(0.52, 0.84, streak) * smoothstep(0.38, 0.72, gust);
+            }
+
             // ===================== Fragment Shader =====================
 
             float4 frag(Varyings input) : SV_Target
@@ -1647,6 +1694,26 @@ Shader "Custom/BiomeTerrainHDRP"
                         seasonalAlbedo = lerp(seasonalAlbedo, seasonalAlbedo * 0.22 + float3(0.065, 0.052, 0.031), mud * 0.92 * (1.0 - 0.8 * snowMask));
                         smoothness = lerp(smoothness, 0.62, mud * (1.0 - snowMask));
                         swampWater = smoothstep(0.0, 0.022 + 1.2 * (length(groundDx) + length(groundDy)) / _HexLattice.z, swampDepth) * level;
+                    }
+                }
+
+                // ==========================================================
+                // DESERT
+                // ==========================================================
+                [branch] if (campaignStyle && groundShare > 0.3 && _HexLattice.z > 0.0 && _DesertSand.y + _DesertSand.z > 0.0)
+                {
+                    float desert = dot(groundWeights, step(abs(float4(groundIds) - _DesertSand.x), 0.5)) * groundShare * (1.0 - snowMask);
+                    desert = smoothstep(0.2, 0.8, desert) * smoothstep(0.72, 0.93, meshNormal.y);
+                    [branch] if (desert > 0.01)
+                    {
+                        float3 sand = DesertSand(uv, 0.5 * (length(groundDx) + length(groundDy)) / _HexLattice.z);
+                        float amount = desert * _DesertSand.y;
+                        normalWS = normalize(normalWS + float3(-sand.x, 0.0, -sand.y) * amount);
+                        // Coarse, red grains stay in the troughs, fine and pale ones gather on the crests.
+                        seasonalAlbedo *= lerp(1.0, (1.0 + 0.15 * sand.z) * lerp(float3(1.03, 0.95, 0.85), float3(1.02, 1.03, 1.05), saturate(sand.z * 0.5 + 0.5)), amount);
+                        float drift = DriftingSand(uv) * desert * _DesertSand.z;
+                        seasonalAlbedo = lerp(seasonalAlbedo, seasonalAlbedo * 0.45 + float3(0.44, 0.35, 0.24), drift * 0.55);
+                        normalWS = normalize(lerp(normalWS, meshNormal, drift * 0.5));
                     }
                 }
 

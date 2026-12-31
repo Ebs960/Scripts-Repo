@@ -1604,6 +1604,22 @@ public class UnitSelectionManager : MonoBehaviour
             }
         }
 
+        // --- An enemy camp ---
+        if (targetUnit == null && selectedUnit is CombatUnit raider && GetBandOnTile(targetTileIndex) is Band camp && camp.Owner != raider.owner && !FogOfWarSight.IsConcealed(camp))
+        {
+            var ground = TileSystem.GetForPlanet(raider.planetIndex) ?? TileSystem.Instance;
+            if (ground != null && ground.GetWrappedHexDistance(raider.currentTileIndex, targetTileIndex) == 1 && HexEdgeTraversal.CanCross(ground, raider.currentTileIndex, targetTileIndex, raider))
+            {
+                ClearPreviewVisuals();
+                if (camp.Owner != null && !AircraftMissionManager.IsHostile(camp.Owner, raider.owner)) { UIManager.Instance?.ShowNotification($"You are not at war with {camp.Owner.civData?.civName ?? "them"}."); return; }
+                raider.FaceTile(targetTileIndex);
+                camp.FaceTile(raider.currentTileIndex);
+                CampaignEngagementService.AttackBand(raider, camp, out string trouble);
+                if (!string.IsNullOrEmpty(trouble)) UIManager.Instance?.ShowNotification(trouble);
+                return;
+            }
+        }
+
         // --- Movement path ---
         bool canMove = false;
         string unitName = "";
@@ -1769,9 +1785,28 @@ public class UnitSelectionManager : MonoBehaviour
         }
     }
 
+    // The garrison and the people of the selected Band attack whoever stands on the tile. False when nobody hostile is there.
+    private bool TryAttackFromBand(int targetTile)
+    {
+        if (selectedBand.Owner == null || !selectedBand.Owner.isPlayerControlled || targetTile < 0 || targetTile == selectedBand.CurrentTileIndex) return false;
+        var enemy = GetUnitOnTile(targetTile) as CombatUnit;
+        if (enemy != null && (enemy.owner == selectedBand.Owner || enemy.currentLayer != TileLayer.Surface || FogOfWarSight.IsConcealed(enemy))) enemy = null;
+        if (enemy != null && enemy.crisisActorTags != CrisisActorTag.None && CrisisManager.Instance != null && !CrisisManager.Instance.IsCrisisActorHostileTo(selectedBand.Owner, enemy)) enemy = null;
+        Band camp = GetBandOnTile(targetTile);
+        if (camp != null && (camp.Owner == selectedBand.Owner || FogOfWarSight.IsConcealed(camp))) camp = null;
+        if (enemy == null && camp == null) return false;
+        ClearPreviewVisuals();
+        string reason;
+        if (enemy != null) CampaignEngagementService.AttackArmy(selectedBand, enemy, out reason);
+        else CampaignEngagementService.AttackBand(selectedBand, camp, out reason);
+        if (!string.IsNullOrEmpty(reason)) UIManager.Instance?.ShowNotification(reason);
+        return true;
+    }
+
     private void MoveSelectedBandToTile(int targetTileIndex)
     {
         if (selectedBand == null) return;
+        if (TryAttackFromBand(targetTileIndex)) return;
         if (selectedBand.State != BandState.Packed)
         {
             UIManager.Instance?.ShowNotification("Band must be packed to move.");
@@ -1967,6 +2002,7 @@ public class UnitSelectionManager : MonoBehaviour
         src.maxDistance = 120f;
         src.rolloffMode = AudioRolloffMode.Linear;
         src.pitch = 1f + Random.Range(-pitchVar, pitchVar);
+        src.volume = Mathf.Clamp01(GameOptionsSettings.EffectsVolume / 0.8f);
         src.Play();
         Destroy(go, clip.length + 0.1f);
     }

@@ -10,7 +10,7 @@ using UnityEngine.UI;
 /// Owns the authored Government dashboard, its explicit detail screens, confirmation dialog,
 /// and event-driven refresh lifecycle.
 /// </summary>
-public class GovernmentPanel : MonoBehaviour
+public partial class GovernmentPanel : MonoBehaviour
 {
     public static GovernmentPanel Instance { get; private set; }
 
@@ -75,7 +75,7 @@ public class GovernmentPanel : MonoBehaviour
     public Civilization Civilization => civ;
     public GameObject WarningMarkerPrefab => warningMarkerPrefab;
     public bool IsOpen => isOpen && (panelRoot == null || panelRoot.activeInHierarchy);
-    public bool IsConfirmationVisible => confirmDialogUI != null && confirmDialogUI.IsVisible;
+    public bool IsConfirmationVisible => royalRequest != null || (confirmDialogUI != null && confirmDialogUI.IsVisible);
 
     private void Awake()
     {
@@ -132,7 +132,8 @@ public class GovernmentPanel : MonoBehaviour
 
     public void HandleEscape()
     {
-        if (IsConfirmationVisible) confirmDialogUI.Cancel();
+        if (royalRequest != null) AnswerRoyal(false);
+        else if (IsConfirmationVisible) confirmDialogUI.Cancel();
         else Close();
     }
 
@@ -164,29 +165,34 @@ public class GovernmentPanel : MonoBehaviour
 
     public void ShowOverview()
     {
+        if (royalStyle) { OpenRoyal(RoyalPage.Overview); return; }
         SetActiveView(overviewRoot);
         RefreshOverview();
     }
 
     public void ShowGovernmentSelection()
     {
+        if (royalStyle) { OpenRoyal(RoyalPage.Types); return; }
         SetActiveView(governmentSelectionUI);
         RefreshController(governmentSelectionUI);
     }
 
     public void ShowPolicies()
     {
+        if (royalStyle) { OpenRoyal(RoyalPage.Policies); return; }
         ShowOverview();
         if (policiesScroll != null) policiesScroll.verticalNormalizedPosition = 1f;
     }
 
     public void ShowPolicy(PolicyData policy)
     {
+        if (policy != null) { royalArea = policy.policyArea; royalPolicy = policy; }
         ShowPolicies();
     }
 
     public void ShowGovernors()
     {
+        if (royalStyle) { OpenRoyal(RoyalPage.Governors); return; }
         SetActiveView(governorsUI);
         RefreshController(governorsUI);
     }
@@ -199,6 +205,7 @@ public class GovernmentPanel : MonoBehaviour
 
     public void ShowVassals()
     {
+        if (royalStyle) { OpenRoyal(RoyalPage.Vassals); return; }
         SetActiveView(vassalsUI);
         RefreshController(vassalsUI);
     }
@@ -211,6 +218,7 @@ public class GovernmentPanel : MonoBehaviour
 
     public void ShowPolitics()
     {
+        if (royalStyle) { OpenRoyal(RoyalPage.Politics); return; }
         SetActiveView(politicsUI);
         RefreshController(politicsUI);
     }
@@ -218,6 +226,7 @@ public class GovernmentPanel : MonoBehaviour
     public void RefreshAllVisible()
     {
         if (!IsOpen || civ == null) return;
+        if (royalStyle && royalPage != RoyalPage.Vassals) { DrawRoyal(); return; }
         if (currentViewRoot == overviewRoot) RefreshOverview();
         else if (governmentSelectionUI != null && currentViewRoot == governmentSelectionUI.gameObject) RefreshController(governmentSelectionUI);
         else if (governorsUI != null && currentViewRoot == governorsUI.gameObject) RefreshController(governorsUI);
@@ -228,6 +237,8 @@ public class GovernmentPanel : MonoBehaviour
     public void Close()
     {
         confirmDialogUI?.Hide();
+        royalRequest = null;
+        if (royalAsking != null) royalAsking.Visible = false;
         UnsubscribeCivilization();
         civ = null;
         currentViewRoot = null;
@@ -246,6 +257,7 @@ public class GovernmentPanel : MonoBehaviour
     public void RequestConfirmation(PoliticalConfirmRequest request)
     {
         if (request == null) return;
+        if (royalStyle && royalPage != RoyalPage.Vassals) { AskRoyal(request); return; }
         if (confirmDialogUI == null)
         {
             Debug.LogWarning("[GovernmentPanel] No PoliticalConfirmDialog is assigned.");

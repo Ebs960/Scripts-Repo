@@ -15,7 +15,7 @@ MonoBehaviour:
   stableId: equipment.stone.spear
   equipmentName: Stone Spear
   icon: {fileID: 21300000, guid: 470719d82d0606d49bc84ad823318bef, type: 3}
-  equipmentPrefab: {fileID: 0}
+  equipmentPrefab: {fileID: 1175738298557715584, guid: fd2b6fa9b0841a344b4b66ee8ce848bc, type: 3}
   cultureGroupVisualOverrides: []
   equipmentAge: 0
   gameplayTags:

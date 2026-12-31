@@ -75,8 +75,11 @@ public sealed class BattleResultApplier
                 continue;
             }
 
+            // Whoever fought from a camp goes back into it.
+            if (unit.IsBandGarrisoned) continue;
             PlaceSurvivor(result, preview, unit, outcome, fleetPlacements);
         }
+        if (preview.AttackerParty?.BandHost != null) preview.AttackerParty.BandHost.SpendAttack();
 
         for (int i = 0; i < deferredCargo.Count; i++)
         {
@@ -166,22 +169,33 @@ public sealed class BattleResultApplier
         CivilianAttachmentService.ResolveFormationLoss(losing.Owner, losing.ArmyFormationId, victor);
     }
 
+    // A Band lives as long as its people do. That goes for both sides: even a battle that is won is the end of a Band whose people fell in it.
     private static void ApplyBandObjectiveResult(BattleResult result, EngagementPreview preview)
     {
         var losingParty = result.WinningSide == BattleSide.Attacker ? preview.DefenderParty : preview.AttackerParty;
         var winningParty = result.WinningSide == BattleSide.Attacker ? preview.AttackerParty : preview.DefenderParty;
-        if (losingParty == null || losingParty.Kind != CampaignBattlePartyKind.BandGarrison || losingParty.BandHost == null) return;
+        foreach (var party in new[] { losingParty, winningParty })
+        {
+            var band = party?.Kind == CampaignBattlePartyKind.BandGarrison ? party.BandHost : null;
+            if (band == null) continue;
+            bool lost = party == losingParty;
+            var folk = result.UnitOutcomes.FirstOrDefault(o => o != null && party.CombatUnits.Any(u => u != null && band.Data != null &&
+                u.data == band.Data.peopleUnit && u.gameObject.GetRuntimeId() == o.CampaignRuntimeId));
+            bool fell = folk != null ? folk.Died : lost;
+            if (!fell)
+            {
+                // The people got away. An overrun camp loses some of them and part of the stores; whoever attacked and lost only goes home.
+                if (lost && party == preview.DefenderParty) band.ApplyRaid();
+                continue;
+            }
 
-        var band = losingParty.BandHost;
-        // Legitimate survivors withdraw as their old owner's real army before the objective changes hands.
-        band.ReleaseSurvivingGarrisonAsArmy();
-        var victor = winningParty?.CombatUnits?.FirstOrDefault(x => x != null && x.currentHealth > 0);
-        if (victor != null && victor.data != null && victor.data.unitType == CombatCategory.Animal)
-            band.DestroyBand(BandLossReason.AnimalAttack);
-        else if (winningParty?.Owner != null)
-            band.Capture(winningParty.Owner);
-        else if (victor != null)
-            band.ApplyRaid();
+            // Legitimate survivors withdraw as their old owner's real army before the objective changes hands.
+            band.ReleaseSurvivingGarrisonAsArmy();
+            var victor = lost ? winningParty?.CombatUnits?.FirstOrDefault(x => x != null && x.currentHealth > 0) : null;
+            if (victor != null && victor.data != null && victor.data.unitType == CombatCategory.Animal) band.DestroyBand(BandLossReason.AnimalAttack);
+            else if (lost && winningParty?.Owner != null) band.Capture(winningParty.Owner);
+            else band.DestroyBand(BandLossReason.Raid);
+        }
     }
 
     private static void ApplyHerdObjectiveResult(BattleResult result, EngagementPreview preview)

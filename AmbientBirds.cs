@@ -3,7 +3,8 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 /// <summary>
-/// Small flocks around the camera: gulls that circle over coasts and dark birds that cross forests and meadows.
+/// Small flocks around the camera: gulls that circle over coasts, dark birds that cross forests and meadows, and
+/// vultures that wheel over the desert.
 /// Decoration only. They keep to land the player has explored.
 /// </summary>
 [DisallowMultipleComponent]
@@ -15,7 +16,8 @@ public sealed class AmbientBirds : MonoBehaviour
 
     private sealed class Flock
     {
-        public bool gulls;
+        public bool gulls; // circles on stiff wings
+        public bool vultures; // circles too, but dark and larger
         public Vector3 center, pivot;
         public float angle, radius, turn, speed, clearance, height, life, shown, phase;
         public int count;
@@ -123,17 +125,19 @@ public sealed class AmbientBirds : MonoBehaviour
         }
         bool green = !tile.IsWaterTile && (tile.biome == Biome.Temperate || tile.biome == Biome.Tropical || tile.biome == Biome.Plains
             || tile.biome == Biome.Savannah || tile.biome == Biome.Swamp);
-        if (!coast && !green) return;
+        bool desert = !coast && tile.biome == Biome.Desert;
+        if (!coast && !green && !desert) return;
+        bool circles = coast || desert;
 
         var flock = new Flock
         {
-            gulls = coast, phase = Random.value * 100f, angle = Random.value * Mathf.PI * 2f,
-            count = coast ? Random.Range(2, 6) : Random.Range(5, MostBirds + 1),
-            clearance = coast ? Random.Range(3f, 4.6f) : Random.Range(2.8f, 4f),
-            speed = coast ? Random.Range(2.6f, 3.6f) : Random.Range(4.4f, 6f),
-            life = coast ? Random.Range(18f, 40f) : Random.Range(9f, 16f),
+            gulls = circles, vultures = desert, phase = Random.value * 100f, angle = Random.value * Mathf.PI * 2f,
+            count = desert ? Random.Range(2, 4) : coast ? Random.Range(2, 6) : Random.Range(5, MostBirds + 1),
+            clearance = desert ? Random.Range(4.2f, 6f) : coast ? Random.Range(3f, 4.6f) : Random.Range(2.8f, 4f),
+            speed = desert ? Random.Range(1.7f, 2.3f) : coast ? Random.Range(2.6f, 3.6f) : Random.Range(4.4f, 6f),
+            life = circles ? Random.Range(18f, 40f) : Random.Range(9f, 16f),
         };
-        flock.radius = coast ? Random.Range(3.5f, 7.5f) : Random.Range(45f, 90f);
+        flock.radius = circles ? Random.Range(3.5f, 7.5f) : Random.Range(45f, 90f);
         flock.turn = Random.value < 0.5f ? -1f : 1f;
         flock.pivot = at - new Vector3(Mathf.Cos(flock.angle), 0f, Mathf.Sin(flock.angle)) * flock.radius;
         flock.center = at;
@@ -179,9 +183,10 @@ public sealed class AmbientBirds : MonoBehaviour
             if (flock.gulls)
             {
                 offset = side * ((a - 0.5f) * 4.5f) + ahead * ((b - 0.5f) * 5f) + Vector3.up * ((c - 0.5f) * 1.2f);
-                size = 0.62f + 0.12f * c;
-                flap = 5.2f + a;
-                glide = Mathf.SmoothStep(0.12f, 1f, Mathf.Clamp01(0.5f + 1.4f * Mathf.Sin(time * 0.55f + a * 40f)));
+                size = (0.62f + 0.12f * c) * (flock.vultures ? 1.3f : 1f);
+                flap = flock.vultures ? 3.2f + a : 5.2f + a;
+                glide = flock.vultures ? Mathf.SmoothStep(0.05f, 0.9f, Mathf.Clamp01(1.8f * Mathf.Sin(time * 0.4f + a * 40f) - 0.9f))
+                    : Mathf.SmoothStep(0.12f, 1f, Mathf.Clamp01(0.5f + 1.4f * Mathf.Sin(time * 0.55f + a * 40f)));
             }
             else
             {
@@ -194,7 +199,7 @@ public sealed class AmbientBirds : MonoBehaviour
             offset += new Vector3(Mathf.Sin(time * 0.9f + a * 20f), Mathf.Sin(time * 1.3f + b * 20f) * 0.5f, Mathf.Cos(time * 0.8f + c * 20f)) * 0.16f;
             float bank = flock.turn * (flock.gulls ? 0.42f : 0.06f) + 0.12f * Mathf.Sin(time * 0.7f + b * 30f);
             Bird(flock.center + offset, ahead, side, bank, size * Mathf.SmoothStep(0f, 1f, flock.shown),
-                time * flap + a * 30f, glide, flock.gulls);
+                time * flap + a * 30f, glide, flock.gulls && !flock.vultures);
         }
     }
 

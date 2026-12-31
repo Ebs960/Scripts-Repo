@@ -27,6 +27,9 @@ public class PolicyAreaDropdownUI : MonoBehaviour
     [SerializeField] private Transform optionsRoot;
     [SerializeField] private PolicyDropdownOptionUI optionPrefab;
 
+    /// <summary>The picture of a policy area, or none.</summary>
+    public Sprite ArtworkOf(PolicyArea policyArea) => Array.Find(areaArtwork, entry => entry.area == policyArea).sprite;
+
     private readonly List<PolicyDropdownOptionUI> options = new List<PolicyDropdownOptionUI>();
     private Civilization civ;
     private PolicyArea area;

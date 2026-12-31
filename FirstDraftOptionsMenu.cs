@@ -326,6 +326,21 @@ public sealed class FirstDraftOptionsMenu : MonoBehaviour
         BindToggle(view.gameMusic, () => GameOptionsSettings.GameMusicEnabled, GameOptionsSettings.SetGameMusicEnabled);
         BindSlider(view.gameMusicVolume, 0f, 1f, false, () => GameOptionsSettings.GameMusicVolume,
             GameOptionsSettings.SetGameMusicVolume, FormatPercent);
+        BindEffectsVolume();
+    }
+
+    /// <summary>One more row like the one for the music, for footsteps and other unit sounds.</summary>
+    private void BindEffectsVolume()
+    {
+        Transform model = view.gameMusicVolume.slider.transform.parent;
+        GameObject row = Instantiate(model.gameObject, model.parent);
+        row.name = "Effects Volume Row";
+        row.transform.SetSiblingIndex(model.GetSiblingIndex() + 1);
+        var copy = new OptionsMenuView.SliderRow { slider = row.GetComponentInChildren<Slider>(true) };
+        foreach (TMP_Text text in row.GetComponentsInChildren<TMP_Text>(true))
+            if (text.name == view.gameMusicVolume.value.name) copy.value = text;
+            else if (text.name == "Label") text.text = "Effects Volume";
+        BindSlider(copy, 0f, 1f, false, () => GameOptionsSettings.EffectsVolume, GameOptionsSettings.SetEffectsVolume, FormatPercent);
     }
 
     private void BindGameplay()

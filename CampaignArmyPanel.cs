@@ -7,7 +7,7 @@ using UnityEngine.Serialization;
 using UnityEngine.UI;
 
 /// <summary>Prefab-driven bottom HUD for a selected campaign army.</summary>
-public sealed class CampaignArmyPanel : MonoBehaviour
+public sealed partial class CampaignArmyPanel : MonoBehaviour
 {
     public static CampaignArmyPanel Active { get; private set; }
 
@@ -80,7 +80,7 @@ public sealed class CampaignArmyPanel : MonoBehaviour
             commanderText.text = GetCommanderLabel(selectedArmy);
         if (selectedArmy != null && rootPanel != null && rootPanel.activeSelf && Time.frameCount % 12 == 0)
             RefreshMovement();
-        if (renameInput == null || !isEditingName || Keyboard.current == null) return;
+        if (!isEditingName || Keyboard.current == null) return;
         if (Keyboard.current.escapeKey.wasPressedThisFrame)
         {
             if (UIManager.Instance != null) UIManager.Instance.TryHandleCampaignEscape();
@@ -101,6 +101,7 @@ public sealed class CampaignArmyPanel : MonoBehaviour
             Debug.LogWarning("[CampaignArmyPanel] Assign the authored Army HUD root and card prefabs in the Inspector.");
             return;
         }
+        if (UsesRoyalStyle) { ShowRoyal(); Refresh(); return; }
         rootPanel.SetActive(selectedArmy != null);
         LeftDock.Add(rootPanel.transform as RectTransform);
         if (renamePenButton != null && !isEditingName) renamePenButton.gameObject.SetActive(true);
@@ -110,6 +111,7 @@ public sealed class CampaignArmyPanel : MonoBehaviour
     public void Hide()
     {
         CloseBuildMenu();
+        HideRoyal();
         selectedArmy = null;
         onInspectedUnitChanged = null;
         rosterSelection?.SetFormation(null);
@@ -157,6 +159,12 @@ public sealed class CampaignArmyPanel : MonoBehaviour
         var combat = CampaignArmyService.GetMembers(selectedArmy);
         var workers = CampaignArmyService.GetArmyWorkers(selectedArmy);
         rosterSelection?.Prune(combat, workers);
+        if (UsesRoyalStyle)
+        {
+            if (combatCapacityText != null) combatCapacityText.gameObject.SetActive(false);
+            RedrawRoyal();
+            return;
+        }
         string armyName = string.IsNullOrWhiteSpace(selectedArmy.MilitaryFormationName)
             ? selectedArmy.MilitaryFormationType.ToString() : selectedArmy.MilitaryFormationName;
         if (armyNameText != null && !isEditingName)
@@ -319,7 +327,9 @@ public sealed class CampaignArmyPanel : MonoBehaviour
 
     private void BeginRename()
     {
-        if (selectedArmy == null || renameInput == null) return;
+        if (selectedArmy == null) return;
+        if (UsesRoyalStyle) { isEditingName = true; RedrawRoyal(); return; }
+        if (renameInput == null) return;
         nameBeforeEdit = string.IsNullOrWhiteSpace(selectedArmy.MilitaryFormationName)
             ? selectedArmy.MilitaryFormationType.ToString() : selectedArmy.MilitaryFormationName;
         renameInput.characterLimit = 32;
@@ -391,6 +401,8 @@ public sealed class CampaignArmyPanel : MonoBehaviour
             return;
         }
 
+        if (UsesRoyalStyle) { choosingBuild = !choosingBuild; RedrawRoyal(); return; }
+
         var options = GetBuildOptions(army, manager);
         if (options.Count == 0)
         {
@@ -431,6 +443,7 @@ public sealed class CampaignArmyPanel : MonoBehaviour
 
     internal bool CloseBuildMenu()
     {
+        if (choosingBuild) { choosingBuild = false; RedrawRoyal(); return true; }
         if (buildDropdown == null || !buildDropdown.gameObject.activeSelf) return false;
         buildDropdown.onValueChanged.RemoveAllListeners();
         buildDropdown.gameObject.SetActive(false);

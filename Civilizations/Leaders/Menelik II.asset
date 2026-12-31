@@ -63,7 +63,7 @@ MonoBehaviour:
     culturePct: 0
     faithPct: 0
     policyPointsPct: 0
-  background: {fileID: 0}
+  background: {fileID: 21300000, guid: 26f10ca40c1b4ea4eb9548141abe2ff5, type: 3}
   leaderAnimator: {fileID: 0}
   idleSprite: {fileID: 0}
   speakingSprite: {fileID: 0}

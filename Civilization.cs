@@ -5636,12 +5636,15 @@ return true;
         => TryEquipUnit(unit, equipment, out _);
 
     /// <summary>Inventory-aware equipment assignment shared by combat and worker units.</summary>
+    // The people of a Band belong to the civilization without being on its roster.
+    private bool Owns(BaseUnit unit) => (unit is CombatUnit cu && (combatUnits.Contains(cu) || (cu.StoredInBand != null && cu.StoredInBand.Owner == this))) ||
+        (unit is WorkerUnit wu && workerUnits.Contains(wu));
+
     public bool TryEquipUnit(BaseUnit unit, EquipmentData equipment, out string reason)
     {
         reason = null;
         if (unit == null || equipment == null) { reason = "A unit and equipment item are required."; return false; }
-        bool owned = (unit is CombatUnit cu && combatUnits.Contains(cu)) ||
-                     (unit is WorkerUnit wu && workerUnits.Contains(wu));
+        bool owned = Owns(unit);
         if (!owned || unit.owner != this) { reason = "Unit does not belong to this civilization."; return false; }
         if (!equipment.IsValidForUnit(unit, this)) { reason = "Equipment is incompatible or its requirements are not met."; return false; }
         var currentEquipment = unit.GetEquippedItemFor(equipment);
@@ -5674,8 +5677,7 @@ return true;
     {
         reason = null;
         if (unit == null) { reason = "A unit is required."; return false; }
-        bool owned = (unit is CombatUnit cu && combatUnits.Contains(cu)) ||
-                     (unit is WorkerUnit wu && workerUnits.Contains(wu));
+        bool owned = Owns(unit);
         if (!owned || unit.owner != this) { reason = "Unit does not belong to this civilization."; return false; }
         var meleeWeapon = equipmentType == EquipmentType.Weapon ? unit.equippedWeapon : null;
         var currentEquipment = unit.GetEquippedItem(equipmentType);
@@ -5690,8 +5692,7 @@ return true;
     {
         reason = null;
         if (unit == null) { reason = "A unit is required."; return false; }
-        bool owned = (unit is CombatUnit cu && combatUnits.Contains(cu)) ||
-                     (unit is WorkerUnit wu && workerUnits.Contains(wu));
+        bool owned = Owns(unit);
         if (!owned || unit.owner != this) { reason = "Unit does not belong to this civilization."; return false; }
         var current = unit.GetEquippedWeapon(projectile);
         if (current == null) return true;

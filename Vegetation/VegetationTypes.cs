@@ -11,6 +11,7 @@ public enum VegetationCategory
     Rock = 5,
     Fern = 6,
     Undergrowth = 7,
+    Cactus = 8,
 }
 
 public enum VegetationQualityLevel
@@ -30,10 +31,10 @@ public enum ProceduralGrassType
 
 public static class VegetationCategories
 {
-    public const int Count = 8;
+    public const int Count = 9;
 
     public static bool IsFoliage(VegetationCategory category) =>
-        category != VegetationCategory.Rock && category != VegetationCategory.DeadTree;
+        category != VegetationCategory.Rock && category != VegetationCategory.DeadTree && category != VegetationCategory.Cactus;
 }
 
 /// <summary>GPU layout shared with VegetationInstancedHDRP.shader (48 bytes).</summary>

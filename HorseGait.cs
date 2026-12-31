@@ -38,6 +38,9 @@ public sealed class HorseGait : MonoBehaviour, IUnitVisualPart
     private float speed, shownGait, nextMeal, chance;
     private bool ready;
 
+    /// <summary>The gait on show: 1 walk, 2 trot, 3 canter, 4 gallop.</summary>
+    public float Gait => shownGait;
+
     private void OnEnable()
     {
         ready = false;

@@ -1,0 +1,426 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f8957b9e497dbe64993629f150a21ecf, type: 3}
+  m_Name: Band People
+  m_EditorClassIdentifier: 
+  stableId: unit.band.people
+  buildableByBand: 0
+  bandProductionCost: 20
+  unitName: Band
+  description: The men and women of the Band. They are no warriors, but there are many of them, and they are fighting for everything they have.
+  unitType: 3
+  tacticalUnitProfile: {fileID: 0}
+  weaponAnimations:
+  - {fileID: 11400000, guid: bcddca120fb426a4f0152077ba57a7a5, type: 2}
+  - {fileID: 11400000, guid: cf67389ab5f445099c2e50ef29f899dc, type: 2}
+  - {fileID: 11400000, guid: 6c9ac826090578abfe764ca85e9a4501, type: 2}
+  - {fileID: 11400000, guid: 142a1c2862078f91982d2d3c67fb523c, type: 2}
+  selectSound: {fileID: 8300000, guid: 1ff291a4d59df464e8803b509d348e9e, type: 3}
+  selectPitchVariation: 0.08
+  _iconDirect: {fileID: 21300000, guid: 3115485b89b2b064fb333507fc530884, type: 3}
+  addressableAddress: Assets/Units/Paleolithic Units/Clubman.prefab
+  requiresAirport: 0
+  requiresSpaceport: 0
+  nativeLayer: 0
+  allowedLayers: 0
+  spawnLayers: 0
+  canTransitionSurfaceUnderwater: 0
+  canTransitionSurfaceAtmosphere: 0
+  canAirJump: 0
+  airJumpRange: 0
+  airJumpConsumesAction: 1
+  airJumpDropHeight: 12
+  airJumpAnimationDuration: 0.8
+  airJumpLaunchVFX: {fileID: 0}
+  airJumpLandingVFX: {fileID: 0}
+  guaranteedRegenPercentPerTurn: 0
+  animalBehavior: 0
+  animalMovePoints: 1
+  canSpawnInOldWorld: 1
+  canSpawnInNewWorld: 1
+  canSpawnInNewWorldSecondary: 1
+  canSpawnOnStandardMaps: 1
+  canSpawnOnFrozenMaps: 1
+  canSpawnOnDemonicMaps: 1
+  canSpawnOnInfernalMaps: 1
+  travelCapability: 2
+  spaceMovementPointsPerTurn: 3
+  spaceVisionRange: 2
+  spaceReconRange: 5
+  canPerformSpaceRecon: 0
+  reconActionCost: 1
+  hazardResistance: 0
+  hasJumpGateAccess: 0
+  canEnterOrbit: 0
+  requiresSpaceportToLand: 0
+  canBombardSurface: 0
+  orbitVisionBonus: 3
+  isTransport: 0
+  transportCapacity: 3
+  canTransportCombatUnits: 1
+  canBaseAircraft: 0
+  canBaseSpaceships: 0
+  canTravelToMoon: 0
+  canStoreMissiles: 0
+  maxMissileStorage: 0
+  allowedMissileTypes: []
+  canLaunchAirMissions: 0
+  canAirStrike: 0
+  canBombardCitiesFromAir: 0
+  canReconAirMission: 0
+  canInterceptAirMissions: 0
+  canProvideAntiAir: 0
+  airMissionRange: 0
+  interceptionRange: 3
+  antiAirRange: 2
+  interceptionChance: 0.45
+  antiAirInterceptionChance: 0.25
+  interceptionEvasion: 0
+  antiAirDamage: 0
+  canLaunchSpaceMissions: 0
+  canSpaceStrike: 0
+  canBombardCitiesFromSpace: 0
+  canReconSpaceMission: 0
+  canInterceptSpaceMissions: 0
+  canProvideAntiSpace: 0
+  spaceMissionRange: 0
+  spaceInterceptionRange: 3
+  antiSpaceRange: 2
+  spaceInterceptionChance: 0.45
+  antiSpaceInterceptionChance: 0.25
+  spaceInterceptionEvasion: 0
+  antiSpaceDamage: 0
+  requiresCoastalCity: 0
+  requiresHarbor: 0
+  canAttackAir: 0
+  canAttackSpace: 0
+  canAttackUnderwater: 0
+  canCounterAttack: 0
+  directSpaceAttackRange: 1
+  canDirectlyAttackSpacecraft: 1
+  canCounterAttackInSpace: 0
+  spaceCounterAttackRange: 1
+  spaceAttackPattern: 0
+  spaceBlastRadius: 0
+  spaceBlastDamageMultiplier: 0.5
+  spaceBlastCanDamageFriendlies: 0
+  bonusesAgainstCategories: []
+  bonusesAgainstUnits: []
+  takesWeatherDamage: 1
+  immuneToMosquitoes: 0
+  immuneToLava: 0
+  attackPointsPerTurn: 1
+  chargeBonusPercent: 0
+  flankingBonusPercent: 0
+  productionCost: 20
+  goldCost: 25
+  canPurchaseWithPolicyPoints: 0
+  policyPointPurchaseCost: 0
+  requiresPolicyPoints: 0
+  requiredPolicyPoints: 0
+  canPurchaseWithFaith: 0
+  faithPurchaseCost: 0
+  requiresFaith: 0
+  requiredFaith: 0
+  requiredResourceCosts: []
+  hasSubstituteResourceCosts: 0
+  requiredTerrains: 
+  upgradesTo: {fileID: 0}
+  upgradeGoldCost: 0
+  obsoleteWithTechs: []
+  obsoleteWithCultures: []
+  buildableByWorker: 0
+  workerWorkCost: 10
+  minimumRecruitmentAge: 0
+  followUpMeleeDamageMultiplier: 0
+  stationaryVolleyDamageMultiplier: 1
+  incomingRangedDamageMultiplier: 1
+  defendingRangedDamageMultiplier: 1
+  tacticalProjectileVisual: {fileID: 0}
+  ignoresTacticalForestMovementPenalty: 0
+  ignoresTacticalUphillMovementPenalty: 0
+  uniqueAbilities:
+    isElephant: 0
+    firstInitiatedMeleeAttackBonus: 0
+    attackFromForestBonus: 0
+    attackVsForestTargetBonus: 0
+    attackVsMountedBonus: 0
+    attackVsElephantBonus: 0
+    attackVsAnimalBonus: 0
+    attackVsNonSpearInfantryBonus: 0
+    attackVsRetreatingBonus: 0
+    downhillAttackBonus: 0
+    attackFromFarmlandBonus: 0
+    rangedAttackVsInfantryBonus: 0
+    rangedAttackVsLowerTargetBonus: 0
+    rangedAttackBesideAlliedArcherBonus: 0
+    ignoredTargetDefensePercent: 0
+    ignoredShieldDefensePercent: 0
+    lowHealthThreshold: 0
+    lowHealthAttackPenalty: 0
+    shieldWallDefenseBonus: 0
+    hillDefenseBonus: 0
+    nearFriendlyCityDefenseBonus: 0
+    terrainDefenseBonusCap: 0
+    openGroundDefenseBonus: 0
+    defenseVsRiverAttackerBonus: 0
+    negatesMountedChargeWhenDefending: 0
+    incomingFlankingDamageMultiplier: 1
+    adjacentHeavyInfantryRangedDamageReduction: 0
+    stationaryRangeBonus: 0
+    rangeBonusVsLowerTarget: 0
+    aimedReadinessRangeBonus: 0
+    canMoveAfterRangedAttack: 0
+    breakthroughOnKill: 0
+    forestConcealment: 0
+    rangedHitSlowsTarget: 0
+    sprintCooldownTurns: 0
+    ignoresSwampMovementCost: 0
+    ignoresJungleMovementCost: 0
+    immuneToDesertAttrition: 0
+  baseAttack: 4
+  baseMeleeAttack: 4
+  baseRangedAttack: 3
+  baseCityAttack: 0
+  baseGroundAttack: 0
+  baseUnderwaterAttack: 0
+  baseAirAttack: 0
+  baseSpaceAttack: 0
+  baseMovePoints: 2
+  baseDefense: 1
+  baseHealth: 80
+  baseRange: 1
+  baseMeleeArmorPenetration: 0
+  baseRangedArmorPenetration: 0
+  intrinsicStatBonuses: []
+  auraBonuses: []
+  sightRange: 2
+  xpToNextLevel: 
+  abilitiesByLevel: []
+  requiredTechs:
+  - {fileID: 11400000, guid: e17df6d84b75e0a4ca54b5e6f6819008, type: 2}
+  requiredCultures: []
+  requiredPantheons: []
+  requiredGovernments: []
+  requiredPolicies: []
+  alternativeUnlockRequirements: []
+  requiredCityBuildings: []
+  unitLimit: 0
+  limitCategory: 
+  allowedEquipment:
+    weapons:
+    - {fileID: 11400000, guid: ac156335a80127e4d86d91d53f7a1542, type: 2}
+    - {fileID: 11400000, guid: de44eb995ac5ef44f9cbd3a62dc05286, type: 2}
+    - {fileID: 11400000, guid: 6bbc0ae9b449f764baca526ed033dbd6, type: 2}
+    - {fileID: 11400000, guid: 117fe428bddfc0447931625af53fde2d, type: 2}
+    - {fileID: 11400000, guid: 38b31dc586e025367957e3c363954489, type: 2}
+    - {fileID: 11400000, guid: 2ea210f2a3cf69244b34dee0d3ed13f5, type: 2}
+    - {fileID: 11400000, guid: c153ca6ea71340e49a26e878cec6147c, type: 2}
+    - {fileID: 11400000, guid: e31a7f3f4c79ab44e9b6d285a32b27b4, type: 2}
+    - {fileID: 11400000, guid: ffe4043cea8975d46b0e9d11242a0b25, type: 2}
+    - {fileID: 11400000, guid: 73e83ecce69652148b3804c218dcd832, type: 2}
+    armor:
+    - {fileID: 11400000, guid: 30c268b887398f790ba463e35444bca3, type: 2}
+    shields:
+    - {fileID: 11400000, guid: 913192bf21f467d4f8d99e244b14a629, type: 2}
+    - {fileID: 11400000, guid: 6c7f2576424099e50daed5eac2b2bbf8, type: 2}
+    - {fileID: 11400000, guid: 41e352429e3004d41eeb0b156c0545d6, type: 2}
+    - {fileID: 11400000, guid: 49f61492a03019bc297184c9bdc0329d, type: 2}
+    - {fileID: 11400000, guid: 994d5124ffc3ad91ee78e2bd7f684842, type: 2}
+    - {fileID: 11400000, guid: bd20e443cbbc7430adb839017f7cbe16, type: 2}
+    - {fileID: 11400000, guid: a5e1450c0aa08354e9206e59be7c5c14, type: 2}
+    - {fileID: 11400000, guid: 7ca15aa1e25462e4a926426fb0c2e039, type: 2}
+    - {fileID: 11400000, guid: 50031bf2eef7d26a2bcc3b91674c12b2, type: 2}
+    - {fileID: 11400000, guid: 9c3c615d9887fa3d4b07f4b3ddd19f05, type: 2}
+    - {fileID: 11400000, guid: 348c5e80737e73a4ca97de7cdf274abc, type: 2}
+    - {fileID: 11400000, guid: ff7943145a5813749b22d50a680284f5, type: 2}
+    tools: []
+    miscellaneous:
+    - {fileID: 11400000, guid: 6ff5dc37f4100ee07a3987d81668d995, type: 2}
+    - {fileID: 11400000, guid: 29de445e6e4b3fcb43be7a582ec03e62, type: 2}
+    - {fileID: 11400000, guid: 6f6e0397231221a386a55ec4bf24fd39, type: 2}
+    - {fileID: 11400000, guid: c5b798767c4cc19024725e3e379b6607, type: 2}
+    - {fileID: 11400000, guid: 7decd0339497cc59ba9157420617a258, type: 2}
+    - {fileID: 11400000, guid: 776a6db89adcc06faa37e39901605d9d, type: 2}
+    - {fileID: 11400000, guid: 99bfff7b3de6f831333afb0523784f60, type: 2}
+  defaultWeapon: {fileID: 0}
+  defaultSpecialAttackProfile: {fileID: 0}
+  defaultShield: {fileID: 0}
+  defaultArmor: {fileID: 0}
+  defaultMiscellaneous: {fileID: 0}
+  defaultProjectileWeapon: {fileID: 0}
+  foodOnKill: 2
+  foodPerTurn: 0
+  goldPerTurn: 0
+  sciencePerTurn: 0
+  culturePerTurn: 0
+  policyPointsPerTurn: 0
+  faithPerTurn: 0
+  goldMaintenancePerTurn: 0
+  resourceUpkeepPerTurn: []
+  upkeepFailureBehavior: 0
+  upkeepFailureDebuffMultiplier: 0.5
+  captureable: 0
+  captureHerdCount: 0
+  captureSpecies: 7
+  foodConsumptionPerTurn: 0
+  soldierCount: 7
+  formationType: 0
+  soldierVariants: []
+  formationSpacing: 1.2
+  civVisualOverrides: []
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/Western Models/Western Clubman.prefab
+    overrideSoldierDisplay: 1
+    soldierCount: 7
+    formationType: 0
+    formationSpacing: 1
+    soldierVariants:
+    - modelPrefab: {fileID: 919132149155446097, guid: 09a97e81e3c57a0419bc468dc24b20d9, type: 3}
+      weight: 1
+    - modelPrefab: {fileID: 919132149155446097, guid: a8929f2e1a9bcb241a1a51461a062706, type: 3}
+      weight: 1
+    - modelPrefab: {fileID: 919132149155446097, guid: cbc62e54fd481d146a4d3f4f0ea48bf4, type: 3}
+      weight: 1
+    - modelPrefab: {fileID: 919132149155446097, guid: f42b8990d96b2b644a9cf448f1676c2f, type: 3}
+      weight: 1
+  - cultureGroup: 1
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/Western Models/Western Clubman.prefab
+    overrideSoldierDisplay: 1
+    soldierCount: 7
+    formationType: 0
+    formationSpacing: 1
+    soldierVariants:
+    - modelPrefab: {fileID: 919132149155446097, guid: 09a97e81e3c57a0419bc468dc24b20d9, type: 3}
+      weight: 1
+    - modelPrefab: {fileID: 919132149155446097, guid: a8929f2e1a9bcb241a1a51461a062706, type: 3}
+      weight: 1
+    - modelPrefab: {fileID: 919132149155446097, guid: cbc62e54fd481d146a4d3f4f0ea48bf4, type: 3}
+      weight: 1
+    - modelPrefab: {fileID: 919132149155446097, guid: f42b8990d96b2b644a9cf448f1676c2f, type: 3}
+      weight: 1
+  - cultureGroup: 2
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/East Asian Models/East Asian Clubman.prefab
+    overrideSoldierDisplay: 1
+    soldierCount: 7
+    formationType: 0
+    formationSpacing: 1
+    soldierVariants:
+    - modelPrefab: {fileID: 919132149155446097, guid: a33882aed95cd1c459c7b73b239d2b95, type: 3}
+      weight: 1
+    - modelPrefab: {fileID: 919132149155446097, guid: 959e7f42190d2434db441343593d8d77, type: 3}
+      weight: 1
+    - modelPrefab: {fileID: 919132149155446097, guid: 2bdba46776a459a4285cafafeb45a93e, type: 3}
+      weight: 1
+    - modelPrefab: {fileID: 919132149155446097, guid: 046fee54e261ac947acf0cb977673c84, type: 3}
+      weight: 1
+  - cultureGroup: 3
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/West African Models/West African Clubman.prefab
+    overrideSoldierDisplay: 1
+    soldierCount: 7
+    formationType: 0
+    formationSpacing: 1
+    soldierVariants:
+    - modelPrefab: {fileID: 919132149155446097, guid: 16b659be18148ff4c866e8f8112cf5a5, type: 3}
+      weight: 1
+    - modelPrefab: {fileID: 919132149155446097, guid: 8827456068e0d9b4b8f524f21a4b0bda, type: 3}
+      weight: 1
+    - modelPrefab: {fileID: 919132149155446097, guid: 729b698503b640841a6caf8199ff2311, type: 3}
+      weight: 1
+    - modelPrefab: {fileID: 919132149155446097, guid: 1dd5727696531024eb0a98d897b9e2f6, type: 3}
+      weight: 1
+  - cultureGroup: 4
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/East African Models/East African Clubman.prefab
+    overrideSoldierDisplay: 1
+    soldierCount: 7
+    formationType: 0
+    formationSpacing: 1
+    soldierVariants:
+    - modelPrefab: {fileID: 919132149155446097, guid: be3d1967da82f924295d4b53238bb458, type: 3}
+      weight: 1
+    - modelPrefab: {fileID: 919132149155446097, guid: 329efb2604f8d8043808a037606a35b5, type: 3}
+      weight: 1
+    - modelPrefab: {fileID: 919132149155446097, guid: 7a13f66b95fecdd43b934c113a577a54, type: 3}
+      weight: 1
+    - modelPrefab: {fileID: 919132149155446097, guid: 2daf3061f97dcf9439bc7869c09f1655, type: 3}
+      weight: 1
+  - cultureGroup: 9
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/Mesoamerican Models/Mesoamerican Clubman.prefab
+    overrideSoldierDisplay: 1
+    soldierCount: 7
+    formationType: 0
+    formationSpacing: 1
+    soldierVariants:
+    - modelPrefab: {fileID: 919132149155446097, guid: eda1b1ff3864bf04d9c31ea97efdbf99, type: 3}
+      weight: 1
+    - modelPrefab: {fileID: 919132149155446097, guid: ea85c8ab724697c4bb41aa9dc2d6d664, type: 3}
+      weight: 1
+    - modelPrefab: {fileID: 919132149155446097, guid: 15545f21acaa73e46aaf71bb0135f12c, type: 3}
+      weight: 1
+    - modelPrefab: {fileID: 919132149155446097, guid: 1157eddca07b7e045bb5915fdef2a476, type: 3}
+      weight: 1
+  - cultureGroup: 10
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/North American Native Models/North American
+      Native Clubman.prefab
+    overrideSoldierDisplay: 1
+    soldierCount: 7
+    formationType: 0
+    formationSpacing: 1
+    soldierVariants:
+    - modelPrefab: {fileID: 919132149155446097, guid: f93a94f95ddc6cd4d96fe978fa477868, type: 3}
+      weight: 1
+    - modelPrefab: {fileID: 919132149155446097, guid: d15d7097e517fa84682585ca622fba18, type: 3}
+      weight: 1
+    - modelPrefab: {fileID: 919132149155446097, guid: d7e019c0d9ecee04898c35e62b6608a1, type: 3}
+      weight: 1
+    - modelPrefab: {fileID: 919132149155446097, guid: 7754656948e6c394fa33fd801a3adcbf, type: 3}
+      weight: 1
+  - cultureGroup: 12
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/Middle Eastern Models/Middle Eastern Clubman.prefab
+    overrideSoldierDisplay: 1
+    soldierCount: 7
+    formationType: 0
+    formationSpacing: 1
+    soldierVariants:
+    - modelPrefab: {fileID: 919132149155446097, guid: 8db0fda8ec7efc94aa41bc91bcf6509e, type: 3}
+      weight: 1
+    - modelPrefab: {fileID: 919132149155446097, guid: c35d387b41aaf0049baadb8164e7cabe, type: 3}
+      weight: 1
+    - modelPrefab: {fileID: 919132149155446097, guid: c9dea9587cb7a864e8eb2329ecb7abca, type: 3}
+      weight: 1
+    - modelPrefab: {fileID: 919132149155446097, guid: d933caa8850e5174ead719c92a8da41c, type: 3}
+      weight: 1
+  - cultureGroup: 13
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/South Asian Models/South Asian Clubman.prefab
+    overrideSoldierDisplay: 1
+    soldierCount: 7
+    formationType: 0
+    formationSpacing: 1
+    soldierVariants:
+    - modelPrefab: {fileID: 919132149155446097, guid: e3f0f8eff83bad54d979ad8907956cd1, type: 3}
+      weight: 1
+    - modelPrefab: {fileID: 919132149155446097, guid: 45bfc53095083c3479ea01c95a55b9d4, type: 3}
+      weight: 1
+    - modelPrefab: {fileID: 919132149155446097, guid: 9d53d9eca6bf3b34881bd44e46677ff2, type: 3}
+      weight: 1
+    - modelPrefab: {fileID: 919132149155446097, guid: e8ff6b18d7d9f9240a7ef06075258feb, type: 3}
+      weight: 1

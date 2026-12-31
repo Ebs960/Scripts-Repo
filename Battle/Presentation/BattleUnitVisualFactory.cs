@@ -68,17 +68,79 @@ public static class BattleUnitVisualFactory
             {
                 if (liveLead && source == leadSource) RemoveClonedCampaignEquipment(source.transform, figure.transform, campaignUnit);
                 SanitizeVisualClone(figure, stripGameplay: true);
+                bool bare = i > 0 && source != leadSource && GiveBody(figure);
+                if (bare) GiveHands(figure, figures.Count > 0 ? figures[0] : null);
                 AttachEquipment(figure, snapshot);
                 figure.transform.SetParent(parent, false);
             }
             else SanitizeVisualClone(figure);
             ApplyCampaignScale(figure, source, leadSource, liveLead ? null : unitPrefab, campaignUnit);
+            if (i > 0 && source != leadSource && figures.Count > 0) MatchHeight(figure, figures[0], parent, random);
             figure.SetActive(true);
             figures.Add(figure);
         }
 
         Object.Destroy(staging);
         Arrange(figures, snapshot.TacticalFormationType, snapshot.TacticalFormationSpacing);
+    }
+
+    // ---- plain models of people, such as the men and women of a Band ----
+
+    // A model without a controller of its own moves like common infantry. True when that was needed.
+    private static bool GiveBody(GameObject figure)
+    {
+        var animator = figure.GetComponentInChildren<Animator>(true);
+        if (animator == null || animator.runtimeAnimatorController != null || animator.avatar == null || !animator.avatar.isHuman) return false;
+        foreach (var family in UnitAnimationRegistry.Default?.controllers ?? System.Array.Empty<UnitAnimationControllerFamily>())
+            if (family != null && family.rig == UnitAnimationRig.Infantry && family.controller != null) { animator.runtimeAnimatorController = family.controller; return true; }
+        return false;
+    }
+
+    // They have no place for a weapon either. It is put where the first figure, a trained fighter, holds it: at the same spot and
+    // angle to the hand while both stand in the pose they were modelled in.
+    private static void GiveHands(GameObject figure, GameObject trained)
+    {
+        if (trained == null) return;
+        var rig = UnitAnimationRigBinding.Find(trained);
+        Holder("Weapon Holder", "RightHand", "RightLowerArm", rig != null && rig.weaponHolder != null ? rig.weaponHolder : FindHolder(trained.transform, new[] { "WeaponHolder", "Weapon Holder", "weaponHolder" }));
+        Holder("Shield Holder", "LeftHand", "LeftLowerArm", rig != null && rig.shieldHolder != null ? rig.shieldHolder : FindHolder(trained.transform, new[] { "ShieldHolder", "Shield Holder", "shieldHolder" }));
+
+        void Holder(string name, string hand, string arm, Transform model)
+        {
+            Transform theirs = Bone(trained, hand), theirArm = Bone(trained, arm), ours = Bone(figure, hand), ourArm = Bone(figure, arm);
+            if (model == null || theirs == null || theirArm == null || ours == null || ourArm == null) return;
+            Quaternion there = Quaternion.Inverse(trained.transform.rotation), here = figure.transform.rotation;
+            Vector3 theirWay = there * (theirs.position - theirArm.position), ourWay = Quaternion.Inverse(here) * (ours.position - ourArm.position);
+            if (theirWay.sqrMagnitude < 1e-10f || ourWay.sqrMagnitude < 1e-10f) return;
+            Quaternion turn = Quaternion.FromToRotation(theirWay, ourWay);
+            float size = ourWay.magnitude / theirWay.magnitude;
+            var holder = new GameObject(name).transform;
+            holder.SetParent(ours, false);
+            holder.position = ours.position + here * (turn * (there * (model.position - theirs.position))) * size;
+            holder.rotation = here * turn * there * model.rotation;
+            // The weapon keeps its proportion to the arm that holds it.
+            float wanted = Mathf.Abs(model.lossyScale.y) * size, given = Mathf.Abs(ours.lossyScale.y);
+            holder.localScale = Vector3.one * (given > 1e-6f ? wanted / given : 1f);
+        }
+    }
+
+    private static Transform Bone(GameObject figure, string human)
+    {
+        var animator = figure.GetComponentInChildren<Animator>(true);
+        if (animator == null || animator.avatar == null) return null;
+        foreach (var bone in animator.avatar.humanDescription.human)
+            if (bone.humanName == human)
+                foreach (var part in animator.GetComponentsInChildren<Transform>(true))
+                    if (part.name == bone.boneName) return part;
+        return null;
+    }
+
+    // Every model was made at a size of its own; people of one Band are about equally tall.
+    private static void MatchHeight(GameObject figure, GameObject trained, Transform space, System.Random random)
+    {
+        if (!TryGetBodyBounds(trained, space, out Bounds model) || !TryGetBodyBounds(figure, space, out Bounds body) || body.size.y < 1e-4f) return;
+        figure.transform.localScale *= model.size.y / body.size.y * (0.92f + 0.08f * (float)random.NextDouble());
+        if (TryGetBodyBounds(figure, space, out body)) figure.transform.localPosition -= new Vector3(body.center.x, body.min.y, body.center.z);
     }
 
     public static GameObject CreateSelectionRing(Transform parent, BattleSide side)
@@ -96,7 +158,7 @@ public static class BattleUnitVisualFactory
         return ring;
     }
 
-    private static GameObject FindLeadVisualSource(GameObject unitRoot)
+    internal static GameObject FindLeadVisualSource(GameObject unitRoot)
     {
         if (unitRoot == null)
             return null;
@@ -179,7 +241,7 @@ public static class BattleUnitVisualFactory
         return figure;
     }
 
-    private static void SanitizeVisualClone(GameObject clone, bool stripGameplay = false)
+    internal static void SanitizeVisualClone(GameObject clone, bool stripGameplay = false)
     {
         foreach (var collider in clone.GetComponentsInChildren<Collider>(true))
             collider.enabled = false;
@@ -258,6 +320,8 @@ public static class BattleUnitVisualFactory
         else worldScale = sourceUnit != null
             ? Vector3.Scale(sourceUnit.transform.lossyScale, source.transform.localScale)
             : source.transform.localScale;
+        // Units are drawn smaller on the campaign map.
+        if (source != null && sourceUnit != null) worldScale /= sourceUnit.CampaignScale;
         Transform parent = figure.transform.parent;
         Vector3 parentScale = parent != null ? parent.lossyScale : Vector3.one;
         figure.transform.localScale = new Vector3(
@@ -282,7 +346,7 @@ public static class BattleUnitVisualFactory
     /// Renderer.bounds is not reliable for a skinned mesh that has only just been cloned and never
     /// drawn, and effects such as lines or particles can report positions back on the campaign map.
     /// </summary>
-    private static bool TryGetBodyBounds(GameObject figure, Transform space, out Bounds result)
+    internal static bool TryGetBodyBounds(GameObject figure, Transform space, out Bounds result)
     {
         result = default;
         bool found = false;

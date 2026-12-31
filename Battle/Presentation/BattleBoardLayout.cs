@@ -15,6 +15,8 @@ public sealed class BattleBoardLayout
     private float reliefPhase;
     private bool rollingGround;
     public bool HasRollingGround => rollingGround;
+    /// <summary>The open country of a battle on land or at a coast. Boards without it are made of separate cells.</summary>
+    public BattleGround Ground;
     public Bounds Bounds { get; private set; }
 
     private BattleBoardLayout(int count) { centers = new Vector3[count]; }
@@ -25,9 +27,12 @@ public sealed class BattleBoardLayout
         if (session == null || unit == null) return Vector3.zero;
         Vector3 p = GetCellCenter(unit.CellIndex);
         p.y += DomainHeight(unit.Domain, unit.DepthBand);
-        if (unit.Domain == BattleDomain.Land) p.y += GetGroundRelief(unit.CellIndex, p);
+        if (unit.Domain == BattleDomain.Land) p.y = Ground != null ? Ground.Footing(p.x, p.z) : p.y + GetGroundRelief(unit.CellIndex, p);
         return p;
     }
+
+    /// <summary>Height a unit on its way across the board stands at, in a scale that has no steps between cells.</summary>
+    public float GetPathHeight(Vector3 position) => Ground != null ? Ground.Footing(position.x, position.z) : GetGroundRelief(position);
 
     public float GetGroundRelief(Vector3 position)
     {
@@ -44,6 +49,8 @@ public sealed class BattleBoardLayout
 
     public float GetGroundRelief(int cellIndex, Vector3 position)
     {
+        if (Ground != null && cellIndex >= 0 && cellIndex < centers.Length)
+            return Ground.Height(position.x, position.z) - centers[cellIndex].y - BattleCellView.GroundSurfaceOffset;
         if (!rollingGround || cellIndex < 0 || cellIndex >= centers.Length) return 0f;
         Vector3 center = centers[cellIndex];
         Vector3 local = position - center;

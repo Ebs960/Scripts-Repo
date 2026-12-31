@@ -33,6 +33,9 @@ public sealed partial class MenuPlanetGlobe
     private int orderCount;
     private float least;                // the smallest stream that is drawn
 
+    // How broad the rivers are drawn: seen from space, a dry world has threads and a wet one has broad streams.
+    private float Broad => Waterways(0.70f, 1.05f, 2.1f);
+
     private float Waterways(float sparse, float standard, float abundant) => settings.waterways <= 0 ? sparse : settings.waterways == 1 ? standard : abundant;
     private static Vec DrainDirection(int x, int y) => (Direction(x * 2, y * 2) + Direction(x * 2 + 1, y * 2 + 1)).Unit;
 
@@ -138,13 +141,13 @@ public sealed partial class MenuPlanetGlobe
         for (int i = 0; i < N; i++) lake[i] = salt[i] = -1f;
         sites.Clear();
         float area = LandShare * 4f * MathF.PI;
-        int wanted = Math.Max(1, (int)MathF.Round(area * Waterways(0.8f, 1.7f, 2.8f)));
+        int wanted = Math.Max(1, (int)MathF.Round(area * Waterways(0.3f, 1.7f, 4.6f)));
         var kinds = new List<int> { 0, 1, 2, 3, 4, 5, 6 };
         for (int i = kinds.Count - 1; i > 0; i--) { int j = random.Next(i + 1); (kinds[i], kinds[j]) = (kinds[j], kinds[i]); }
         for (int k = 0, turn = 0; k < wanted && turn < wanted * 3; turn++)
         {
             int kind = kinds[turn % kinds.Count];
-            float size = turn < kinds.Count ? Between(0.95f, 1.25f) : Between(0.6f, 1.05f);
+            float size = (turn < kinds.Count ? Between(0.95f, 1.25f) : Between(0.6f, 1.05f)) * Waterways(0.72f, 1f, 1.32f);
             bool done = false;
             for (int t = 0; t < 3 && !done; t++, size *= 0.62f) done = DrawLake(kind, size);
             if (done) { k++; Lakes++; }
@@ -344,7 +347,7 @@ public sealed partial class MenuPlanetGlobe
     {
         Reseed(4);
         Lakes = 0;
-        least = Waterways(115f, 52f, 27f);
+        least = Waterways(170f, 52f, 9f);
         DrawLakes();
         FindDrainingLand();
         RaiseGround();
@@ -701,7 +704,7 @@ public sealed partial class MenuPlanetGlobe
     }
 
     /// <summary>Half the width of a river in pixels of the picture.</summary>
-    private static float HalfWidth(float amount) => MathF.Max(0.50f, MathF.Min(4.2f, 0.32f + 0.064f * MathF.Sqrt(amount)));
+    private float HalfWidth(float amount) => Broad * MathF.Max(Waterways(0.5f, 0.5f, 0.36f), MathF.Min(4.2f, 0.32f + 0.064f * MathF.Sqrt(amount)));
 
     private void DrawSegment(Point from, Point to, float strength)
     {

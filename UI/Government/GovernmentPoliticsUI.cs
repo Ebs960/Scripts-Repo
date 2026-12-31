@@ -6,7 +6,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>Political Affairs presented directly in four permanently visible dashboard sections.</summary>
-public sealed class GovernmentPoliticsUI : GovernmentScreenBase
+public sealed partial class GovernmentPoliticsUI : GovernmentScreenBase
 {
     [Header("Political Events")]
     [SerializeField] private TMP_Text eventTitleText;
@@ -58,6 +58,7 @@ public sealed class GovernmentPoliticsUI : GovernmentScreenBase
     public override void Refresh()
     {
         if (civ == null) return;
+        if (panel != null && panel.UsesRoyalStyle) { panel.RedrawRoyal(); return; }
         EnsureWired();
         RefreshPoliticalEvents();
         RefreshElections();
@@ -124,6 +125,7 @@ public sealed class GovernmentPoliticsUI : GovernmentScreenBase
         int index = activeEvents.FindIndex(record => record.id == selectedEventId);
         index = (index + direction + activeEvents.Count) % activeEvents.Count;
         selectedEventId = activeEvents[index].id;
+        if (panel != null && panel.UsesRoyalStyle) { panel.RedrawRoyal(); return; }
         RefreshPoliticalEvents();
     }
 

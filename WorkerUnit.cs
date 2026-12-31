@@ -299,9 +299,7 @@ public class WorkerUnit : BaseUnit
         // Initialize multi-soldier group if configured
         if (data != null)
         {
-            int visualCount = data.GetSoldierCount(owner);
-            if (visualCount > 1)
-                InitializeSoldierGroup(visualCount, data.GetSoldierVariants(owner), data.GetFormationType(owner), data.GetFormationSpacing(owner));
+            CampaignTroops.Attach(this);
         }
     }
 
@@ -1134,6 +1132,7 @@ public class WorkerUnit : BaseUnit
     {
         if (!CanForage(resource, tileIndex)) return;
         PlayForageAnimation();
+        UnitSounds.Plays(UnitSounds.WorkFor(resource), this);
         // Worker-side bookkeeping only; ResourceManager handles the actual resource consumption.
         if (data != null && data.forageExperience > 0)
             GainExperience(data.forageExperience);

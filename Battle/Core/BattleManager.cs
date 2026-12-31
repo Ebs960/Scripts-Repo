@@ -100,7 +100,12 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
     public BattleState ActiveBattleState { get; private set; }
     public BattleSession ActiveBattle => ActiveBattleState?.Session;
     public bool IsBattleActive => ActiveBattleState != null;
+    /// <summary>Whether the player is looking at a battlefield rather than at the map.</summary>
+    public bool ActiveBattleIsShown => IsBattleActive && TryGetComponent(out BattlePresenter presenter) && presenter.ShowsBattle;
     public EngagementPreview PendingPreview => pendingPreview;
+    /// <summary>After this many rounds the defender holds.</summary>
+    public int MaximumRounds => ruleset != null ? ruleset.maxRounds : 0;
+    public BattleSide FirstSide => ruleset != null ? ruleset.firstActiveSide : BattleSide.Attacker;
     public BattleResult PendingResult => pendingResult;
     public BattleInputController TacticalInput => battleInput;
     public BiomeVisualDatabase CampaignBiomeVisuals=>campaignBiomeVisuals;
@@ -605,7 +610,10 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         try
         {
             if (result != null) result.WasPlayerInvolved = playerInvolved;
-            resultApplier.Apply(result, pendingPreview);
+            BattleAftermath.Begin(playerInvolved && result != null && !result.WasAutoResolved);
+            try { resultApplier.Apply(result, pendingPreview); }
+            finally { BattleAftermath.End(result, pendingPreview); }
+            if (result != null && (result.WasAutoResolved || !playerInvolved) && isActiveAndEnabled) StartCoroutine(BattleAftermath.Show(0f));
             AwardCommanderExperience(result);
             LogResultDiagnostics(result);
             BattleResolved?.Invoke(result);
@@ -639,6 +647,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         if (pendingResult == null)
             return;
 
+        bool afterAutoResolve = pendingResult.WasAutoResolved;
         pendingResult = null;
         pendingPreview = null;
         battleInput?.SetActive(false);
@@ -646,6 +655,28 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         battleCamera?.RestoreCampaignCamera();
         GameInteractionStateService.GetOrCreate().SetMode(GameInteractionMode.Campaign);
         RaiseBattleClosed();
+        if (BattleAftermath.Waiting || !afterAutoResolve) StartCoroutine(BattleAftermath.Show(0.35f));
+    }
+
+    // The battle is decided: the last blow is seen to its end and the winners cheer before the result appears.
+    private Coroutine concluding;
+
+    private void ConcludeManualBattle(BattleResult result)
+    {
+        if (concluding != null) return;
+        var presenter = GetComponent<BattlePresenter>();
+        if (resolvingAiOnlyBattle || presenter == null || !presenter.ShowsBattle || !isActiveAndEnabled) { FinishActiveBattle(result); return; }
+        concluding = StartCoroutine(Conclude(presenter, result));
+    }
+
+    private IEnumerator Conclude(BattlePresenter presenter, BattleResult result)
+    {
+        while (presenter.IsPresenting) yield return null;
+        battleInput?.SetCommandInputLocked(true);
+        yield return presenter.Celebrate(result.WinningSide);
+        battleInput?.SetCommandInputLocked(false);
+        concluding = null;
+        FinishActiveBattle(result);
     }
 
     public void CancelPreview()
@@ -1128,6 +1159,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
     private bool CanAcceptPlayerTacticalAction(out string reason)
     {
         if (manualBattleLoadingRoutine != null) { reason = "wait for the battlefield to load"; return false; }
+        if (concluding != null) { reason = "the battle is over"; return false; }
         if(battleInput!=null&&battleInput.IsCommandInputLocked){reason="wait for the current action presentation";return false;}
         reason=string.Empty;return true;
     }
@@ -1210,6 +1242,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
 
     private void AdvanceManualFlow()
     {
+        if (concluding != null) return;
         while (ActiveBattleState != null)
         {
             if (ActiveBattle.Phase == BattlePhase.RoundEnd)
@@ -1220,14 +1253,14 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
                 var winner = TryResolveWinner(ActiveBattle, allowObjectiveVictory: true);
                 if (winner.HasValue)
                 {
-                    FinishActiveBattle(BuildResult(ActiveBattle, winner.Value, false, BattleResolutionType.Elimination));
+                    ConcludeManualBattle(BuildResult(ActiveBattle, winner.Value, false, BattleResolutionType.Elimination));
                     return;
                 }
 
                 new BattleReinforcementController().DeployRoundReinforcements(ActiveBattle, ActiveBattleState.Occupancy, ActiveBattle.CurrentRound + 1);
                 if (!ActiveBattleState.TurnController.EndRoundAndAdvance(ActiveBattle))
                 {
-                    FinishActiveBattle(BuildResult(ActiveBattle, BattleSide.Defender, false, BattleResolutionType.DefenderHeld));
+                    ConcludeManualBattle(BuildResult(ActiveBattle, BattleSide.Defender, false, BattleResolutionType.DefenderHeld));
                     return;
                 }
                 ActiveBattleState.TurnController.BeginRound(ActiveBattle);
@@ -1879,8 +1912,12 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         if (ts == null || preview.Attacker == null || preview.Defender == null)
             return Vector2.right;
 
-        Vector3 atk = ts.GetTileCenterFlat(preview.Attacker.currentTileIndex);
-        Vector3 def = ts.GetTileCenterFlat(preview.Defender.currentTileIndex);
+        // Whoever lives in a camp has no tile of its own; the camp has one.
+        int from = preview.Attacker.currentTileIndex >= 0 ? preview.Attacker.currentTileIndex : preview.AttackerParty != null ? preview.AttackerParty.CampaignTileIndex : -1;
+        int to = preview.Defender.currentTileIndex >= 0 ? preview.Defender.currentTileIndex : preview.DefenderParty != null ? preview.DefenderParty.CampaignTileIndex : preview.AnchorTile;
+        if (from < 0 || to < 0) return Vector2.right;
+        Vector3 atk = ts.GetTileCenterFlat(from);
+        Vector3 def = ts.GetTileCenterFlat(to);
         Vector2 d = new Vector2(def.x - atk.x, def.z - atk.z);
         if (d.sqrMagnitude < 0.0001f)
             return Vector2.right;

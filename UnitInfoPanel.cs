@@ -5,7 +5,7 @@ using TMPro;
 using System.Collections.Generic;
 using System.Linq;
 
-public class UnitInfoPanel : MonoBehaviour
+public partial class UnitInfoPanel : MonoBehaviour
 {
     [Header("Panel References")]
     [SerializeField] private GameObject unitInfoPanel;
@@ -357,6 +357,7 @@ public class UnitInfoPanel : MonoBehaviour
                 currentWorkerUnit = workerUnit;
                 currentCombatUnit = null;
                 if (unitInfoPanel != null) { unitInfoPanel.SetActive(true); TakeCorner(); }
+                PutLooksAside(false);
                 HideAllSections();
                 PopulateForWorkerUnit(workerUnit);
             }
@@ -464,6 +465,8 @@ public class UnitInfoPanel : MonoBehaviour
             currentCombatUnit = null;
             PopulateForWorkerUnit(worker);
         }
+        PutLooksAside(DrawnByArmyPanel);
+        campaignArmyPanel?.RedrawRoyal();
     }
 
     private void HideRosterMemberDetails()

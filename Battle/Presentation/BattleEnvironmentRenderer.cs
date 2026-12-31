@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
 
 /// <summary>Build-once, presentation-only biome props; decorative vegetation is GPU-instanced.</summary>
-public sealed class BattleEnvironmentRenderer : MonoBehaviour
+public sealed partial class BattleEnvironmentRenderer : MonoBehaviour
 {
     private const float S = BattleBoardLayout.Scale;
     private const int ExtraVegetationSalt = 0x3A8F05C5;
@@ -26,10 +26,16 @@ public sealed class BattleEnvironmentRenderer : MonoBehaviour
     public int VegetationInstanceCount=>vegetation?.InstanceCount??0;
     public VegetationGpuRenderer Vegetation=>vegetation;
     public VegetationModelLibrary VegetationLibrary=>vegetationLibrary;
-    public void Build(BattleSession session,BattleBoardLayout layout,BattleBiomeVisualDatabase database)
+    public void Build(BattleSession session,BattleBoardLayout layout,BattleBiomeVisualDatabase database,Material groundMaterial=null)
     {
         Clear();featureMaterial=CreateFeatureMaterial();
         PrepareVegetation(database);
+        if(layout.Ground!=null)
+        {
+            trackOnBoard=false;foreach(var cell in session.Map.Cells)trackOnBoard|=cell.HasFeature(BattleTerrainFeature.Road);
+            BuildBattlefield(session,layout,database,groundMaterial);
+            return;
+        }
         foreach(var cell in session.Map.Cells)
             if(cell.IsWater||cell.HasRiver){waterMaterial=CreateWaterMaterial(database?.waterMaterial);break;}
         if(database==null||database.profiles==null||database.profiles.Count==0)Debug.LogWarning("Battle biome environment profiles are not configured. Ground surfaces will render, but optional vegetation/props may be absent.",this);
@@ -55,7 +61,7 @@ public sealed class BattleEnvironmentRenderer : MonoBehaviour
         if(vegetationQuality==null)vegetationQuality=fallbackQuality??=ScriptableObject.CreateInstance<VegetationQualityProfile>();
         if(vegetationLibrary==null||source!=vegetationDatabase)
         {
-            vegetation?.Dispose();vegetationLibrary?.Dispose();
+            vegetation?.Dispose();vegetationLibrary?.Dispose();campaignPlants?.Dispose();campaignPlants=null;
             vegetationDatabase=source;
             vegetationLibrary=new VegetationModelLibrary(vegetationDatabase);
             vegetation=new VegetationGpuRenderer(vegetationLibrary);
@@ -242,8 +248,14 @@ public sealed class BattleEnvironmentRenderer : MonoBehaviour
         vegetation.Render(new VegetationRenderContext
         {
             camera=camera,preset=vegetationQuality.ActivePreset,distanceUnit=BattleBoardLayout.HexRadius,distanceScale=vegetationQuality.battleDistanceScale,
-            getRoots=vegetationRoots,seasonTint=Color.white,lighting=VegetationLighting.FromSun(vegetationSun),database=vegetationDatabase,layer=gameObject.layer,
+            getRoots=vegetationRoots,seasonTint=land!=null&&vegetationDatabase!=null&&ClimateManager.Instance!=null?vegetationDatabase.GetSeasonTint(ClimateManager.Instance.currentSeason):Color.white,lighting=BattlefieldLight(),database=vegetationDatabase,layer=gameObject.layer,
         });
+    }
+    private VegetationLighting BattlefieldLight()
+    {
+        var lighting=VegetationLighting.FromSun(vegetationSun);
+        if(land!=null){lighting.shadowStrength=.85f;lighting.contactStrength=.17f;}
+        return lighting;
     }
     private static Light FindSun()
     {
@@ -393,7 +405,7 @@ public sealed class BattleEnvironmentRenderer : MonoBehaviour
         material.SetFloat("_FlowSpeed",.8f);
         return material;
     }
-    public void Clear(){foreach(var go in spawned)DestroyTrackedObject(go);spawned.Clear();vegetation?.Reset(1);foreach(var mesh in surfaceMeshes)DestroyTrackedObject(mesh);surfaceMeshes.Clear();DestroyTrackedObject(waterMaterial);waterMaterial=null;DestroyTrackedObject(featureMaterial);featureMaterial=null;}
+    public void Clear(){ClearBattlefield();foreach(var go in spawned)DestroyTrackedObject(go);spawned.Clear();vegetation?.Reset(1);foreach(var mesh in surfaceMeshes)DestroyTrackedObject(mesh);surfaceMeshes.Clear();DestroyTrackedObject(waterMaterial);waterMaterial=null;DestroyTrackedObject(featureMaterial);featureMaterial=null;}
     private static void DestroyTrackedObject(Object value){if(value==null)return;if(Application.isPlaying)Destroy(value);else DestroyImmediate(value);}
-    private void OnDestroy(){Clear();vegetation?.Dispose();vegetation=null;vegetationLibrary?.Dispose();vegetationLibrary=null;DestroyTrackedObject(fallbackQuality);fallbackQuality=null;}
+    private void OnDestroy(){Clear();vegetation?.Dispose();vegetation=null;vegetationLibrary?.Dispose();vegetationLibrary=null;campaignPlants?.Dispose();campaignPlants=null;DestroyTrackedObject(fallbackQuality);fallbackQuality=null;}
 }

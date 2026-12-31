@@ -15,8 +15,8 @@ public sealed class BattleCameraController : MonoBehaviour
     [SerializeField, Range(.05f, .5f)] private float zoomStep = .2f;
     [Tooltip("Seconds the camera takes to settle after a zoom step.")]
     [SerializeField, Range(0f, .5f)] private float zoomSmoothTime = .1f;
-    [SerializeField] private float minimumHeight = 10f;
-    [SerializeField] private float maximumHeight = 240f;
+    [SerializeField] private float minimumHeight = 7f;
+    [SerializeField] private float maximumHeight = 170f;
     [Tooltip("Highest camera position used when a battle first opens.")]
     [SerializeField] private float initialMaximumHeight = 110f;
     [SerializeField] private Vector2 padding = new(18f, 18f);
@@ -90,8 +90,9 @@ public sealed class BattleCameraController : MonoBehaviour
         limits = battlefieldBounds;
         limits.Expand(new Vector3(padding.x * 2f, 4f * BattleBoardLayout.Scale, padding.y * 2f));
         float span = Mathf.Max(limits.size.x, limits.size.z);
-        float height = Mathf.Clamp(span * .85f, minimumHeight, Mathf.Min(maximumHeight, initialMaximumHeight));
-        tacticalCamera.transform.SetPositionAndRotation(limits.center + new Vector3(0f,height,-height*.55f),Quaternion.Euler(58f,0f,0f));
+        float height = Mathf.Clamp(span * .42f, minimumHeight, Mathf.Min(maximumHeight, initialMaximumHeight));
+        tacticalCamera.transform.rotation = Quaternion.identity;
+        PlaceCamera(limits.center - Vector3.forward * (limits.size.z * .06f), height);
         ResetZoom();
         tacticalCamera.enabled=true; var listener=tacticalCamera.GetComponent<AudioListener>();if(listener!=null)listener.enabled=true;IsActive=true;
         tacticalVolume.enabled = true;
@@ -126,12 +127,16 @@ public sealed class BattleCameraController : MonoBehaviour
     private void PlaceCamera(Vector3 focus, float height)
     {
         Transform t = tacticalCamera.transform;
+        t.rotation = Quaternion.Euler(PitchAt(height), t.eulerAngles.y, 0f);
         focus.x = Mathf.Clamp(focus.x, limits.min.x, limits.max.x);
         focus.y = limits.center.y;
         focus.z = Mathf.Clamp(focus.z, limits.min.z, limits.max.z);
         height = Mathf.Clamp(height, minimumHeight, maximumHeight);
         t.position = focus - t.forward * (height / -t.forward.y);
     }
+
+    // From high above the camera looks down on the whole field. The closer it comes, the more it looks across it.
+    private static float PitchAt(float height) => Mathf.Lerp(31f, 57f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(8f, 72f, height)));
 
     /// <summary>One press of an on-screen zoom button. Only the sign of the direction matters.</summary>
     public void NudgeZoom(float direction) => RouteInput(Vector2.zero, System.Math.Sign(direction) * 1.5f, 0f, 0f);
@@ -251,12 +256,17 @@ public sealed class BattleCameraController : MonoBehaviour
         tacticalVolumeProfile.Add<Fog>().enabled.Override(false);
         tacticalVolumeProfile.Add<DepthOfField>().focusMode.Override(DepthOfFieldMode.Off);
         tacticalVolumeProfile.Add<MotionBlur>().intensity.Override(0f);
+        // The whole board casts shadows from any height.
+        var shadows = tacticalVolumeProfile.Add<HDShadowSettings>();
+        shadows.maxShadowDistance.Override(260f);
+        shadows.cascadeShadowSplitCount.Override(4);
         tacticalVolume.sharedProfile = tacticalVolumeProfile;
         tacticalVolume.enabled = false;
         pointerRaycaster = go.AddComponent<PhysicsRaycaster>();
         pointerRaycaster.eventMask = 1 << battlefieldLayer;
         pointerRaycaster.enabled = false;
-        tacticalCamera.nearClipPlane = .1f;
+        tacticalCamera.fieldOfView = 48f;
+        tacticalCamera.nearClipPlane = .3f;
         tacticalCamera.farClipPlane = 2000f;
         tacticalCamera.gameObject.AddComponent<AudioListener>().enabled = true;
     }

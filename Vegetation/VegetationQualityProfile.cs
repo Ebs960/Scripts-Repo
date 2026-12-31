@@ -180,6 +180,7 @@ public sealed class VegetationQualityProfile : ScriptableObject
         float treeDensity = low ? 0.75f : rich ? 1.1f : 1f;
         preset.categories.Add(Make(VegetationCategory.Tree, treeDensity, 80f, 45f, 0.75f, 22f, 42f, 60f, true, low ? 0 : 1));
         preset.categories.Add(Make(VegetationCategory.DeadTree, treeDensity, 70f, 40f, 0.7f, 22f, 42f, 55f, true, 0));
+        preset.categories.Add(Make(VegetationCategory.Cactus, treeDensity, 80f, 45f, 0.75f, 22f, 42f, 60f, true, low ? 0 : 1));
         preset.categories.Add(Make(VegetationCategory.Bush, density, 34f, 14f, 0.35f, 16f, 0f, 0f, !low, 0));
         preset.categories.Add(Make(VegetationCategory.Grass, density, 20f, 7f, 0.2f, 10f, 0f, 0f, false, 0));
         preset.categories.Add(Make(VegetationCategory.Reed, density, 26f, 10f, 0.3f, 13f, 0f, 0f, false, 0));

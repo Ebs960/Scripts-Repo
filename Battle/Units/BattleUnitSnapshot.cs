@@ -201,7 +201,8 @@ public sealed class BattleUnitSnapshot
                 equipment = source.ProjectileWeapon,
                 targetDomains = InferTargetDomains(source.ProjectileWeapon, fallbackTargets),
                 minimumRange = profile != null ? profile.minimumRange : 0,
-                maximumRange = UnityEngine.Mathf.Max(1, UnityEngine.Mathf.FloorToInt(Range)),
+                // A spear that is thrown reaches at least one cell farther than a thrust.
+                maximumRange = UnityEngine.Mathf.Max(source.ProjectileWeapon.usesProjectiles ? 1 : 2, UnityEngine.Mathf.FloorToInt(Range)),
                 usesRangedAttack = true,
             });
         }

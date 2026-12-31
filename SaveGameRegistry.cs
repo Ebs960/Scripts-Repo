@@ -61,6 +61,13 @@ public static class SaveGameRegistry
         if (states == null || states.Count == 0)
             return;
 
+        // These two only exist once a battle has needed them, and a saved game may bring data for them.
+        if (UnityEngine.Application.isPlaying)
+        {
+            MilitaryCommanderAssignmentService.GetOrCreate();
+            BattleRecoveryHoldingService.GetOrCreate();
+        }
+
         var lookup = participants
             .Where(p => p != null && !string.IsNullOrWhiteSpace(p.SaveKey))
             .GroupBy(p => p.SaveKey, StringComparer.OrdinalIgnoreCase)

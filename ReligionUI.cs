@@ -5,7 +5,7 @@ using TMPro;
 using UnityEngine.EventSystems;
 using System.Text;
 
-public class ReligionUI : MonoBehaviour
+public partial class ReligionUI : MonoBehaviour
 {
     [Header("References")]
     [Tooltip("Panel that contains all religion UI elements")]
@@ -366,6 +366,7 @@ public class ReligionUI : MonoBehaviour
         if (religionPanel != null) religionPanel.SetActive(true);
         SubscribeToPlayerCiv();
         if (!_editingBeliefs) SyncAssignedBeliefsFromCiv();
+        if (royalStyle) { royalMessage = null; DrawRoyal(); return; }
         PopulateBeliefList();
         
         // Update UI state based on player civilization's religion status
@@ -627,6 +628,7 @@ public class ReligionUI : MonoBehaviour
 
     public void ShowActionFeedback(string message)
     {
+        if (royalStyle) { UIManager.Instance?.ShowNotification(message); return; }
         if (actionFeedbackText != null) actionFeedbackText.text = message;
         else UIManager.Instance?.ShowNotification(message);
     }
@@ -727,6 +729,7 @@ public class ReligionUI : MonoBehaviour
         if (playerCiv == null)
             return;
         _refreshPending = false;
+        if (royalStyle) { DrawRoyal(); return; }
         if (_cachedReligionManager == null) _cachedReligionManager = ReligionManager.Instance;
         if (openBeliefPanelButton != null) openBeliefPanelButton.interactable = true;
         if (faithAmountText != null) faithAmountText.text = $"Faith: {playerCiv.faith}";

@@ -213,6 +213,17 @@ public static class GameOptionsSettings
     public static bool GameMusicEnabled => PlayerPrefs.GetInt(GameMusicEnabledKey, 1) == 1;
     public static float GameMusicVolume => Mathf.Clamp01(PlayerPrefs.GetFloat(GameMusicVolumeKey, DefaultMusicVolume));
 
+    /// <summary>Units: footsteps, hooves, foraging and the sound of selecting something.</summary>
+    public static float EffectsVolume => effectsVolume >= 0f ? effectsVolume : effectsVolume = Mathf.Clamp01(PlayerPrefs.GetFloat("EffectsVolume", 0.8f));
+    private static float effectsVolume = -1f;
+
+    public static void SetEffectsVolume(float volume)
+    {
+        effectsVolume = Mathf.Clamp01(volume);
+        PlayerPrefs.SetFloat("EffectsVolume", effectsVolume);
+        MarkDirty();
+    }
+
     public static void SetMenuMusicEnabled(bool enabled)
     {
         PlayerPrefs.SetInt(MenuMusicEnabledKey, enabled ? 1 : 0);

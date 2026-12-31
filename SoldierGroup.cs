@@ -49,6 +49,9 @@ public class SoldierGroup : MonoBehaviour
         public CultureGroup? equipmentVisualCulture;
         public EquipmentData[] currentEquipment;
         public int lifeRevision;
+        public BaseUnit member;       // whose soldier this is, in an army of several units
+        public Vector3 place;         // in the formation, world units around the leader
+        public float restYaw, marchYaw;
 
         // Cached for visual suspension and equipment distribution
         public Animator[] animators;
@@ -164,37 +167,7 @@ public class SoldierGroup : MonoBehaviour
             }
             if (instance == null) continue;
 
-            instance.name = $"Soldier_{i + 2}";
-
-            var rig = UnitAnimationRigBinding.Find(instance);
-            var animation = new UnitAnimationDriver(instance, allLegacy: true);
-            // Each attachment point is located once and used for both the current and base holders.
-            Transform weaponHolder = rig != null && rig.weaponHolder != null ? rig.weaponHolder : FindHolderByName(instance.transform, "WeaponHolder", "Weapon Holder", "weaponHolder");
-            Transform projectileHolder = rig != null && rig.projectileWeaponHolder != null ? rig.projectileWeaponHolder : FindHolderByName(instance.transform, "ProjectileWeaponHolder", "Projectile Weapon Holder", "projectileWeaponHolder");
-            Transform shieldHolder = rig != null && rig.shieldHolder != null ? rig.shieldHolder : FindHolderByName(instance.transform, "ShieldHolder", "Shield Holder", "shieldHolder");
-            Transform miscHolder = rig != null && rig.miscHolder != null ? rig.miscHolder : FindHolderByName(instance.transform, "MiscHolder", "Misc Holder", "miscHolder");
-            var si = new SoldierInstance
-            {
-                root = instance,
-                animation = animation,
-                rig = rig,
-                baseRig = rig,
-                baseLeadAnimator = animation.Lead,
-                visualModelController = instance.GetComponent<UnitVisualModelController>(),
-                weaponHolder = weaponHolder,
-                projectileWeaponHolder = projectileHolder,
-                shieldHolder = shieldHolder,
-                miscHolder = miscHolder,
-                baseWeaponHolder = weaponHolder,
-                baseProjectileWeaponHolder = projectileHolder,
-                baseShieldHolder = shieldHolder,
-                baseMiscHolder = miscHolder
-            };
-
-            // Disable root motion on additional soldier animators
-            foreach (var animator in instance.GetComponentsInChildren<Animator>(true)) animator.applyRootMotion = false;
-
-            soldiers.Add(si);
+            AddSoldier(instance, null);
         }
 
         // Clean up the one-time fallback template if we created one
@@ -205,6 +178,184 @@ public class SoldierGroup : MonoBehaviour
         ArrangeFormation();
         if (visualSuspended)
             foreach (var soldier in soldiers) ApplyAnimationCulling(soldier);
+    }
+
+    /// <summary>Takes a finished model into the formation. Nobody else's soldiers carry a member.</summary>
+    private SoldierInstance AddSoldier(GameObject instance, BaseUnit member)
+    {
+        instance.name = $"Soldier_{soldiers.Count + 2}";
+
+        var rig = UnitAnimationRigBinding.Find(instance);
+        var animation = new UnitAnimationDriver(instance, allLegacy: true);
+        // Each attachment point is located once and used for both the current and base holders.
+        Transform weaponHolder = rig != null && rig.weaponHolder != null ? rig.weaponHolder : FindHolderByName(instance.transform, "WeaponHolder", "Weapon Holder", "weaponHolder");
+        Transform projectileHolder = rig != null && rig.projectileWeaponHolder != null ? rig.projectileWeaponHolder : FindHolderByName(instance.transform, "ProjectileWeaponHolder", "Projectile Weapon Holder", "projectileWeaponHolder");
+        Transform shieldHolder = rig != null && rig.shieldHolder != null ? rig.shieldHolder : FindHolderByName(instance.transform, "ShieldHolder", "Shield Holder", "shieldHolder");
+        Transform miscHolder = rig != null && rig.miscHolder != null ? rig.miscHolder : FindHolderByName(instance.transform, "MiscHolder", "Misc Holder", "miscHolder");
+        var si = new SoldierInstance
+        {
+            root = instance,
+            member = member,
+            animation = animation,
+            rig = rig,
+            baseRig = rig,
+            baseLeadAnimator = animation.Lead,
+            visualModelController = instance.GetComponent<UnitVisualModelController>(),
+            weaponHolder = weaponHolder,
+            projectileWeaponHolder = projectileHolder,
+            shieldHolder = shieldHolder,
+            miscHolder = miscHolder,
+            baseWeaponHolder = weaponHolder,
+            baseProjectileWeaponHolder = projectileHolder,
+            baseShieldHolder = shieldHolder,
+            baseMiscHolder = miscHolder
+        };
+
+        // Disable root motion on additional soldier animators
+        foreach (var animator in instance.GetComponentsInChildren<Animator>(true)) animator.applyRootMotion = false;
+
+        soldiers.Add(si);
+        return si;
+    }
+
+    // -----------------------------------------------------------------
+    // Formations of the campaign map (see CampaignTroops)
+    // -----------------------------------------------------------------
+
+    /// <summary>One unit of the army and how many of its people are shown.</summary>
+    public struct Squad
+    {
+        public BaseUnit unit;
+        public int figures;
+        public float size;
+    }
+
+    private BaseUnit leader;      // set while the figures stand for a whole campaign army or herd
+    private bool herd, walks;
+    private float alertUntil, nextGroundCheck;
+    private Vector3 groundedAt;
+    private Quaternion groundedTurn;
+
+    /// <summary>Replaces everybody by the people of these units. The leader's own model is the first of his squad.</summary>
+    public void Muster(BaseUnit leadUnit, List<Squad> squads)
+    {
+        Cleanup();
+        leader = leadUnit;
+        herd = CampaignTroops.IsHerd(leadUnit);
+        walks = CampaignTroops.Walks(leadUnit);
+        variantRng = new System.Random(leadUnit.gameObject.GetRuntimeId());
+        targetSoldierCount = 0;
+
+        var sizes = new List<Vector2>();
+        var shown = new List<Squad>();
+        var staging = new GameObject("Inactive soldier staging");
+        staging.SetActive(false);
+        foreach (var squad in squads)
+        {
+            bool own = squad.unit == leadUnit;
+            GameObject model = squad.figures > (own ? 1 : 0) ? CampaignTroops.ModelOf(squad.unit) : null;
+            int extras = model == null ? 0 : squad.figures - (own ? 1 : 0);
+            if (!own && extras == 0) continue;
+            GameObject first = null;
+            for (int i = 0; i < extras; i++)
+            {
+                var figure = Instantiate(model, staging.transform);
+                BattleUnitVisualFactory.SanitizeVisualClone(figure, stripGameplay: true);
+                figure.transform.SetParent(transform, false);
+                figure.transform.localPosition = Vector3.zero;
+                figure.transform.localRotation = Quaternion.identity;
+                float size = squad.size * (herd ? Young() : 0.96f + 0.08f * (float)variantRng.NextDouble());
+                Vector3 made = model.transform.lossyScale, parent = transform.lossyScale;
+                figure.transform.localScale = new Vector3(made.x * size / parent.x, made.y * size / parent.y, made.z * size / parent.z);
+                figure.SetActive(true);
+                var soldier = AddSoldier(figure, squad.unit);
+                soldier.restYaw = herd ? ((float)variantRng.NextDouble() * 2f - 1f) * 130f : ((float)variantRng.NextDouble() * 2f - 1f) * 5f;
+                soldier.marchYaw = soldier.restYaw * (herd ? 0.1f : 1f);
+                figure.transform.localRotation = Quaternion.Euler(0f, soldier.restYaw, 0f);
+                foreach (var animator in figure.GetComponentsInChildren<Animator>(true))
+                {
+                    animator.updateMode = AnimatorUpdateMode.Normal;
+                    if (!animator.isActiveAndEnabled || animator.runtimeAnimatorController == null) continue;
+                    animator.Update(0f); // nobody moves in step with his neighbor
+                    animator.Play(animator.GetCurrentAnimatorStateInfo(0).fullPathHash, 0, (float)variantRng.NextDouble());
+                }
+                if (first == null) first = figure;
+            }
+            var counted = squad;
+            counted.figures = extras + (own ? 1 : 0);
+            shown.Add(counted);
+            sizes.Add(CampaignTroops.SpaceOf(squad.unit, first));
+            targetSoldierCount += counted.figures;
+        }
+        Destroy(staging);
+
+        var places = CampaignTroops.Places(shown, sizes, TileRadius() * 0.66f, variantRng);
+        for (int i = 0; i < soldiers.Count; i++) soldiers[i].place = places[i + 1]; // the first place is the leader's own
+        visibleCount = targetSoldierCount;
+        nextGroundCheck = 0f;
+        StandOnGround();
+        leadUnit.SyncSoldiers(this);
+        if (visualSuspended)
+            foreach (var soldier in soldiers) ApplyAnimationCulling(soldier);
+
+        float Young()
+        {
+            double roll = variantRng.NextDouble();
+            return roll < 0.2 ? 0.62f : 0.86f + 0.2f * (float)variantRng.NextDouble();
+        }
+    }
+
+    /// <summary>The whole herd looks where its leader looks for a while.</summary>
+    public void Alert(float seconds) => alertUntil = Time.time + seconds;
+
+    private HexMapChunkManager Map() => (TileSystem.GetForPlanet(leader.planetIndex) ?? TileSystem.Instance)?.ResolveTerrainRenderer();
+
+    private float TileRadius()
+    {
+        var map = Map();
+        return map != null ? map.VegetationHexRadius : 3.9f;
+    }
+
+    // Every figure follows the ground under its own feet.
+    private void StandOnGround()
+    {
+        groundedAt = transform.position;
+        groundedTurn = transform.rotation;
+        var map = walks && leader.currentLayer == TileLayer.Surface ? Map() : null;
+        var tiles = map != null ? TileSystem.GetForPlanet(leader.planetIndex) ?? TileSystem.Instance : null;
+        Vector3 scale = transform.lossyScale;
+        float under = 0f;
+        bool grounded = map != null && map.TryGetGround(groundedAt, out under);
+        foreach (var soldier in soldiers)
+        {
+            if (soldier.root == null) continue;
+            Vector3 place = soldier.place;
+            if (grounded)
+            {
+                Vector3 spot = groundedAt + groundedTurn * place;
+                if (map.TryGetGround(spot, out float height)) place.y = Mathf.Clamp(height - under, -1.1f, 1.1f);
+            }
+            soldier.root.transform.localPosition = new Vector3(place.x / scale.x, place.y / scale.y, place.z / scale.z);
+        }
+    }
+
+    private void KeepFormation()
+    {
+        bool moved = (transform.position - groundedAt).sqrMagnitude > 1e-6f || Quaternion.Angle(transform.rotation, groundedTurn) > 0.2f;
+        if (moved || Time.time >= nextGroundCheck)
+        {
+            nextGroundCheck = Time.time + 1.7f; // the ground itself can change under a standing army
+            StandOnGround();
+        }
+        bool together = moved || Time.time < alertUntil;
+        for (int i = 0; i < soldiers.Count; i++)
+        {
+            var soldier = soldiers[i];
+            if (!soldier.isAlive || soldier.root == null) continue;
+            var wanted = Quaternion.Euler(0f, together ? soldier.marchYaw : soldier.restYaw, 0f);
+            if (soldier.root.transform.localRotation != wanted)
+                soldier.root.transform.localRotation = Quaternion.RotateTowards(soldier.root.transform.localRotation, wanted, (together ? 260f : 50f) * Time.deltaTime);
+        }
     }
 
     // -----------------------------------------------------------------
@@ -376,6 +527,7 @@ public class SoldierGroup : MonoBehaviour
     public void ArrangeFormation()
     {
         if (soldiers.Count == 0) return;
+        if (leader != null) { StandOnGround(); return; }
 
         Vector3[] offsets = ComputeFormationOffsets(soldiers.Count, formation, spacing);
         for (int i = 0; i < soldiers.Count; i++)
@@ -457,7 +609,14 @@ public class SoldierGroup : MonoBehaviour
         {
             if (!soldier.isAlive) continue;
             float delay = .02f + (float)variantRng.NextDouble() * .12f;
-            StartCoroutine(DelayedAttack(soldier, weapon, ranged, soldier.animation.Revision, soldier.lifeRevision, delay));
+            EquipmentData own = weapon;
+            bool shoots = ranged;
+            if (soldier.member != null && soldier.member != leader)
+            {   // everybody fights with what he carries
+                shoots = ranged && soldier.member.equippedProjectileWeapon != null;
+                own = shoots ? soldier.member.equippedProjectileWeapon : soldier.member.equippedWeapon ?? soldier.member.equippedProjectileWeapon;
+            }
+            StartCoroutine(DelayedAttack(soldier, own, shoots, soldier.animation.Revision, soldier.lifeRevision, delay));
         }
     }
 
@@ -487,6 +646,7 @@ public class SoldierGroup : MonoBehaviour
     {
         // Tick only applies a pending animation-set refresh; it catches up when the group is shown.
         if (visualSuspended) return;
+        if (leader != null) KeepFormation();
         for (int i = 0; i < soldiers.Count; i++)
             if (soldiers[i].isAlive) soldiers[i].animation.Tick();
     }
@@ -506,10 +666,12 @@ public class SoldierGroup : MonoBehaviour
         EquipmentData armor,
         EquipmentData misc,
         GameObject armorModelPrefab,
-        CultureGroup? equipmentVisualCulture)
+        CultureGroup? equipmentVisualCulture,
+        BaseUnit wearer = null)
     {
         foreach (var si in soldiers)
         {
+            if (si.member != null && si.member != wearer) continue;
             if (!si.isAlive || si.root == null) continue;
             var old = si.currentEquipment;
             if (old != null && old[0] == weapon && old[1] == projectileWeapon && old[2] == shield &&
@@ -628,9 +790,14 @@ public class SoldierGroup : MonoBehaviour
     /// Update which soldiers are visible based on the unit's current health ratio.
     /// Call after any health change. Soldiers "die" back-to-front when HP drops.
     /// </summary>
-    public void UpdateAttrition(int currentHealth, int maxHealth)
+    public void UpdateAttrition(int currentHealth, int maxHealth, BaseUnit member = null)
     {
         if (soldiers.Count == 0) return;
+        if (leader != null)
+        {
+            ThinOut(member != null ? member : leader, currentHealth, maxHealth);
+            return;
+        }
 
         int totalFigures = soldiers.Count + 1; // +1 for lead
         float ratio = maxHealth > 0 ? Mathf.Clamp01((float)currentHealth / maxHealth) : 0f;
@@ -670,8 +837,38 @@ public class SoldierGroup : MonoBehaviour
         visibleCount = desired;
     }
 
+    // Losses of one unit of the army. The others stay as they are.
+    private void ThinOut(BaseUnit member, int currentHealth, int maxHealth)
+    {
+        int figures = 0, before = member == leader ? 1 : 0;
+        foreach (var soldier in soldiers) if (soldier.member == member) figures++;
+        float ratio = maxHealth > 0 ? Mathf.Clamp01((float)currentHealth / maxHealth) : 0f;
+        int standing = currentHealth > 0 ? Mathf.Max(1, Mathf.CeilToInt(ratio * (figures + before))) - before : 0;
+        int number = 0;
+        foreach (var soldier in soldiers)
+        {
+            if (soldier.member != member || soldier.root == null) continue;
+            bool alive = number++ < standing;
+            if (alive == soldier.isAlive) continue;
+            soldier.isAlive = alive;
+            if (alive)
+            {
+                soldier.animation.Revive();
+                soldier.root.SetActive(true);
+                continue;
+            }
+            soldier.lifeRevision++;
+            if (!isActiveAndEnabled) { soldier.root.SetActive(false); continue; }
+            soldier.animation.Play(UnitAnimationAction.Death);
+            StartCoroutine(HideAfterDelay(soldier, soldier.lifeRevision));
+        }
+        visibleCount = leader != null && leader.currentHealth > 0 ? 1 : 0;
+        foreach (var soldier in soldiers) if (soldier.isAlive) visibleCount++;
+    }
+
     private System.Collections.IEnumerator HideAfterDelay(SoldierInstance soldier, int revision)
     {
+        while (BattleAftermath.Waiting) yield return null; // the player is still looking at the battlefield
         yield return new WaitForSeconds(2f);
         if (soldier.root != null && !soldier.isAlive && soldier.lifeRevision == revision) soldier.root.SetActive(false);
     }

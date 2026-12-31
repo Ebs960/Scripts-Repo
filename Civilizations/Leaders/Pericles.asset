@@ -53,7 +53,7 @@ MonoBehaviour:
   unitBonuses: []
   workerBonuses: []
   herdYieldBonuses: []
-  background: {fileID: 0}
+  background: {fileID: 21300000, guid: 1480479da451376438b0b3c028dae356, type: 3}
   leaderAnimator: {fileID: 0}
   prefersAlliance: 1
   prefersTrade: 1

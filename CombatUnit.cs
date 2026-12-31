@@ -340,6 +340,7 @@ public class CombatUnit : BaseUnit
         if (Application.isPlaying)
         {
             UpdateEquipmentVisuals();
+            CampaignTroops.Attach(this);
         }
     }
 
@@ -545,8 +546,8 @@ public class CombatUnit : BaseUnit
         // Subscribe to health change for label update
         OnHealthChanged += UpdateUnitLabelHealth;
 
-        // Campaign armies use one representative figure. The authored soldier count remains
-        // available on CombatUnitData for tactical battle presentation.
+        // The people of an army are put around its representative by CampaignTroops. The authored soldier
+        // count on CombatUnitData is that of tactical battles.
     }
 
     /// <summary>Stores this persistent military unit in a Band without recreating it.</summary>
@@ -2114,6 +2115,20 @@ public class CombatUnit : BaseUnit
         TryStartBattle(target, out _);
     }
 
+    /// <summary>Turns toward another tile, for instance to look the enemy in the eye.</summary>
+    public void FaceTile(int tile)
+    {
+        var ts = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
+        if (ts == null || tile < 0 || currentTileIndex < 0 || tile == currentTileIndex || isMoving || currentLayer != TileLayer.Surface) return;
+        Vector3 way = ts.GetTileSurfacePosition(tile) - ts.GetTileSurfacePosition(currentTileIndex);
+        way.y = 0f;
+        // Across the seam of the world the short way is the other one.
+        float width = ts.ResolveTerrainRenderer() != null ? ts.ResolveTerrainRenderer().MapWidth : 0f;
+        if (width > 0f && Mathf.Abs(way.x) > width * 0.5f) way.x -= Mathf.Sign(way.x) * width;
+        if (way.sqrMagnitude > 1e-4f) transform.rotation = Quaternion.LookRotation(way, Vector3.up);
+        if (soldierGroup != null) soldierGroup.Alert(12f);
+    }
+
     public bool TryStartBattle(CombatUnit target, out string reason)
     {
         reason = string.Empty;
@@ -2146,6 +2161,8 @@ public class CombatUnit : BaseUnit
             return false;
         }
 
+        FaceTile(target.currentTileIndex);
+        target.FaceTile(currentTileIndex);
         var preview = BattleManager.GetOrCreate().RequestEngagement(this, target);
         if (preview == null || !preview.IsValid)
         {

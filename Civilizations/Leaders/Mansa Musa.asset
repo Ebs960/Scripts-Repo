@@ -47,3 +47,4 @@ MonoBehaviour:
   prefersTrade: 1
   isWarmonger: 0
   isIsolationist: 1
+  background: {fileID: 21300000, guid: 6c168336aaf94ce47889b9fb952802ed, type: 3}

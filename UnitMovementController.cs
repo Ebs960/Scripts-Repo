@@ -1233,6 +1233,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         float travelled = 0f, speed = 0f;
         float acceleration = TravelSpeed / Mathf.Max(0.05f, movementRampSeconds);
         int nextStep = 0;
+        UnitSounds.Moves(herd);
 
         while (nextStep < path.Count)
         {

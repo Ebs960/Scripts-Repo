@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85976d2088f1a501c5928bb04d0c3de2, type: 3}
+  m_Name: Unit Sound Set
+  m_EditorClassIdentifier: 
+  lightFeet: {fileID: 8300000, guid: b0e02a9fd3f920aaa87b8c290e48d1f0, type: 3}
+  boots: {fileID: 8300000, guid: 840dc61dc311006cd4aa2de03a39e5c2, type: 3}
+  armoredBoots: {fileID: 8300000, guid: f337c01480083b8c1022f585ea3add2f, type: 3}
+  heavyArmor: {fileID: 8300000, guid: 49e854be7e887e8265f712e097fbcd83, type: 3}
+  horseWalk: {fileID: 8300000, guid: e786b3f5fa1dec68c14150ea3a1d59a5, type: 3}
+  horseTrot: {fileID: 8300000, guid: d187f4c04cd9ee934b2d480ad0f8ea9d, type: 3}
+  horseGallop: {fileID: 8300000, guid: 4adf5d1a47d0334a1a8b2e14df3ab3b0, type: 3}
+  camels: {fileID: 8300000, guid: b69e3e8d96d532edd0802902d4461b75, type: 3}
+  elephants: {fileID: 8300000, guid: ed7024625e4c332bfc9cd9cbca11c163, type: 3}
+  smallAnimals: {fileID: 8300000, guid: 95483edbbfb86209c01aacf486f3b10a, type: 3}
+  tracks: {fileID: 8300000, guid: 4771f64f3c90a4da67e4b765fa5436e8, type: 3}
+  mech: {fileID: 8300000, guid: 084976a5f4f34ee81af5d9e5fbc0c785, type: 3}
+  horseArmor: {fileID: 8300000, guid: 71f4feb1babfeefd6d5e25284b9fad18, type: 3}
+  wheels: {fileID: 8300000, guid: cbf84e95ddd527958462f82844356da7, type: 3}
+  foraging:
+  - {fileID: 8300000, guid: 6b76b093cfd5310379202499bc3ec6fc, type: 3}
+  - {fileID: 8300000, guid: f1b439be99a66304f072f2e5ec6ea18a, type: 3}
+  gatheringWood:
+  - {fileID: 8300000, guid: e61a8550bc4050be8c25010fdd8617cd, type: 3}
+  - {fileID: 8300000, guid: aa65d771384b9c0cd9fe58a6c59418cb, type: 3}
+  gatheringStone:
+  - {fileID: 8300000, guid: d89431408a68c8aa35ebde6afb448652, type: 3}
+  - {fileID: 8300000, guid: 138ea67be13aafeaf5838f4d8b811888, type: 3}
+  fishing:
+  - {fileID: 8300000, guid: cfd05a63352fdb7cc88c158775fa18a8, type: 3}
+  - {fileID: 8300000, guid: b00b37278a0f610738428736472a6045, type: 3}
+  movementVolume: 0.75
+  workVolume: 0.9
+  near: 18
+  far: 115
+  mostUnits: 7

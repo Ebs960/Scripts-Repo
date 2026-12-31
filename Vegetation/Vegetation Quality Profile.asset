@@ -117,6 +117,18 @@ MonoBehaviour:
       shadowDistance: 20
       castShadows: 0
       maxShadowLod: 0
+    - category: 8
+      densityMultiplier: 0.75
+      maxDistance: 52
+      fadeLength: 7.8
+      thinningStart: 29.249998
+      minimumDensity: 0.75
+      lod1Distance: 14.299999
+      lod2Distance: 27.3
+      billboardDistance: 39
+      shadowDistance: 20
+      castShadows: 1
+      maxShadowLod: 0
   - level: 1
     enabled: 1
     wind: 1
@@ -149,7 +161,7 @@ MonoBehaviour:
       maxShadowLod: 0
     - category: 2
       densityMultiplier: 1
-      maxDistance: 27.20
+      maxDistance: 27.2
       fadeLength: 5.1000004
       thinningStart: 14
       minimumDensity: 0.35
@@ -161,9 +173,9 @@ MonoBehaviour:
       maxShadowLod: 0
     - category: 3
       densityMultiplier: 1
-      maxDistance: 22.40
+      maxDistance: 22.4
       fadeLength: 3
-      thinningStart: 9.80
+      thinningStart: 9.8
       minimumDensity: 0.2
       lod1Distance: 10
       lod2Distance: 0
@@ -173,7 +185,7 @@ MonoBehaviour:
       maxShadowLod: 0
     - category: 4
       densityMultiplier: 1
-      maxDistance: 20.80
+      maxDistance: 20.8
       fadeLength: 3.9
       thinningStart: 10
       minimumDensity: 0.3
@@ -197,7 +209,7 @@ MonoBehaviour:
       maxShadowLod: 0
     - category: 6
       densityMultiplier: 1
-      maxDistance: 17.60
+      maxDistance: 17.6
       fadeLength: 3.3000002
       thinningStart: 8
       minimumDensity: 0.25
@@ -209,7 +221,7 @@ MonoBehaviour:
       maxShadowLod: 0
     - category: 7
       densityMultiplier: 1
-      maxDistance: 22.40
+      maxDistance: 22.4
       fadeLength: 4.2000003
       thinningStart: 10
       minimumDensity: 0.3
@@ -219,6 +231,18 @@ MonoBehaviour:
       shadowDistance: 20
       castShadows: 0
       maxShadowLod: 0
+    - category: 8
+      densityMultiplier: 1
+      maxDistance: 80
+      fadeLength: 12
+      thinningStart: 45
+      minimumDensity: 0.75
+      lod1Distance: 22
+      lod2Distance: 42
+      billboardDistance: 60
+      shadowDistance: 20
+      castShadows: 1
+      maxShadowLod: 1
   - level: 2
     enabled: 1
     wind: 1
@@ -321,6 +345,18 @@ MonoBehaviour:
       shadowDistance: 20
       castShadows: 1
       maxShadowLod: 0
+    - category: 8
+      densityMultiplier: 1.1
+      maxDistance: 104
+      fadeLength: 15.6
+      thinningStart: 58.499996
+      minimumDensity: 0.75
+      lod1Distance: 28.599998
+      lod2Distance: 54.6
+      billboardDistance: 78
+      shadowDistance: 20
+      castShadows: 1
+      maxShadowLod: 1
   - level: 3
     enabled: 1
     wind: 1
@@ -423,3 +459,15 @@ MonoBehaviour:
       shadowDistance: 20
       castShadows: 1
       maxShadowLod: 0
+    - category: 8
+      densityMultiplier: 1.1
+      maxDistance: 136
+      fadeLength: 20.400002
+      thinningStart: 76.5
+      minimumDensity: 0.75
+      lod1Distance: 37.4
+      lod2Distance: 71.4
+      billboardDistance: 102
+      shadowDistance: 20
+      castShadows: 1
+      maxShadowLod: 1

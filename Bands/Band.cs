@@ -11,7 +11,7 @@ public enum BandLossReason { Starvation, AnimalAttack, WinterAttrition, Scripted
 /// A campaign proto-settlement. Deliberately does not inherit BaseUnit and has no combat
 /// health, attack, or defence. Its real CombatUnit garrison is its sole military force.
 /// </summary>
-public sealed class Band : MonoBehaviour
+public sealed partial class Band : MonoBehaviour
 {
     [Header("Presentation")]
     [SerializeField, Tooltip("Parent for the currently active packed or encamped prefab. Defaults to this transform for legacy prefabs.")]
@@ -422,6 +422,7 @@ public sealed class Band : MonoBehaviour
         SyncAutomaticStructures();
         hasForagedThisTurn = hasFishedThisTurn = hasGatheredThisTurn = false;
         hasPackedThisTurn = hasEncampedThisTurn = false;
+        RestPeople();
         if (owner != null)
             foreach (var delivery in ActiveStructures.Where(x => x.resourcesPerTurn != null).SelectMany(x => x.resourcesPerTurn))
                 if (delivery?.resource != null && delivery.amount > 0) owner.AddResource(delivery.resource, delivery.amount);
@@ -683,6 +684,7 @@ public sealed class Band : MonoBehaviour
             ResourceManager.Instance.ForageResource(ResourceManager.Instance.GetResourceInstanceAtTile(currentTileIndex, planetIndex), owner, picked);
         gathered += picked;
         PlayPackedForageAnimation();
+        UnitSounds.Plays(UnitSounds.Work.Foraging, this);
         BandForaged?.Invoke(this, gathered);
         NotifyChanged();
         return gathered;
@@ -709,6 +711,7 @@ public sealed class Band : MonoBehaviour
         currentMovePoints -= FishingMovementCost;
         hasFishedThisTurn = true;
         owner.AddFood(caught);
+        UnitSounds.Plays(UnitSounds.Work.Fishing, this);
         BandFished?.Invoke(this, caught);
         NotifyChanged();
         return caught;
@@ -837,6 +840,7 @@ public sealed class Band : MonoBehaviour
             BandResourceGathered?.Invoke(this, item.resource, item.amount);
         }
         PlayPackedForageAnimation();
+        UnitSounds.Plays(UnitSounds.WorkFor(gathered[0].resource), this);
         NotifyChanged();
         return true;
     }
@@ -1122,6 +1126,7 @@ public sealed class Band : MonoBehaviour
     {
         if (newOwner == null || newOwner == owner) return;
         UnitMovementController.Instance?.CancelBandMove(this, true);
+        DropPeople(); savedPeople = null; // whoever is left follows the new owner
         var old = owner; old?.UnregisterBand(this); owner = newOwner; newOwner.RegisterBand(this); SyncAutomaticStructures(); RefreshVisual();
         RefreshOwnerVision(old); RefreshOwnerVision(newOwner);
         BandCaptured?.Invoke(this, old, newOwner);
@@ -1140,6 +1145,7 @@ public sealed class Band : MonoBehaviour
         if (reason == BandLossReason.Starvation || reason == BandLossReason.Scripted || reason == BandLossReason.WinterAttrition)
             FormArmy(garrison.Where(x => x != null && x.currentHealth > 0)
                 .Take(owner != null ? owner.GetMaxArmySize() : CampaignArmyService.DefaultArmySize).ToList(), out _);
+        DropPeople();
         // Anyone still inside has no camp left to return to.
         foreach (var unit in garrison.ToList())
         {
@@ -1281,7 +1287,7 @@ public sealed class Band : MonoBehaviour
         // Preserve authored rotation and scale; only position the visual at its parent origin.
         stateVisual.transform.localPosition = Vector3.zero;
         DisableNestedGameplayComponents(stateVisual);
-        if (state == BandState.Packed) InitializePackedAnimators();
+        if (state == BandState.Packed) { CampaignTroops.Crowd(stateVisual); InitializePackedAnimators(); }
         else
         {
             RefreshStructureVisuals();
@@ -1484,6 +1490,7 @@ public sealed class Band : MonoBehaviour
         visualMovementRestingLocalPosition = restingLocalPosition;
         movementRoot.position = startWorldPosition;
         SetPackedAnimatorsMoving(true);
+        UnitSounds.Moves(this, movementRoot);
         visualMoveRoutine = StartCoroutine(MovePackedVisualToRest(movementRoot, restingLocalPosition));
     }
 

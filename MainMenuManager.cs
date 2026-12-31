@@ -19,7 +19,7 @@ public class ClimateIconEntry
     public Sprite sprite;
 }
 
-public class MainMenuManager : MonoBehaviour
+public partial class MainMenuManager : MonoBehaviour
 {
     [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
     private static void MenuLog(object message) => Debug.Log(message);
@@ -790,6 +790,7 @@ public class MainMenuManager : MonoBehaviour
         // Get the name from the MapTypeNameGenerator
         string mapTypeNameStr = MapTypeNameGenerator.GetMapTypeName(climateIndex, moistureIndex, landIndex, elevationCategory);
 
+        RedrawWorldSetup();
         // Set the map type name text
         if (mapTypeName != null)
         {
@@ -1560,6 +1561,7 @@ public class MainMenuManager : MonoBehaviour
         }
         leaderSelectionPanel.SetActive(false);
         gameSetupPanel.SetActive(true);
+        if (royalSetup) DrawWorldSetup();
     }
 
     void OnBackFromLeaderSelectionClicked()

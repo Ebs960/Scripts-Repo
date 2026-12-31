@@ -20,6 +20,7 @@ public sealed class BattleCellView : MonoBehaviour, IPointerClickHandler, IPoint
     public void Initialize(BattleCell cell, Vector3 center, Material groundMaterial, Material overlayMaterial,BattleGroundSurface surface, BattleBoardLayout layout = null)
     {
         CellIndex = cell.BattleIndex; transform.localPosition = center;
+        if (layout != null && layout.Ground != null) { InitializeOnLand(cell, center, overlayMaterial, layout.Ground); return; }
         if (layout != null && !layout.HasRollingGround) layout = null;
         const float s = BattleBoardLayout.Scale;
         float height = Mathf.Max(.12f * s, center.y + .12f * s);
@@ -39,6 +40,28 @@ public sealed class BattleCellView : MonoBehaviour, IPointerClickHandler, IPoint
         overlayObject.GetComponent<MeshFilter>().sharedMesh = overlayMesh != null ? overlayMesh : GetHexMesh(); overlay = overlayObject.GetComponent<MeshRenderer>(); overlay.sharedMaterial = overlayMaterial;
         properties = new MaterialPropertyBlock(); SetGroundSurface(cell,surface); SetOverlay(BattlePresenter.CellOverlay.None, false);
         AddTerrainCues(cell, layout);
+    }
+
+    private bool onLand;
+
+    // The landscape itself is one mesh. A cell only adds something to click on and its marks.
+    private void InitializeOnLand(BattleCell cell, Vector3 center, Material overlayMaterial, BattleGround land)
+    {
+        onLand = true;
+        var middle = new Vector2(center.x, center.z);
+        bool water = cell.IsWater || cell.HasRiver;
+        var terrain = new GameObject("Terrain", typeof(MeshCollider));
+        terrain.transform.SetParent(transform, false); terrain.transform.localPosition = new Vector3(0f, -center.y, 0f);
+        groundMesh = BattlefieldScenery.ToMesh(land.Sheet(middle, 1f, 0f, water), "Battlefield Cell");
+        terrain.GetComponent<MeshCollider>().sharedMesh = groundMesh;
+        var marks = new GameObject("Overlay", typeof(MeshFilter), typeof(MeshRenderer));
+        marks.transform.SetParent(transform, false); marks.transform.localPosition = new Vector3(0f, -center.y, 0f);
+        overlayMesh = BattlefieldScenery.ToMesh(land.Sheet(middle, .965f, .06f, water), "Battlefield Cell Mark");
+        marks.GetComponent<MeshFilter>().sharedMesh = overlayMesh;
+        overlay = marks.GetComponent<MeshRenderer>(); overlay.sharedMaterial = overlayMaterial;
+        overlay.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        properties = new MaterialPropertyBlock();
+        SetOverlay(BattlePresenter.CellOverlay.None, false);
     }
 
     private Mesh CreateReliefMesh(BattleBoardLayout layout, Vector3 center, float height, float footprint, bool deformBottom)
@@ -90,7 +113,10 @@ public sealed class BattleCellView : MonoBehaviour, IPointerClickHandler, IPoint
         if (overlayApplied && appliedOverlay == state && appliedSelected == selected) return;
         overlayApplied = true; appliedOverlay = state; appliedSelected = selected;
         Color color = selected ? new Color(1f,.75f,.12f,.75f) : OverlayColor(state);
-        properties.Clear(); properties.SetColor("_BaseColor", color); properties.SetColor("_UnlitColor", color); overlay.SetPropertyBlock(properties);
+        if (onLand) color.a = Mathf.Min(1f, color.a * 1.6f);
+        properties.Clear(); properties.SetColor("_BaseColor", color); properties.SetColor("_UnlitColor", color);
+        if (onLand) properties.SetVector("_Shape", selected ? new Vector4(.12f, .8f, 1f, .04f) : new Vector4(.17f, .9f, .6f, .05f));
+        overlay.SetPropertyBlock(properties);
         overlay.enabled = selected || state != BattlePresenter.CellOverlay.None;
     }
     private void SetGroundSurface(BattleCell cell,BattleGroundSurface surface)

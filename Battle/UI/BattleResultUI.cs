@@ -64,6 +64,21 @@ public sealed class BattleResultUI : MonoBehaviour
 
         Build();
         if (panel == null) return;
+        if (result.WasAutoResolved && !restoring && isActiveAndEnabled) { StartCoroutine(ShowAfterTheFight(result, preview)); return; }
+        ShowNow(result, preview);
+    }
+
+    private bool restoring;
+
+    // On the map the beaten fall and the winners cheer first.
+    private System.Collections.IEnumerator ShowAfterTheFight(BattleResult result, EngagementPreview preview)
+    {
+        yield return new WaitForSecondsRealtime(2.6f);
+        if (manager != null && manager.PendingResult == result) ShowNow(result, preview);
+    }
+
+    private void ShowNow(BattleResult result, EngagementPreview preview)
+    {
 
         // Counts are whole tactical units, not individual soldier casualties.
         var attacker = new int[3];
@@ -136,7 +151,7 @@ public sealed class BattleResultUI : MonoBehaviour
         return false;
     }
 
-    public void PresentRestored(BattleResult result) => Show(result);
+    public void PresentRestored(BattleResult result) { restoring = true; try { Show(result); } finally { restoring = false; } }
 
     private void Continue()
     {

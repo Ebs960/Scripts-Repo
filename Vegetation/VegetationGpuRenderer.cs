@@ -614,7 +614,7 @@ public sealed class VegetationGpuRenderer : IDisposable
         batch = new ModelBatch
         {
             model = model,
-            picked = model.category == VegetationCategory.Tree || model.category == VegetationCategory.DeadTree,
+            picked = model.category == VegetationCategory.Tree || model.category == VegetationCategory.DeadTree || model.category == VegetationCategory.Cactus,
             chunks = new List<VegetationInstance>[_chunkBounds.Length],
             chunkStart = new int[_chunkBounds.Length + 1],
             ranges = new GraphicsBuffer[Mathf.Max(1, model.lods.Count)],

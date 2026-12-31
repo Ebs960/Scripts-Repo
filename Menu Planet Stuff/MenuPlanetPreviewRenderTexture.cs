@@ -24,6 +24,15 @@ public class MenuPlanetPreviewRenderTexture : MonoBehaviour
         RebuildRenderTexture();
     }
 
+    /// <summary>Lets the camera see only the middle of its view, in a square picture of the given size, so that the planet fills it sharply.</summary>
+    public void ShowMiddle(float part, int size)
+    {
+        if (previewCamera == null || (textureWidth == size && textureHeight == size)) return;
+        previewCamera.fieldOfView = 2f * Mathf.Rad2Deg * Mathf.Atan(Mathf.Tan(previewCamera.fieldOfView * 0.5f * Mathf.Deg2Rad) * part);
+        textureWidth = textureHeight = size;
+        RebuildRenderTexture();
+    }
+
     public void RebuildRenderTexture()
     {
         ReleaseTexture();

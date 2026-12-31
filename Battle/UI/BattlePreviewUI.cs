@@ -4,7 +4,7 @@ using System.Text;
 using UnityEngine;
 
 /// <summary>Non-destructive pre-battle confrontation controller. The screen itself is an authored prefab.</summary>
-public sealed class BattlePreviewUI : MonoBehaviour
+public sealed partial class BattlePreviewUI : MonoBehaviour
 {
     private const string PlanetaryResource = BattleUIUtil.ResourceFolder + "BattleConfrontationPanel";
     private const string SpaceResource = BattleUIUtil.ResourceFolder + "BattleSpaceConfrontationPanel";
@@ -49,6 +49,7 @@ public sealed class BattlePreviewUI : MonoBehaviour
     private void Show(EngagementPreview value)
     {
         if(value==null)return;
+        if(RoyalStyleOn){preview=value;royalForecast=null;BeginPreviewMusic(value);PopulateCommanderChoices(value);ShowRoyal();RefreshForecast();return;}
         var next=value.Theater==BattleTheater.DeepSpace&&spacePanel!=null?spacePanel:planetaryPanel;
         if(next==null)return;
         if(panel!=null&&panel!=next)panel.gameObject.SetActive(false);
@@ -67,6 +68,7 @@ public sealed class BattlePreviewUI : MonoBehaviour
         if (manager != null && manager.IsBattleActive) previewMusicCiv = null;
         else RestorePreviewMusic();
         preview = null;
+        HideRoyal();
         if (panel != null) panel.gameObject.SetActive(false);
     }
 
@@ -92,11 +94,12 @@ public sealed class BattlePreviewUI : MonoBehaviour
     private void RefreshForecast()
     {
         if(forecastRoutine!=null)StopCoroutine(forecastRoutine);
-        panel.SetForecastPending();
+        if(!RoyalStyleOn)panel.SetForecastPending();
         forecastRoutine=StartCoroutine(estimator.Estimate(manager,preview,ShowForecast));
     }
     private void ShowForecast(BattleAutoResolveForecast f)
     {
+        if(RoyalStyleOn){if(f!=null&&preview!=null){royalForecast=f;DrawRoyal();if(!f.IsProvisional)forecastRoutine=null;}return;}
         if(f==null||preview==null||panel==null)return;int a=Mathf.RoundToInt(f.AttackerWinProbability*100);
         string advantage = f.IsProvisional ? $"Provisional ({f.SimulationCount} samples): {f.AdvantageLabel}" : f.AdvantageLabel;
         panel.SetForecast(a,advantage,$"Expected soldier losses:  Attacker {f.EstimatedAttackerSoldierLosses:N0}   Defender {f.EstimatedDefenderSoldierLosses:N0}",JoinFactors(f.AttackerFactors,f.DefenderFactors));
@@ -136,6 +139,7 @@ public sealed class BattlePreviewUI : MonoBehaviour
     private void NextRole(){commandRoleIndex=(commandRoleIndex+1)%System.Enum.GetValues(typeof(CommandRole)).Length;RefreshCommanderSelection();}
     private void RefreshCommanderSelection()
     {
+        if(RoyalStyleOn){DrawRoyal();return;}
         panel.SetCommanderSectionVisible(commanderChoices.Count>0);
         if(commanderChoices.Count==0)return;
         var c=commanderChoices[commanderChoiceIndex];var role=(CommandRole)commandRoleIndex;

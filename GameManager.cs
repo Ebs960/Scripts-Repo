@@ -2705,6 +2705,10 @@ public class GameManager : MonoBehaviour
         Time.timeScale = 1f;
         OnGameEnded?.Invoke();
 
+        // Commanders and units in waiting belong to this game, not to the next one.
+        if (MilitaryCommanderAssignmentService.Instance != null) Destroy(MilitaryCommanderAssignmentService.Instance.gameObject);
+        if (BattleRecoveryHoldingService.Instance != null) Destroy(BattleRecoveryHoldingService.Instance.gameObject);
+
         // PERFORMANCE FIX: Clean up memory before scene transition
         CleanupMemory();
 
@@ -3217,6 +3221,8 @@ public class GameManager : MonoBehaviour
                             if (structure != null) savedBand.builtStructureIds.Add(structure.name);
                         foreach (var unit in band.Garrison)
                             if (unit != null) savedBand.garrisonCombatUnitPersistentIds.Add(unit.PersistentId);
+                        savedBand.people = band.CapturePeople();
+                        savedBand.hasAttackedThisTurn = band.HasAttackedThisTurn;
                         snapshot.bands.Add(savedBand);
                     }
                 }
@@ -4315,6 +4321,7 @@ public class GameManager : MonoBehaviour
                 band.SetMoveOrder(saved.moveOrderDestination, saved.moveOrderPath, saved.moveOrderNextStep);
             band.RestoreActionState(saved.hasFishedThisTurn, saved.hasGatheredThisTurn, saved.populationGrowthRemainder,
                 saved.hasPackedThisTurn, saved.hasEncampedThisTurn);
+            band.RestorePeople(saved.people, saved.hasAttackedThisTurn);
             foreach (string unitId in saved.garrisonCombatUnitPersistentIds ?? new List<string>())
             {
                 var unit = UnitRegistry.GetByPersistentId(unitId)?.GetComponent<CombatUnit>();

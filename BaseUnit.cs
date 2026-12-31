@@ -872,6 +872,7 @@ public abstract class BaseUnit : MonoBehaviour
     protected static readonly int hitHash = Animator.StringToHash("Hit");
     protected static readonly int deathHash = Animator.StringToHash("Death");
     protected static readonly int routHash = Animator.StringToHash("Rout");
+    protected static readonly int victoryHash = Animator.StringToHash("Victory");
     protected static readonly int isFortifiedHash = Animator.StringToHash("IsFortified");
 
 
@@ -898,6 +899,41 @@ public abstract class BaseUnit : MonoBehaviour
         DistributeEquipmentToSoldiers();
         if (animator != null)
             soldierGroup.SyncBoolParametersFrom(animator);
+    }
+
+    /// <summary>Size of this unit's figures on the campaign map compared to the size of its prefab.</summary>
+    internal float CampaignScale { get; private set; } = 1f;
+
+    internal void ShrinkForCampaign(float size)
+    {
+        if (size <= 0f || Mathf.Approximately(size, CampaignScale)) return;
+        float change = size / CampaignScale;
+        CampaignScale = size;
+        transform.localScale *= change;
+        // It stays as easy to click as before.
+        foreach (var collider in GetComponents<Collider>())
+            switch (collider)
+            {
+                case BoxCollider box: box.size /= change; box.center /= change; break;
+                case SphereCollider ball: ball.radius /= change; ball.center /= change; break;
+                case CapsuleCollider capsule: capsule.radius /= change; capsule.height /= change; capsule.center /= change; break;
+            }
+        visualLodState?.RestoreAndInvalidate();
+    }
+
+    internal UnitVisualLodLevel VisualLevel => visualLodState != null ? visualLodState.Level : UnitVisualLodLevel.Full;
+
+    internal SoldierGroup OpenSoldierGroup()
+    {
+        if (soldierGroup == null) soldierGroup = GetComponent<SoldierGroup>();
+        if (soldierGroup == null) soldierGroup = gameObject.AddComponent<SoldierGroup>();
+        visualLodState?.RestoreAndInvalidate();
+        return soldierGroup;
+    }
+
+    internal void SyncSoldiers(SoldierGroup group)
+    {
+        if (animator != null) group.SyncBoolParametersFrom(animator);
     }
 
     private UnitAnimationDriver animationDriver;
@@ -967,7 +1003,7 @@ public abstract class BaseUnit : MonoBehaviour
     }
 
     public UnitAnimationProfile ResolveWeaponAnimation(EquipmentData weapon) =>
-        GetAnimationDriver().Resolve(weapon, _equippedShield != null);
+        (UnitDataAsset is CombatUnitData kind ? kind.AnimationFor(weapon) : null) ?? GetAnimationDriver().Resolve(weapon, _equippedShield != null);
 
     protected void PlayWeaponAnimation(EquipmentData weapon, bool ranged)
     {
@@ -981,6 +1017,9 @@ public abstract class BaseUnit : MonoBehaviour
         GetAnimationDriver().SetBool(hash, value);
         soldierGroup?.ForwardBool(hash, value);
     }
+
+    /// <summary>The whole formation cheers after a battle it has won.</summary>
+    public void CelebrateBattle() { if (currentHealth > 0 && gameObject.activeInHierarchy) SetAnimatorTriggerForFormation(victoryHash); }
 
     protected void SetAnimatorTriggerForFormation(int hash)
     {
@@ -1001,15 +1040,21 @@ public abstract class BaseUnit : MonoBehaviour
     /// </summary>
     protected void DistributeEquipmentToSoldiers()
     {
-        if (soldierGroup == null) return;
-        soldierGroup.DistributeEquipment(
+        if (soldierGroup != null) DressSoldiers(soldierGroup);
+    }
+
+    /// <summary>Gives this unit's equipment to its people in a formation, which may be that of the army it belongs to.</summary>
+    internal void DressSoldiers(SoldierGroup group)
+    {
+        group.DistributeEquipment(
             _equippedWeapon,
             _equippedProjectileWeapon,
             _equippedShield,
             _equippedArmor,
             _equippedMiscellaneous,
             ResolveArmorModelVisualPrefab(),
-            EquipmentVisualCulture);
+            EquipmentVisualCulture,
+            this);
     }
 
     #endregion
@@ -3035,7 +3080,7 @@ public abstract class BaseUnit : MonoBehaviour
         CleanupAllStatusEffects();
 
         // Destroy with delay for death animation
-        Destroy(gameObject, 2.5f);
+        BattleAftermath.WhenSeen(() => { if (this != null) Destroy(gameObject, 2.5f); });
     }
 
     /// <summary>
@@ -3525,6 +3570,7 @@ public abstract class BaseUnit : MonoBehaviour
         SetAnimatorBoolForFormation(isWalkingHash, walking);
         SetAnimatorBoolForFormation(UnitAnimationDriver.Idle, !walking);
         isMoving = walking;
+        if (walking) UnitSounds.Moves(this);
         _walkingStuckFrames = 0; // reset failsafe counter on any explicit state change
         if (!walking)
         {

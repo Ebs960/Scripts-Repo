@@ -162,6 +162,21 @@ public class CombatUnitData : ScriptableObject
     [Tooltip("Random pitch variation range (±) applied to select sound for variety.")]
     [Range(0f, 0.3f)]
     public float selectPitchVariation = 0.08f;
+    [Tooltip("What this unit sounds like on the move. Automatic goes by its type, mount and armor.")]
+    public UnitMovementSound movementSound = UnitMovementSound.Automatic;
+
+    [Header("Versatile fighters")]
+    [Tooltip("For units that can hold very different weapons: how they fight with each kind. Unarmed, Club, Polearm (also knives and the like) and Javelin are looked up here before the common profiles.")]
+    public UnitAnimationProfile[] weaponAnimations;
+
+    public UnitAnimationProfile AnimationFor(EquipmentData weapon)
+    {
+        if (weaponAnimations == null || weaponAnimations.Length == 0) return null;
+        UnitWeaponFamily family = weapon == null ? UnitWeaponFamily.Unarmed : BaseUnit.IsProjectileWeapon(weapon) ? UnitWeaponFamily.Javelin
+            : UnitAnimationProfile.FamilyOf(weapon) == UnitWeaponFamily.Club ? UnitWeaponFamily.Club : UnitWeaponFamily.Polearm;
+        foreach (UnitAnimationProfile profile in weaponAnimations) if (profile != null && profile.family == family) return profile;
+        return null;
+    }
     
     // MEMORY FIX: Lazy icon loading - icons are large textures that shouldn't load automatically
     // When ScriptableObjects load, they auto-load all referenced assets including sprites/textures

@@ -118,6 +118,7 @@ MonoBehaviour:
     scavengedWoodCapacity: 2
     scavengedWoodRecoveryTurns: 6
   visionRange: 2
+  peopleUnit: {fileID: 11400000, guid: 17b8cb6d3eb553c7f4bb1df8ed9355d1, type: 2}
   baseGarrisonCapacity: 4
   startingGarrison:
   - unit: {fileID: 11400000, guid: 792bc24fe24e7854ba78a98f1079695c, type: 2}

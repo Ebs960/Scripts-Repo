@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>The trees that <see cref="ProceduralTreeMeshes"/> can grow.</summary>
-public enum TreeSpecies { Oak, Birch, Linden, Spruce, Pine, Kapok, Palm, Baobab, Acacia, Mangrove, DeadSpire, DeadOak, Stump }
+public enum TreeSpecies { Oak, Birch, Linden, Spruce, Pine, Kapok, Palm, Baobab, Acacia, Mangrove, DeadSpire, DeadOak, Stump, Saguaro, OrganPipe, PricklyPear, BarrelCactus }
 
 /// <summary>
 /// Grows trees in code: trunk, limbs and solid clumps of leaves, at three levels of detail that share one shape.
@@ -298,6 +298,100 @@ public static class ProceduralTreeMeshes
                     }
             }
         }
+
+        /// <summary>A pleated column of a cactus along a path, closed by a dome. Light runs down its ribs.</summary>
+        public void Column(Vector3[] path, float radius, int ribs, Color color, float foot = 0.86f, float squat = 1f)
+        {
+            bool pleats = level == 0;
+            int sides = pleats ? ribs * 2 : level == 1 ? 7 : 5, dome = level == 0 ? 4 : level == 1 ? 2 : 1, body = path.Length, rings = body + dome, first = data.vertices.Count;
+            Vector3 u = Vector3.right, v = Vector3.forward, axis = Vector3.up;
+            float along = 0f, length = 0f;
+            for (int i = 1; i < body; i++) length += (path[i] - path[i - 1]).magnitude;
+            for (int i = 0; i < rings; i++)
+            {
+                float round = 1f;
+                Vector3 center;
+                if (i < body)
+                {
+                    axis = (path[Mathf.Min(body - 1, i + 1)] - path[Mathf.Max(0, i - 1)]).normalized;
+                    if (i == 0) Frame(axis, out u, out v);
+                    else
+                    {
+                        u = (u - axis * Vector3.Dot(u, axis)).normalized;
+                        v = Vector3.Cross(axis, u);
+                        along += (path[i] - path[i - 1]).magnitude;
+                    }
+                    center = path[i];
+                    round = Mathf.Lerp(foot, 1f, Mathf.Clamp01(along / Mathf.Max(0.001f, length) * 4f));
+                }
+                else
+                {
+                    float angle = (i - body + 1f) / dome * Mathf.PI * 0.5f;
+                    center = path[body - 1] + axis * (radius * squat * Mathf.Sin(angle));
+                    round = Mathf.Max(0.04f, Mathf.Cos(angle));
+                }
+                bool top = i >= body;
+                float up = top ? (i - body + 1f) / dome : 0f, high = Mathf.Clamp01(center.y / height);
+                for (int s = 0; s <= sides; s++)
+                {
+                    float angle = s * Mathf.PI * 2f / sides;
+                    Vector3 direction = u * Mathf.Cos(angle) + v * Mathf.Sin(angle);
+                    bool groove = pleats && (s & 1) == 1;
+                    float r = radius * round * (groove ? 0.80f : 1f);
+                    // The crest of a rib is pale with spines, the groove between two is dark.
+                    Color c = pleats ? groove ? Shade(color, 0.60f) : new Color(color.r * 1.22f, color.g * 1.14f, color.b * 1.16f, 1f) : color;
+                    c = Shade(c, Mathf.Lerp(0.74f, 1.06f, high) * Mathf.Lerp(1f, 1.14f, up));
+                    c.a = 0.04f * high;
+                    Vertex(center + direction * r, direction * (top ? round + 0.15f : 1f) + axis * (up * 1.2f), c, new Vector2(0.52f + 0.46f * Mathf.Abs(((s * 2f / sides) % 2f) - 1f), along * 1.6f));
+                }
+            }
+            for (int i = 0; i < rings - 1; i++)
+                for (int s = 0; s < sides; s++)
+                {
+                    int a = first + i * (sides + 1) + s, b = a + 1, c = a + sides + 1, d = c + 1;
+                    Face(a, c, b);
+                    Face(b, c, d);
+                }
+        }
+
+        /// <summary>One pad of a prickly pear: thick in the middle, thin at the rim. Returns its tip.</summary>
+        public Vector3 Pad(Vector3 root, Vector3 up, Vector3 face, float length, float width, float thick, Color color)
+        {
+            int points = level == 0 ? 12 : level == 1 ? 8 : 6;
+            Vector3 side = Vector3.Cross(up, face).normalized, middle = root + up * (length * 0.54f);
+            for (int half = 0; half < 2; half++)
+            {
+                Vector3 outward = half == 0 ? face : -face;
+                Color lit = Shade(color, Mathf.Lerp(0.86f, 1.14f, Mathf.Clamp01(middle.y / height)));
+                lit.a = 0.05f;
+                int hub = Vertex(middle + outward * thick, outward, Shade(lit, 1.04f), new Vector2(0.75f, 0.5f)), ring = data.vertices.Count;
+                for (int s = 0; s <= points; s++)
+                {
+                    float angle = s * Mathf.PI * 2f / points, x = Mathf.Sin(angle), y = -Mathf.Cos(angle);
+                    float reach = y < 0f ? Mathf.Lerp(1f, 0.55f, y * y) : 1f; // narrow at the foot
+                    Vector3 out_ = side * x + up * y;
+                    Color rim = new Color(lit.r * 1.12f, lit.g * 1.04f, lit.b * 0.92f, 0.05f);
+                    Vertex(middle + side * (x * width * 0.5f * reach) + up * (y * length * 0.5f), out_ * 0.8f + outward * 0.7f, Shade(rim, y > 0f ? 1.08f : 0.84f), new Vector2(0.75f + 0.2f * x, 0.5f + 0.2f * y));
+                }
+                for (int s = 0; s < points; s++) Face(hub, ring + s, ring + s + 1);
+            }
+            return root + up * length;
+        }
+
+        /// <summary>A small fruit or flower.</summary>
+        public void Bud(Vector3 at, Vector3 up, float size, Color color)
+        {
+            Frame(up, out Vector3 u, out Vector3 v);
+            int tip = Vertex(at + up * size, up, Shade(color, 1.15f), new Vector2(0.75f, 0.2f)), ring = data.vertices.Count;
+            for (int s = 0; s <= 5; s++)
+            {
+                float angle = s * Mathf.PI * 2f / 5f;
+                Vector3 out_ = u * Mathf.Cos(angle) + v * Mathf.Sin(angle);
+                Vertex(at + out_ * (size * 0.42f) + up * (size * 0.45f), out_ + up * 0.3f, color, new Vector2(0.75f, 0.3f));
+            }
+            int foot = Vertex(at, -up, Shade(color, 0.6f), new Vector2(0.75f, 0.4f));
+            for (int s = 0; s < 5; s++) { Face(tip, ring + s, ring + s + 1); Face(foot, ring + s, ring + s + 1); }
+        }
     }
 
     /// <summary>The shape of a tree that carries its leaves in clumps at the ends of its limbs. Lengths are in tree heights of 1.</summary>
@@ -350,11 +444,25 @@ public static class ProceduralTreeMeshes
             case TreeSpecies.DeadOak:
                 DeadOak(g, ref rng);
                 break;
+            case TreeSpecies.Saguaro:
+                Saguaro(g, ref rng);
+                break;
+            case TreeSpecies.OrganPipe:
+                OrganPipe(g, ref rng);
+                break;
+            case TreeSpecies.PricklyPear:
+                PricklyPear(g, ref rng);
+                break;
+            case TreeSpecies.BarrelCactus:
+                Barrels(g, ref rng);
+                break;
             default:
                 g.SetHeight(1f);
                 g.Limb(new[] { Vector3.zero, new Vector3(0f, 0.045f, 0f), new Vector3(0.004f, 0.085f, 0.003f) }, new[] { 0.062f, 0.050f, 0.047f }, level == 0 ? 9 : 6, Rgb(100, 84, 58), 1.1f, 5, rng.Next() * 6f, cap: true, darkEnd: 0.95f);
                 break;
         }
+        if (species == TreeSpecies.PricklyPear || species == TreeSpecies.BarrelCactus)
+            for (int i = 0; i < g.data.vertices.Count; i++) g.data.vertices[i] *= 1.4f; // a little larger than life, or nobody would see them
         // The foot reaches into the ground, so that no gap opens on the lower side of a slope.
         List<Vector3> points = g.data.vertices;
         for (int i = 0; i < points.Count; i++)
@@ -628,6 +736,83 @@ public static class ProceduralTreeMeshes
                 Vector3 root = where < 0.5f ? Vector3.Lerp(start, middle, where * 2f) : Vector3.Lerp(middle, end, where * 2f - 1f);
                 g.Limb(new[] { root, root + Around(angle + swing * 0.95f) * length + Vector3.up * (length * rise) }, new[] { thick * 0.36f, 0f }, 3, g.bark, darkEnd: 0.85f);
             }
+        }
+    }
+
+    // ------------------------------------------------------------------ cactuses
+
+    private static void Saguaro(Grower g, ref Rng rng)
+    {
+        float height = rng.Range(0.46f, 0.60f), radius = rng.Range(0.029f, 0.035f), lean = rng.Next() * 6.28f, turn = rng.Next() * 6.28f;
+        Color skin = Rgb(96, 122, 70);
+        g.SetHeight(height);
+        Vector3 On(float t) => Around(lean) * (0.012f * t * t) + Vector3.up * (height * t);
+        g.Column(g.level == 2 ? new[] { On(0f), On(0.94f) } : new[] { On(0f), On(0.12f), On(0.45f), On(0.94f) }, radius, 9, skin, 0.80f);
+        if (g.level == 0) for (int i = 0; i < 4; i++) g.Bud(On(0.985f) + Around(turn + i * 1.7f) * (radius * 0.45f), (Vector3.up + Around(turn + i * 1.7f) * 0.6f).normalized, 0.014f, Rgb(214, 74, 88));
+        int arms = 1 + (int)(rng.Next() * 3.4f);
+        for (int i = 0; i < 4; i++)
+        {
+            float angle = turn + i * Golden, from = rng.Range(0.36f, 0.60f), reach = rng.Range(0.062f, 0.085f), rise = height * rng.Range(0.20f, 0.42f), thick = radius * rng.Range(0.62f, 0.78f);
+            if (i >= arms) continue;
+            Vector3 start = On(from) + Around(angle) * (radius * 0.5f), elbow = On(from) + Around(angle) * reach, up = elbow + Vector3.up * (thick * 1.6f), tip = new Vector3(elbow.x, Mathf.Min(height * 0.93f, elbow.y + rise), elbow.z);
+            if (g.level == 2) { g.Column(new[] { start, elbow + Vector3.up * thick, tip }, thick, 7, skin, 1f); continue; }
+            g.Column(new[] { start, Vector3.Lerp(start, elbow, 0.62f) - Vector3.up * (thick * 0.15f), elbow + Vector3.up * (thick * 0.45f), up + Vector3.up * thick, tip }, thick, 7, skin, 1f);
+            if (g.level == 0) g.Bud(tip + Vector3.up * (thick * 0.9f), Vector3.up, 0.013f, Rgb(222, 88, 96));
+        }
+    }
+
+    private static void OrganPipe(Grower g, ref Rng rng)
+    {
+        const float height = 0.36f;
+        Color skin = Rgb(92, 120, 80);
+        g.SetHeight(height);
+        float turn = rng.Next() * 6.28f;
+        int pipes = g.level == 2 ? 6 : 9;
+        for (int i = 0; i < pipes; i++)
+        {
+            float t = i / (float)pipes, angle = turn + i * Golden, reach = 0.115f * Mathf.Sqrt(t), tall = height * rng.Range(0.62f, 1f) * (1f - 0.22f * t), thick = rng.Range(0.017f, 0.021f);
+            Vector3 foot = Around(angle) * (reach * 0.35f), bow = Around(angle) * (reach * 0.85f) + Vector3.up * (tall * 0.22f), tip = Around(angle) * reach + Vector3.up * tall;
+            g.Column(g.level == 2 ? new[] { foot, tip } : new[] { foot, bow, Vector3.Lerp(bow, tip, 0.5f), tip }, thick * (g.level == 2 ? 1.25f : 1f), 6, i % 3 == 0 ? new Color(skin.r * 1.06f, skin.g * 1.02f, skin.b * 0.92f, 1f) : skin, 0.9f);
+        }
+    }
+
+    private static void PricklyPear(Grower g, ref Rng rng)
+    {
+        g.SetHeight(0.20f);
+        float turn = rng.Next() * 6.28f;
+        Color fruit = Rgb(188, 44, 84), flower = Rgb(236, 190, 60);
+        int stems = 4;
+        for (int i = 0; i < stems; i++)
+        {
+            float angle = turn + i * 1.75f, away = rng.Range(0.02f, 0.055f), size = rng.Range(0.060f, 0.078f), spin = rng.Next() * 6.28f;
+            Color skin = Color.Lerp(Rgb(104, 134, 76), Rgb(126, 140, 70), rng.Next());
+            Vector3 up = (Vector3.up + Around(angle) * rng.Range(0.15f, 0.45f)).normalized, face = Vector3.Cross(up, Around(spin)).normalized;
+            Vector3 top = g.Pad(Around(angle) * away - Vector3.up * 0.008f, up, face, size, size * 0.82f, size * 0.13f, skin);
+            for (int k = 0; k < 3; k++)
+            {
+                float swing = (k - 1) * rng.Range(0.6f, 0.95f), grow = rng.Range(0.66f, 0.88f), twist = rng.Range(-0.7f, 0.7f), bloom = rng.Next();
+                if (g.level == 2 && k == 1) continue;
+                Vector3 side = Vector3.Cross(up, face).normalized, way = (up * Mathf.Cos(swing) + side * Mathf.Sin(swing) + Vector3.up * 0.25f).normalized;
+                Vector3 look = (face + side * twist).normalized; look = (look - way * Vector3.Dot(look, way)).normalized;
+                Vector3 root = top - up * (size * (0.06f + 0.22f * Mathf.Abs(Mathf.Sin(swing)))) + side * (Mathf.Sin(swing) * size * 0.34f);
+                Vector3 end = g.Pad(root, way, look, size * grow, size * grow * 0.84f, size * grow * 0.12f, skin);
+                if (g.level == 0 && bloom > 0.3f)
+                    for (int f = -1; f <= 1; f++) g.Bud(end - way * (size * 0.05f * Mathf.Abs(f) * 1.6f) + Vector3.Cross(way, look) * (f * size * 0.17f), (way + Vector3.Cross(way, look) * (f * 0.5f)).normalized, 0.014f, bloom > 0.72f && f == 0 ? flower : fruit);
+            }
+        }
+    }
+
+    private static void Barrels(Grower g, ref Rng rng)
+    {
+        g.SetHeight(0.15f);
+        float turn = rng.Next() * 6.28f;
+        for (int i = 0; i < 3; i++)
+        {
+            float angle = turn + i * 2.2f, size = i == 0 ? rng.Range(0.050f, 0.060f) : rng.Range(0.026f, 0.040f), away = i == 0 ? 0f : 0.058f + size, tall = size * rng.Range(0.7f, 1.1f);
+            Vector3 foot = Around(angle) * away;
+            g.Column(new[] { foot, foot + Vector3.up * (tall * 0.45f), foot + Vector3.up * tall }, size, 11, Rgb(112, 128, 66), 0.78f, 0.75f);
+            if (g.level > 0) continue;
+            for (int k = 0; k < 7; k++) g.Bud(foot + Vector3.up * (tall + size * 0.62f) + Around(turn + k * 0.9f) * (size * 0.34f), (Vector3.up + Around(turn + k * 0.9f) * 0.5f).normalized, size * 0.26f, k % 2 == 0 ? Rgb(236, 158, 48) : Rgb(222, 96, 50));
         }
     }
 

@@ -39,6 +39,6 @@ public sealed class CampaignBattleParty
     {
         return new CampaignBattleParty { Kind = CampaignBattlePartyKind.BandGarrison, Owner = band?.Owner,
             PlanetIndex = band != null ? band.PlanetIndex : -1, CampaignTileIndex = band != null ? band.CurrentTileIndex : -1,
-            CombatUnits = band != null ? band.Garrison.Where(x => x != null).ToList() : new List<CombatUnit>(), BandHost = band };
+            CombatUnits = band != null ? band.Fighters : new List<CombatUnit>(), BandHost = band };
     }
 }

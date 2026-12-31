@@ -21,6 +21,7 @@ public sealed class BattleUnitAnimator : MonoBehaviour
         foreach (var figure in figures)
         {
             var driver = new UnitAnimationDriver(figure, allLegacy: true, unscaled: true);
+            if (snapshot?.UnitData != null) driver.OwnProfile = snapshot.UnitData.AnimationFor(snapshot.VisualProjectileWeapon ?? snapshot.VisualWeapon);
             driver.Configure(snapshot?.VisualProjectileWeapon ?? snapshot?.VisualWeapon, snapshot?.VisualShield != null);
             drivers.Add(driver);
             foreach (var animator in figure.GetComponentsInChildren<Animator>(true))
@@ -76,6 +77,9 @@ public sealed class BattleUnitAnimator : MonoBehaviour
     }
     public void SetFortified(bool value) { foreach (var driver in drivers) driver.SetFortified(value); }
     public void Play(UnitAnimationAction action) { foreach (var driver in drivers) driver.Play(action); }
+    /// <summary>One soldier of the formation falls, or gets up again.</summary>
+    public void Fall(int figure) { if (figure >= 0 && figure < drivers.Count) drivers[figure].Play(UnitAnimationAction.Death); }
+    public void Rise(int figure) { if (figure >= 0 && figure < drivers.Count) drivers[figure].Revive(); }
 
     public void PlayAttack(BattleUnitSnapshot snapshot, int weaponIndex, bool ranged)
     {

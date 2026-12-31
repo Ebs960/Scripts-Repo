@@ -44,7 +44,7 @@ MonoBehaviour:
   attackBonus: 0
   defenseBonus: 0
   herdYieldBonuses: []
-  background: {fileID: 0}
+  background: {fileID: 21300000, guid: 254ca2bc582fd5f40a07abc3b84c11a9, type: 3}
   leaderAnimator: {fileID: 0}
   idleSprite: {fileID: 0}
   speakingSprite: {fileID: 0}

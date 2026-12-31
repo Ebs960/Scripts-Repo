@@ -11,7 +11,8 @@ public sealed class BattleParticipantCollector
         this.ruleset = ruleset;
     }
 
-    public bool TryBuildPreview(CombatUnit attacker, CombatUnit defender, out EngagementPreview preview)
+    /// <param name="anchorTile">Where the battle is fought when the defender lives in a camp and has no tile of its own.</param>
+    public bool TryBuildPreview(CombatUnit attacker, CombatUnit defender, out EngagementPreview preview, int anchorTile = -1)
     {
         preview = new EngagementPreview
         {
@@ -55,7 +56,7 @@ public sealed class BattleParticipantCollector
         }
 
         preview.PlanetIndex = decision.PlanetIndex;
-        preview.AnchorTile = decision.Theater == BattleTheater.DeepSpace ? defender.currentSpaceTileIndex : defender.currentTileIndex;
+        preview.AnchorTile = decision.Theater == BattleTheater.DeepSpace ? defender.currentSpaceTileIndex : anchorTile >= 0 ? anchorTile : defender.currentTileIndex;
         preview.RandomSeed = BattleSeedBuilder.Build(attacker, defender, decision, GameManager.Instance != null ? GameManager.Instance.currentTurn : 0);
 
         var attackerUnits = CollectArmyCombatUnits(attacker);
@@ -86,7 +87,7 @@ public sealed class BattleParticipantCollector
     {
         var attackerUnit = attacker?.CombatUnits?.FirstOrDefault(x => x != null && x.currentHealth > 0);
         var defenderUnit = defender?.CombatUnits?.FirstOrDefault(x => x != null && x.currentHealth > 0);
-        if (!TryBuildPreview(attackerUnit, defenderUnit, out preview)) return false;
+        if (!TryBuildPreview(attackerUnit, defenderUnit, out preview, defender != null ? defender.CampaignTileIndex : -1)) return false;
         preview.AttackerParty = attacker;
         preview.DefenderParty = defender;
         preview.PlanetIndex = defender.PlanetIndex;
