@@ -274,7 +274,7 @@ public class SoldierGroup : MonoBehaviour
                 figure.SetActive(true);
                 var soldier = AddSoldier(figure, squad.unit);
                 bool crowd = CampaignTroops.IsCrowd(squad.unit);
-                soldier.restYaw = ((float)variantRng.NextDouble() * 2f - 1f) * (herd ? 130f : crowd ? 55f : 5f);
+                soldier.restYaw = ((float)variantRng.NextDouble() * 2f - 1f) * (herd ? 130f : crowd ? 50f : 5f);
                 if (herd || crowd) soldier.lag = Mathf.Lerp(0.09f, 0.26f, (float)variantRng.NextDouble());
                 soldier.marchYaw = soldier.restYaw * (herd ? 0.1f : crowd ? 0.25f : 1f);
                 figure.transform.localRotation = Quaternion.Euler(0f, soldier.restYaw, 0f);

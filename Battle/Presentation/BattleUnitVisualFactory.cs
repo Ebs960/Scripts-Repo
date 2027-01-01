@@ -45,11 +45,24 @@ public static class BattleUnitVisualFactory
 
         var staging = new GameObject("Inactive visual staging");
         staging.SetActive(false);
+        // The people of a Band all have models of their own. A trained fighter only shows them how to hold a weapon, and leaves.
+        GameObject trained = null;
+        bool ownPeople = armorModelPrefab == null && snapshot.UnitData != null && snapshot.UnitData.variantsOnly && PickVariant(snapshot.TacticalSoldierVariants, random) != null;
+        if (ownPeople && leadSource != null)
+        {
+            trained = Object.Instantiate(leadSource, staging.transform);
+            trained.transform.localPosition = Vector3.zero;
+            trained.transform.localRotation = Quaternion.identity;
+            SanitizeVisualClone(trained, stripGameplay: true);
+            trained.SetActive(false);
+            trained.transform.SetParent(parent, false);
+            ApplyCampaignScale(trained, leadSource, leadSource, liveLead ? null : unitPrefab, campaignUnit);
+        }
         for (int i = 0; i < count; i++)
         {
             GameObject source = armorModelPrefab != null
                 ? armorModelPrefab
-                : i == 0 ? leadSource : PickVariant(snapshot.TacticalSoldierVariants, random);
+                : i == 0 && !ownPeople ? leadSource : PickVariant(snapshot.TacticalSoldierVariants, random);
             if (source == null && leadSource == null)
                 source = PickVariant(snapshot.TacticalSoldierVariants, random);
             if (source == null)
@@ -68,21 +81,25 @@ public static class BattleUnitVisualFactory
             {
                 if (liveLead && source == leadSource) RemoveClonedCampaignEquipment(source.transform, figure.transform, campaignUnit);
                 SanitizeVisualClone(figure, stripGameplay: true);
-                bool bare = i > 0 && source != leadSource && GiveBody(figure);
-                if (bare) GiveHands(figure, figures.Count > 0 ? figures[0] : null);
+                bool bare = (i > 0 || ownPeople) && source != leadSource && GiveBody(figure);
+                if (bare) GiveHands(figure, trained != null ? trained : figures.Count > 0 ? figures[0] : null);
                 AttachEquipment(figure, snapshot);
                 figure.transform.SetParent(parent, false);
             }
             else SanitizeVisualClone(figure);
             ApplyCampaignScale(figure, source, leadSource, liveLead ? null : unitPrefab, campaignUnit);
-            if (i > 0 && source != leadSource && figures.Count > 0) MatchHeight(figure, figures[0], parent, random);
+            if (trained != null) MatchHeight(figure, trained, parent, random);
+            else if (i > 0 && source != leadSource && figures.Count > 0) MatchHeight(figure, figures[0], parent, random);
             figure.SetActive(true);
             figures.Add(figure);
         }
 
         Object.Destroy(staging);
-        if (snapshot.UnitData != null && snapshot.UnitData.looseCrowd && figures.Count > 1) ArrangeCrowd(figures, snapshot.TacticalFormationSpacing, random);
-        else Arrange(figures, snapshot.TacticalFormationType, snapshot.TacticalFormationSpacing);
+        if (trained != null) Object.DestroyImmediate(trained);
+        float spacing = MakeRoom(figures, parent, snapshot.TacticalFormationSpacing);
+        bool herd = snapshot.UnitData != null && snapshot.UnitData.unitType == CombatCategory.Animal;
+        if ((herd || CampaignTroops.IsCrowd(snapshot.UnitData)) && figures.Count > 1) ArrangeCrowd(figures, spacing, herd ? 50f : 28f, random);
+        else Arrange(figures, snapshot.TacticalFormationType, spacing);
     }
 
     // ---- plain models of people, such as the men and women of a Band ----
@@ -401,18 +418,33 @@ public static class BattleUnitVisualFactory
         return top;
     }
 
-    // Fighters of the Stone Age know no rows.
-    private static void ArrangeCrowd(List<GameObject> figures, float authoredSpacing, System.Random random)
+    // Many horses or mammoths do not fit on one tile at full size. They become a little smaller, and nobody stands in his neighbor.
+    private static float MakeRoom(List<GameObject> figures, Transform parent, float authoredSpacing)
     {
         float spacing = Mathf.Max(.15f, authoredSpacing);
-        int columns = Mathf.CeilToInt(Mathf.Sqrt(figures.Count));
-        float side = Mathf.Min((columns + .5f) * spacing * 1.15f, MaximumFormationRadius * 1.9f);
-        var places = CampaignTroops.CrowdPlaces(figures.Count, Mathf.Min(spacing, side / columns), side, side * .9f, random);
+        if (figures.Count < 2 || figures[0] == null || !TryGetBodyBounds(figures[0], parent, out Bounds body)) return spacing;
+        float width = Mathf.Min(body.size.x, body.size.z), length = Mathf.Max(body.size.x, body.size.z);
+        float needed = figures.Count * width * length * 1.15f, room = Mathf.PI * MaximumFormationRadius * MaximumFormationRadius;
+        float size = needed > room ? Mathf.Clamp(Mathf.Sqrt(room / needed), .6f, 1f) : 1f;
+        if (size < .99f)
+            foreach (var figure in figures) if (figure != null) figure.transform.localScale *= size;
+        return Mathf.Max(spacing, (width * .45f + length * .4f) * size);
+    }
+
+    // A round mob without rows.
+    private static void ArrangeCrowd(List<GameObject> figures, float authoredSpacing, float turn, System.Random random)
+    {
+        float spacing = Mathf.Max(.15f, authoredSpacing), widest = 0f;
+        var bodies = new List<Vector2>();
+        foreach (var _ in figures) bodies.Add(new Vector2(spacing, spacing));
+        var places = CampaignTroops.Mob(bodies, null, random);
+        foreach (var place in places) widest = Mathf.Max(widest, place.magnitude);
+        float fit = widest > MaximumFormationRadius ? MaximumFormationRadius / widest : 1f;
         for (int i = 0; i < figures.Count; i++)
         {
             if (figures[i] == null) continue;
-            figures[i].transform.localPosition += places[i];
-            figures[i].transform.localRotation = Quaternion.Euler(0f, ((float)random.NextDouble() * 2f - 1f) * 24f, 0f) * figures[i].transform.localRotation;
+            figures[i].transform.localPosition += places[i] * fit;
+            figures[i].transform.localRotation = Quaternion.Euler(0f, ((float)random.NextDouble() * 2f - 1f) * turn, 0f) * figures[i].transform.localRotation;
         }
     }
 
@@ -509,6 +541,18 @@ public static class BattleUnitVisualFactory
             EquipmentVisualAttachment.Attach(item.transform, holder, data.equipmentType, pose);
             SanitizeVisualClone(item, stripGameplay: true);
         }
+    }
+
+    internal static Transform HandOf(GameObject figure) => figure != null ? FindHolder(figure.transform, new[] { "ProjectileWeaponHolder", "WeaponHolder", "Weapon Holder", "weaponHolder" }) : null;
+
+    /// <summary>How far the figures reach from the middle of their tile.</summary>
+    internal static float MeasureReach(List<GameObject> figures, Transform reference)
+    {
+        float reach = 0f;
+        foreach (var figure in figures)
+            if (figure != null && TryGetBodyBounds(figure, reference, out Bounds body))
+                reach = Mathf.Max(reach, new Vector2(body.center.x, body.center.z).magnitude + (body.extents.x + body.extents.z) * .3f);
+        return reach;
     }
 
     private static Transform FindHolder(Transform root, string[] names)

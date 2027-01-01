@@ -64,7 +64,7 @@ public sealed class BattlePresenter : MonoBehaviour
     }
     private void Refresh(){var session=manager?.ActiveBattle;if(session==null||Layout==null)return;RefreshOverlays();var live=liveUnitIds;live.Clear();createdViews.Clear();
         foreach(var unit in session.Units){if(unit==null)continue;live.Add(unit.UnitId);if(!unitViews.TryGetValue(unit.UnitId,out var view)||view==null){var go=new GameObject($"Tactical Unit {unit.UnitId}");go.transform.SetParent(unitsRoot,false);view=go.AddComponent<BattleUnitView>();view.Initialize(unit,manager?.TacticalCamera,Layout.Ground!=null&&unit.Domain==BattleDomain.Land?GroundUnder:null);unitViews[unit.UnitId]=view;createdViews.Add(unit);}
-            bool inCell=unit.CellIndex>=0&&unit.CellIndex<session.Map.CellCount;var detection=inCell?manager.GetDetectionLevel(session.ActiveSide,unit):BattleDetectionLevel.Undetected;bool visible=inCell&&unit.IsAliveAndActive&&(unit.Side==session.ActiveSide||detection>=BattleDetectionLevel.Detected)&&(!visibleDomain.HasValue||unit.Domain==visibleDomain);Vector3 local=inCell?Layout.GetUnitPosition(session,unit):Vector3.zero;view.Sync(unit,root.transform.TransformPoint(local),visible,selected==unit.CellIndex);SetLayerRecursively(view.transform, ResolveBattlefieldLayer());}
+            bool inCell=unit.CellIndex>=0&&unit.CellIndex<session.Map.CellCount;var detection=inCell?manager.GetDetectionLevel(session.ActiveSide,unit):BattleDetectionLevel.Undetected;bool visible=inCell&&unit.IsAliveAndActive&&(unit.Side==session.ActiveSide||detection>=BattleDetectionLevel.Detected)&&(!visibleDomain.HasValue||unit.Domain==visibleDomain);Vector3 local=inCell?Layout.GetUnitPosition(session,unit):Vector3.zero;view.Sync(unit,root.transform.TransformPoint(local),inCell,visible,selected==unit.CellIndex);SetLayerRecursively(view.transform, ResolveBattlefieldLayer());}
         FaceNewViewsTowardEnemy(session);
         WatchNearestEnemies(session);
         board.RefreshFortifications(session);
@@ -157,11 +157,80 @@ public sealed class BattlePresenter : MonoBehaviour
     {if(!unitViews.TryGetValue(action.UnitId,out var unit))yield break;Vector3 destination=action.TargetCell>=0?GetBattleCellWorldPosition(action.TargetCell,manager.GetBattleUnit(action.UnitId)?.Domain??BattleDomain.Land,manager.GetBattleUnit(action.UnitId)?.DepthBand??BattleDepthBand.Surface):unit.transform.position;if(action.TargetUnitId>=0&&unitViews.TryGetValue(action.TargetUnitId,out var host))destination=host.transform.position;unit.gameObject.SetActive(true);unit.Face(destination);yield return StartCoroutine(unit.Traverse(new[]{destination},5f));yield return new WaitForSecondsRealtime(.15f);unit.FinishPresentation(hide);}
 
     private System.Collections.IEnumerator PlayAttack(BattlePresentationEvent action)
-    {if(!unitViews.TryGetValue(action.UnitId,out var attacker))yield break;unitViews.TryGetValue(action.TargetUnitId,out var defender);var attackerState=manager.GetBattleUnit(action.UnitId);Vector3 target=defender!=null?defender.transform.position:GetBattleCellWorldPosition(action.TargetCell,attackerState?.Domain??BattleDomain.Land,attackerState?.DepthBand??BattleDepthBand.Surface);attacker.Face(target);if(action.IsRanged){attacker.PlayAttack(action.WeaponIndex, true);yield return attacker.WaitForProjectileRelease();Vector3 impactPoint=target+Vector3.up*(.3f*BattleBoardLayout.Scale);if(action.ProjectileCount>1){StartCoroutine(PlayProjectile(attacker.Snapshot,action.WeaponIndex,action.AttackProfile,attacker.ProjectileOrigin,impactPoint,false));yield return new WaitForSecondsRealtime(.12f);}yield return StartCoroutine(PlayProjectile(attacker.Snapshot,action.WeaponIndex,action.AttackProfile,attacker.ProjectileOrigin,impactPoint));}else yield return StartCoroutine(attacker.Strike(action.WeaponIndex));
-        if(defender!=null){if(action.Died)defender.PlayDeath();else defender.PlayHit();}foreach(var damage in action.SplashDamage)if(unitViews.TryGetValue(damage.TargetUnitId,out var splash)){if(damage.Died)splash.PlayDeath();else splash.PlayHit();}yield return new WaitForSecondsRealtime(action.Died ? .8f : .3f);if(defender!=null)defender.FinishPresentation(action.Died);
+    {
+        if(!unitViews.TryGetValue(action.UnitId,out var attacker))yield break;
+        unitViews.TryGetValue(action.TargetUnitId,out var defender);
+        var attackerState=manager.GetBattleUnit(action.UnitId);
+        Vector3 target=defender!=null?defender.transform.position:GetBattleCellWorldPosition(action.TargetCell,attackerState?.Domain??BattleDomain.Land,attackerState?.DepthBand??BattleDepthBand.Surface);
+        attacker.Face(target);
+        if(action.IsRanged||UnitSounds.Fires(attacker.Snapshot,action.WeaponIndex))yield return StartCoroutine(Shoot(attacker,defender,action.WeaponIndex,action.AttackProfile,action.ProjectileCount,target));
+        else
+        {
+            yield return StartCoroutine(attacker.CloseIn(defender));
+            yield return StartCoroutine(attacker.Strike(action.WeaponIndex));
+        }
+
+        UnitSounds.Hits(attacker.Snapshot,defender!=null?defender.Snapshot:null,action.WeaponIndex,action.IsRanged,target,attacker.Standing,true);
+        if(defender!=null){if(action.Died)defender.PlayDeath();else defender.PlayHit();}
+        foreach(var damage in action.SplashDamage)if(unitViews.TryGetValue(damage.TargetUnitId,out var splash)){if(damage.Died)splash.PlayDeath();else splash.PlayHit();}
+        yield return new WaitForSecondsRealtime(action.Died ? .8f : .3f);
+        if(defender!=null)defender.FinishPresentation(action.Died);
         foreach(var damage in action.SplashDamage)if(unitViews.TryGetValue(damage.TargetUnitId,out var splash))splash.FinishPresentation(damage.Died);
-        if(action.CounterAttack!=null){var counter=action.CounterAttack;var counterEvent=new BattlePresentationEvent{Type=BattlePresentationEventType.CounterAttack,UnitId=counter.AttackerUnitId,TargetUnitId=counter.TargetUnitId,WeaponIndex=counter.WeaponIndex,IsRanged=counter.IsRanged,Died=counter.Damage?.Died??false};if(unitViews.TryGetValue(counter.AttackerUnitId,out var counterView)&&unitViews.TryGetValue(counter.TargetUnitId,out var counterTarget)){Vector3 counterPoint=counterTarget.transform.position;counterView.Face(counterPoint);if(counter.IsRanged){counterView.PlayAttack(counter.WeaponIndex, true);yield return counterView.WaitForProjectileRelease();yield return StartCoroutine(PlayProjectile(counterView.Snapshot,counter.WeaponIndex,null,counterView.ProjectileOrigin,counterPoint+Vector3.up*(.3f*BattleBoardLayout.Scale)));}else yield return StartCoroutine(counterView.Strike(counter.WeaponIndex));if(counterEvent.Died)counterTarget.PlayDeath();else counterTarget.PlayHit();yield return new WaitForSecondsRealtime(counterEvent.Died ? .8f : .3f);counterTarget.FinishPresentation(counterEvent.Died);counterView.FinishPresentation();}}
-        attacker.FinishPresentation(action.CounterAttack?.Damage?.Died??false);}
+        // Everybody finishes his blow before the answer comes.
+        yield return StartCoroutine(attacker.FinishAttack());
+
+        var counter=action.CounterAttack;
+        bool attackerDied=counter?.Damage?.Died??false;
+        if(counter!=null&&unitViews.TryGetValue(counter.AttackerUnitId,out var counterView)&&unitViews.TryGetValue(counter.TargetUnitId,out var counterTarget))
+        {
+            Vector3 counterPoint=counterTarget.transform.position;
+            counterView.Face(counterPoint);
+            if(counter.IsRanged||UnitSounds.Fires(counterView.Snapshot,counter.WeaponIndex))yield return StartCoroutine(Shoot(counterView,counterTarget,counter.WeaponIndex,null,1,counterPoint));
+            else yield return StartCoroutine(counterView.Strike(counter.WeaponIndex));
+            UnitSounds.Hits(counterView.Snapshot,counterTarget.Snapshot,counter.WeaponIndex,counter.IsRanged,counterPoint,counterView.Standing,true);
+            if(attackerDied)counterTarget.PlayDeath();else counterTarget.PlayHit();
+            yield return new WaitForSecondsRealtime(attackerDied ? .8f : .3f);
+            yield return StartCoroutine(counterView.FinishAttack());
+            counterView.FinishPresentation();
+        }
+        if(!attackerDied)yield return StartCoroutine(attacker.StepBack());
+        attacker.FinishPresentation(attackerDied);
+    }
+
+    private BattleShots shots;
+    private readonly List<Vector3> muzzles=new(), marks=new();
+
+    /// <summary>Everybody of a unit fires. Returns when the first shot comes down.</summary>
+    private System.Collections.IEnumerator Shoot(BattleUnitView from,BattleUnitView to,int weaponIndex,BattleAttackProfile special,int projectiles,Vector3 target)
+    {
+        from.PlayAttack(weaponIndex,true);
+        yield return from.WaitForProjectileRelease();
+        var style=special!=null&&special.projectilePrefab!=null?BattleShots.Style.None:BattleShots.StyleOf(from.Snapshot,weaponIndex);
+        if(style==BattleShots.Style.None||shots==null)
+        {
+            Vector3 impactPoint=target+Vector3.up*(.3f*BattleBoardLayout.Scale);
+            if(projectiles>1){StartCoroutine(PlayProjectile(from.Snapshot,weaponIndex,special,from.ProjectileOrigin,impactPoint,false));yield return new WaitForSecondsRealtime(.12f);}
+            yield return StartCoroutine(PlayProjectile(from.Snapshot,weaponIndex,special,from.ProjectileOrigin,impactPoint));
+            yield break;
+        }
+        muzzles.Clear();marks.Clear();
+        from.Muzzles(style,target,muzzles);
+        if(to!=null)to.Marks(style,marks);
+        if(muzzles.Count==0)muzzles.Add(from.ProjectileOrigin);
+        if(marks.Count==0)marks.Add(target+Vector3.up*(.3f*BattleBoardLayout.Scale));
+        // Ammunition with a model of its own is fired as it is.
+        if(BattleShots.IsThrown(style)&&BattleProjectileVisualResolver.Resolve(from.Snapshot,weaponIndex,special).Prefab!=null)
+        {
+            int count=Mathf.Min(muzzles.Count,12);
+            for(int i=1;i<count;i++)StartCoroutine(FireLater(.28f*i/count,from.Snapshot,weaponIndex,muzzles[i],marks[i*5%marks.Count]));
+            yield return StartCoroutine(PlayProjectile(from.Snapshot,weaponIndex,special,muzzles[0],marks[0]));
+            yield break;
+        }
+        bool burst=from.Snapshot?.UnitData!=null&&from.Snapshot.UnitData.unitType==CombatCategory.MachineGun;
+        yield return shots.Fire(style,manager.TacticalCamera,muzzles,marks,to!=null?to.Floor:null,to!=null?to.Ground:BattleShotGround.Land,to!=null&&UnitSounds.Rings(to.Snapshot),burst);
+    }
+    private System.Collections.IEnumerator FireLater(float delay,BattleUnitSnapshot snapshot,int weaponIndex,Vector3 from,Vector3 to)
+    {yield return new WaitForSecondsRealtime(delay);yield return StartCoroutine(PlayProjectile(snapshot,weaponIndex,null,from,to,false));}
 
     private System.Collections.IEnumerator PlayProjectile(BattleUnitSnapshot snapshot,int weaponIndex,BattleAttackProfile specialProfile,Vector3 from,Vector3 to,bool showImpact=true)
     {
@@ -302,7 +371,7 @@ public sealed class BattlePresenter : MonoBehaviour
         return world;
     }
 
-    private void Build(){if(root!=null)return;root=new GameObject("Tactical Battlefield");root.transform.SetParent(transform,false);board=new GameObject("Hex Board").AddComponent<BattleBoardView>();board.transform.SetParent(root.transform,false);board.CellClicked+=(i,button)=>CellClicked?.Invoke(i,button);board.CellPointerEntered+=i=>CellPointerEntered?.Invoke(i);board.CellPointerExited+=i=>CellPointerExited?.Invoke(i);unitsRoot=new GameObject("Tactical Unit Visuals").transform;unitsRoot.SetParent(root.transform,false);root.SetActive(false);}
-    private void ClearUnits(){StopAllCoroutines();queueRoutine=null;presentationQueue.Clear();manager?.TacticalInput?.SetCommandInputLocked(false);foreach(var effect in temporaryEffects)if(effect!=null)Destroy(effect);temporaryEffects.Clear();ClearEffectPools();foreach(var p in unitViews)if(p.Value!=null)Destroy(p.Value.gameObject);unitViews.Clear();}
+    private void Build(){if(root!=null)return;root=new GameObject("Tactical Battlefield");root.transform.SetParent(transform,false);board=new GameObject("Hex Board").AddComponent<BattleBoardView>();board.transform.SetParent(root.transform,false);board.CellClicked+=(i,button)=>CellClicked?.Invoke(i,button);board.CellPointerEntered+=i=>CellPointerEntered?.Invoke(i);board.CellPointerExited+=i=>CellPointerExited?.Invoke(i);unitsRoot=new GameObject("Tactical Unit Visuals").transform;unitsRoot.SetParent(root.transform,false);shots=BattleShots.Create(root.transform,ResolveBattlefieldLayer());root.SetActive(false);}
+    private void ClearUnits(){StopAllCoroutines();queueRoutine=null;presentationQueue.Clear();manager?.TacticalInput?.SetCommandInputLocked(false);foreach(var effect in temporaryEffects)if(effect!=null)Destroy(effect);temporaryEffects.Clear();ClearEffectPools();if(shots!=null)shots.Clear();foreach(var p in unitViews)if(p.Value!=null)Destroy(p.Value.gameObject);unitViews.Clear();}
     private void Hide(){ClearUnits();if(board!=null)board.Clear();battleId=-1;if(root!=null)root.SetActive(false);}
 }

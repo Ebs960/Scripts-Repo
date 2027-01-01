@@ -390,6 +390,74 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
         return Mathf.Clamp01((float)GetCurrentObjectiveProgress(state) / target);
     }
 
+    /// <summary>
+    /// Every mission of a crisis that concerns this civilization, for a player who decides himself. <see cref="CanChooseMission"/>
+    /// tells which are hard or make no sense right now. Empty when there is nothing to choose.
+    /// </summary>
+    public List<MissionData> GetMissionsToChoose(Civilization civ, CrisisData crisis = null)
+    {
+        var result = new List<MissionData>();
+        var source = crisis != null ? crisis : activeCrisis;
+        int index = civ != null ? GetCivIndex(civ) : -1;
+        if (source?.crisisMissions == null || index < 0 || activeMissions.ContainsKey(index) || crisisParticipants.Contains(index) ||
+            (source == activeCrisis && !IsMissionSelectionOpen())) return result;
+        bool any = false;
+        foreach (var mission in source.crisisMissions)
+        {
+            if (mission == null || !MeetsParticipantRole(civ, mission.participantRole)) continue;
+            result.Add(mission);
+            any |= CanChooseMission(civ, mission, source, out _);
+        }
+        if (!any) result.Clear();
+        return result;
+    }
+
+    /// <summary>Whether a mission can be taken on. The remark says why not, or why it will be hard.</summary>
+    public bool CanChooseMission(Civilization civ, MissionData mission, CrisisData crisis, out string remark)
+    {
+        remark = null;
+        if (civ == null || mission == null) return false;
+        if (!MeetsPrerequisites(civ, mission)) { remark = "Your people do not know enough for this yet."; return false; }
+        if (!HasObjectiveBasis(mission, civ) || !HasNarrativeBasis(mission, civ)) { remark = WhyPointless(mission, civ); return false; }
+        if (!HasMissionFeasibility(civ, mission, crisis)) remark = WhyHard(civ, mission);
+        return true;
+    }
+
+    private static string WhyPointless(MissionData mission, Civilization civ)
+    {
+        bool cities = civ.cities != null && civ.cities.Any(c => c != null);
+        foreach (var objective in mission.objectives ?? new List<MissionData.Objective>())
+        {
+            if (objective == null) continue;
+            switch (objective.type)
+            {
+                case MissionData.ObjectiveType.ReclaimCity: return "You have lost no city that could be won back.";
+                case MissionData.ObjectiveType.MaintainTradeIncome: return "You earn nothing from trade that could be kept up.";
+                case MissionData.ObjectiveType.DestroyCrisisSpawners: return "There are not enough enemy camps.";
+                case MissionData.ObjectiveType.CureInfectedCities:
+                case MissionData.ObjectiveType.BuildBuilding:
+                case MissionData.ObjectiveType.CompleteCrisisProject:
+                case MissionData.ObjectiveType.RaiseAverageHappiness:
+                case MissionData.ObjectiveType.RaiseAverageOrder:
+                    if (!cities) return "You need a city for this.";
+                    break;
+            }
+        }
+        return "There is nothing to do for this mission right now.";
+    }
+
+    private string WhyHard(Civilization civ, MissionData mission)
+    {
+        foreach (var objective in mission.objectives.Where(o => o != null))
+        {
+            if (objective.type == MissionData.ObjectiveType.MaintainProtectedEncampment && GetProtectedEncampmentSetupTurns(civ) < 0)
+                return "Hard: you cannot build a shelter yet.";
+            if (objective.type == MissionData.ObjectiveType.DefeatAnimals && !HasReachableAnimalSupply(civ, objective, ResolveObjectiveTarget(objective, civ)))
+                return "Hard: few of these animals live near you.";
+        }
+        return "Hard: there is barely enough time.";
+    }
+
     public List<MissionData> GetAvailableMissions(Civilization civ, CrisisData crisis = null)
     {
         var result = new List<MissionData>();
@@ -576,7 +644,8 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
         return true;
     }
 
-    public bool StartMission(Civilization civ, MissionData mission)
+    /// <param name="knowingItIsHard">The player was told that he may not manage it and wants to try.</param>
+    public bool StartMission(Civilization civ, MissionData mission, bool knowingItIsHard = false)
     {
         LogCrisisDebug("StartMission", $"Request civ={DescribeCiv(civ)} mission={DescribeMission(mission)} activeCrisis={DescribeCrisis(activeCrisis)}");
 
@@ -595,7 +664,7 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
 
         if (!IsMissionSelectionOpen()
             || !activeCrisis.crisisMissions.Contains(mission) || !MeetsPrerequisites(civ, mission)
-            || !HasObjectiveBasis(mission,civ) || !HasMissionFeasibility(civ, mission, activeCrisis))
+            || !HasObjectiveBasis(mission,civ) || (!knowingItIsHard && !HasMissionFeasibility(civ, mission, activeCrisis)))
         {
             LogCrisisDebug("StartMission", $"Rejected: mission not part of active crisis or prerequisites failed for civ={DescribeCiv(civ)} mission={DescribeMission(mission)}.");
             return false;

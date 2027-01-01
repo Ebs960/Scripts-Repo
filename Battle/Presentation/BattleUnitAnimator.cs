@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -6,35 +7,53 @@ using UnityEngine;
 public sealed class BattleUnitAnimator : MonoBehaviour
 {
     private readonly List<UnitAnimationDriver> drivers = new();
+    private readonly List<GameObject> people = new();
     private readonly List<Animator> figureAnimators = new();
     private bool released;
     private float locomotionScale = 1f;
     public Vector3 ProjectileOrigin(Vector3 fallback) => projectileSpawn != null ? projectileSpawn.position : fallback;
     private Transform projectileSpawn;
 
+    // Nobody does anything at the same moment as his neighbors. What is still to come is kept here.
+    private struct Later { public float at; public bool step; public Action act; }
+    private readonly List<Later> later = new();
+    private System.Random random = new(1);
+    private float Any(float most) => (float)random.NextDouble() * most;
+    private void After(float delay, Action act, bool step = false) => later.Add(new Later { at = Time.unscaledTime + delay, step = step, act = act });
+
     public void Rebuild(IReadOnlyList<GameObject> figures, BattleUnitSnapshot snapshot)
     {
         drivers.Clear();
+        people.Clear();
         figureAnimators.Clear();
+        later.Clear();
         locomotionScale = 1f;
-        var random = new System.Random(snapshot != null ? snapshot.CampaignRuntimeId ^ figures.Count : figures.Count);
+        random = new System.Random(snapshot != null ? snapshot.CampaignRuntimeId ^ figures.Count : figures.Count);
         foreach (var figure in figures)
         {
-            var driver = new UnitAnimationDriver(figure, allLegacy: true, unscaled: true);
+            var driver = new UnitAnimationDriver(figure, allLegacy: true, unscaled: true) { KeepsStance = true };
             if (snapshot?.UnitData != null) driver.OwnProfile = snapshot.UnitData.AnimationFor(snapshot.VisualProjectileWeapon ?? snapshot.VisualWeapon);
             driver.Configure(snapshot?.VisualProjectileWeapon ?? snapshot?.VisualWeapon, snapshot?.VisualShield != null);
+            // Without this a soldier who has not walked yet never comes back from his first blow.
+            driver.SetMovement(false);
             drivers.Add(driver);
+            people.Add(figure);
             foreach (var animator in figure.GetComponentsInChildren<Animator>(true))
             {
                 figureAnimators.Add(animator);
+                if (drivers.Count == 1) continue;
                 // Small per-soldier tempo differences keep a formation from moving in perfect lockstep.
-                if (drivers.Count > 1) animator.speed *= .93f + (float)random.NextDouble() * .14f;
+                animator.speed *= .93f + Any(.14f);
+                if (!animator.isActiveAndEnabled || animator.runtimeAnimatorController == null) continue;
+                animator.Update(0f);
+                animator.Play(animator.GetCurrentAnimatorStateInfo(0).fullPathHash, 0, Any(1f));
             }
             if (drivers.Count != 1) continue;
             var rig = UnitAnimationRigBinding.Find(figure);
             projectileSpawn = rig?.projectileSpawn;
             // Most rigs have no authored spawn point; release from the hand that holds the weapon instead.
             if (projectileSpawn == null) projectileSpawn = rig?.projectileWeaponHolder != null ? rig.projectileWeaponHolder : rig?.weaponHolder;
+            if (projectileSpawn == null) projectileSpawn = BattleUnitVisualFactory.HandOf(figure);
             if (driver.Lead == null) continue;
             var host = driver.Lead.gameObject;
             var relay = host.GetComponent<UnitAnimationEventRelay>() ?? host.AddComponent<UnitAnimationEventRelay>();
@@ -44,25 +63,29 @@ public sealed class BattleUnitAnimator : MonoBehaviour
         }
     }
 
+    // ---- walking ----
+
+    private bool walking, fleeing;
+
     public void SetWalking(bool value)
     {
-        StopAllCoroutines();
+        walking = value;
+        later.RemoveAll(item => item.step);
+        if (value && shown) Show(false);
         for (int i = 0; i < drivers.Count; i++)
         {
+            var driver = drivers[i];
+            // Whoever runs for his life does not fall into a walk.
+            if (value && fleeing && driver.CanFlee) { driver.SetBool(UnitAnimationDriver.Idle, false); continue; }
             // Followers react a moment after the leader instead of all stepping off on the same frame.
-            if (value && i > 0) StartCoroutine(StartWalkingAfter(drivers[i], .03f + .05f * (i % 4)));
+            if (value && i > 0) After(.02f + Any(.16f), () => driver.SetMovement(true), step: true);
             else
             {
-                drivers[i].SetMovement(value);
-                if (!value) drivers[i].ClearRout();
+                driver.SetMovement(value);
+                if (!value) driver.ClearRout();
             }
         }
-    }
-
-    private IEnumerator StartWalkingAfter(UnitAnimationDriver driver, float delay)
-    {
-        yield return new WaitForSecondsRealtime(delay);
-        driver.SetMovement(true);
+        if (!value) fleeing = false;
     }
 
     /// <summary>Scales locomotion playback so feet keep pace with the unit while it accelerates and slows.</summary>
@@ -75,10 +98,64 @@ public sealed class BattleUnitAnimator : MonoBehaviour
             if (animator != null) animator.speed *= ratio;
         locomotionScale = value;
     }
-    public void SetFortified(bool value) { foreach (var driver in drivers) driver.SetFortified(value); }
-    public void Play(UnitAnimationAction action) { foreach (var driver in drivers) driver.Play(action); }
+
+    // ---- the defensive stance: kept while the unit defends, left for a moment whenever it does anything else ----
+
+    private bool braced, shown;
+    private float bareUntil;
+
+    public void SetFortified(bool value) => braced = value;
+
+    private void Drop(float seconds)
+    {
+        bareUntil = Mathf.Max(bareUntil, Time.unscaledTime + seconds);
+        if (shown) Show(false);
+    }
+
+    private void Show(bool value)
+    {
+        shown = value;
+        foreach (var driver in drivers)
+        {
+            driver.SetFortified(value);
+            if (!walking && driver.Knows(UnitAnimationDriver.Fortified)) driver.SetBool(UnitAnimationDriver.Idle, !value);
+        }
+    }
+
+    // ---- fighting ----
+
+    private bool Here(int i) => people[i] != null && people[i].activeInHierarchy;
+
+    public void Play(UnitAnimationAction action)
+    {
+        if (action == UnitAnimationAction.Hit) { Flinch(); return; }
+        if (action == UnitAnimationAction.Rout) fleeing = true;
+        if (action == UnitAnimationAction.Death) braced = shown = false; else Drop(1.5f);
+        float spread = action == UnitAnimationAction.Death ? .4f : action == UnitAnimationAction.Victory ? .7f : 0f;
+        for (int i = 0; i < drivers.Count; i++)
+        {
+            if (!Here(i)) continue;
+            var driver = drivers[i];
+            if (i == 0 || spread <= 0f) driver.Play(action);
+            else After(Any(spread), () => driver.Play(action));
+        }
+    }
+
+    // A blow does not hit everybody, and it does not stop an arm that is already swinging.
+    private void Flinch()
+    {
+        Drop(1f);
+        int first = drivers.Count > 0 ? random.Next(drivers.Count) : 0;
+        for (int i = 0; i < drivers.Count; i++)
+        {
+            if (!Here(i) || (i != first && Any(1f) > .4f)) continue;
+            var driver = drivers[i];
+            After(i == first ? 0f : Any(.25f), () => { if (!driver.Busy) driver.Play(UnitAnimationAction.Hit); });
+        }
+    }
+
     /// <summary>One soldier of the formation falls, or gets up again.</summary>
-    public void Fall(int figure) { if (figure >= 0 && figure < drivers.Count) drivers[figure].Play(UnitAnimationAction.Death); }
+    public void Fall(int figure) { if (figure >= 0 && figure < drivers.Count) { var driver = drivers[figure]; After(Any(.25f), () => driver.Play(UnitAnimationAction.Death)); } }
     public void Rise(int figure) { if (figure >= 0 && figure < drivers.Count) drivers[figure].Revive(); }
 
     public void PlayAttack(BattleUnitSnapshot snapshot, int weaponIndex, bool ranged)
@@ -87,8 +164,21 @@ public sealed class BattleUnitAnimator : MonoBehaviour
         bool indexed = snapshot != null && weaponIndex >= 0 && weaponIndex < snapshot.Weapons.Count;
         var weapon = indexed ? snapshot.Weapons[weaponIndex].equipment : ranged ? snapshot?.VisualProjectileWeapon : snapshot?.VisualWeapon;
         var profile = indexed ? snapshot.WeaponAnimations[weaponIndex] : snapshot?.DefaultAnimation;
-        foreach (var driver in drivers) driver.Attack(weapon, ranged, profile, useSnapshot: true);
+        if (shown) Show(false);
+        for (int i = 0; i < drivers.Count; i++)
+        {
+            if (i > 0 && !Here(i)) continue;
+            var driver = drivers[i];
+            if (i == 0) driver.Attack(weapon, ranged, profile, useSnapshot: true);
+            else After(Any(ranged ? .22f : .38f), () => driver.Attack(weapon, ranged, profile, useSnapshot: true));
+        }
+        Drop(SecondsLeft + .5f);
     }
+
+    /// <summary>Seconds from the start of the attack until the first blow lands.</summary>
+    public float BlowDelay => drivers.Count > 0 ? drivers[0].BlowDelay : .35f;
+    /// <summary>Seconds until the attack that is being played is over.</summary>
+    public float SecondsLeft => drivers.Count > 0 ? drivers[0].SecondsLeft : 0f;
 
     public IEnumerator WaitForRelease()
     {
@@ -96,5 +186,17 @@ public sealed class BattleUnitAnimator : MonoBehaviour
         while (!released && Time.unscaledTime < limit) yield return null;
     }
 
-    private void LateUpdate() { foreach (var driver in drivers) driver.Tick(); }
+    private void LateUpdate()
+    {
+        for (int i = 0; i < later.Count; i++)
+        {
+            if (later[i].at > Time.unscaledTime) continue;
+            var act = later[i].act;
+            later.RemoveAt(i--);
+            act();
+        }
+        bool wanted = braced && !walking && Time.unscaledTime >= bareUntil;
+        if (wanted != shown) Show(wanted);
+        foreach (var driver in drivers) driver.Tick();
+    }
 }

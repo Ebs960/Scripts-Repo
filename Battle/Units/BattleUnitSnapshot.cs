@@ -80,7 +80,7 @@ public sealed class BattleUnitSnapshot
 
         TacticalProfile = tacticalProfile;
         Domain = BattleDomainResolver.Resolve(source);
-        TacticalFigureCount = UnitData != null ? UnitData.GetSoldierCount(Owner) : 1;
+        TacticalFigureCount = UnitData != null ? CampaignTroops.FiguresInBattle(UnitData, UnitData.GetSoldierCount(Owner)) : 1;
         TacticalFormationType = UnitData != null ? UnitData.GetFormationType(Owner) : FormationType.Square;
         TacticalFormationSpacing = UnitData != null ? UnitData.GetFormationSpacing(Owner) : 0.5f;
         TacticalSoldierVariants = UnitData != null ? UnitData.GetSoldierVariants(Owner) : null;

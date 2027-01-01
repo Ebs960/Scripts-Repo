@@ -20,7 +20,7 @@ MonoBehaviour:
   equipmentAge: 0
   gameplayTags:
   - legacy
-  equipmentType: 4
+  equipmentType: 0
   category: 5
   armorModelVisualOverrides: []
   projectileData: {fileID: 0}

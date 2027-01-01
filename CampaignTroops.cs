@@ -14,20 +14,40 @@ public sealed class CampaignTroops : MonoBehaviour
 
     private const float PeopleSize = 0.6f;    // figures on the map compared to the size their models were made at
     private const float LonerSize = 0.85f;
-    private const int LargestArmy = 18;       // figures of one army, however many units it has
+    private const int LargestArmy = 10;       // figures of one army, however many units it has
     private const float CheckSeconds = 0.45f;
 
     private static readonly Dictionary<string, int> Herds = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
     {
-        { "Deer", 11 }, { "Rabbit", 9 }, { "Sheep", 12 }, { "Horse Animal", 9 }, { "Camel (Wild)", 7 }, { "Mammoth", 6 },
-        { "Wolf", 8 }, { "Dire Wolf", 5 }, { "Sabretooth", 3 }, { "Brown Bear", 1 }, { "Tiger", 1 },
+        { "Deer", 6 }, { "Rabbit", 5 }, { "Sheep", 6 }, { "Horse Animal", 5 }, { "Camel (Wild)", 4 }, { "Mammoth", 3 },
+        { "Wolf", 4 }, { "Dire Wolf", 3 }, { "Sabretooth", 2 }, { "Brown Bear", 1 }, { "Tiger", 1 },
     };
+
+    private static readonly Dictionary<string, int> HerdsInBattle = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+    {
+        { "Mammoth", 5 }, { "Sabretooth", 3 }, { "Brown Bear", 1 }, { "Tiger", 1 },
+    };
+
+    /// <summary>Figures of a unit on the battlefield, where it has a large tile for itself: always more than on the map.</summary>
+    internal static int FiguresInBattle(CombatUnitData data, int authored)
+    {
+        if (data == null) return Mathf.Max(1, authored);
+        int map = FiguresOf(data);
+        if (data.unitType == CombatCategory.Animal)
+            return HerdsInBattle.TryGetValue(data.unitName ?? string.Empty, out int herd) ? herd : map > 1 ? map + (map + 1) / 2 : Mathf.Max(1, authored);
+        if (CombatUnitData.IsNavalCategory(data.unitType) || CombatUnitData.IsAirCategory(data.unitType) || CombatUnitData.IsSpaceCategory(data.unitType)) return Mathf.Max(map, authored);
+        return map >= 4 ? 12 : map == 3 ? 6 : map == 2 ? 3 : Mathf.Max(1, authored);
+    }
 
     /// <summary>Figures of one unit that is alone on its tile.</summary>
     private static int FiguresOf(BaseUnit unit)
     {
-        if (unit is WorkerUnit) return 5;
-        var data = (unit as CombatUnit)?.data;
+        if (unit is WorkerUnit) return 3;
+        return FiguresOf((unit as CombatUnit)?.data);
+    }
+
+    private static int FiguresOf(CombatUnitData data)
+    {
         if (data == null) return 1;
         int authored = Mathf.Max(1, data.soldierCount);
         string name = data.unitName ?? string.Empty;
@@ -39,7 +59,7 @@ public sealed class CampaignTroops : MonoBehaviour
             case CombatCategory.HeavyCavalry:
             case CombatCategory.RangedCavalry:
             case CombatCategory.Dragoon:
-                return name.Contains("Chariot") || name.Contains("Elephant") ? 3 : 6;
+                return name.Contains("Chariot") || name.Contains("Elephant") ? 2 : 3;
             case CombatCategory.Artillery:
             case CombatCategory.MachineGun:
             case CombatCategory.AntiAircraft:
@@ -48,9 +68,9 @@ public sealed class CampaignTroops : MonoBehaviour
             case CombatCategory.Submarine:
             case CombatCategory.SeaCrawler:
             case CombatCategory.Mech:
-                return 2;
             case CombatCategory.Tank:
             case CombatCategory.FightingVehicle:
+                return 2;
             case CombatCategory.Helicopter:
             case CombatCategory.Fighter:
             case CombatCategory.GroundAttack:
@@ -69,9 +89,9 @@ public sealed class CampaignTroops : MonoBehaviour
             case CombatCategory.Robot:
             case CombatCategory.Mutant:
             case CombatCategory.Cyborg:
-                return authored > 1 ? 8 : 2;
+                return authored > 1 ? 5 : 2;
             default:
-                return data.looseCrowd ? 11 : 9;
+                return data.looseCrowd ? 4 : 5;
         }
     }
 
@@ -94,31 +114,51 @@ public sealed class CampaignTroops : MonoBehaviour
         _ => Post.Front,
     };
 
-    /// <summary>Whether its people know no rows and ranks.</summary>
-    internal static bool IsCrowd(BaseUnit unit) => unit is CombatUnit fighter && fighter.data != null && fighter.data.looseCrowd;
+    /// <summary>Whether a unit stands about as a mob: only the early fighters marked as a loose crowd. Trained soldiers and riders keep their ranks.</summary>
+    internal static bool IsCrowd(BaseUnit unit) => IsCrowd((unit as CombatUnit)?.data);
+    internal static bool IsCrowd(CombatUnitData data) => data != null && data.looseCrowd;
 
     /// <summary>
-    /// Places for a crowd: nobody stands in another, some stand close together, others apart. The crowd fills an oval of
-    /// this width and length around the origin.
+    /// Places for a round mob around the origin. Everybody wants to be in the middle and nobody gives way: friends stand
+    /// shoulder to shoulder, others keep apart, a few straggle. Bodies hold the width and length of each, leanings where in
+    /// the mob he would like to be (front, back or side; zero for anywhere).
     /// </summary>
-    internal static List<Vector3> CrowdPlaces(int count, float space, float width, float length, System.Random random)
+    internal static List<Vector3> Mob(IReadOnlyList<Vector2> bodies, IReadOnlyList<Vector2> leanings, System.Random random)
     {
+        int count = bodies.Count;
         var places = new List<Vector3>(count);
+        var wanted = new float[count];
+        float Any() => (float)random.NextDouble();
+        float area = 0f;
         for (int i = 0; i < count; i++)
         {
-            Vector3 best = Vector3.zero;
-            float bestGap = -1f, wanted = space * Mathf.Lerp(0.72f, 1.25f, (float)random.NextDouble());
-            for (int attempt = 0; attempt < 40 && bestGap < wanted; attempt++)
-            {
-                // Denser in the middle, with a few stragglers.
-                float angle = (float)random.NextDouble() * Mathf.PI * 2f, reach = Mathf.Pow((float)random.NextDouble(), 0.62f) * 0.5f;
-                if (attempt > 24) reach *= 1.2f;
-                var place = new Vector3(Mathf.Cos(angle) * reach * width, 0f, Mathf.Sin(angle) * reach * length);
-                float gap = float.MaxValue;
-                foreach (var other in places) gap = Mathf.Min(gap, Vector3.Distance(place, other));
-                if (gap > bestGap) { bestGap = gap; best = place; }
-            }
-            places.Add(best);
+            wanted[i] = (bodies[i].x + bodies[i].y) * 0.25f * (0.66f + 0.62f * Any() + (Any() < 0.12f ? 0.5f : 0f));
+            area += wanted[i] * wanted[i];
+        }
+        float radius = Mathf.Sqrt(area) * 1.15f;
+        Vector3 Home(int i) => leanings == null ? Vector3.zero : new Vector3(leanings[i].x, 0f, leanings[i].y) * radius;
+        for (int i = 0; i < count; i++)
+        {
+            float angle = Any() * Mathf.PI * 2f, reach = Mathf.Sqrt(Any()) * radius;
+            places.Add(new Vector3(Mathf.Cos(angle) * reach, 0f, Mathf.Sin(angle) * reach) + Home(i));
+        }
+        for (int step = 0; step < 70; step++)
+        {
+            if (step < 50)
+                for (int i = 0; i < count; i++) places[i] = Vector3.Lerp(places[i], Home(i) * 0.7f, 0.035f);
+            for (int i = 1; i < count; i++)
+                for (int j = 0; j < i; j++)
+                {
+                    bool friends = (i * 7 + j * 3) % 5 < 2;
+                    float gap = (wanted[i] + wanted[j]) * (friends ? 0.78f : 1.12f);
+                    Vector3 way = places[i] - places[j];
+                    float distance = way.magnitude;
+                    if (distance >= gap) continue;
+                    if (distance < 1e-4f) { way = new Vector3(0.01f, 0f, 0.01f * (i - j)); distance = way.magnitude; }
+                    way *= (gap - distance) / distance * 0.4f;
+                    places[i] += way;
+                    places[j] -= way;
+                }
         }
         return places;
     }
@@ -252,15 +292,34 @@ public sealed class CampaignTroops : MonoBehaviour
         }
         else
         {
-            for (int i = 0; i < squads.Count; i++)
-                for (int f = 0; f < squads[i].figures; f++) places.Add(Vector3.zero);
+            bool mob = squads.TrueForAll(squad => IsCrowd(squad.unit));
+            if (mob)
+            {
+                // An army of early fighters only is one round mob: those who fight hand to hand rather in front, archers behind them.
+                bool mixed = squads.Exists(squad => PostOf(squad.unit) != PostOf(squads[0].unit));
+                var bodies = new List<Vector2>();
+                var leanings = new List<Vector2>();
+                for (int i = 0; i < squads.Count; i++)
+                    for (int f = 0; f < squads[i].figures; f++)
+                    {
+                        bodies.Add(sizes[i]);
+                        leanings.Add(!mixed ? Vector2.zero : PostOf(squads[i].unit) switch
+                        {
+                            Post.Behind => new Vector2(0f, -0.45f),
+                            _ => new Vector2(0f, 0.45f),
+                        });
+                    }
+                places = Mob(bodies, leanings, random);
+            }
+            else
+                for (int i = 0; i < squads.Count; i++)
+                    for (int f = 0; f < squads[i].figures; f++) places.Add(Vector3.zero);
             float depth = 0f, half = 0f;
-            Rank(Post.Front);
-            Rank(Post.Behind);
-            Rank(Post.Rear);
+            if (!mob) { Rank(Post.Front); Rank(Post.Behind); Rank(Post.Rear); }
             float side = half + 0.12f, right = 0f, left = 0f;
             bool alone = half <= 0f;
-            if (alone) Rank(Post.Wing);
+            if (mob) { }
+            else if (alone) Rank(Post.Wing);
             else
                 ForEach(Post.Wing, (index, size, number) =>
                 {
@@ -281,21 +340,22 @@ public sealed class CampaignTroops : MonoBehaviour
             {
                 int count = 0;
                 float width = 0f, length = 0f;
-                bool crowd = squads.TrueForAll(squad => PostOf(squad.unit) != post || IsCrowd(squad.unit));
                 ForEach(post, (index, size, number) => { count++; width = Mathf.Max(width, size.x); length = Mathf.Max(length, size.y); });
                 if (count == 0) return;
                 // Wider than deep, and at least as wide as the ranks in front.
                 int columns = Mathf.Clamp(Mathf.CeilToInt(Mathf.Sqrt(count * 1.5f * length / width)), 1, count);
                 if (half > 0f) columns = Mathf.Clamp(Mathf.RoundToInt(half * 2f / width), columns, Mathf.Max(columns, count));
                 float start = depth;
-                if (crowd)
-                {
-                    int rows = Mathf.CeilToInt(count / (float)columns);
-                    float wide = (columns + 0.6f) * width * 1.12f, deep = (rows + 0.6f) * length * 1.12f;
-                    var free = CrowdPlaces(count, Mathf.Min(width, length), wide, deep, random);
-                    ForEach(post, (index, size, number) => places[index] = free[number] + Vector3.back * (start + deep * 0.5f));
-                    depth = start + deep;
-                    half = Mathf.Max(half, wide * 0.5f);
+                if (squads.TrueForAll(squad => PostOf(squad.unit) != post || IsCrowd(squad.unit)))
+                {   // early fighters beside trained soldiers: a mob of their own in front of the ranks or behind them
+                    var bodies = new List<Vector2>();
+                    for (int i = 0; i < count; i++) bodies.Add(new Vector2(width, length));
+                    var free = Mob(bodies, null, random);
+                    float front = 0f, back = 0f, wide = 0f;
+                    foreach (var place in free) { front = Mathf.Max(front, place.z); back = Mathf.Min(back, place.z); wide = Mathf.Max(wide, Mathf.Abs(place.x)); }
+                    ForEach(post, (index, size, number) => places[index] = free[number] + Vector3.back * (start + front + length * 0.5f));
+                    depth = start + front - back + length;
+                    half = Mathf.Max(half, wide + width * 0.5f);
                     return;
                 }
                 ForEach(post, (index, size, number) =>
@@ -330,7 +390,7 @@ public sealed class CampaignTroops : MonoBehaviour
     {
         var data = (unit as CombatUnit)?.data;
         float map = GameManager.MapPhysicalScale / GameManager.DefaultMapPhysicalScale;
-        bool people = data == null || (PostOf(unit) is Post.Front or Post.Behind && data.unitType != CombatCategory.Animal && Walks(unit) && FiguresOf(unit) > 3);
+        bool people = data == null || (PostOf(unit) is Post.Front or Post.Behind && data.unitType != CombatCategory.Animal && Walks(unit) && FiguresOf(unit) >= 3);
         if (people) return new Vector2(0.6f, 0.68f) * map;
         if (figure == null || !BattleUnitVisualFactory.TryGetBodyBounds(figure, figure.transform.parent, out Bounds bounds)) return Vector2.one * map;
         Vector3 scale = figure.transform.parent != null ? figure.transform.parent.lossyScale : Vector3.one;

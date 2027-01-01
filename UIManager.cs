@@ -2542,12 +2542,24 @@ public class UIManager : MonoBehaviour
         for (int i = 0; i < count; i++)
         {
             var mission = request.missions[i];
+            string remark = null;
+            bool open = mission != null && (subscribedCrisisManager == null || subscribedCrisisManager.CanChooseMission(GetPlayerCivilization(), mission, request.crisis, out remark));
+            var reward = mission?.rewardTiers?.LastOrDefault(tier => tier != null && tier.rewardLegacy != null)?.rewardLegacy;
+            DescribeMission(mission, out string description, out var goals, out var conditions);
             options.Add(new MissionSelectionPopupUI.OptionData
             {
+                remark = remark,
+                description = description,
+                goals = goals,
+                conditions = conditions,
+                buttonLabel = mission != null && mission.missionName != null && mission.missionName.StartsWith("Oath", StringComparison.Ordinal) ? "Swear This Oath" : "Choose This Mission",
+                rewardName = reward != null ? reward.legacyName : null,
+                rewardWords = reward != null ? reward.description : null,
+                rewardIcon = reward != null ? reward.icon : null,
                 title = mission != null ? mission.missionName : string.Empty,
                 body = BuildMissionCardText(mission),
                 splash = mission != null && mission.splashImage != null ? mission.splashImage : mission != null ? mission.icon : null,
-                interactable = mission != null,
+                interactable = open,
             });
         }
 
@@ -2616,7 +2628,7 @@ public class UIManager : MonoBehaviour
             return;
         }
 
-        if (subscribedCrisisManager.StartMission(civ, mission))
+        if (subscribedCrisisManager.StartMission(civ, mission, knowingItIsHard: true))
         {
             pendingSelectionCrisis = null;
             PurgeSelectionModalsFromQueue();
@@ -2642,7 +2654,7 @@ public class UIManager : MonoBehaviour
         var civ = GetPlayerCivilization();
         if (civ == null) return result;
 
-        return subscribedCrisisManager.GetAvailableMissions(civ, crisis);
+        return subscribedCrisisManager.GetMissionsToChoose(civ, crisis);
     }
 
     private Civilization GetPlayerCivilization()
@@ -2671,6 +2683,28 @@ public class UIManager : MonoBehaviour
         if (!string.IsNullOrWhiteSpace(mission.description)) parts.Add(MissionNarrativeFormatter.Resolve(mission.description.Trim(),mission,subscribedCrisisManager,civ));
 
         return string.Join("\n\n", parts);
+    }
+
+    // What a mission asks for, in pieces. Goals the description already names word for word are not repeated.
+    private void DescribeMission(MissionData mission, out string description, out List<string> goals, out List<string> conditions)
+    {
+        description = string.Empty;
+        goals = new List<string>();
+        conditions = new List<string>();
+        if (mission == null) return;
+        string Resolve(string text) => MissionNarrativeFormatter.Resolve(text.Trim(), mission, subscribedCrisisManager, GetPlayerCivilization());
+        if (!string.IsNullOrWhiteSpace(mission.description)) description = Resolve(mission.description);
+        foreach (var objective in mission.objectives ?? new List<MissionData.Objective>())
+        {
+            if (objective == null) continue;
+            string goal = !string.IsNullOrWhiteSpace(objective.description) ? Resolve(objective.description) : !string.IsNullOrWhiteSpace(objective.objectiveName) ? Resolve(objective.objectiveName) : null;
+            if (goal != null && description.IndexOf(goal, StringComparison.OrdinalIgnoreCase) < 0) goals.Add(goal);
+        }
+        foreach (var constraint in mission.constraints ?? Array.Empty<MissionData.MissionConstraint>())
+        {
+            string line = FormatMissionConstraint(constraint, mission);
+            if (!string.IsNullOrWhiteSpace(line)) conditions.Add(line);
+        }
     }
 
     private string BuildMissionCardText(MissionData mission)
@@ -2901,19 +2935,20 @@ public class UIManager : MonoBehaviour
         if (chosenTier == null || chosenTier.rewardLegacy == null) return false;
 
         var legacy = chosenTier.rewardLegacy;
-        rewardTitle = string.IsNullOrWhiteSpace(chosenTier.tierName)
+        rewardTitle = string.IsNullOrWhiteSpace(chosenTier.tierName) || chosenTier.tierName.Trim() == legacy.legacyName
             ? legacy.legacyName
             : $"{chosenTier.tierName}: {legacy.legacyName}";
 
         var parts = new List<string>();
+        // What it does comes first.
+        if (!string.IsNullOrWhiteSpace(legacy.description))
+            parts.Add(legacy.description.Trim());
+        else if (!string.IsNullOrWhiteSpace(legacy.flavorText))
+            parts.Add(legacy.flavorText.Trim());
         if (!string.IsNullOrWhiteSpace(chosenTier.completionFlavorText))
             parts.Add(chosenTier.completionFlavorText.Trim());
-        if (!string.IsNullOrWhiteSpace(legacy.flavorText))
-            parts.Add(legacy.flavorText.Trim());
-        else if (!string.IsNullOrWhiteSpace(legacy.description))
-            parts.Add(legacy.description.Trim());
 
-        rewardBody = string.Join("\n\n", parts);
+        rewardBody = string.Join("\n", parts);
         rewardSprite = legacy.bannerImage != null ? legacy.bannerImage : legacy.icon;
         return true;
     }

@@ -9,6 +9,9 @@ public class SimpleTooltipTarget : MonoBehaviour, IPointerEnterHandler, IPointer
     private ResearchHoverPopup popup;
     private Func<ResearchPopupInfo> infoProvider;
 
+    public string Title => title;
+    public string Description => description;
+
     public void Bind(string tooltipTitle, string tooltipDescription)
     {
         title = tooltipTitle;

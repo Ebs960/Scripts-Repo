@@ -18,13 +18,37 @@ public static class BattleAftermath
     public static bool Waiting => Holding || waiting.Count > 0;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void Reset() { waiting.Clear(); victors.Clear(); Holding = false; }
+    private static void Reset() { waiting.Clear(); victors.Clear(); Holding = false; attacker = defender = null; }
+
+    // A battle that was not fought by hand is at least heard: a few blows from either side.
+    private static BattleUnitSnapshot attacker, defender;
+    private static Vector3 attackerAt, defenderAt;
+
+    private static BattleUnitSnapshot First(List<BattleUnitSnapshot> units)
+    {
+        foreach (BattleUnitSnapshot unit in units) if (unit != null && unit.SourceUnit != null) return unit;
+        return null;
+    }
+
+    private static void Clash()
+    {
+        if (attacker != null && defender != null)
+        {
+            int ours = Mathf.Max(0, attacker.Weapons.Count - 1), theirs = Mathf.Max(0, defender.Weapons.Count - 1);
+            bool shoots = ours < attacker.Weapons.Count && attacker.Weapons[ours].usesRangedAttack, answers = theirs < defender.Weapons.Count && defender.Weapons[theirs].usesRangedAttack;
+            UnitSounds.Hits(attacker, defender, ours, shoots, defenderAt, 3, false);
+            UnitSounds.Hits(defender, attacker, theirs, answers, attackerAt, 3, false, 0.45f);
+            UnitSounds.Hits(attacker, defender, 0, shoots && ours == 0, defenderAt, 2, false, 0.9f);
+        }
+        attacker = defender = null;
+    }
 
     public static void Begin(bool hold)
     {
         Release(); // an earlier battle that was never looked at
         Holding = hold;
         victors.Clear();
+        attacker = defender = null;
     }
 
     /// <summary>Does it now, or when the map can be seen again.</summary>
@@ -35,8 +59,16 @@ public static class BattleAftermath
 
     public static void End(BattleResult result, EngagementPreview preview)
     {
+        bool seen = !Holding;
         Holding = false;
         if (result == null || preview == null || result.ResolutionType == BattleResolutionType.Invalid) return;
+        if (seen)
+        {
+            attacker = First(preview.AttackerUnits);
+            defender = First(preview.DefenderUnits);
+            if (attacker != null) attackerAt = attacker.SourceUnit.transform.position;
+            if (defender != null) defenderAt = defender.SourceUnit.transform.position;
+        }
         foreach (BattleUnitOutcome outcome in result.UnitOutcomes)
         {
             if (outcome.Side != result.WinningSide || outcome.Died || outcome.Retreated || !outcome.Participated || outcome.IsEmbarked) continue;
@@ -57,6 +89,8 @@ public static class BattleAftermath
     {
         if (delay > 0f) yield return new WaitForSecondsRealtime(delay);
         Release();
+        yield return null;
+        Clash();
         yield return new WaitForSecondsRealtime(0.7f);
         foreach (CombatUnit unit in victors) if (unit != null && unit.currentHealth > 0) unit.CelebrateBattle();
         victors.Clear();

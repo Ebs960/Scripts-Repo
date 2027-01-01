@@ -38,8 +38,80 @@ MonoBehaviour:
   fishing:
   - {fileID: 8300000, guid: cfd05a63352fdb7cc88c158775fa18a8, type: 3}
   - {fileID: 8300000, guid: b00b37278a0f610738428736472a6045, type: 3}
+  hitBlunt:
+  - {fileID: 8300000, guid: abf8c6505cbe0012b995410f5fb2ca0a, type: 3}
+  - {fileID: 8300000, guid: a2cf6ac8fa48dfff388082a5babbdd83, type: 3}
+  - {fileID: 8300000, guid: 0597b25059ecf3476b54f773f3034b48, type: 3}
+  hitBlade:
+  - {fileID: 8300000, guid: cc78161c5a47516d65d76459f39361d0, type: 3}
+  - {fileID: 8300000, guid: 34739e12fa77d6137e7699b8ffd89626, type: 3}
+  - {fileID: 8300000, guid: 53d2b6c92dc58ab1834d9dfe864b33f9, type: 3}
+  hitArmor:
+  - {fileID: 8300000, guid: 84435bcd05d19045a2f81760032c4bde, type: 3}
+  - {fileID: 8300000, guid: 79cda02d1a82b9a67253ea78e82f17e9, type: 3}
+  - {fileID: 8300000, guid: b3171e788975420df48612cd231f8dfa, type: 3}
+  hitClaws:
+  - {fileID: 8300000, guid: 9f02f86d5c71e9458f273054f0a66644, type: 3}
+  - {fileID: 8300000, guid: f3cf0b35cd488a7c3dbd416c184cfba4, type: 3}
+  - {fileID: 8300000, guid: e20c6dc33069f1ead70d09300950d54c, type: 3}
+  hitArrow:
+  - {fileID: 8300000, guid: 36b1d186c470d1cbbaa4480d206174b5, type: 3}
+  - {fileID: 8300000, guid: e338a4089b6fc1ee5cdf895b70d93ab9, type: 3}
+  - {fileID: 8300000, guid: 96280b70ebda2de62a8160fad5f673ed, type: 3}
+  - {fileID: 8300000, guid: bc22cac934bd28d4bbcfa1ae098ef936, type: 3}
+  hitSlingStone:
+  - {fileID: 8300000, guid: a3f6278ba7944abe57a5279668f20883, type: 3}
+  - {fileID: 8300000, guid: f56cad07831c51a2dbf6f88d6ee6d5a9, type: 3}
+  - {fileID: 8300000, guid: 39727b90354c7649b0b1f853cf6a2272, type: 3}
+  catapultStone:
+  - {fileID: 8300000, guid: 62f9a7a4375d177ad0950a3ff0c38fb3, type: 3}
+  - {fileID: 8300000, guid: 812cfb30863d2c03bb00d2c36ddccf95, type: 3}
+  cannonball:
+  - {fileID: 8300000, guid: 2548b423ed5b379440e7bee693ba748f, type: 3}
+  - {fileID: 8300000, guid: e8887438aaf0b4c2962dc5f0f1911fc7, type: 3}
+  hitBullet:
+  - {fileID: 8300000, guid: 0389ac9bdee34964c64aac6aa816bc60, type: 3}
+  - {fileID: 8300000, guid: cda473394c2d9de4a75f1810451a2862, type: 3}
+  - {fileID: 8300000, guid: 47e21f9100ddfc01a51c5cd474a888f4, type: 3}
+  - {fileID: 8300000, guid: e1060eec47cdf053f644dcdfa12acf31, type: 3}
+  hitBulletMetal:
+  - {fileID: 8300000, guid: 8d43c87c1649e2ef90a95b889b946cfd, type: 3}
+  - {fileID: 8300000, guid: 487cd9d34a930989a1eca665c6269db1, type: 3}
+  - {fileID: 8300000, guid: 5d374ab759ea0c8b821ab5d6b56f31e3, type: 3}
+  shell:
+  - {fileID: 8300000, guid: 786c9081982f6fce5fb52a5790777f0a, type: 3}
+  - {fileID: 8300000, guid: c5dd1463111c0b601c62a724c97b070e, type: 3}
+  - {fileID: 8300000, guid: cf28a92336cd9c925abf3152d6c41518, type: 3}
+  missile:
+  - {fileID: 8300000, guid: 58ef7267deec67cc2a3cc9edd79a3202, type: 3}
+  - {fileID: 8300000, guid: 101ef5271a2906354ef9fc741a5909a5, type: 3}
+  - {fileID: 8300000, guid: 5ea1c8a29ceec28a631717471c544f6e, type: 3}
+  torpedo:
+  - {fileID: 8300000, guid: 696503d1e53845918f0f0ea61057516b, type: 3}
+  - {fileID: 8300000, guid: 54283456c64d7c8315becbc1a7eb1287, type: 3}
+  hitLaser:
+  - {fileID: 8300000, guid: 1f9d539511da0f92ee2553d0d08c40fb, type: 3}
+  - {fileID: 8300000, guid: bd4d48b7f99a1baaed09e7bfe44f8471, type: 3}
+  - {fileID: 8300000, guid: a9b3d88f76f37e9a99bfdcce33455e30, type: 3}
+  hitPlasma:
+  - {fileID: 8300000, guid: 457ad88b164e4f229aef86b7b06de576, type: 3}
+  - {fileID: 8300000, guid: 5c55141a6172ba5096a4154e1c76265c, type: 3}
+  - {fileID: 8300000, guid: 49cfbf947edfc26873cefa8cd0680e0f, type: 3}
+  hitRailgun:
+  - {fileID: 8300000, guid: 9e87398fc5bcbed0c2c469d4e10b1b81, type: 3}
+  - {fileID: 8300000, guid: cb4e910f7cecc40aa0184805e3920282, type: 3}
+  hitDarkEnergy:
+  - {fileID: 8300000, guid: baeaf580a4bc76c4c7ce0f1c62850e4f, type: 3}
+  - {fileID: 8300000, guid: e7a1c3f3f040fa23b71da0b2043b4bc7, type: 3}
+  hitEnergyBlade:
+  - {fileID: 8300000, guid: c4b721ff3143707fb3b846cea5ff30ea, type: 3}
+  - {fileID: 8300000, guid: 88d5d6980defc6d4a9a6b1082fdeb83f, type: 3}
+  - {fileID: 8300000, guid: 8975df3b69eb070f4dea41b52ef3bf7e, type: 3}
+  nuclear:
+  - {fileID: 8300000, guid: 58a84cde4a61d8cb88ca9a8a66f79aff, type: 3}
   movementVolume: 0.75
   workVolume: 0.9
+  impactVolume: 0.85
   near: 18
   far: 115
   mostUnits: 7

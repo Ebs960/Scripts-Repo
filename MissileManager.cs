@@ -278,6 +278,7 @@ public class MissileManager : MonoBehaviour, ISaveGameParticipant
     // ─── Detonation ──────────────────────────────────────────────────────────
     private void Detonate(MissileData data, Vector3 impactWorldPos, int targetTileIndex, int planetIndex)
     {
+        UnitSounds.Explodes(impactWorldPos, planetIndex, data.isNuclear);
         if (data.impactPrefab != null)
             Instantiate(data.impactPrefab, impactWorldPos, Quaternion.identity);
 

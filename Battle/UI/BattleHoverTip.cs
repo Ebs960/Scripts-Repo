@@ -14,6 +14,8 @@ public sealed class BattleHoverTip : MonoBehaviour, IPointerEnterHandler, IPoint
 
     public void Initialize(BattleTooltipView view) => tooltip = view;
 
+    public string Text => text;
+
     public void SetText(string value)
     {
         if (text == value) return;

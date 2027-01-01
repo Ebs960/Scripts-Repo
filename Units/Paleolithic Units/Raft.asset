@@ -12,50 +12,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f8957b9e497dbe64993629f150a21ecf, type: 3}
   m_Name: Raft
   m_EditorClassIdentifier: 
-  allowedEquipment:
-    weapons: []
-    armor:
-    - {fileID: 11400000, guid: cb1fdcc6da71e0843ad34ef0898a5d67, type: 2}
-    - {fileID: 11400000, guid: 910d93f2c26e2899de7b67fc50f52ba1, type: 2}
-    - {fileID: 11400000, guid: 56ba0f9369de2d64cd479ee7a663fb3e, type: 2}
-    - {fileID: 11400000, guid: a8dfeffc6841146f62ce24b3d7b37494, type: 2}
-    - {fileID: 11400000, guid: b049ed9f969f2c15002bc5193c169a70, type: 2}
-    - {fileID: 11400000, guid: 37b53b0a0f51874e96db0e8e0a67fd8f, type: 2}
-    - {fileID: 11400000, guid: 088e347cd55e8b682d9d16211ec66f33, type: 2}
-    - {fileID: 11400000, guid: b8c38c5b888136ea24e1121816e9fe58, type: 2}
-    - {fileID: 11400000, guid: f52cdf8f26d2274027bd6ac6dc4fae12, type: 2}
-    - {fileID: 11400000, guid: 74a31ed25147be304544a031044958ae, type: 2}
-    - {fileID: 11400000, guid: 9a7fb46c38d37a9994d022d730347e1c, type: 2}
-    - {fileID: 11400000, guid: 9f06308b810228f40ab421710b501a17, type: 2}
-    - {fileID: 11400000, guid: 6e7260ed903dfa714348a46273cae6a1, type: 2}
-    - {fileID: 11400000, guid: 30c268b887398f790ba463e35444bca3, type: 2}
-    shields:
-    - {fileID: 11400000, guid: 913192bf21f467d4f8d99e244b14a629, type: 2}
-    - {fileID: 11400000, guid: 6c7f2576424099e50daed5eac2b2bbf8, type: 2}
-    - {fileID: 11400000, guid: 41e352429e3004d41eeb0b156c0545d6, type: 2}
-    - {fileID: 11400000, guid: 49f61492a03019bc297184c9bdc0329d, type: 2}
-    - {fileID: 11400000, guid: 994d5124ffc3ad91ee78e2bd7f684842, type: 2}
-    - {fileID: 11400000, guid: bd20e443cbbc7430adb839017f7cbe16, type: 2}
-    - {fileID: 11400000, guid: a5e1450c0aa08354e9206e59be7c5c14, type: 2}
-    - {fileID: 11400000, guid: 50031bf2eef7d26a2bcc3b91674c12b2, type: 2}
-    - {fileID: 11400000, guid: 9c3c615d9887fa3d4b07f4b3ddd19f05, type: 2}
-    - {fileID: 11400000, guid: 348c5e80737e73a4ca97de7cdf274abc, type: 2}
-    tools: []
-    miscellaneous:
-    - {fileID: 11400000, guid: 6ff5dc37f4100ee07a3987d81668d995, type: 2}
-    - {fileID: 11400000, guid: 29de445e6e4b3fcb43be7a582ec03e62, type: 2}
-    - {fileID: 11400000, guid: 6f6e0397231221a386a55ec4bf24fd39, type: 2}
-    - {fileID: 11400000, guid: c5b798767c4cc19024725e3e379b6607, type: 2}
-    - {fileID: 11400000, guid: 7decd0339497cc59ba9157420617a258, type: 2}
-    - {fileID: 11400000, guid: 776a6db89adcc06faa37e39901605d9d, type: 2}
-    - {fileID: 11400000, guid: 99bfff7b3de6f831333afb0523784f60, type: 2}
-  unitName: Raft
+  stableId: 
   buildableByBand: 1
   bandProductionCost: 12
-  description: A raft vessel built for patrols, transport, and fighting along coasts or rivers.
+  unitName: Raft
+  description: A raft vessel built for patrols, transport, and fighting along coasts
+    or rivers.
   unitType: 12
+  tacticalUnitProfile: {fileID: 0}
   selectSound: {fileID: 0}
   selectPitchVariation: 0.08
+  movementSound: 0
+  weaponAnimations: []
   _iconDirect: {fileID: 21300000, guid: 1f780fb3ac147b74780203b69f852ac8, type: 3}
   addressableAddress: Assets/Units/Western Models/Raft Western (Hellenic).prefab
   requiresAirport: 0
@@ -65,6 +33,7 @@ MonoBehaviour:
   spawnLayers: 0
   canTransitionSurfaceUnderwater: 0
   canTransitionSurfaceAtmosphere: 0
+  canCrossMountains: 0
   canAirJump: 0
   airJumpRange: 0
   airJumpConsumesAction: 1
@@ -83,12 +52,14 @@ MonoBehaviour:
   canSpawnOnDemonicMaps: 1
   canSpawnOnInfernalMaps: 1
   travelCapability: 2
-  spaceAUPerTurn: 0
-  spaceSpeedMultiplier: 1
-  orbitEntryCost: 2
+  spaceMovementPointsPerTurn: 3
+  spaceVisionRange: 2
+  spaceReconRange: 5
+  canPerformSpaceRecon: 0
+  reconActionCost: 1
+  hazardResistance: 0
+  hasJumpGateAccess: 0
   canEnterOrbit: 0
-  orbitExitCost: 1
-  orbitMovementCost: 1
   requiresSpaceportToLand: 0
   canBombardSurface: 0
   orbitVisionBonus: 3
@@ -112,6 +83,7 @@ MonoBehaviour:
   antiAirRange: 2
   interceptionChance: 0.45
   antiAirInterceptionChance: 0.25
+  interceptionEvasion: 0
   antiAirDamage: 0
   canLaunchSpaceMissions: 0
   canSpaceStrike: 0
@@ -124,6 +96,7 @@ MonoBehaviour:
   antiSpaceRange: 2
   spaceInterceptionChance: 0.45
   antiSpaceInterceptionChance: 0.25
+  spaceInterceptionEvasion: 0
   antiSpaceDamage: 0
   requiresCoastalCity: 0
   requiresHarbor: 0
@@ -131,24 +104,93 @@ MonoBehaviour:
   canAttackSpace: 0
   canAttackUnderwater: 0
   canCounterAttack: 0
+  directSpaceAttackRange: 1
+  canDirectlyAttackSpacecraft: 0
+  canCounterAttackInSpace: 0
+  spaceCounterAttackRange: 1
+  spaceAttackPattern: 0
+  spaceBlastRadius: 0
+  spaceBlastDamageMultiplier: 0.5
+  spaceBlastCanDamageFriendlies: 0
   bonusesAgainstCategories: []
   bonusesAgainstUnits: []
   takesWeatherDamage: 1
-  immuneToMosquitoes: 0
+  immuneToMosquitoes: 1
   immuneToLava: 0
   attackPointsPerTurn: 1
   chargeBonusPercent: 0
+  flankingBonusPercent: 0
   productionCost: 12
   goldCost: 20
+  canPurchaseWithPolicyPoints: 0
+  policyPointPurchaseCost: 0
+  requiresPolicyPoints: 0
+  requiredPolicyPoints: 0
+  canPurchaseWithFaith: 0
+  faithPurchaseCost: 0
+  requiresFaith: 0
+  requiredFaith: 0
+  requiredResourceCosts: []
+  hasSubstituteResourceCosts: 0
   requiredTerrains: 
+  upgradesTo: {fileID: 0}
+  upgradeGoldCost: 0
+  obsoleteWithTechs: []
+  obsoleteWithCultures: []
   buildableByWorker: 1
   workerWorkCost: 22
+  minimumRecruitmentAge: 0
+  followUpMeleeDamageMultiplier: 0
+  stationaryVolleyDamageMultiplier: 1
+  incomingRangedDamageMultiplier: 1
+  defendingRangedDamageMultiplier: 1
+  tacticalProjectileVisual: {fileID: 0}
+  ignoresTacticalForestMovementPenalty: 0
+  ignoresTacticalUphillMovementPenalty: 0
+  uniqueAbilities:
+    isElephant: 0
+    firstInitiatedMeleeAttackBonus: 0
+    attackFromForestBonus: 0
+    attackVsForestTargetBonus: 0
+    attackVsMountedBonus: 0
+    attackVsElephantBonus: 0
+    attackVsAnimalBonus: 0
+    attackVsNonSpearInfantryBonus: 0
+    attackVsRetreatingBonus: 0
+    downhillAttackBonus: 0
+    attackFromFarmlandBonus: 0
+    rangedAttackVsInfantryBonus: 0
+    rangedAttackVsLowerTargetBonus: 0
+    rangedAttackBesideAlliedArcherBonus: 0
+    ignoredTargetDefensePercent: 0
+    ignoredShieldDefensePercent: 0
+    lowHealthThreshold: 0
+    lowHealthAttackPenalty: 0
+    shieldWallDefenseBonus: 0
+    hillDefenseBonus: 0
+    nearFriendlyCityDefenseBonus: 0
+    terrainDefenseBonusCap: 0
+    openGroundDefenseBonus: 0
+    defenseVsRiverAttackerBonus: 0
+    negatesMountedChargeWhenDefending: 0
+    incomingFlankingDamageMultiplier: 1
+    adjacentHeavyInfantryRangedDamageReduction: 0
+    stationaryRangeBonus: 0
+    rangeBonusVsLowerTarget: 0
+    aimedReadinessRangeBonus: 0
+    canMoveAfterRangedAttack: 0
+    breakthroughOnKill: 0
+    forestConcealment: 0
+    rangedHitSlowsTarget: 0
+    sprintCooldownTurns: 0
+    ignoresSwampMovementCost: 0
+    ignoresJungleMovementCost: 0
+    immuneToDesertAttrition: 0
   baseAttack: 4
   baseMeleeAttack: 5
   baseRangedAttack: 0
   baseCityAttack: 0
   baseGroundAttack: 0
-  baseNavalAttack: 0
   baseUnderwaterAttack: 0
   baseAirAttack: 0
   baseSpaceAttack: 0
@@ -156,6 +198,10 @@ MonoBehaviour:
   baseDefense: 2
   baseHealth: 30
   baseRange: 1
+  baseMeleeArmorPenetration: 0
+  baseRangedArmorPenetration: 0
+  intrinsicStatBonuses: []
+  auraBonuses: []
   sightRange: 2
   xpToNextLevel: 
   abilitiesByLevel: []
@@ -169,12 +215,23 @@ MonoBehaviour:
   requiredCityBuildings: []
   unitLimit: -1
   limitCategory: 
+  allowedEquipment:
+    weapons: []
+    armor: []
+    shields: []
+    tools: []
+    miscellaneous: []
   defaultWeapon: {fileID: 0}
+  defaultSpecialAttackProfile: {fileID: 0}
   defaultShield: {fileID: 0}
   defaultArmor: {fileID: 0}
   defaultMiscellaneous: {fileID: 0}
   defaultProjectileWeapon: {fileID: 0}
   foodOnKill: 1
+  resourcesOnKill: []
+  huntingFoodBonusPct: 0
+  buildableTraps: []
+  trapMovementCost: 1
   foodPerTurn: 0
   goldPerTurn: 0
   sciencePerTurn: 0
@@ -190,62 +247,82 @@ MonoBehaviour:
   captureSpecies: 7
   foodConsumptionPerTurn: 1
   soldierCount: 1
+  looseCrowd: 0
   formationType: 0
   soldierVariants: []
   formationSpacing: 0.5
   civVisualOverrides: []
   cultureGroupVisualOverrides:
   - cultureGroup: 0
+    icon: {fileID: 0}
     addressableAddress: Assets/Units/Western Models/Raft Western (Hellenic).prefab
     overrideSoldierDisplay: 0
     soldierCount: 1
     formationType: 0
     formationSpacing: 0.5
+    soldierVariants: []
   - cultureGroup: 1
+    icon: {fileID: 0}
     addressableAddress: Assets/Units/Western Models/Raft Western (Celtic).prefab
     overrideSoldierDisplay: 0
     soldierCount: 1
     formationType: 0
     formationSpacing: 0.5
+    soldierVariants: []
   - cultureGroup: 2
+    icon: {fileID: 0}
     addressableAddress: Assets/Units/East Asian Models/Raft East Asian.prefab
     overrideSoldierDisplay: 0
     soldierCount: 1
     formationType: 0
     formationSpacing: 0.5
+    soldierVariants: []
   - cultureGroup: 3
+    icon: {fileID: 0}
     addressableAddress: Assets/Units/West African Models/Raft West African.prefab
     overrideSoldierDisplay: 0
     soldierCount: 1
     formationType: 0
     formationSpacing: 0.5
+    soldierVariants: []
   - cultureGroup: 4
+    icon: {fileID: 0}
     addressableAddress: Assets/Units/East African Models/Raft East African.prefab
     overrideSoldierDisplay: 0
     soldierCount: 1
     formationType: 0
     formationSpacing: 0.5
+    soldierVariants: []
   - cultureGroup: 9
+    icon: {fileID: 0}
     addressableAddress: Assets/Units/Mesoamerican Models/Raft Mesoamerican.prefab
     overrideSoldierDisplay: 0
     soldierCount: 1
     formationType: 0
     formationSpacing: 0.5
+    soldierVariants: []
   - cultureGroup: 10
-    addressableAddress: Assets/Units/North American Native Models/Raft North American Native.prefab
+    icon: {fileID: 0}
+    addressableAddress: Assets/Units/North American Native Models/Raft North American
+      Native.prefab
     overrideSoldierDisplay: 0
     soldierCount: 1
     formationType: 0
     formationSpacing: 0.5
+    soldierVariants: []
   - cultureGroup: 12
+    icon: {fileID: 0}
     addressableAddress: Assets/Units/Middle Eastern Models/Raft Middle Eastern.prefab
     overrideSoldierDisplay: 0
     soldierCount: 1
     formationType: 0
     formationSpacing: 0.5
+    soldierVariants: []
   - cultureGroup: 13
+    icon: {fileID: 0}
     addressableAddress: Assets/Units/South Asian Models/Raft South Asian.prefab
     overrideSoldierDisplay: 0
     soldierCount: 1
     formationType: 0
     formationSpacing: 0.5
+    soldierVariants: []

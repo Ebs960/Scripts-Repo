@@ -60,10 +60,27 @@ public class TooltipSystem : MonoBehaviour
     {
         if (tooltipPanel != null && tooltipPanel.activeInHierarchy)
         {
+            StayOnTop();
             UpdateTooltipPosition();
         }
     }
 
+
+    private Canvas panelCanvas;
+
+    // Some windows have a canvas of their own above the map's; what explains them has to lie above those as well.
+    void StayOnTop()
+    {
+        if (panelCanvas == null)
+        {
+            if (!tooltipPanel.TryGetComponent(out panelCanvas)) panelCanvas = tooltipPanel.AddComponent<Canvas>();
+            if (!tooltipPanel.TryGetComponent(out UnityEngine.UI.GraphicRaycaster _)) tooltipPanel.AddComponent<UnityEngine.UI.GraphicRaycaster>();
+            panelCanvas.additionalShaderChannels |= AdditionalCanvasShaderChannels.TexCoord1 | AdditionalCanvasShaderChannels.Normal | AdditionalCanvasShaderChannels.Tangent;
+        }
+        if (panelCanvas.overrideSorting) return;
+        panelCanvas.overrideSorting = true;
+        panelCanvas.sortingOrder = 700;
+    }
 
     void EnsureTooltipHoverRelay()
     {

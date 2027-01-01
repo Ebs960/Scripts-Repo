@@ -86,6 +86,43 @@ public class MissionNarrativePopupUI : MonoBehaviour
 
         if (popupRoot != null)
             popupRoot.SetActive(true);
+
+        RoyalScreen screen = OpenRoyal();
+        if (screen == null) return;
+        string kind = string.IsNullOrWhiteSpace(tag) ? null : tag.Trim().ToUpperInvariant();
+        string heading = title ?? string.Empty;
+        foreach (string prefix in new[] { "Mission Complete: ", "Mission Failed: " }) if (heading.StartsWith(prefix)) heading = heading.Substring(prefix.Length);
+        RoyalCrisisPages.News(screen, new RoyalNews
+        {
+            title = heading, words = (body ?? string.Empty).Trim(), picture = splash, button = kind == "WARNING" || kind == "CRISIS" ? "Understood" : "Continue", close = HandleOkClicked,
+            kind = kind switch { "WARNING" => "A warning", "CRISIS" => "A crisis begins", "MISSION" => "Your mission", "COMPLETE" => "Mission complete", "FAILED" => "Mission failed",
+                "ESCALATION" => "The crisis grows worse", "CLIMAX" => "The worst is here", "RESOLUTION" => "The crisis is over", null => null, _ => char.ToUpper(kind[0]) + kind.Substring(1).ToLowerInvariant() },
+            tone = kind switch { "COMPLETE" or "RESOLUTION" => RoyalTone.Good, "CRISIS" or "FAILED" or "CLIMAX" or "ESCALATION" => RoyalTone.Bad, "WARNING" => RoyalTone.Gold, _ => RoyalTone.Muted },
+            emblem = RoyalUi.Art(kind switch { "COMPLETE" or "RESOLUTION" => "Victory", "MISSION" => "Star", "WARNING" => "Alert", "CRISIS" or "FAILED" or "CLIMAX" or "ESCALATION" => "Crisis", _ => "Events" }),
+            rewardName = rewardTitle, rewardWords = rewardBody, rewardIcon = rewardSprite
+        });
+        UIManager.Instance?.WireUIInteractions(screen.Host.gameObject);
+    }
+
+    // ---- navy and gold ----
+
+    private RoyalScreen royalScreen;
+
+    private void OnDestroy()
+    {
+        if (royalScreen != null && royalScreen.Host != null) Destroy(royalScreen.Host.parent.gameObject);
+    }
+
+    // The authored window stays open behind it, out of sight, and goes on telling whether there is one.
+    private RoyalScreen OpenRoyal()
+    {
+        if (!Application.isPlaying || popupRoot == null) return null;
+        if (!popupRoot.TryGetComponent(out CanvasGroup looks)) looks = popupRoot.AddComponent<CanvasGroup>();
+        looks.alpha = 0f;
+        looks.blocksRaycasts = false;
+        if (royalScreen == null || royalScreen.Host == null) royalScreen = RoyalScreen.Above(name + " (royal)", 601, 0.66f);
+        royalScreen.Visible = true;
+        return royalScreen;
     }
 
     public void Hide()
@@ -99,6 +136,7 @@ public class MissionNarrativePopupUI : MonoBehaviour
             splashImage.gameObject.SetActive(false);
         if (popupRoot != null)
             popupRoot.SetActive(false);
+        if (royalScreen != null && royalScreen.Host != null) royalScreen.Visible = false;
     }
 
     private void HandleOkClicked()
@@ -108,6 +146,7 @@ public class MissionNarrativePopupUI : MonoBehaviour
 
         if (popupRoot != null)
             popupRoot.SetActive(false);
+        if (royalScreen != null && royalScreen.Host != null) royalScreen.Visible = false;
 
         callback?.Invoke();
     }

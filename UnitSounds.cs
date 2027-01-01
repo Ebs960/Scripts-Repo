@@ -6,7 +6,7 @@ using UnityEngine;
 /// Footsteps, hooves, armor and wheels of everything that moves on the map or in a battle, and the sounds of foraging and
 /// gathering. A sound starts with the movement and fades as soon as the figure stands still, so nobody has to end it.
 /// </summary>
-public sealed class UnitSounds : MonoBehaviour
+public sealed partial class UnitSounds : MonoBehaviour
 {
     public enum Work { Foraging, Wood, Stone, Fishing }
 
@@ -181,6 +181,7 @@ public sealed class UnitSounds : MonoBehaviour
 
     private void Update()
     {
+        UpdateBlows();
         if (walkers.Count == 0) return;
         float dt = Mathf.Max(Time.unscaledDeltaTime, 1e-4f);
         for (int i = walkers.Count - 1; i >= 0; i--)

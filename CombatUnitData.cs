@@ -913,6 +913,8 @@ public class CombatUnitData : ScriptableObject
     public int soldierCount = 1;
     [Tooltip("Its people stand and walk as a loose crowd instead of in rows, such as the fighters of the Stone Age.")]
     public bool looseCrowd = false;
+    [Tooltip("Every figure is one of the soldier variants. The unit's own prefab is not shown; it only tells how a weapon is held.")]
+    public bool variantsOnly = false;
 
     [Tooltip("Formation arrangement for multiple soldiers.")]
     public FormationType formationType = FormationType.Square;

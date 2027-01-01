@@ -90,6 +90,7 @@ public class CrisisMissionTrackerUI : MonoBehaviour
     private void OnDisable()
     {
         Unsubscribe();
+        HideDetails();
         if (TooltipSystem.Instance != null)
             TooltipSystem.Instance.RequestHideTooltip();
     }
@@ -226,7 +227,7 @@ public class CrisisMissionTrackerUI : MonoBehaviour
 
         RefreshCrisisHeader();
         RefreshMission();
-        if (IsDetailVisible) PopulateDetails();
+        if (IsDetailVisible) { PopulateDetails(); DrawRoyal(); }
     }
 
     private bool trackerHidden;
@@ -346,12 +347,81 @@ public class CrisisMissionTrackerUI : MonoBehaviour
             TooltipSystem.Instance.RequestHideTooltip();
         PopulateDetails();
         detailRoot.SetActive(true);
+        DrawRoyal();
+    }
+
+    // ---- navy and gold ----
+
+    private RoyalScreen royalScreen;
+
+    private void OnDestroy()
+    {
+        if (royalScreen != null && royalScreen.Host != null) Destroy(royalScreen.Host.parent.gameObject);
+    }
+
+    // The authored window stays open behind it, out of sight, because others ask whether there is one.
+    private void DrawRoyal()
+    {
+        if (!Application.isPlaying || detailRoot == null || subscribedCrisisManager == null || subscribedCrisisManager.ActiveCrisis == null) return;
+        if (!detailRoot.TryGetComponent(out CanvasGroup looks)) looks = detailRoot.AddComponent<CanvasGroup>();
+        looks.alpha = 0f;
+        looks.blocksRaycasts = false;
+        if (royalScreen == null || royalScreen.Host == null) royalScreen = RoyalScreen.Above("Royal Crisis", 590, 0.6f);
+        CrisisData crisis = subscribedCrisisManager.ActiveCrisis;
+        CrisisData.CrisisPhase phase = subscribedCrisisManager.CurrentPhase;
+        bool coming = phase == CrisisData.CrisisPhase.OminousWarning || phase == CrisisData.CrisisPhase.ObviousWarning;
+        int left = subscribedCrisisManager.GetDisplayTurnsRemaining();
+        var model = new RoyalCrisisModel
+        {
+            name = string.IsNullOrWhiteSpace(crisis.crisisName) ? "Crisis" : crisis.crisisName, emblem = crisis.icon != null ? crisis.icon : RoyalUi.Art("Crisis"), close = HideDetails,
+            phase = phase switch { CrisisData.CrisisPhase.OminousWarning => "The first signs", CrisisData.CrisisPhase.ObviousWarning => "It is almost here", CrisisData.CrisisPhase.Active => "It has begun",
+                CrisisData.CrisisPhase.Escalation => "It grows worse", CrisisData.CrisisPhase.Climax => "The worst is here", CrisisData.CrisisPhase.Resolution => "It is over", _ => null },
+            story = (ResolveCrisisNarrative(crisis, phase) ?? string.Empty).Trim(),
+            picture = phase switch { CrisisData.CrisisPhase.OminousWarning => crisis.ominousWarningSplash, CrisisData.CrisisPhase.ObviousWarning => crisis.obviousWarningSplash, CrisisData.CrisisPhase.Escalation => crisis.escalationSplash,
+                CrisisData.CrisisPhase.Climax => crisis.climaxSplash, CrisisData.CrisisPhase.Resolution => crisis.resolutionSplash, _ => crisis.crisisStartSplash },
+        };
+        if (model.picture == null) model.picture = crisis.crisisStartSplash;
+        if (left >= 0) model.chips = new[] { new RoyalFact(crisis.mechanic == CrisisData.CrisisMechanic.AsteroidCountdown ? "Impact in" : coming ? "Begins in" : "Turns left", left.ToString(), RoyalTone.Gold) };
+        if (crisis.mechanic == CrisisData.CrisisMechanic.AsteroidCountdown) model.effects.Add("Threatened: " + subscribedCrisisManager.GetThreatenedRegionDisplayName());
+        foreach (var effect in subscribedCrisisManager.GetEffectiveWorldOverrides()) if (effect != null) model.effects.Add(effect.Describe());
+        if (subscribedCrisisManager.CanNegotiateAlienSettlement(playerCiv)) model.extra = new RoyalAction("Negotiate", HandleNegotiateClicked, RoyalStyle.Gold);
+
+        var state = GetPlayerMission();
+        if (state != null)
+        {
+            MissionData mission = state.mission;
+            string Say(string text) => string.IsNullOrWhiteSpace(text) ? string.Empty : MissionNarrativeFormatter.Resolve(text.Trim(), mission, subscribedCrisisManager, playerCiv, state);
+            model.hasMission = true;
+            model.missionName = string.IsNullOrWhiteSpace(mission.missionName) ? "Mission" : mission.missionName;
+            model.missionWords = Say(mission.description);
+            model.missionPicture = mission.splashImage != null ? mission.splashImage : mission.icon;
+            LegacyData reward = null;
+            foreach (var tier in mission.rewardTiers ?? System.Array.Empty<MissionData.RewardTier>()) if (tier != null && tier.rewardLegacy != null) reward = tier.rewardLegacy;
+            if (reward != null) { model.rewardName = reward.legacyName; model.rewardWords = reward.description; model.rewardIcon = reward.icon; }
+            for (int i = 0; mission.objectives != null && i < mission.objectives.Count; i++)
+            {
+                var objective = mission.objectives[i];
+                if (objective == null) continue;
+                bool done = state.objectiveCompleted != null && i < state.objectiveCompleted.Length && state.objectiveCompleted[i];
+                int progress = subscribedCrisisManager.GetObjectiveProgress(state, i), target = Mathf.Max(1, subscribedCrisisManager.GetObjectiveTarget(state, i));
+                string name = Say(BuildObjectiveSummary(objective, target)), words = Say(objective.description);
+                model.goals.Add(new RoyalGoal
+                {
+                    name = name, words = words == name ? null : words, done = done, current = !done && (mission.simultaneousObjectives || i == state.currentObjectiveIndex), part = done ? 1f : Mathf.Clamp01((float)progress / target),
+                    progress = done ? "Done" : objective.type == MissionData.ObjectiveType.SurviveTurns ? $"{Mathf.Max(0, target - progress)} turns left" : FormatProgress(objective, progress, target)
+                });
+            }
+        }
+        RoyalCrisisPages.Crisis(royalScreen, model);
+        royalScreen.Visible = true;
+        UIManager.Instance?.WireUIInteractions(royalScreen.Host.gameObject);
     }
 
     public void HideDetails()
     {
         if (detailRoot != null)
             detailRoot.SetActive(false);
+        if (royalScreen != null && royalScreen.Host != null) royalScreen.Visible = false;
     }
 
     public bool IsDetailsVisible => detailRoot != null && detailRoot.activeInHierarchy;

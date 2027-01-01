@@ -22,9 +22,35 @@ public sealed class UnitSoundSet : ScriptableObject
     public AudioClip[] foraging;
     public AudioClip[] gatheringWood, gatheringStone, fishing;
 
+    [Header("Being hit")]
+    [Tooltip("Clubs, fists, hooves and tusks.")]
+    public AudioClip[] hitBlunt;
+    [Tooltip("Blades, axes and spears.")]
+    public AudioClip[] hitBlade;
+    [Tooltip("Blades on metal armor or shields, mixed with the ones above.")]
+    public AudioClip[] hitArmor;
+    [Tooltip("Beasts of prey.")]
+    public AudioClip[] hitClaws;
+    [Tooltip("Arrows, bolts and thrown spears.")]
+    public AudioClip[] hitArrow;
+    public AudioClip[] hitSlingStone, catapultStone, cannonball;
+    public AudioClip[] hitBullet;
+    [Tooltip("Bullets on machines and armor.")]
+    public AudioClip[] hitBulletMetal;
+    [Tooltip("Shells of artillery, tanks and ships since the Steam Age.")]
+    public AudioClip[] shell;
+    [Tooltip("Missiles, rockets and bombs.")]
+    public AudioClip[] missile;
+    public AudioClip[] torpedo, hitLaser, hitPlasma, hitRailgun, hitDarkEnergy;
+    [Tooltip("Laser swords and plasma spears.")]
+    public AudioClip[] hitEnergyBlade;
+    [Tooltip("Nuclear missiles on the campaign map.")]
+    public AudioClip[] nuclear;
+
     [Header("Loudness")]
     [Range(0f, 1f)] public float movementVolume = 0.75f;
     [Range(0f, 1f)] public float workVolume = 0.9f;
+    [Range(0f, 1f)] public float impactVolume = 0.85f;
     [Tooltip("Units closer to the camera than this are heard at full volume.")]
     [Min(1f)] public float near = 18f;
     [Tooltip("Units farther from the camera than this are not heard at all.")]

@@ -84,8 +84,7 @@ public class LaunchedProjectile : MonoBehaviour
 
     private void Impact()
     {
-        if (data.impactSound != null)
-            AudioSource.PlayClipAtPoint(data.impactSound, transform.position);
+        UnitSounds.Hits(shooter, targetUnit, data, transform.position);
 
         if (data.impactVfxPrefab != null)
             Instantiate(data.impactVfxPrefab, transform.position, Quaternion.identity);

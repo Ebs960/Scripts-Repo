@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>Everything that stands on the open ground of a battle: woods, meadows, rocks, water, bridges, villages and walls.</summary>
+/// <summary>Everything that stands on the open ground of a battle: woods, meadows, water, bridges, villages and walls.</summary>
 public sealed partial class BattleEnvironmentRenderer
 {
     private static readonly Color Timber = new Color(.34f, .235f, .15f), OldTimber = new Color(.27f, .20f, .14f), Stone = new Color(.47f, .45f, .41f),
@@ -46,6 +46,8 @@ public sealed partial class BattleEnvironmentRenderer
                 {
                     // Trees and grass come from the campaign map's own plants below.
                     if (placement.Kind == BattleDecorationKind.Tree || placement.Kind == BattleDecorationKind.Grass) continue;
+                    // No rocks and no heaps of stones: they only stand in the way of the fighters.
+                    if (placement.Kind == BattleDecorationKind.Rock || placement.Kind == BattleDecorationKind.HardCover || placement.Kind == BattleDecorationKind.Prop) continue;
                     if (placement.Kind == BattleDecorationKind.Bush && Mathf.Repeat(placement.Yaw * 3.71f, 1f) > .4f) continue;
                     float x = center.x + placement.LocalPosition.x, z = center.z + placement.LocalPosition.z;
                     if (!Dry(x, z)) continue;

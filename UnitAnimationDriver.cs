@@ -53,6 +53,34 @@ public sealed class UnitAnimationDriver
     private bool overlappingAttack;
     private UnitAnimationProfile activeProfile;
     public Animator Lead { get; }
+    /// <summary>After a blow it stays in the stance of the weapon it used instead of changing back at once (tactical battles).</summary>
+    public bool KeepsStance;
+    private float attackSeconds;
+    /// <summary>Whether an attack is still being played.</summary>
+    public bool Busy => !dead && Now < busyUntil;
+    public float SecondsLeft => Mathf.Max(0f, busyUntil - Now);
+    /// <summary>Seconds from the start of an attack until the blow lands.</summary>
+    public float BlowDelay => Mathf.Clamp(attackSeconds * .4f, .25f, 1.1f);
+    public bool CanFlee => Knows(LegacyRouting);
+    public bool Knows(int parameter)
+    {
+        foreach (var entry in entries)
+        {
+            if (entry.animator == null) continue;
+            entry.Refresh();
+            if (entry.bools.Contains(parameter)) return true;
+        }
+        return false;
+    }
+    // Models with a controller of their own, such as animals, name their motions.
+    private AnimationClip OwnAttack()
+    {
+        var controller = Lead != null ? Lead.runtimeAnimatorController : null;
+        if (controller == null) return null;
+        foreach (var clip in controller.animationClips)
+            if (clip != null && clip.name.IndexOf("attack", StringComparison.OrdinalIgnoreCase) >= 0) return clip;
+        return null;
+    }
     public int Revision { get; private set; }
     public float ReleaseDelay => Mathf.Max(.01f, activeProfile?.projectileReleaseSeconds ?? .35f) /
         Mathf.Max(.1f, Lead != null ? Lead.speed : activeProfile?.speed ?? 1f);
@@ -239,9 +267,11 @@ public sealed class UnitAnimationDriver
         attackStartedAt = Now;
         if (!overlappingAttack) Apply(useSnapshot ? snapshot : Resolve(weapon, shielded));
         var clip = ranged ? activeProfile?.rangedAttack : activeProfile?.meleeAttack;
-        float duration = clip != null ? clip.length / Mathf.Max(.1f, Lead != null ? Lead.speed : 1f) : .55f;
+        if (clip == null && KeepsStance) clip = OwnAttack();
+        float duration = clip != null ? clip.length / Mathf.Max(.1f, Lead != null ? Lead.speed : 1f) : KeepsStance ? .9f : .55f;
+        attackSeconds = duration;
         busyUntil = Now + Mathf.Max(ranged ? ReleaseDelay : 0f, duration);
-        refreshPending = true;
+        refreshPending = !KeepsStance;
         Play(ranged ? UnitAnimationAction.RangedAttack : UnitAnimationAction.Attack);
     }
 

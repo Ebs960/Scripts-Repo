@@ -1024,6 +1024,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
 
                 while (travelled < totalVisualDistance - 0.0001f)
                 {
+                    if (unit == null) yield break; // it was destroyed on the way
                     float dt = Mathf.Min(Time.deltaTime, 0.05f);
                     UnitVisualMotion.Advance(UnitVisualMotion.WhileTurning(TravelSpeed, away), acceleration, totalVisualDistance, dt, ref speed, ref travelled);
                     var sample = UnitVisualMotion.Sample(visualPoints, visualDistances, travelled);

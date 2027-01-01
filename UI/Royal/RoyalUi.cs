@@ -114,6 +114,29 @@ public sealed class RoyalScreen
         return stage;
     }
 
+    /// <summary>Stands in the upper left corner instead of the middle.</summary>
+    public void ToUpperLeft(float x, float y)
+    {
+        stage.anchorMin = stage.anchorMax = stage.pivot = new Vector2(0f, 1f);
+        stage.anchoredPosition = new Vector2(x, -y);
+    }
+
+    /// <summary>A whole screen on a canvas of its own, above everything up to this order. Whoever asks for it destroys the parent of Host in the end.</summary>
+    public static RoyalScreen Above(string name, int order, float veil)
+    {
+        var holder = new GameObject(name, typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+        holder.layer = LayerMask.NameToLayer("UI");
+        var canvas = holder.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = order;
+        canvas.additionalShaderChannels |= AdditionalCanvasShaderChannels.TexCoord1 | AdditionalCanvasShaderChannels.Normal | AdditionalCanvasShaderChannels.Tangent;
+        var scaler = holder.GetComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight = 0.5f;
+        return new RoyalScreen("Window", holder.transform, 1920f, 1080f, veil);
+    }
+
     /// <summary>Removes what was drawn before and gives an empty sheet with the origin in the top left corner.</summary>
     public RoyalArea Begin()
     {

@@ -13,6 +13,11 @@ public class MissionSelectionPopupUI : MonoBehaviour
         public string body;
         public Sprite splash;
         public bool interactable = true;
+        [Tooltip("What has to be known before choosing it: why it is hard, or why it cannot be chosen.")]
+        public string remark;
+        public string description, buttonLabel, rewardName, rewardWords;
+        public Sprite rewardIcon;
+        public List<string> goals, conditions;
     }
 
     [Serializable]
@@ -65,6 +70,52 @@ public class MissionSelectionPopupUI : MonoBehaviour
 
         if (popupRoot != null)
             popupRoot.SetActive(true);
+
+        RoyalScreen screen = OpenRoyal();
+        if (screen == null) return;
+        var choices = new List<RoyalChoice>();
+        for (int i = 0; options != null && i < options.Count; i++)
+        {
+            OptionData option = options[i];
+            if (option == null) continue;
+            int index = i;
+            choices.Add(new RoyalChoice
+            {
+                name = Calm(option.title), words = option.description ?? option.body, picture = option.splash, remark = option.remark, open = option.interactable,
+                goals = option.goals ?? new List<string>(), rules = option.conditions ?? new List<string>(), button = string.IsNullOrEmpty(option.buttonLabel) ? "Choose" : option.buttonLabel,
+                rewardName = option.rewardName, rewardWords = option.rewardWords, rewardIcon = option.rewardIcon, choose = () => HandleSelected(index)
+            });
+        }
+        RoyalCrisisPages.Choose(screen, title, subtitle, RoyalUi.Art("Crisis"), choices);
+        UIManager.Instance?.WireUIInteractions(screen.Host.gameObject);
+    }
+
+    // The lettering has capitals of its own, so nobody needs to shout.
+    private static string Calm(string words)
+    {
+        if (string.IsNullOrEmpty(words) || words != words.ToUpperInvariant()) return words;
+        return System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(words.ToLowerInvariant());
+    }
+
+    // ---- navy and gold ----
+
+    private RoyalScreen royalScreen;
+
+    private void OnDestroy()
+    {
+        if (royalScreen != null && royalScreen.Host != null) Destroy(royalScreen.Host.parent.gameObject);
+    }
+
+    // The authored window stays open behind it, out of sight, and goes on telling whether there is one.
+    private RoyalScreen OpenRoyal()
+    {
+        if (!Application.isPlaying || popupRoot == null) return null;
+        if (!popupRoot.TryGetComponent(out CanvasGroup looks)) looks = popupRoot.AddComponent<CanvasGroup>();
+        looks.alpha = 0f;
+        looks.blocksRaycasts = false;
+        if (royalScreen == null || royalScreen.Host == null) royalScreen = RoyalScreen.Above(name + " (royal)", 601, 0.66f);
+        royalScreen.Visible = true;
+        return royalScreen;
     }
 
     public void Hide()
@@ -80,6 +131,7 @@ public class MissionSelectionPopupUI : MonoBehaviour
 
         if (popupRoot != null)
             popupRoot.SetActive(false);
+        if (royalScreen != null && royalScreen.Host != null) royalScreen.Visible = false;
     }
 
     private void ConfigureSlot(OptionSlot slot, OptionData data, int index)

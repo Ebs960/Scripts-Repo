@@ -452,8 +452,20 @@ public class CombatUnit : BaseUnit
 
     public void Initialize(CombatUnitData unitData, Civilization unitOwner)
     {
+        // Several units use the model of another, which woke up with that unit's own equipment in its hands.
+        CombatUnitData model = data;
         data = unitData;
         owner = unitOwner;
+        if (model != null && unitData != null && model != unitData)
+        {
+            if (_equippedWeapon == model.defaultWeapon) _equippedWeapon = null;
+            if (_equippedShield == model.defaultShield) _equippedShield = null;
+            if (_equippedArmor == model.defaultArmor) _equippedArmor = null;
+            if (_equippedMiscellaneous == model.defaultMiscellaneous) _equippedMiscellaneous = null;
+            if (_equippedProjectileWeapon == model.defaultProjectileWeapon) _equippedProjectileWeapon = null;
+            RebuildEquipmentGrantedAbilities();
+            UpdateEquipmentVisuals();
+        }
         NotifyCombatModifierSourcesChanged();
         ValidateEquipmentCompatibility();
         CampaignArmyService.EnsureArmyIdentity(this);

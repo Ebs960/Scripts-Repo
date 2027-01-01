@@ -231,6 +231,7 @@ MonoBehaviour:
     - {fileID: 11400000, guid: e31a7f3f4c79ab44e9b6d285a32b27b4, type: 2}
     - {fileID: 11400000, guid: ffe4043cea8975d46b0e9d11242a0b25, type: 2}
     - {fileID: 11400000, guid: 73e83ecce69652148b3804c218dcd832, type: 2}
+    - {fileID: 11400000, guid: 3463037d517d22844b7f6348f97ef12a, type: 2}
     armor:
     - {fileID: 11400000, guid: 30c268b887398f790ba463e35444bca3, type: 2}
     shields: []
@@ -264,8 +265,17 @@ MonoBehaviour:
   foodConsumptionPerTurn: 0
   soldierCount: 7
   looseCrowd: 1
+  variantsOnly: 1
   formationType: 0
-  soldierVariants: []
+  soldierVariants:
+  - modelPrefab: {fileID: 919132149155446097, guid: 09a97e81e3c57a0419bc468dc24b20d9, type: 3}
+    weight: 1
+  - modelPrefab: {fileID: 919132149155446097, guid: a8929f2e1a9bcb241a1a51461a062706, type: 3}
+    weight: 1
+  - modelPrefab: {fileID: 919132149155446097, guid: cbc62e54fd481d146a4d3f4f0ea48bf4, type: 3}
+    weight: 1
+  - modelPrefab: {fileID: 919132149155446097, guid: f42b8990d96b2b644a9cf448f1676c2f, type: 3}
+    weight: 1
   formationSpacing: 1.2
   civVisualOverrides: []
   cultureGroupVisualOverrides:

@@ -113,9 +113,12 @@ public sealed class BattleCellView : MonoBehaviour, IPointerClickHandler, IPoint
         if (overlayApplied && appliedOverlay == state && appliedSelected == selected) return;
         overlayApplied = true; appliedOverlay = state; appliedSelected = selected;
         Color color = selected ? new Color(1f,.75f,.12f,.75f) : OverlayColor(state);
-        if (onLand) color.a = Mathf.Min(1f, color.a * 1.6f);
+        // An enemy who is merely seen needs no mark: his ring and his health bar tell enough.
+        const BattlePresenter.CellOverlay Seen = BattlePresenter.CellOverlay.Detected | BattlePresenter.CellOverlay.Identified;
+        if (onLand && (state & ~Seen) == 0) state = BattlePresenter.CellOverlay.None;
+        if (onLand) color.a = Mathf.Min(1f, color.a * 1.25f);
         properties.Clear(); properties.SetColor("_BaseColor", color); properties.SetColor("_UnlitColor", color);
-        if (onLand) properties.SetVector("_Shape", selected ? new Vector4(.12f, .8f, 1f, .04f) : new Vector4(.17f, .9f, .6f, .05f));
+        if (onLand) properties.SetVector("_Shape", selected ? new Vector4(.03f, .94f, .55f, .03f) : new Vector4(.10f, .94f, .5f, .03f));
         overlay.SetPropertyBlock(properties);
         overlay.enabled = selected || state != BattlePresenter.CellOverlay.None;
     }

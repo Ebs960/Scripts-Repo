@@ -10,7 +10,7 @@ using UnityEngine.UI;
 /// Authored tactical battle HUD (status bar, command dock, roster, deployment). It binds live battle state to
 /// serialized prefab elements and forwards commands to BattleManager. BattleInputController owns selection.
 /// </summary>
-public sealed class BattleHUD : MonoBehaviour
+public sealed partial class BattleHUD : MonoBehaviour
 {
     private enum AttackMode { Melee, Ranged, Special }
 
@@ -308,7 +308,7 @@ public sealed class BattleHUD : MonoBehaviour
     private void OnRequestRejected(string reason)
     {
         transientMessage = reason;
-        notifications.Post(reason);
+        notifications.Post(string.IsNullOrEmpty(reason) ? reason : char.ToUpper(reason[0]) + reason.Substring(1));
     }
 
     private void OnInteractionModeChanged(GameInteractionMode mode)
@@ -390,6 +390,8 @@ public sealed class BattleHUD : MonoBehaviour
             advancedOpen = false;
             transientMessage = null;
             combatPreview.Hide();
+            // A weapon is picked for one unit, not for the next one as well.
+            if (!deploying && input.Mode == BattleInteractionMode.Attack) input.SetMode(BattleInteractionMode.Selection);
             if (deployment != null && !string.IsNullOrEmpty(deployment.ValidationMessage)) deployment.CancelAction();
         }
         NormalizeAttackSelection(selected, unitChanged);
@@ -419,6 +421,7 @@ public sealed class BattleHUD : MonoBehaviour
             PostTurnNotices(session);
         }
         UpdateRoster(session, side, deploying, unitChanged);
+        DrawRoyal(session, side, displayed, displayingReserve, deploying);
     }
 
     private void BuildRosterLists(BattleSession session, BattleSide side, bool deploying)
