@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Joy Riding
   cultureAge: 11
-  description: "The carriage is going nowhere in particular. The roads are good, the horses are fresh, and there are still a few hours of light left."
-  cultureIcon: {fileID: 21300000, guid: a125459817d368f4288ebb33bfe3b3c9, type: 3}
+  description: The carriage is going nowhere in particular. The roads are good, the
+    horses are fresh, and there are still a few hours of light left.
+  cultureIcon: {fileID: 21300000, guid: 874add314d537724bbf6c4f4dbed45ba, type: 3}
   positionHint: 0
   category: 3
   cultureColor: {r: 1, g: 1, b: 1, a: 1}
@@ -26,7 +27,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 212ae5369f06c334d802f8564dc16b7f, type: 2}
   requiredCityCount: 0
   requiredControlledBiomes: 
-  unlockedGovernments: []
   unlockedReligions: []
   unlockedLeaders: []
   attackBonus: 0
@@ -55,22 +55,28 @@ MonoBehaviour:
   unlockedGovernorTraits: []
   enablesGovernors: 0
   unitBonuses: []
+  unitProductionModifiers: []
   unitYieldBonuses: []
   workerBonuses: []
   workerYieldBonuses: []
   allWorkersWorkPoints: 0
   equipmentBonuses: []
   equipmentYieldBonuses: []
+  tileYieldBonuses: []
   improvementBonuses: []
   buildingBonuses: []
+  cityBonuses: []
+  nonStateReligionUnhappinessModifiers: []
   diseaseBonuses: []
   attritionBonuses: []
   genericYieldBonuses: []
   herdStarvationPercentReduction: 0
   herdYieldBonuses: []
+  grantedBandCap: 0
   cityCapIncrease: 0
   pantheonCapIncrease: 0
   unlocksPantheons: []
   unlocksBeliefs: []
   unitLimitModifiers: []
   buildingLimitModifiers: []
+  citySlotModifiers: []
