@@ -14,8 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Monks
   cultureAge: 7
-  description: "\"Idleness is the enemy of the soul.\"\n- The Rule of Saint Benedict"
-  cultureIcon: {fileID: 21300000, guid: c13cd128be4d2284f81b80d3dbadf237, type: 3}
+  description: '"Idleness is the enemy of the soul."
+
+    - The Rule of Saint Benedict'
+  cultureIcon: {fileID: 21300000, guid: 980d4acd22990d74e873caf0e2948746, type: 3}
   positionHint: 0
   category: 3
   cultureColor: {r: 1, g: 1, b: 1, a: 1}
@@ -26,9 +28,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: e52ce2919838e8b47a92a76cf216512d, type: 2}
   requiredCityCount: 0
   requiredControlledBiomes: 
-  unlockedBuildings:
-  - {fileID: 11400000, guid: 658754745231c7a0cc33ae894af10262, type: 2}
-  unlockedGovernments: []
   unlockedReligions: []
   unlockedLeaders: []
   attackBonus: 0
@@ -57,22 +56,28 @@ MonoBehaviour:
   unlockedGovernorTraits: []
   enablesGovernors: 0
   unitBonuses: []
+  unitProductionModifiers: []
   unitYieldBonuses: []
   workerBonuses: []
   workerYieldBonuses: []
   allWorkersWorkPoints: 0
   equipmentBonuses: []
   equipmentYieldBonuses: []
+  tileYieldBonuses: []
   improvementBonuses: []
   buildingBonuses: []
+  cityBonuses: []
+  nonStateReligionUnhappinessModifiers: []
   diseaseBonuses: []
   attritionBonuses: []
   genericYieldBonuses: []
   herdStarvationPercentReduction: 0
   herdYieldBonuses: []
+  grantedBandCap: 0
   cityCapIncrease: 0
   pantheonCapIncrease: 0
   unlocksPantheons: []
   unlocksBeliefs: []
   unitLimitModifiers: []
   buildingLimitModifiers: []
+  citySlotModifiers: []

@@ -1504,13 +1504,17 @@ public class AnimalManager : MonoBehaviour
     /// <summary>
     /// Returns true if the tile has a unit or city on the surface layer (one unit per tile — used to avoid spawning on occupied tiles).
     /// </summary>
+    private static readonly List<Band> bandsHere = new List<Band>(4);
+
     private static bool IsTileOccupiedByUnitOrCity(int planetIndex, int tileIndex)
     {
+        // A Band is neither a unit nor a city. Wild animals appear neither in its camp nor right beside it.
+        if (WorldSpatialIndex.QueryBands(planetIndex, tileIndex, 1, bandsHere) > 0) return true;
         var occ = TileOccupancyManager.GetForPlanet(planetIndex) ?? TileOccupancyManager.Instance;
         if (occ == null) return false;
         var obj = occ.GetOccupantObject(tileIndex, TileLayer.Surface);
         if (obj == null) return false;
-        return obj.GetComponent<BaseUnit>() != null || obj.GetComponent<City>() != null;
+        return obj.GetComponent<BaseUnit>() != null || obj.GetComponent<City>() != null || obj.GetComponent<Band>() != null || obj.GetComponent<Herd>() != null;
     }
     
     /// <summary>

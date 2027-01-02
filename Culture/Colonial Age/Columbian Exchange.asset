@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Columbian Exchange
   cultureAge: 10
-  description: "Tomatoes, potatoes, maize, and chocolate go east. Horses, wheat, and cattle go west, and with them smallpox, which kills millions."
-  cultureIcon: {fileID: 21300000, guid: 1c9e1496cff88ca4c8a11e81b9047bbc, type: 3}
+  description: Tomatoes, potatoes, maize, and chocolate go east. Horses, wheat, and
+    cattle go west, and with them smallpox, which kills millions.
+  cultureIcon: {fileID: 21300000, guid: 3bedada4119d72a4ca2293c475cbf696, type: 3}
   positionHint: 0
   category: 2
   cultureColor: {r: 1, g: 1, b: 1, a: 1}
@@ -26,7 +27,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 5d80f1a1f61e6fc49a9bfc226c4f5771, type: 2}
   requiredCityCount: 0
   requiredControlledBiomes: 
-  unlockedGovernments: []
   unlockedReligions: []
   unlockedLeaders: []
   attackBonus: 0
@@ -56,22 +56,28 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 334455aabb66cc77dd8899eeff001122, type: 2}
   enablesGovernors: 0
   unitBonuses: []
+  unitProductionModifiers: []
   unitYieldBonuses: []
   workerBonuses: []
   workerYieldBonuses: []
   allWorkersWorkPoints: 0
   equipmentBonuses: []
   equipmentYieldBonuses: []
+  tileYieldBonuses: []
   improvementBonuses: []
   buildingBonuses: []
+  cityBonuses: []
+  nonStateReligionUnhappinessModifiers: []
   diseaseBonuses: []
   attritionBonuses: []
   genericYieldBonuses: []
   herdStarvationPercentReduction: 0
   herdYieldBonuses: []
+  grantedBandCap: 0
   cityCapIncrease: 0
   pantheonCapIncrease: 0
   unlocksPantheons: []
   unlocksBeliefs: []
   unitLimitModifiers: []
   buildingLimitModifiers: []
+  citySlotModifiers: []

@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Coinage
   cultureAge: 4
-  description: "The king's face is stamped into every coin as a promise that the weight is true. The promise is honored in markets he will never see."
-  cultureIcon: {fileID: 0}
+  description: The king's face is stamped into every coin as a promise that the weight
+    is true. The promise is honored in markets he will never see.
+  cultureIcon: {fileID: 21300000, guid: f3e1c030bc8458d44894a45b82ce8dd5, type: 3}
   positionHint: 0
   category: 2
   cultureColor: {r: 1, g: 1, b: 1, a: 1}
@@ -26,9 +27,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: e727f7b0070a006489cfef9263865bff, type: 2}
   requiredCityCount: 0
   requiredControlledBiomes: 
-  unlockedBuildings:
-  - {fileID: 11400000, guid: c6d51542fa1af445fe870d7faa2fe233, type: 2}
-  unlockedGovernments: []
   unlockedReligions: []
   unlockedLeaders: []
   attackBonus: 0
@@ -43,6 +41,7 @@ MonoBehaviour:
   scienceModifier: 0
   cultureModifier: 0
   faithModifier: 0
+  policyPointsModifier: 0
   unlocksPantheon: 0
   unlocksReligion: 0
   flatFoodBonus: 0
@@ -51,26 +50,33 @@ MonoBehaviour:
   flatScienceBonus: 0
   flatCultureBonus: 0
   flatFaithBonus: 0
+  flatPolicyPointsBonus: 0
   additionalGovernorSlots: 0
   unlockedGovernorTraits: []
   enablesGovernors: 0
   unitBonuses: []
+  unitProductionModifiers: []
   unitYieldBonuses: []
   workerBonuses: []
   workerYieldBonuses: []
   allWorkersWorkPoints: 0
   equipmentBonuses: []
   equipmentYieldBonuses: []
+  tileYieldBonuses: []
   improvementBonuses: []
   buildingBonuses: []
+  cityBonuses: []
+  nonStateReligionUnhappinessModifiers: []
   diseaseBonuses: []
   attritionBonuses: []
   genericYieldBonuses: []
   herdStarvationPercentReduction: 0
   herdYieldBonuses: []
+  grantedBandCap: 0
   cityCapIncrease: 0
   pantheonCapIncrease: 0
   unlocksPantheons: []
   unlocksBeliefs: []
   unitLimitModifiers: []
   buildingLimitModifiers: []
+  citySlotModifiers: []

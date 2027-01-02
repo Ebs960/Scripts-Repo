@@ -2780,10 +2780,20 @@ break; // Only propose one alliance per turn
         int invalidTileCount = 0;
         int climateFilteredCount = 0;
 
+        // Animals can be there first. Nobody begins in the middle of a herd or beside a tiger.
+        var animalTiles = new HashSet<int>();
+        if (AnimalManager.Instance != null && ts != null)
+            foreach (var animal in AnimalManager.Instance.ActiveAnimals)
+            {
+                if (animal == null || animal.planetIndex != planetIndex || animal.currentTileIndex < 0) continue;
+                animalTiles.Add(animal.currentTileIndex);
+                foreach (int beside in ts.GetNeighbors(animal.currentTileIndex)) animalTiles.Add(beside);
+            }
+
     // Copied from AnimalManager: tile checks now use TileSystem
         for (int i = 0; i < tileCount; i++)
         {
-            if (occupied.Contains(i)) continue;
+            if (occupied.Contains(i) || animalTiles.Contains(i)) continue;
             
             // Use same tile data retrieval as AnimalManager
             var tile = ts != null ? ts.GetTileData(i) : null;

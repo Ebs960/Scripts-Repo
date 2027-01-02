@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Hue and Cry
   cultureAge: 7
-  description: "Thief! Stop him! By law, every person who hears the cry must join the chase."
-  cultureIcon: {fileID: 0}
+  description: Thief! Stop him! By law, every person who hears the cry must join
+    the chase.
+  cultureIcon: {fileID: 21300000, guid: 44283814acf17ab438d97fc3213f5611, type: 3}
   positionHint: 0
   category: 6
   cultureColor: {r: 1, g: 1, b: 1, a: 1}
@@ -26,7 +27,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 8da248423bce8534f9ef43ab254b977c, type: 2}
   requiredCityCount: 0
   requiredControlledBiomes: 
-  unlockedGovernments: []
   unlockedReligions: []
   unlockedLeaders: []
   attackBonus: 0
@@ -55,22 +55,28 @@ MonoBehaviour:
   unlockedGovernorTraits: []
   enablesGovernors: 0
   unitBonuses: []
+  unitProductionModifiers: []
   unitYieldBonuses: []
   workerBonuses: []
   workerYieldBonuses: []
   allWorkersWorkPoints: 0
   equipmentBonuses: []
   equipmentYieldBonuses: []
+  tileYieldBonuses: []
   improvementBonuses: []
   buildingBonuses: []
+  cityBonuses: []
+  nonStateReligionUnhappinessModifiers: []
   diseaseBonuses: []
   attritionBonuses: []
   genericYieldBonuses: []
   herdStarvationPercentReduction: 0
   herdYieldBonuses: []
+  grantedBandCap: 0
   cityCapIncrease: 0
   pantheonCapIncrease: 0
   unlocksPantheons: []
   unlocksBeliefs: []
   unitLimitModifiers: []
   buildingLimitModifiers: []
+  citySlotModifiers: []

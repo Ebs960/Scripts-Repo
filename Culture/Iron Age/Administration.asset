@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Administration
   cultureAge: 4
-  description: "No king can be everywhere at once. His governors carry his seal to the edges of the realm, and speak there with his voice."
-  cultureIcon: {fileID: 0}
+  description: No king can be everywhere at once. His governors carry his seal to
+    the edges of the realm, and speak there with his voice.
+  cultureIcon: {fileID: 21300000, guid: b2a073df6d753534bb6ced3f6f69596d, type: 3}
   positionHint: 0
   category: 6
   cultureColor: {r: 1, g: 1, b: 1, a: 1}
@@ -26,8 +27,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 93146b6dc91970646a73990920d427f1, type: 2}
   requiredCityCount: 0
   requiredControlledBiomes: 
-  unlockedGovernments:
-  - {fileID: 11400000, guid: 6f28ffb833e14cd48f690530e4e0bb2c, type: 2}
   unlockedReligions: []
   unlockedLeaders: []
   attackBonus: 0
@@ -42,6 +41,7 @@ MonoBehaviour:
   scienceModifier: 0
   cultureModifier: 0
   faithModifier: 0
+  policyPointsModifier: 0
   unlocksPantheon: 0
   unlocksReligion: 0
   flatFoodBonus: 0
@@ -50,26 +50,33 @@ MonoBehaviour:
   flatScienceBonus: 0
   flatCultureBonus: 0
   flatFaithBonus: 0
+  flatPolicyPointsBonus: 0
   additionalGovernorSlots: 0
   unlockedGovernorTraits: []
   enablesGovernors: 0
   unitBonuses: []
+  unitProductionModifiers: []
   unitYieldBonuses: []
   workerBonuses: []
   workerYieldBonuses: []
   allWorkersWorkPoints: 0
   equipmentBonuses: []
   equipmentYieldBonuses: []
+  tileYieldBonuses: []
   improvementBonuses: []
   buildingBonuses: []
+  cityBonuses: []
+  nonStateReligionUnhappinessModifiers: []
   diseaseBonuses: []
   attritionBonuses: []
   genericYieldBonuses: []
   herdStarvationPercentReduction: 0
   herdYieldBonuses: []
+  grantedBandCap: 0
   cityCapIncrease: 0
   pantheonCapIncrease: 0
   unlocksPantheons: []
   unlocksBeliefs: []
   unitLimitModifiers: []
   buildingLimitModifiers: []
+  citySlotModifiers: []

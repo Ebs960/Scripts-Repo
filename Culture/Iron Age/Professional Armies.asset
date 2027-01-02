@@ -14,8 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Professional Armies
   cultureAge: 4
-  description: "\"The art of war is of vital importance to the State. It is a matter of life and death, a road either to safety or to ruin.\"\n- Sun Tzu, The Art of War"
-  cultureIcon: {fileID: 0}
+  description: '"The art of war is of vital importance to the State. It is a matter
+    of life and death, a road either to safety or to ruin."
+
+    - Sun Tzu, The Art
+    of War'
+  cultureIcon: {fileID: 21300000, guid: 372e19a74983dbc49ad601ac5df8bb15, type: 3}
   positionHint: 0
   category: 1
   cultureColor: {r: 1, g: 1, b: 1, a: 1}
@@ -26,7 +30,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 6b1c763e812cc63459cfeea0a881bd4c, type: 2}
   requiredCityCount: 0
   requiredControlledBiomes: 
-  unlockedGovernments: []
   unlockedReligions: []
   unlockedLeaders: []
   attackBonus: 0
@@ -41,6 +44,7 @@ MonoBehaviour:
   scienceModifier: 0
   cultureModifier: 0
   faithModifier: 0
+  policyPointsModifier: 0
   unlocksPantheon: 0
   unlocksReligion: 0
   flatFoodBonus: 0
@@ -49,26 +53,33 @@ MonoBehaviour:
   flatScienceBonus: 0
   flatCultureBonus: 0
   flatFaithBonus: 0
+  flatPolicyPointsBonus: 0
   additionalGovernorSlots: 0
   unlockedGovernorTraits: []
   enablesGovernors: 0
   unitBonuses: []
+  unitProductionModifiers: []
   unitYieldBonuses: []
   workerBonuses: []
   workerYieldBonuses: []
   allWorkersWorkPoints: 0
   equipmentBonuses: []
   equipmentYieldBonuses: []
+  tileYieldBonuses: []
   improvementBonuses: []
   buildingBonuses: []
+  cityBonuses: []
+  nonStateReligionUnhappinessModifiers: []
   diseaseBonuses: []
   attritionBonuses: []
   genericYieldBonuses: []
   herdStarvationPercentReduction: 0
   herdYieldBonuses: []
+  grantedBandCap: 0
   cityCapIncrease: 0
   pantheonCapIncrease: 0
   unlocksPantheons: []
   unlocksBeliefs: []
   unitLimitModifiers: []
   buildingLimitModifiers: []
+  citySlotModifiers: []

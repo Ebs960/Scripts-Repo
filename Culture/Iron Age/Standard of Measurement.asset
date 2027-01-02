@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Standard of Measurement
   cultureAge: 4
-  description: "A merchant's thumb was always lighter than the farmer's. Now the true weights are kept in the temple, and a cubit is the same length in every town."
-  cultureIcon: {fileID: 0}
+  description: A merchant's thumb was always lighter than the farmer's. Now the true
+    weights are kept in the temple, and a cubit is the same length in every town.
+  cultureIcon: {fileID: 21300000, guid: 602cba0b34af5384481d20c3d90ea63b, type: 3}
   positionHint: 0
   category: 2
   cultureColor: {r: 1, g: 1, b: 1, a: 1}
@@ -26,7 +27,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: a249fdc6fa06db44ebb0b5d45ab24714, type: 2}
   requiredCityCount: 0
   requiredControlledBiomes: 
-  unlockedGovernments: []
   unlockedReligions: []
   unlockedLeaders: []
   attackBonus: 0
@@ -41,6 +41,7 @@ MonoBehaviour:
   scienceModifier: 0
   cultureModifier: 0
   faithModifier: 0
+  policyPointsModifier: 0
   unlocksPantheon: 0
   unlocksReligion: 0
   flatFoodBonus: 0
@@ -49,29 +50,65 @@ MonoBehaviour:
   flatScienceBonus: 0
   flatCultureBonus: 0
   flatFaithBonus: 0
+  flatPolicyPointsBonus: 0
   additionalGovernorSlots: 0
   unlockedGovernorTraits:
   - {fileID: 11400000, guid: b5a08e62f3c24d65a4e19b730d8cf216, type: 2}
   enablesGovernors: 0
   unitBonuses: []
+  unitProductionModifiers: []
   unitYieldBonuses: []
   workerBonuses: []
   workerYieldBonuses: []
   allWorkersWorkPoints: 0
   equipmentBonuses: []
   equipmentYieldBonuses: []
+  tileYieldBonuses: []
   improvementBonuses: []
   buildingBonuses: []
+  cityBonuses:
+  - scope: 0
+    useLayerFilter: 0
+    layers: 
+    useSeasonFilter: 0
+    seasons: 
+    useNewWorldFilter: 0
+    newWorldRegions: 
+    earthWorldScope: 0
+    usePlanetFilter: 0
+    planets: 
+    planetTypes: 
+    foodAdd: 0
+    productionAdd: 0
+    goldAdd: 2
+    scienceAdd: 0
+    cultureAdd: 0
+    faithAdd: 0
+    policyPointsAdd: 0
+    defenseAdd: 0
+    happinessAdd: 0
+    orderAdd: 0
+    foodPct: 0
+    productionPct: 0
+    goldPct: 0
+    sciencePct: 0
+    culturePct: 0
+    faithPct: 0
+    policyPointsPct: 0
+    defensePct: 0
+    happinessPct: 0
+    orderPct: 0
+  nonStateReligionUnhappinessModifiers: []
   diseaseBonuses: []
   attritionBonuses: []
   genericYieldBonuses: []
   herdStarvationPercentReduction: 0
   herdYieldBonuses: []
+  grantedBandCap: 0
   cityCapIncrease: 0
   pantheonCapIncrease: 0
   unlocksPantheons: []
   unlocksBeliefs: []
   unitLimitModifiers: []
   buildingLimitModifiers: []
-  cityBonuses:
-  - goldAdd: 2
+  citySlotModifiers: []

@@ -14,8 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Guilds
   cultureAge: 8
-  description: "To become a master, a craftsman must make a single piece good enough to satisfy the others in his trade. This is where the word \"masterpiece\" comes from."
-  cultureIcon: {fileID: 0}
+  description: To become a master, a craftsman must make a single piece good enough
+    to satisfy the others in his trade. This is where the word "masterpiece" comes
+    from.
+  cultureIcon: {fileID: 21300000, guid: 383b05d367689484683cb68e6902c304, type: 3}
   positionHint: 0
   category: 2
   cultureColor: {r: 1, g: 1, b: 1, a: 1}
@@ -26,9 +28,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: cf3433bf8f4b9144da062eef130cf2dd, type: 2}
   requiredCityCount: 0
   requiredControlledBiomes: 
-  unlockedBuildings:
-  - {fileID: 11400000, guid: 51b74007d34d94b5604b8804ac36109f, type: 2}
-  unlockedGovernments: []
   unlockedReligions: []
   unlockedLeaders: []
   attackBonus: 0
@@ -57,22 +56,28 @@ MonoBehaviour:
   unlockedGovernorTraits: []
   enablesGovernors: 0
   unitBonuses: []
+  unitProductionModifiers: []
   unitYieldBonuses: []
   workerBonuses: []
   workerYieldBonuses: []
   allWorkersWorkPoints: 0
   equipmentBonuses: []
   equipmentYieldBonuses: []
+  tileYieldBonuses: []
   improvementBonuses: []
   buildingBonuses: []
+  cityBonuses: []
+  nonStateReligionUnhappinessModifiers: []
   diseaseBonuses: []
   attritionBonuses: []
   genericYieldBonuses: []
   herdStarvationPercentReduction: 0
   herdYieldBonuses: []
+  grantedBandCap: 0
   cityCapIncrease: 0
   pantheonCapIncrease: 0
   unlocksPantheons: []
   unlocksBeliefs: []
   unitLimitModifiers: []
   buildingLimitModifiers: []
+  citySlotModifiers: []

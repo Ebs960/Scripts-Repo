@@ -14,8 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Plantation Economy
   cultureAge: 10
-  description: "The whole estate grows a single crop, to be sold across the sea. Slaves plant it and slaves harvest it, and the owner may live too far away to ever see it done."
-  cultureIcon: {fileID: 21300000, guid: 80b7c13b026f07a4a991b0b4b8a8b7bb, type: 3}
+  description: The whole estate grows a single crop, to be sold across the sea. Slaves
+    plant it and slaves harvest it, and the owner may live too far away to ever see
+    it done.
+  cultureIcon: {fileID: 21300000, guid: 00f227c5ce1d7e848adbabfbbef22630, type: 3}
   positionHint: 0
   category: 2
   cultureColor: {r: 1, g: 1, b: 1, a: 1}
@@ -26,7 +28,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 5c61dcae18f091c4cad1295ef492c4f1, type: 2}
   requiredCityCount: 0
   requiredControlledBiomes: 
-  unlockedGovernments: []
   unlockedReligions: []
   unlockedLeaders: []
   attackBonus: 0
@@ -55,22 +56,28 @@ MonoBehaviour:
   unlockedGovernorTraits: []
   enablesGovernors: 0
   unitBonuses: []
+  unitProductionModifiers: []
   unitYieldBonuses: []
   workerBonuses: []
   workerYieldBonuses: []
   allWorkersWorkPoints: 0
   equipmentBonuses: []
   equipmentYieldBonuses: []
+  tileYieldBonuses: []
   improvementBonuses: []
   buildingBonuses: []
+  cityBonuses: []
+  nonStateReligionUnhappinessModifiers: []
   diseaseBonuses: []
   attritionBonuses: []
   genericYieldBonuses: []
   herdStarvationPercentReduction: 0
   herdYieldBonuses: []
+  grantedBandCap: 0
   cityCapIncrease: 0
   pantheonCapIncrease: 0
   unlocksPantheons: []
   unlocksBeliefs: []
   unitLimitModifiers: []
   buildingLimitModifiers: []
+  citySlotModifiers: []

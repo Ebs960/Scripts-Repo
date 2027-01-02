@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Organized Religion
   cultureAge: 4
-  description: "Temples, priests, holy days, and sacred texts, shared by people across many cities."
-  cultureIcon: {fileID: 0}
+  description: Temples, priests, holy days, and sacred texts, shared by people across
+    many cities.
+  cultureIcon: {fileID: 21300000, guid: 5e1a654ad86940242ae607856735e2fe, type: 3}
   positionHint: 0
   category: 4
   cultureColor: {r: 1, g: 1, b: 1, a: 1}
@@ -26,9 +27,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: b70220dc0f01dbf45a4b229f2aeb3adc, type: 2}
   requiredCityCount: 0
   requiredControlledBiomes: 
-  unlockedBuildings:
-  - {fileID: 11400000, guid: cc347cc056b8feb0e142de109494f1f7, type: 2}
-  unlockedGovernments: []
   unlockedReligions: []
   unlockedLeaders: []
   attackBonus: 0
@@ -43,6 +41,7 @@ MonoBehaviour:
   scienceModifier: 0
   cultureModifier: 0
   faithModifier: 0
+  policyPointsModifier: 0
   unlocksPantheon: 0
   unlocksReligion: 1
   flatFoodBonus: 0
@@ -51,26 +50,33 @@ MonoBehaviour:
   flatScienceBonus: 0
   flatCultureBonus: 0
   flatFaithBonus: 0
+  flatPolicyPointsBonus: 0
   additionalGovernorSlots: 0
   unlockedGovernorTraits: []
   enablesGovernors: 0
   unitBonuses: []
+  unitProductionModifiers: []
   unitYieldBonuses: []
   workerBonuses: []
   workerYieldBonuses: []
   allWorkersWorkPoints: 0
   equipmentBonuses: []
   equipmentYieldBonuses: []
+  tileYieldBonuses: []
   improvementBonuses: []
   buildingBonuses: []
+  cityBonuses: []
+  nonStateReligionUnhappinessModifiers: []
   diseaseBonuses: []
   attritionBonuses: []
   genericYieldBonuses: []
   herdStarvationPercentReduction: 0
   herdYieldBonuses: []
+  grantedBandCap: 0
   cityCapIncrease: 0
   pantheonCapIncrease: 0
   unlocksPantheons: []
   unlocksBeliefs: []
   unitLimitModifiers: []
   buildingLimitModifiers: []
+  citySlotModifiers: []
