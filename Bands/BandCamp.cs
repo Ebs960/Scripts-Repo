@@ -211,6 +211,20 @@ public sealed partial class Band
         storedWood = 0;
     }
 
+    // ---- what is missing ----
+
+    /// <summary>The technologies and cultures this civilization does not have yet: "Needs Shelter and Family". Empty when nothing is missing.</summary>
+    public static string MissingKnowledge(Civilization civ, IEnumerable<TechData> techs, IEnumerable<CultureData> cultures)
+    {
+        if (civ == null) return string.Empty;
+        var names = new List<string>();
+        foreach (var tech in techs ?? Enumerable.Empty<TechData>())
+            if (tech != null && !civ.researchedTechs.Contains(tech)) names.Add(tech.techName);
+        foreach (var culture in cultures ?? Enumerable.Empty<CultureData>())
+            if (culture != null && !civ.researchedCultures.Contains(culture)) names.Add(culture.cultureName);
+        return names.Count == 0 ? string.Empty : "Needs " + (names.Count == 1 ? names[0] : string.Join(", ", names.Take(names.Count - 1)) + " and " + names[names.Count - 1]);
+    }
+
     // ---- saving ----
 
     public void WriteCamp(BandSaveData save)

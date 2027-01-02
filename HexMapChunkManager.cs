@@ -7546,6 +7546,28 @@ public partial class HexMapChunkManager : MonoBehaviour
     }
 
 
+    private float _iceAge;
+    private Vector4[] _paramsPushed;
+
+    /// <summary>The ice age whitens the warm biomes over a few seconds and gives them back their color afterwards.</summary>
+    private void UpdateIceAge(bool on)
+    {
+        float target = on ? 1f : 0f;
+        if (biomeParamsArray == null || biomeVisualDatabase?.biomes == null || sharedMaterial == null) return;
+        bool rebuilt = !ReferenceEquals(_paramsPushed, biomeParamsArray); // the surfaces were built again, with the usual snow
+        if (Mathf.Approximately(_iceAge, target) && (!rebuilt || target == 0f)) { _paramsPushed = biomeParamsArray; return; }
+        _iceAge = Mathf.MoveTowards(_iceAge, target, Time.deltaTime / Mathf.Max(globalSnowTransitionDuration, 0.01f));
+        _paramsPushed = biomeParamsArray;
+        for (int i = 0; i < biomeParamsArray.Length && i < biomeVisualDatabase.biomes.Count; i++)
+        {
+            var entry = biomeVisualDatabase.biomes[i];
+            if (entry == null || entry.isWaterBiome) continue;
+            float usual = entry.winterResponse.snow;
+            biomeParamsArray[i].y = Mathf.Lerp(usual, Mathf.Max(usual, ClimateManager.IceAgeSnow(entry.biome)), _iceAge);
+        }
+        sharedMaterial.SetVectorArray("_BiomeParams", biomeParamsArray);
+    }
+
     private void UpdateSnow()
     {
         Season season = Season.Spring;
@@ -7556,6 +7578,8 @@ public partial class HexMapChunkManager : MonoBehaviour
                 : (GameManager.Instance != null ? GameManager.Instance.currentPlanetIndex : 0);
             season = cm.GetSeasonForPlanet(pIndex);
         }
+
+        UpdateIceAge(cm != null && cm.IsWinterForced);
 
         float newTarget = season == Season.Winter ? 1f : 0f;
         bool targetChanged = !Mathf.Approximately(newTarget, _targetGlobalSnowAmount);

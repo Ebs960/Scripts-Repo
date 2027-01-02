@@ -50,6 +50,9 @@ public static class BattlefieldScenery
             if (tile.isMountain) country.mountains[side] = 1f;
             if (tile.isHill || tile.isMountain) country.hills[side] = 1f;
         }
+        country.dunes = anchor.biome is Biome.Desert or Biome.MoonDunes or Biome.MartianDunes or Biome.TitanDunes;
+        // No country is a table: some low hills stand on every horizon.
+        for (int i = 0; i < 6; i++) country.hills[i] = Mathf.Max(country.hills[i], .15f + .35f * BattleNoise.Any(session.RandomSeed & 0xFFFF, 90 + i));
         if (anchor.isHill) for (int i = 0; i < 6; i++) country.hills[i] = Mathf.Max(country.hills[i], .55f);
         if (anchor.isMountain) for (int i = 0; i < 6; i++) { country.hills[i] = 1f; country.mountains[i] = Mathf.Max(country.mountains[i], .45f); }
         return country;
@@ -83,7 +86,7 @@ public static class BattlefieldScenery
     public static Season SeasonNow => ClimateManager.Instance != null ? ClimateManager.Instance.GetSeasonForPlanet(planet) : Season.Spring;
 
     /// <summary>The winter snow of a biome right now, 0 outside of winter. The same amount that whitens its tiles on the map.</summary>
-    public static float SnowOf(BiomeVisualData visual) => visual != null && SeasonNow == Season.Winter ? visual.winterResponse.snow : 0f;
+    public static float SnowOf(BiomeVisualData visual) => visual != null && SeasonNow == Season.Winter ? ClimateManager.WinterSnow(visual.biome, visual.winterResponse.snow) : 0f;
 
     /// <summary>Null when the shader is missing. The board then keeps its plain cells.</summary>
     public static Material GroundMaterial(BattleGroundSurface surface, Biome biome, BattleGround ground, Vector3 origin)

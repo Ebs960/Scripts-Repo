@@ -925,11 +925,11 @@ public sealed partial class Band : MonoBehaviour
         if (queuedStructure == structure) { reason = "In progress"; return false; }
         if (queuedStructure != null || queuedUnit != null || queuedEquipment != null) { reason = "Production already active"; return false; }
         if (owner == null) { reason = "No owner"; return false; }
-        if (structure.requiredTech != null && !owner.researchedTechs.Contains(structure.requiredTech)) { reason = "Requires technology"; return false; }
-        if (structure.requiredCulture != null && !owner.researchedCultures.Contains(structure.requiredCulture)) { reason = "Requires culture"; return false; }
+        reason = MissingKnowledge(owner, new[] { structure.requiredTech }, new[] { structure.requiredCulture });
+        if (reason.Length > 0) return false;
         foreach (var required in structure.requiredStructures ?? Array.Empty<BandStructureData>())
             if (required != null && !HasBuiltStructure(required))
-            { reason = $"Requires {required.structureName}"; return false; }
+            { reason = $"Needs {required.structureName}"; return false; }
         if (owner.gold < structure.goldCost) { reason = $"Requires {structure.goldCost} Gold"; return false; }
         if (!structure.CanBePaidBy(owner)) { reason = $"Needs {structure.DescribeCosts()}"; return false; }
         return true;
@@ -948,10 +948,13 @@ public sealed partial class Band : MonoBehaviour
         reason = string.Empty;
         if (state != BandState.Encamped) { reason = "Encamp to recruit"; return false; }
         if (unit == null || data == null || !unit.buildableByBand || !data.allowedMilitaryRecruitment.Contains(unit)) { reason = "Not recruitable by this Band"; return false; }
-        if (owner == null || !unit.IsBuildableFor(owner)) { reason = "Requirements not met"; return false; }
+        if (owner == null) { reason = "No owner"; return false; }
+        reason = MissingKnowledge(owner, unit.requiredTechs, unit.requiredCultures);
+        if (reason.Length > 0) return false;
+        if (!unit.IsBuildableFor(owner)) { reason = unit.AreObsoleteFor(owner) ? "Your people have better fighters now" : "Your people do not have this unit"; return false; }
         if (owner.gold < unit.goldCost) { reason = $"Requires {unit.goldCost} Gold"; return false; }
         if (!ResourceCost.CanAfford(owner, unit.requiredResourceCosts, unit.hasSubstituteResourceCosts))
-        { reason = "Missing strategic resources"; return false; }
+        { reason = "Needs " + ResourceCost.FormatCosts(unit.requiredResourceCosts, unit.hasSubstituteResourceCosts).Replace(" OR ", " or "); return false; }
         if (garrison.Count >= GarrisonCapacity) { reason = "Garrison full"; return false; }
         if (queuedUnit == unit) { reason = "In progress"; return false; }
         if (queuedStructure != null || queuedUnit != null || queuedEquipment != null) { reason = "Production already active"; return false; }
@@ -974,10 +977,21 @@ public sealed partial class Band : MonoBehaviour
         if (equipment == null) { reason = "No equipment selected"; return false; }
         if (equipment.equipmentAge != TechAge.PaleolithicAge)
         { reason = "Bands can only manufacture Paleolithic equipment"; return false; }
-        if (owner == null || !equipment.CanBeProducedBy(owner)) { reason = "Technology, culture, or resource requirements not met"; return false; }
+        if (owner == null) { reason = "No owner"; return false; }
+        reason = MissingKnowledge(owner, equipment.requiredTechs, equipment.requiredCultures);
+        if (reason.Length > 0) return false;
         foreach (var required in equipment.requiredBandStructures ?? Array.Empty<BandStructureData>())
             if (required != null && !HasBuiltStructure(required))
-            { reason = $"Requires {required.structureName}"; return false; }
+            { reason = $"Needs {required.structureName}"; return false; }
+        if (!equipment.CanBeProducedBy(owner))
+        {
+            var goods = new List<string>();
+            if (!ResourceCost.CanAfford(owner, equipment.requiredResourceCosts)) goods.Add(ResourceCost.FormatCosts(equipment.requiredResourceCosts));
+            foreach (var group in equipment.substituteResourceGroups ?? Array.Empty<SubstituteResourceGroup>())
+                if (group != null && !ResourceCost.CanAfford(owner, group.alternatives, true)) goods.Add(ResourceCost.FormatCosts(group.alternatives, true).Replace(" OR ", " or "));
+            reason = goods.Count > 0 ? "Needs " + string.Join(", ", goods) : "Your people cannot make this";
+            return false;
+        }
         if (queuedStructure != null || queuedUnit != null || queuedEquipment != null)
         { reason = "Production already active"; return false; }
         if (equipment.productionCost <= 0) { reason = "This equipment has no production cost"; return false; }
@@ -1577,6 +1591,7 @@ public sealed partial class Band : MonoBehaviour
     private IEnumerator MovePackedVisualToRest(Transform movementRoot, Vector3 restingLocalPosition)
     {
         Vector3 startWorldPosition = movementRoot.position;
+        var terrain = (TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance)?.ResolveTerrainRenderer();
         float duration = Mathf.Max(0.01f, visualMoveDuration);
         float elapsed = 0f;
         // The figures follow a point that goes straight from tile to tile. That rounds off the corners, the start and the end.
@@ -1599,7 +1614,10 @@ public sealed partial class Band : MonoBehaviour
             Transform parent = movementRoot.parent;
             Vector3 restWorldPosition = parent != null ? parent.TransformPoint(restingLocalPosition) : restingLocalPosition;
             if (dt > 0f) visualShown = Vector3.SmoothDamp(visualShown, Vector3.Lerp(startWorldPosition, restWorldPosition, t), ref visualSpeed, 0.2f, float.PositiveInfinity, dt);
-            movementRoot.position = visualShown;
+            // The way from tile to tile is straight, the land is not.
+            Vector3 onGround = visualShown;
+            if (terrain != null && terrain.TryGetGround(visualShown, out float height)) onGround.y = height;
+            movementRoot.position = onGround;
             yield return null;
         }
 

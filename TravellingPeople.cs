@@ -72,6 +72,7 @@ public sealed class TravellingPeople : MonoBehaviour
         float dt = Mathf.Min(Time.deltaTime, 0.05f), yaw = transform.eulerAngles.y;
         if (dt <= 0f) return;
         Vector3 center = transform.position;
+        bool first = !placed;
         if (!placed)
         {
             placed = true;
@@ -89,13 +90,15 @@ public sealed class TravellingPeople : MonoBehaviour
         if (!march.Step(center, yaw, dt, false)) return;
 
         if (map == null) map = Map();
-        float under = 0f;
+        float under = center.y;
         bool uneven = map != null && map.TryGetGround(center, out under);
+        if (!uneven) under = center.y;
         foreach (Person person in people)
         {
             if (person.body == null) continue;
             Vector3 at = person.step.at;
-            at.y = center.y + (uneven && map.TryGetGround(at, out float height) ? Mathf.Clamp(height - under, -1.1f, 1.1f) : 0f);
+            float height = under;
+            at.y = CampaignMarch.Foothold(at.y, under, uneven && map.TryGetGround(at, out height) ? height : under, first ? 0f : dt);
             person.step.at = at;
             person.body.SetPositionAndRotation(at + Vector3.up * person.lift, Quaternion.Euler(0f, person.step.yaw, 0f) * person.stance);
             if (person.walking == person.step.walking) continue;

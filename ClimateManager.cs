@@ -871,8 +871,38 @@ public class ClimateManager : MonoBehaviour, ISaveGameParticipant
         return (null, null);
     }
 
+    /// <summary>
+    /// How much snow a biome keeps in winter. In the endless winter of an ice age snow also lies on the jungles, the
+    /// savannahs and the deserts, which stay green or sandy in any other winter. 'usual' is the biome's own value.
+    /// </summary>
+    public static float WinterSnow(Biome biome, float usual) =>
+        Instance != null && Instance.forceWinterOverrideActive ? Mathf.Max(usual, IceAgeSnow(biome)) : usual;
+
+    public static float IceAgeSnow(Biome biome) => biome switch
+    {
+        Biome.Desert => 0.84f,
+        Biome.Savannah or Biome.Tropical or Biome.Swamp => 0.88f,
+        Biome.Plains or Biome.Temperate => 0.92f,
+        _ => 0f
+    };
+
+    private readonly Dictionary<Biome, BiomeSeasonResponse> iceAgeResponses = new();
+
     public BiomeSeasonResponse GetSeasonResponse(Biome biome, Season season)
     {
+        if (season == Season.Winter && forceWinterOverrideActive && IceAgeSnow(biome) > 0f)
+        {
+            if (!iceAgeResponses.TryGetValue(biome, out var frozen))
+            {
+                seasonResponseLookup.TryGetValue((biome, season), out var usual);
+                iceAgeResponses[biome] = frozen = new BiomeSeasonResponse
+                {
+                    biome = biome, season = season, yieldMultiplier = usual?.yieldMultiplier ?? 1f, tint = usual?.tint ?? default,
+                    snow = Mathf.Max(usual?.snow ?? 0f, IceAgeSnow(biome)), dry = 0f
+                };
+            }
+            return frozen;
+        }
         if (seasonResponseLookup.TryGetValue((biome, season), out var response) && response != null)
         {
             return response;

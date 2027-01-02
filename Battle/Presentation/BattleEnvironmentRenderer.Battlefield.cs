@@ -62,6 +62,8 @@ public sealed partial class BattleEnvironmentRenderer
         Outskirts(country, profile, seed);
 
         if (land.HasBridge) Bridge(seed);
+        Litter(session.Map, seed);
+        Camps(session, seed);
         Settlement(session, seed);
         RefreshFortifications(session);
         ObjectiveFlag(session, seed);
@@ -154,14 +156,180 @@ public sealed partial class BattleEnvironmentRenderer
             float patch = Mathf.PerlinNoise(gx * .13f + (seed & 511), gz * .13f + ((seed >> 9) & 511));
             if (Chance(seed, index, 402 + i * 5) > Mathf.SmoothStep(.12f, 1f, Mathf.InverseLerp(.25f, .62f, patch))) continue;
             if (!Dry(gx, gz, .22f) || OnTrack(gz * 1.5f)) continue;
-            Plant(VegetationCategory.Grass, biome, gx, gz, Mathf.Lerp(.16f, .32f, Chance(seed, index, 403 + i * 5)), Chance(seed, index, 404 + i * 5), a, Chance(seed, index, 405 + i * 5), tint * Mathf.Lerp(.88f, 1.1f, patch));
+            Plant(VegetationCategory.Grass, biome, gx, gz, Mathf.Lerp(.16f, .32f, Chance(seed, index, 403 + i * 5)) * TallGrass(biome, gx, gz, seed, r), Chance(seed, index, 404 + i * 5), a, Chance(seed, index, 405 + i * 5), tint * Mathf.Lerp(.88f, 1.1f, patch));
         }
+    }
+
+    // Here and there the grass stands high, and along the water it always does.
+    private float TallGrass(Biome biome, float x, float z, int seed, float fromMiddle)
+    {
+        bool byWater = land.HasRiver && land.ToRiver(x, z, out _) < 5.5f || biome == Biome.Swamp;
+        float most = byWater ? 2.7f : biome == Biome.Savannah ? 2.3f : biome == Biome.Plains ? 2f : 1.6f;
+        float stand = byWater ? 1f : Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.56f, .72f, Mathf.PerlinNoise(x * .045f + (seed & 127) + 60f, z * .045f + ((seed >> 7) & 127))));
+        // Where a unit stands it is trodden down.
+        return Mathf.Lerp(1f, most, stand * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.35f, .8f, fromMiddle / BattleBoardLayout.HexRadius)));
     }
 
     private static float WoodShare(Biome biome) => biome switch
     {
         Biome.Tropical => .4f, Biome.Temperate => .3f, Biome.Swamp => .18f, Biome.Tundra => .14f, Biome.Plains => .1f, Biome.Savannah => .08f, _ => 0f,
     };
+
+    // ---- things that lie about ----
+
+    private static readonly Color Bark = new Color(.25f, .185f, .125f), FreshWood = new Color(.56f, .43f, .27f), OldBone = new Color(.74f, .69f, .57f),
+        Hide = new Color(.49f, .37f, .25f), PaleHide = new Color(.62f, .52f, .38f), Mound = new Color(.47f, .28f, .17f), Ash = new Color(.10f, .09f, .085f);
+
+    private static bool HasTimber(Biome biome) => biome is Biome.Plains or Biome.Temperate or Biome.Tropical or Biome.Swamp or Biome.Tundra or Biome.Savannah;
+
+    // Fallen trunks and stumps near the woods, bones and termite mounds in dry country. They stand at the rims of cells, out of the way.
+    private void Litter(BattleMap map, int seed)
+    {
+        var parts = new BattleWorks(seed ^ 0x2B1D);
+        foreach (var cell in map.Cells)
+        {
+            int i = cell.BattleIndex;
+            if (cell.IsWater || cell.HasBeach || cell.HasHardCover || cell.IsObjective || cell.HasPort) continue;
+            bool nearWood = cell.IsForest;
+            foreach (int n in cell.NeighborIndices ?? System.Array.Empty<int>()) nearWood |= map.Cells[n].IsForest;
+            float roll = Chance(seed, i, 701), turn = Chance(seed, i, 709) * 360f;
+            float angle = (Mathf.Floor(Chance(seed, i, 719) * 6f) + .5f) * Mathf.PI / 3f - Mathf.PI / 6f, far = BattleBoardLayout.HexRadius * .84f;
+            Vector3 center = landLayout.GetCellCenter(i);
+            float x = center.x + Mathf.Cos(angle) * far, z = center.z + Mathf.Sin(angle) * far;
+            if (!Dry(x, z, .3f) || Steep(x, z) || OnTrack(z)) continue;
+            if (nearWood && HasTimber(cell.Biome))
+            {
+                if (roll < .13f) Trunk(parts, x, z, turn);
+                else if (roll < .25f) Stump(parts, x, z);
+            }
+            else if (cell.Biome == Biome.Savannah && roll < .07f) TermiteMound(parts, x, z);
+            else if (cell.Biome is Biome.Desert or Biome.Savannah or Biome.Tundra or Biome.Arctic && roll > .965f) Skeleton(parts, x, z, turn);
+        }
+        Raise("Things on the Ground", parts);
+    }
+
+    private void Trunk(BattleWorks parts, float x, float z, float turn)
+    {
+        float length = Mathf.Lerp(2.4f, 4.2f, parts.Any()), thick = Mathf.Lerp(.17f, .27f, parts.Any());
+        Vector3 way = Quaternion.Euler(0f, turn, 0f) * Vector3.forward;
+        Vector3 from = new Vector3(x, 0f, z) - way * (length * .5f), to = from + way * length;
+        from.y = land.Height(from.x, from.z) + thick * .55f;
+        to.y = land.Height(to.x, to.z) + thick * .45f;
+        Quaternion lie = Quaternion.FromToRotation(Vector3.up, to - from);
+        parts.Post(from, Vector3.Distance(from, to), thick, Bark, .18f, lie);
+        parts.Post(from - (to - from).normalized * .03f, .06f, thick * .84f, FreshWood, 0f, lie); // the broken end
+        for (int i = 0; i < 4; i++)
+        {
+            Vector3 at = Vector3.Lerp(from, to, .35f + .17f * i);
+            parts.Post(at, .35f + .6f * parts.Any(), thick * .28f, Bark, .1f, lie * Quaternion.Euler(0f, parts.Any() * 180f - 90f, 0f) * Quaternion.Euler(48f + 20f * parts.Any(), 0f, 0f));
+        }
+    }
+
+    private void Stump(BattleWorks parts, float x, float z)
+    {
+        float thick = Mathf.Lerp(.24f, .38f, parts.Any()), high = Mathf.Lerp(.35f, .7f, parts.Any());
+        Vector3 foot = Foot(x, z, .15f);
+        parts.Post(foot, high + .15f, thick, Bark, 0f, Quaternion.identity);
+        parts.Post(foot + Vector3.up * (high + .13f), .04f, thick * .8f, FreshWood, .01f, Quaternion.identity);
+        for (int i = 0; i < 5; i++)
+        {
+            float a = (i + .6f * parts.Any()) * Mathf.PI * .4f;
+            parts.Post(foot + new Vector3(Mathf.Cos(a), .28f, Mathf.Sin(a)) * thick * .7f, thick * 1.5f, thick * .32f, Bark, .1f, Quaternion.Euler(0f, 90f - a * Mathf.Rad2Deg, 0f) * Quaternion.Euler(112f, 0f, 0f));
+        }
+    }
+
+    private void TermiteMound(BattleWorks parts, float x, float z)
+    {
+        int towers = 2 + (int)(parts.Any() * 3f);
+        for (int i = 0; i < towers; i++)
+        {
+            float a = parts.Any() * 6.28f, off = i == 0 ? 0f : .35f + .2f * parts.Any(), high = (i == 0 ? 1.5f : .8f) * (.75f + .5f * parts.Any()), thick = .28f + .12f * parts.Any();
+            Vector3 foot = Foot(x + Mathf.Cos(a) * off, z + Mathf.Sin(a) * off);
+            parts.Post(foot, high * .55f + .25f, thick * 1.25f, Mound, 0f);
+            parts.Post(foot + Vector3.up * (high * .5f), high * .5f, thick * .8f, Mound, high * .22f);
+        }
+    }
+
+    // The ribs, spine and skull of a great animal that died here long ago.
+    private void Skeleton(BattleWorks parts, float x, float z, float turn)
+    {
+        Quaternion facing = Quaternion.Euler(0f, turn, 0f);
+        Vector3 P(float side, float up, float along)
+        {
+            Vector3 p = facing * new Vector3(side, 0f, along);
+            return new Vector3(x + p.x, land.Height(x + p.x, z + p.z) + up, z + p.z);
+        }
+        for (float at = -.9f; at < 1.1f; at += .22f) parts.Beam(P(0f, .62f - .12f * at * at, at), P(0f, .62f - .12f * (at + .2f) * (at + .2f), at + .2f), .09f, OldBone);
+        for (int i = 0; i < 6; i++)
+            for (int side = -1; side <= 1; side += 2)
+            {
+                if (parts.Any() < .15f) continue;
+                float at = -.55f + i * .22f, wide = .48f - .05f * Mathf.Abs(i - 2);
+                parts.Beam(P(0f, .6f, at), P(side * wide, .48f, at + .03f), .05f, OldBone);
+                parts.Beam(P(side * wide, .5f, at + .03f), P(side * wide * .85f, -.05f, at + .06f), .045f, OldBone);
+            }
+        parts.Block(P(.1f, 0f, 1.5f), new Vector3(.34f, .3f, .55f), facing * Quaternion.Euler(0f, 14f, 0f), OldBone, .7f);
+        for (int side = -1; side <= 1; side += 2) parts.Beam(P(.1f + side * .14f, .25f, 1.4f), P(.1f + side * .5f, .42f, 1.55f), .05f, OldBone);
+    }
+
+    // Behind each army lies the camp it came from. Wild animals have none, and neither has a town.
+    private void Camps(BattleSession session, int seed)
+    {
+        foreach (BattleSide side in new[] { BattleSide.Attacker, BattleSide.Defender })
+        {
+            if (side == BattleSide.Defender && session.SiegeType != BattleSiegeType.None) continue;
+            bool people = false;
+            foreach (var unit in session.Units)
+                people |= unit.Side == side && unit.Domain == BattleDomain.Land && unit.Snapshot?.UnitData is CombatUnitData data && data.unitType != CombatCategory.Animal;
+            if (!people) continue;
+            Vector3 middle = Vector3.zero;
+            int count = 0;
+            foreach (var cell in session.Map.Cells)
+                if (cell.DeploymentOwner == side) { middle += landLayout.GetCellCenter(cell.BattleIndex); count++; }
+            if (count == 0) continue;
+            middle.y = 0f;
+            if (middle.sqrMagnitude < 1f) continue;
+            Vector3 way = middle.normalized, along = new Vector3(way.z, 0f, -way.x);
+            float far = 0f;
+            while (far < 400f && land.Outside(way.x * far, way.z * far) < 7f) far += 1f;
+            Vector3 heart = way * (far + 4f);
+            if (!Dry(heart.x, heart.z, .4f)) continue;
+
+            var parts = new BattleWorks(seed ^ (side == BattleSide.Attacker ? 0x3C5A : 0x7E11));
+            int tents = Mathf.Clamp(3 + session.Units.Count / 4, 3, 7);
+            for (int i = 0; i < tents; i++)
+            {
+                float a = i * Mathf.PI * 2f / tents + .5f * parts.Any(), off = 5.2f + 1.8f * parts.Any();
+                Vector3 at = heart + along * (Mathf.Cos(a) * off * 1.5f) + way * (Mathf.Sin(a) * off);
+                if (!Dry(at.x, at.z, .3f) || Steep(at.x, at.z) || OnTrack(at.z) || land.Outside(at.x, at.z) < 1.5f) continue;
+                Vector3 toFire = heart - at;
+                Tent(parts, at.x, at.z, Quaternion.LookRotation(new Vector3(toFire.x, 0f, toFire.z)), 1.05f + .3f * parts.Any());
+            }
+            for (int i = 0; i < 7; i++) // the fire
+            {
+                float a = i * .9f;
+                parts.Post(Foot(heart.x + Mathf.Cos(a) * .55f, heart.z + Mathf.Sin(a) * .55f, .05f), .95f, .075f, i % 2 == 0 ? Bark : Ash, .05f, Quaternion.Euler(0f, 90f - a * Mathf.Rad2Deg + 180f, 0f) * Quaternion.Euler(42f, 0f, 0f));
+            }
+            for (int i = 0; i < 5; i++) // spears and poles in a stand
+            {
+                float a = i * 1.257f;
+                Vector3 at = heart + along * 3f + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * .4f;
+                parts.Post(Foot(at.x, at.z, .1f), 2f, .035f, FreshWood, .2f, Quaternion.Euler(0f, 90f - a * Mathf.Rad2Deg + 180f, 0f) * Quaternion.Euler(13f, 0f, 0f));
+            }
+            Raise(side == BattleSide.Attacker ? "Attacker's Camp" : "Defender's Camp", parts);
+        }
+    }
+
+    private void Tent(BattleWorks parts, float x, float z, Quaternion facing, float size)
+    {
+        Vector3 foot = Foot(x, z, .15f);
+        Color cover = parts.Any() < .5f ? Hide : PaleHide;
+        parts.Block(foot, new Vector3(2.3f, 1.95f, 2.7f) * size, facing, cover, .05f, .92f);
+        parts.Block(foot + facing * new Vector3(0f, .1f, 1.345f * size), new Vector3(.95f, 1.35f, .06f) * size, facing * Quaternion.Euler(-3f, 0f, 0f), Ash, .12f, 1f); // the way in
+        for (int end = -1; end <= 1; end += 2)
+            for (int side = -1; side <= 1; side += 2)
+                parts.Beam(foot + facing * new Vector3(side * .95f, .1f, end * 1.33f) * size, foot + facing * new Vector3(-side * .2f, 2.35f, end * 1.22f) * size, .07f, OldTimber);
+    }
 
     // The country around the board: open close by, so nothing stands between the camera and the fight, and groves farther out.
     private void Outskirts(Biome biome, BattleBiomeVisualProfile profile, int seed)

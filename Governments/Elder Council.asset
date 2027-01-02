@@ -24,7 +24,7 @@ MonoBehaviour:
   policyPointCost: 0
   requiredTechs: []
   requiredCultures:
-  - {fileID: 11400000, guid: a79a9d5d5d2dd2e4f91bfa7327dcaecb, type: 2}
+  - {fileID: 11400000, guid: f14ef9a928419f94d91b43f4d1e49273, type: 2}
   requiredCityCount: 0
   requiresStateReligion: 0
   requiredVassalCount: 0

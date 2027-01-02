@@ -47,7 +47,7 @@ MonoBehaviour:
   flatFaithBonus: 0
   additionalGovernorSlots: 0
   unlockedGovernorTraits: []
-  enablesGovernors: 1
+  enablesGovernors: 0
   unitBonuses: []
   unitYieldBonuses: []
   workerBonuses: []

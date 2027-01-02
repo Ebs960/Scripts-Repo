@@ -1387,7 +1387,7 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         cumulativeDistances.Add(0f);
 
         Vector3 segmentStart = startPosition;
-        int samplesPerTile = Mathf.Max(2, visualCurveSamplesPerTile);
+        int samplesPerTile = Mathf.Max(14, visualCurveSamplesPerTile); // hills have steps smaller than half a tile
 
         for (int i = 0; i < path.Count; i++)
         {
@@ -1413,6 +1413,14 @@ public class UnitMovementController : MonoBehaviour, IUnitMovementDomain
         List<float> distances, float[] stepEndDistances)
     {
         if (ts == null || path == null || points == null || points.Count < 3) return;
+        var map = ts.ResolveTerrainRenderer();
+        if (map != null)
+        {
+            // Every point of the way lies on the ground below it, also on the tile the unit comes from.
+            for (int p = 1; p < points.Count - 1; p++)
+                if (map.TryGetGround(points[p], out float ground)) points[p] = new Vector3(points[p].x, ground, points[p].z);
+            return;
+        }
         var renderer = ts.ResolveTerrainRenderer();
         float wrapWidth = ts.HorizontalPeriod;
         int step = 0;

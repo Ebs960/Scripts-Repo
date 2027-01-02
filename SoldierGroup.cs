@@ -336,7 +336,7 @@ public class SoldierGroup : MonoBehaviour
         if (march == null) return;
         groundedAt = transform.position;
         march.Place(groundedAt, transform.eulerAngles.y);
-        Stand();
+        Stand(0f);
     }
 
     // The map under the army, or null when it does not walk on it.
@@ -348,14 +348,16 @@ public class SoldierGroup : MonoBehaviour
     }
 
     // Everybody is shown where he has walked to, with the ground under his own feet.
-    private void Stand()
+    private void Stand(float seconds)
     {
         var ground = Ground(out float under);
+        if (ground == null) under = groundedAt.y;
         foreach (var soldier in soldiers)
         {
             if (soldier.root == null) continue;
             Vector3 at = soldier.step.at;
-            at.y = ground != null && ground.TryGetGround(at, out float height) ? groundedAt.y + Mathf.Clamp(height - under, -1.1f, 1.1f) : groundedAt.y;
+            float height = under;
+            at.y = CampaignMarch.Foothold(at.y, under, ground != null && ground.TryGetGround(at, out height) ? height : under, seconds);
             soldier.step.at = at;
             soldier.root.transform.localPosition = transform.InverseTransformPoint(at);
             soldier.root.transform.rotation = Quaternion.Euler(0f, soldier.step.yaw, 0f);
@@ -376,7 +378,7 @@ public class SoldierGroup : MonoBehaviour
         }
         groundedAt = transform.position;
         if (!march.Step(groundedAt, transform.eulerAngles.y, dt, Time.time < alertUntil)) return;
-        Stand();
+        Stand(dt);
         if (!walks) return;
         foreach (var soldier in soldiers)
         {

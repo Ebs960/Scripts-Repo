@@ -354,6 +354,10 @@ public sealed partial class BandPanel : MonoBehaviour
     private void RefreshBinding(ProductionButtonBinding binding)
     {
         if (binding == null || binding.button == null) return;
+        // A place for which this Band has nothing to offer is not shown.
+        bool used = binding.structure != null || binding.equipment != null || binding.unit != null;
+        if (binding.button.gameObject.activeSelf != used) binding.button.gameObject.SetActive(used);
+        if (!used) return;
         bool available; string reason = string.Empty; bool completed = false; bool inProgress = false;
         if (binding.structure != null)
         {
@@ -400,8 +404,8 @@ public sealed partial class BandPanel : MonoBehaviour
         info.bonuses = binding.structure != null ? BuildStructureDetails(binding.structure) :
             binding.equipment != null ? BuildEquipmentDetails(binding.equipment) : BuildUnitDetails(binding.unit);
         info.costs = FormatCost(binding);
-        if (!available && !completed && !inProgress) info.prerequisites = reason;
-        if (binding.equipment != null)
+        if (!available && !completed && !inProgress) info.prerequisites = DescribeMissing(binding, reason);
+        if (binding.equipment != null && (available || completed || inProgress))
         {
             var requirements = (binding.equipment.requiredTechs ?? System.Array.Empty<TechData>())
                 .Where(x => x != null).Select(x => x.techName).ToList();
@@ -416,6 +420,36 @@ public sealed partial class BandPanel : MonoBehaviour
         if (info.status == ResearchPopupStatus.Locked)
             info.progressLabelOverride = $"{info.progress:0} / {info.cost:0} {info.currency} | Unavailable";
         tooltip.Bind(productionPopup, () => info);
+    }
+
+    /// <summary>Everything that still stands in the way, one line each, and not only the first thing.</summary>
+    private string DescribeMissing(ProductionButtonBinding binding, string reason)
+    {
+        var owner = band.Owner;
+        if (owner == null) return reason;
+        IEnumerable<TechData> techs = binding.structure != null ? new[] { binding.structure.requiredTech } : binding.equipment != null ? binding.equipment.requiredTechs : binding.unit.requiredTechs;
+        IEnumerable<CultureData> cultures = binding.structure != null ? new[] { binding.structure.requiredCulture } : binding.equipment != null ? binding.equipment.requiredCultures : binding.unit.requiredCultures;
+        var buildings = binding.structure != null ? binding.structure.requiredStructures : binding.equipment?.requiredBandStructures;
+        var lines = new List<string>();
+        foreach (var tech in techs ?? Enumerable.Empty<TechData>())
+            if (tech != null && !owner.researchedTechs.Contains(tech)) lines.Add($"Technology: {tech.techName}" + (owner.currentTech == tech ? " (being researched)" : string.Empty));
+        foreach (var culture in cultures ?? Enumerable.Empty<CultureData>())
+            if (culture != null && !owner.researchedCultures.Contains(culture)) lines.Add($"Culture: {culture.cultureName}" + (owner.currentCulture == culture ? " (being adopted)" : string.Empty));
+        foreach (var building in buildings ?? System.Array.Empty<BandStructureData>())
+            if (building != null && !band.HasBuiltStructure(building)) lines.Add($"Camp building: {building.structureName}");
+        int gold = binding.structure != null ? binding.structure.goldCost : binding.unit != null ? binding.unit.goldCost : 0;
+        if (gold > owner.gold) lines.Add($"{gold} Gold (you have {owner.gold})");
+        void Goods(ResourceCost[] costs, bool oneOf)
+        {
+            if (costs == null || ResourceCost.CanAfford(owner, costs, oneOf)) return;
+            lines.Add(string.Join(oneOf ? " or " : ", ", costs.Where(x => x?.resource != null && x.amount > 0 && (oneOf || owner.GetResourceCount(x.resource) < x.amount))
+                .Select(x => $"{x.amount} {x.resource.resourceName} (you have {owner.GetResourceCount(x.resource)})")));
+        }
+        Goods(binding.structure != null ? binding.structure.resourceCosts : binding.equipment != null ? binding.equipment.requiredResourceCosts : binding.unit.requiredResourceCosts, binding.unit != null && binding.unit.hasSubstituteResourceCosts);
+        foreach (var group in (binding.structure != null ? binding.structure.substituteResourceGroups : binding.equipment?.substituteResourceGroups) ?? System.Array.Empty<SubstituteResourceGroup>())
+            if (group != null) Goods(group.alternatives, true);
+        if (band.State != BandState.Encamped) lines.Add("The Band has to make camp");
+        return lines.Count > 0 ? string.Join("\n", lines) : reason;
     }
 
     private string BuildEquipmentDetails(EquipmentData equipment)

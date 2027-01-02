@@ -93,6 +93,11 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 1935963650963409553}
   m_SourcePrefab: {fileID: 100100000, guid: c079657cf432ab51f75831eaefce18fd, type: 3}
+--- !u!95 &864681794858165726 stripped
+Animator:
+  m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: c079657cf432ab51f75831eaefce18fd, type: 3}
+  m_PrefabInstance: {fileID: 6527231172328822863}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &6220610156989326622 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: c079657cf432ab51f75831eaefce18fd, type: 3}
@@ -221,16 +226,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e8c14eddfd65f6144936a9862450c897, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UnitLabel
-  iconImage: {fileID: 0}
-  tooltipRoot: {fileID: 0}
-  tooltipText: {fileID: 0}
-  alwaysShowText: 0
   offset: {x: 0, y: 8, z: 0}
---- !u!95 &864681794858165726 stripped
-Animator:
-  m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: c079657cf432ab51f75831eaefce18fd, type: 3}
-  m_PrefabInstance: {fileID: 6527231172328822863}
-  m_PrefabAsset: {fileID: 0}
 --- !u!114 &1935963650963409553
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -1,0 +1,12 @@
+The calls in this folder are cut and mixed from recordings in the public domain (CC0). Nobody has to be credited.
+They were taken from the collection https://github.com/AntumMT/mod-sounds (see its sources.md).
+
+Big cats: schots (https://freesound.org/s/439280/), felix.blume (https://freesound.org/s/405211/)
+Bears: U.S. Fish & Wildlife Service
+Wolves: ivolipa (https://freesound.org/s/328730/), killyourpepe (https://freesound.org/s/395192/), schots
+Elephants: vataaa (https://freesound.org/s/148873/)
+Cattle: JosephSardin (https://freesound.org/s/177253/)
+Horses: foxen10 (https://freesound.org/s/149024/)
+Goats and sheep: Stephan (pdsounds.org), mikewest (https://freesound.org/s/414342/)
+Boars: MediaCollege.com
+Camels: craigsmith (https://freesound.org/s/437937/)

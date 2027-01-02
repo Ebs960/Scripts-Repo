@@ -92,17 +92,17 @@ public partial class HudTopBar : MonoBehaviour
         if (foodYieldWidget != null)
         {
             int foodDelta = currentCiv.cachedFoodPerTurn - currentCiv.cachedFoodConsumption;
-            foodYieldWidget.Bind("Food", currentCiv.food, foodDelta, null);
+            foodYieldWidget.Bind("Food", currentCiv.food, foodDelta, null, currentCiv);
         }
 
         if (goldYieldWidget != null)
-            goldYieldWidget.Bind("Gold", currentCiv.gold, currentCiv.cachedGoldPerTurn, null);
+            goldYieldWidget.Bind("Gold", currentCiv.gold, currentCiv.cachedGoldPerTurn, null, currentCiv);
 
         if (policyYieldWidget != null)
-            policyYieldWidget.Bind("Policy Points", currentCiv.policyPoints, currentCiv.cachedPolicyPerTurn, null);
+            policyYieldWidget.Bind("Policy Points", currentCiv.policyPoints, currentCiv.cachedPolicyPerTurn, null, currentCiv);
 
         if (faithYieldWidget != null)
-            faithYieldWidget.Bind("Faith", currentCiv.faith, currentCiv.cachedFaithPerTurn, null);
+            faithYieldWidget.Bind("Faith", currentCiv.faith, currentCiv.cachedFaithPerTurn, null, currentCiv);
 
         BindResourceCategories();
         WireButtonListeners();

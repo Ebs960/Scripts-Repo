@@ -52,7 +52,7 @@ MonoBehaviour:
   flatPolicyPointsBonus: 0
   additionalGovernorSlots: 0
   unlockedGovernorTraits: []
-  enablesGovernors: 0
+  enablesGovernors: 1
   unitBonuses: []
   unitProductionModifiers: []
   unitYieldBonuses: []

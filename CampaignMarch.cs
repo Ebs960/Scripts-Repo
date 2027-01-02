@@ -65,6 +65,16 @@ internal sealed class CampaignMarch
         return center + ahead * walker.place.z + Right(ahead) * walker.place.x;
     }
 
+    /// <summary>
+    /// How high somebody stands: on the ground under his own feet, never far above or below the ground under the leader, because
+    /// whoever walks at the edge of the group can come past a cliff. He climbs a step instead of popping up on it.
+    /// </summary>
+    public static float Foothold(float now, float underLeader, float underHim, float seconds)
+    {
+        float wanted = underLeader + Mathf.Clamp(underHim - underLeader, -2.2f, 2.2f);
+        return seconds <= 0f || Mathf.Abs(wanted - now) > 6f ? wanted : Mathf.Lerp(now, wanted, 1f - Mathf.Exp(-13f * seconds));
+    }
+
     /// <summary>Everybody is on his place at once.</summary>
     public void Place(Vector3 at, float yaw)
     {

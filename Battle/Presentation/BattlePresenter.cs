@@ -168,11 +168,12 @@ public sealed class BattlePresenter : MonoBehaviour
         else
         {
             yield return StartCoroutine(attacker.CloseIn(defender));
+            UnitSounds.Roars(attacker.Snapshot,attacker.transform.position,attacker.Standing);
             yield return StartCoroutine(attacker.Strike(action.WeaponIndex));
         }
 
         UnitSounds.Hits(attacker.Snapshot,defender!=null?defender.Snapshot:null,action.WeaponIndex,action.IsRanged,target,attacker.Standing,true);
-        if(defender!=null){if(action.Died)defender.PlayDeath();else defender.PlayHit();}
+        if(defender!=null){UnitSounds.Wails(defender.Snapshot,defender.transform.position,defender.Standing,action.Died);if(action.Died)defender.PlayDeath();else defender.PlayHit();}
         foreach(var damage in action.SplashDamage)if(unitViews.TryGetValue(damage.TargetUnitId,out var splash)){if(damage.Died)splash.PlayDeath();else splash.PlayHit();}
         yield return new WaitForSecondsRealtime(action.Died ? .8f : .3f);
         if(defender!=null)defender.FinishPresentation(action.Died);
@@ -188,9 +189,13 @@ public sealed class BattlePresenter : MonoBehaviour
             counterView.BeginPresentation();
             counterView.TurnTo(counterTarget);
             if(counter.IsRanged||UnitSounds.Fires(counterView.Snapshot,counter.WeaponIndex))yield return StartCoroutine(Shoot(counterView,counterTarget,counter.WeaponIndex,null,1,counterPoint));
-            else yield return StartCoroutine(counterView.Strike(counter.WeaponIndex));
+            else
+            {
+                UnitSounds.Roars(counterView.Snapshot,counterView.transform.position,counterView.Standing);
+                yield return StartCoroutine(counterView.Strike(counter.WeaponIndex));
+            }
             UnitSounds.Hits(counterView.Snapshot,counterTarget.Snapshot,counter.WeaponIndex,counter.IsRanged,counterPoint,counterView.Standing,true);
-            if(attackerDied)counterTarget.PlayDeath();else counterTarget.PlayHit();
+            UnitSounds.Wails(counterTarget.Snapshot,counterTarget.transform.position,counterTarget.Standing,attackerDied);if(attackerDied)counterTarget.PlayDeath();else counterTarget.PlayHit();
             yield return new WaitForSecondsRealtime(attackerDied ? .8f : .3f);
             yield return StartCoroutine(counterView.FinishAttack());
             counterView.FinishPresentation();

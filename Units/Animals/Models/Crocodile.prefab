@@ -237,7 +237,7 @@ MonoBehaviour:
   animator: {fileID: 6358417292814535959}
   gaitSpeeds:
   - 0.493
-  - 1.0
+  - 1
   - 1.897
   backHeight: 0.667
   startingGait: 2

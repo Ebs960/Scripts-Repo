@@ -24,6 +24,7 @@ public sealed class BattleGround
     {
         public readonly float[] hills = new float[6], mountains = new float[6];
         public float roughness = 1f;
+        public bool dunes;
     }
 
     private readonly Dictionary<long, Cell> cells = new Dictionary<long, Cell>();
@@ -144,6 +145,7 @@ public sealed class BattleGround
         if (ring > radius && ring > 0f) { float back = radius / ring; x *= back; z *= back; }
         Nearest(x, z, out int cq, out int cr);
         var place = new Place();
+        const float Hill = .5f / (2.35f * 2.35f);
         float near = 0f, wide = 0f, height = 0f;
         for (int dq = -2; dq <= 2; dq++)
             for (int dr = Mathf.Max(-2, -dq - 2); dr <= Mathf.Min(2, -dq + 2); dr++)
@@ -157,7 +159,7 @@ public sealed class BattleGround
                 if (cell.rough) place.rough += broad;
                 if (cell.marsh) place.marsh += broad;
                 if (cell.sea) continue;
-                float close = Mathf.Exp(-d * (.5f / (1.75f * 1.75f))) + 1e-12f;
+                float close = Mathf.Exp(-d * Hill) + 1e-12f;
                 near += close;
                 height += close * cell.level;
             }
@@ -234,14 +236,15 @@ public sealed class BattleGround
 
         float land = BattleCellView.GroundSurfaceOffset + place.level * Step;
         float calm = Smooth(2f, 7f, bank) * (1f - Smooth(0f, .3f, place.sea));
-        float rolling = .3f * Layers(x * .062f, z * .062f, 7, 2) + .07f * Noise(x * .42f, z * .42f, 13);
+        float rolling = .55f * Layers(x * .055f, z * .055f, 7, 2) + .09f * Noise(x * .42f, z * .42f, 13);
+        if (country.dunes) rolling += Dunes(x, z);
         rolling += Smooth(.25f, .8f, place.rough) * (.3f * Mathf.Abs(Noise(x * .36f, z * .36f, 17)) + .1f * Noise(x * .9f, z * .9f, 19));
         land += rolling * calm;
 
         if (outside > 0f)
         {
             float around = middle + BattleCellView.GroundSurfaceOffset;
-            float far = Mathf.Min(6.5f, .9f + outside * .03f) * country.roughness;
+            float far = Mathf.Min(8.5f, 1.3f + outside * .042f) * country.roughness;
             float hills = Share(country.hills, x, z), peaks = Share(country.mountains, x, z);
             float rise = Layers(x * .0165f, z * .0165f, 41, 4) * far + far * .25f;
             rise += hills * Smooth(12f, 110f, outside) * (4f + 13f * Mathf.Max(0f, Layers(x * .0125f, z * .0125f, 47, 4) + .35f));
@@ -279,6 +282,15 @@ public sealed class BattleGround
         spot.marsh = place.marsh;
         spot.rough = Mathf.Max(place.rough * (1f - open), 0f);
         return spot;
+    }
+
+    /// <summary>Waves of sand with a long side toward the wind and a steep one away from it.</summary>
+    private float Dunes(float x, float z)
+    {
+        float angle = (seed & 63) * .1f, along = x * Mathf.Cos(angle) + z * Mathf.Sin(angle), aside = z * Mathf.Cos(angle) - x * Mathf.Sin(angle);
+        float at = Mathf.Repeat((along + 5.5f * Layers(x * .04f, z * .04f, 71, 2)) / 15f, 1f);
+        float wave = at < .72f ? Smooth(0f, .72f, at) : 1f - Smooth(.72f, 1f, at);
+        return wave * 1.5f * Smooth(-.55f, .45f, Noise(along * .03f, aside * .05f, 73));
     }
 
     // Lines lie close together on the board and ever farther apart toward the horizon, so one mesh covers it all.

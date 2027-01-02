@@ -185,10 +185,150 @@ MonoBehaviour:
   fireDarkEnergy:
   - {fileID: 8300000, guid: 5d8e2149f77c30cf455479c9060dc372, type: 3}
   - {fileID: 8300000, guid: b7112fb72aea8ef65f7d9c53007ab4b4, type: 3}
+  animalCalls:
+  - name: Big cats
+    animals:
+    - sabretooth
+    - tiger
+    - lion
+    - leopard
+    - jaguar
+    - panther
+    attack:
+    - {fileID: 8300000, guid: b5807cac10321005ce54f4e9ae75d37d, type: 3}
+    - {fileID: 8300000, guid: 7463db6ffe19283b17e8216eee4a682c, type: 3}
+    - {fileID: 8300000, guid: 2ce8137da2891ec88faf213c34ec53b9, type: 3}
+    hurt:
+    - {fileID: 8300000, guid: 126ea2fb73bbe83142c558d62713058e, type: 3}
+    - {fileID: 8300000, guid: f84a22985aea6ce542f04e979a459c46, type: 3}
+    - {fileID: 8300000, guid: 8d02cb4a63f707c3ef0aab92b9b31811, type: 3}
+    pitch: 1
+  - name: Bears
+    animals:
+    - bear
+    attack:
+    - {fileID: 8300000, guid: bf770e8e4d22c8eb3c1d92559e57d8dc, type: 3}
+    - {fileID: 8300000, guid: f49397ed27096e21a5b92b2419297c1d, type: 3}
+    hurt:
+    - {fileID: 8300000, guid: 8a13d8a8fc140089d9462a8685d6bb3f, type: 3}
+    - {fileID: 8300000, guid: 8ee44d2c106930ec33cd9b5a3d656963, type: 3}
+    pitch: 1
+  - name: Wolves and hyenas
+    animals:
+    - wolf
+    - hyena
+    - dog
+    attack:
+    - {fileID: 8300000, guid: 5fdcf61be52bd0619d65357c193b8509, type: 3}
+    - {fileID: 8300000, guid: dfce656a2562ad7f76cae5c0117bf2bf, type: 3}
+    hurt:
+    - {fileID: 8300000, guid: 58d78f62b5d2c3dbbf664d25ffd5dd83, type: 3}
+    - {fileID: 8300000, guid: 543e52b6b15cd314caabc651ad82a6ab, type: 3}
+    pitch: 1
+  - name: Crocodiles
+    animals:
+    - crocodile
+    attack:
+    - {fileID: 8300000, guid: bf770e8e4d22c8eb3c1d92559e57d8dc, type: 3}
+    - {fileID: 8300000, guid: f49397ed27096e21a5b92b2419297c1d, type: 3}
+    hurt:
+    - {fileID: 8300000, guid: 8a13d8a8fc140089d9462a8685d6bb3f, type: 3}
+    - {fileID: 8300000, guid: 8ee44d2c106930ec33cd9b5a3d656963, type: 3}
+    pitch: 0.72
+  - name: Elephants
+    animals:
+    - mammoth
+    - elephant
+    attack:
+    - {fileID: 8300000, guid: 5713fdba021ddf55b5d555537746529c, type: 3}
+    - {fileID: 8300000, guid: 1c622e564554dfabefdee437b8c964a0, type: 3}
+    hurt:
+    - {fileID: 8300000, guid: 3e70039f10ab2c95b5c0f62e8c846fed, type: 3}
+    - {fileID: 8300000, guid: 2b0d8bb0dc0e0f49a6834f6ec59bd750, type: 3}
+    pitch: 1
+  - name: Cattle
+    animals:
+    - aurochs
+    - bison
+    - buffalo
+    - rhino
+    - cattle
+    - cow
+    attack:
+    - {fileID: 8300000, guid: da590a936ff62c2bba0b6051de0306e2, type: 3}
+    - {fileID: 8300000, guid: 31c284da2e0db135e3f5c2d12367ec16, type: 3}
+    hurt:
+    - {fileID: 8300000, guid: fe2885480e99a5e1deaead3f5c80a9bc, type: 3}
+    - {fileID: 8300000, guid: 8db808197c4763d9faa1bc8812471fc9, type: 3}
+    pitch: 1
+  - name: Boars
+    animals:
+    - boar
+    - pig
+    attack:
+    - {fileID: 8300000, guid: 69f0ca1a918e9e654b179dfb52ac9dc7, type: 3}
+    hurt:
+    - {fileID: 8300000, guid: 841ddc7e250f456cb20989ae2a34eabe, type: 3}
+    pitch: 1
+  - name: Horses
+    animals:
+    - horse
+    - zebra
+    - donkey
+    attack:
+    - {fileID: 8300000, guid: d9d0231ba0a21222e43f38aadc30b624, type: 3}
+    hurt:
+    - {fileID: 8300000, guid: b35fc082814751b7b1949167e08e4d11, type: 3}
+    - {fileID: 8300000, guid: c3babbd98441c636fc70431a471fa349, type: 3}
+    pitch: 1
+  - name: Camels
+    animals:
+    - camel
+    attack:
+    - {fileID: 8300000, guid: 2a97338382075532e9efb423530b1a77, type: 3}
+    hurt:
+    - {fileID: 8300000, guid: 2e5841b928e7f91c9ebfd8f887655c88, type: 3}
+    pitch: 1
+  - name: Deer
+    animals:
+    - deer
+    - reindeer
+    - elk
+    attack:
+    - {fileID: 8300000, guid: c553f7b8a1d05ecaa491074c14fcda5f, type: 3}
+    - {fileID: 8300000, guid: b9b5d617793a851a1a603f718a55b1ec, type: 3}
+    hurt:
+    - {fileID: 8300000, guid: 6d6fef84f2937dd165ac8f0141ba3636, type: 3}
+    - {fileID: 8300000, guid: d9000409bbdb8c094976519bd4ce940a, type: 3}
+    pitch: 0.8
+  - name: Goats and sheep
+    animals:
+    - goat
+    - sheep
+    - gazelle
+    attack:
+    - {fileID: 8300000, guid: c553f7b8a1d05ecaa491074c14fcda5f, type: 3}
+    - {fileID: 8300000, guid: b9b5d617793a851a1a603f718a55b1ec, type: 3}
+    hurt:
+    - {fileID: 8300000, guid: 6d6fef84f2937dd165ac8f0141ba3636, type: 3}
+    - {fileID: 8300000, guid: d9000409bbdb8c094976519bd4ce940a, type: 3}
+    pitch: 1
+  - name: Small animals
+    animals:
+    - rabbit
+    - hare
+    attack:
+    - {fileID: 8300000, guid: c553f7b8a1d05ecaa491074c14fcda5f, type: 3}
+    - {fileID: 8300000, guid: b9b5d617793a851a1a603f718a55b1ec, type: 3}
+    hurt:
+    - {fileID: 8300000, guid: 6d6fef84f2937dd165ac8f0141ba3636, type: 3}
+    - {fileID: 8300000, guid: d9000409bbdb8c094976519bd4ce940a, type: 3}
+    pitch: 1.7
   movementVolume: 0.75
   workVolume: 0.9
   impactVolume: 0.85
   firingVolume: 0.75
+  animalVolume: 0.9
   near: 18
   far: 115
   mostUnits: 7

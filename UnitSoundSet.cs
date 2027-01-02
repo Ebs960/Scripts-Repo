@@ -69,11 +69,15 @@ public sealed class UnitSoundSet : ScriptableObject
     public AudioClip[] fireBomb;
     public AudioClip[] fireTorpedo, fireLaser, fireHeavyLaser, firePlasma, fireHeavyPlasma, fireRailgun, fireDarkEnergy;
 
+    [Header("Animals")]
+    public AnimalCalls[] animalCalls;
+
     [Header("Loudness")]
     [Range(0f, 1f)] public float movementVolume = 0.75f;
     [Range(0f, 1f)] public float workVolume = 0.9f;
     [Range(0f, 1f)] public float impactVolume = 0.85f;
     [Range(0f, 1f)] public float firingVolume = 0.75f;
+    [Range(0f, 1f)] public float animalVolume = 0.9f;
     [Tooltip("Units closer to the camera than this are heard at full volume.")]
     [Min(1f)] public float near = 18f;
     [Tooltip("Units farther from the camera than this are not heard at all.")]

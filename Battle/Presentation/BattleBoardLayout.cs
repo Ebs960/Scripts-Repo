@@ -7,7 +7,7 @@ public sealed class BattleBoardLayout
     /// <summary>World units per board unit. Hard-coded presentation sizes are authored at 1 and multiplied by this.</summary>
     public const float Scale = 3f;
     public const float HexRadius = 1.35f * Scale;
-    public const float ElevationStep = 0.42f * Scale;
+    public const float ElevationStep = 0.68f * Scale;
     public const float GroundReliefStrength = .12f * Scale;
     private readonly Vector3[] centers;
     private readonly List<Vector2> levelGround = new();

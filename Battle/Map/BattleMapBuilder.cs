@@ -23,7 +23,7 @@ public sealed class BattleMapBuilder
         var map = BuildLocalMap(preview, radius, anchor);
         var coast = ResolveCoast(preview, ts, anchor, radius);
         if (coast != null) ApplyCoast(map, anchor, coast, preview.RandomSeed);
-        BattleElevationResolver.GenerateLocalElevations(map, anchor, preview.RandomSeed);
+        BattleElevationResolver.GenerateLocalElevations(map, anchor, preview.RandomSeed, HasTown(anchor, preview.AnchorTile));
         preview.PlanetaryEnvironment = ClassifyPlanetaryEnvironment(map);
         return map;
     }
@@ -70,16 +70,9 @@ public sealed class BattleMapBuilder
     {
         bool road=anchor.improvement != null && anchor.improvement.isRoad;
         bool river=anchor.isRiver || anchor.biome==Biome.River;
+        if (!anchor.IsWaterTile || river) Grow(map, anchor, anchor.biome, seed);
         foreach (var c in map.Cells)
         {
-            int hash=StableHash(seed,c.LocalQ,c.LocalR);
-            int roll=(hash&0x7fffffff)%100;
-            bool forest=(anchor.biome==Biome.Tropical && roll<55) || (anchor.biome==Biome.Temperate && roll<30);
-            bool marsh=anchor.biome==Biome.Swamp && roll<60;
-            bool rough=(anchor.biome==Biome.Desert || anchor.isHill || anchor.isMountain) && roll<25;
-            if (forest) { c.Features|=BattleTerrainFeature.Forest|BattleTerrainFeature.SoftCover; c.IsForest=true; c.HasSoftCover=true; }
-            if (marsh) { c.Features|=BattleTerrainFeature.Marsh|BattleTerrainFeature.SoftCover; c.HasSoftCover=true; }
-            if (rough) c.Features|=BattleTerrainFeature.RoughGround;
             // Straight axial corridors are coherent, deterministic, and always cross both board edges.
             if (road && c.LocalR==0) c.Features|=BattleTerrainFeature.Road;
             if (river && c.LocalQ==0)
@@ -95,6 +88,39 @@ public sealed class BattleMapBuilder
             }
             c.HasHardCover=c.HasFeature(BattleTerrainFeature.HardCover);
         }
+    }
+
+    private static bool HasTown(HexTileData anchor, int tile) =>
+        (anchor.controllingCity != null && anchor.controllingCity.centerTileIndex == tile) || BattleSiegeResolver.SelectFortProfile(anchor.improvement) != null;
+
+    private static float ForestShare(Biome biome) => biome switch
+    {
+        Biome.Tropical => .42f, Biome.Temperate => .28f, Biome.Swamp => .12f, Biome.Plains => .09f,
+        Biome.Savannah => .08f, Biome.Tundra => .08f, _ => 0f
+    };
+
+    // Woods, bogs and broken ground lie in patches with open lanes between them, which gives both sides something to fight over.
+    private static void Grow(BattleMap map, HexTileData anchor, Biome biome, int seed)
+    {
+        bool road = anchor.improvement != null && anchor.improvement.isRoad, river = anchor.isRiver || anchor.biome == Biome.River;
+        var open = new List<BattleCell>();
+        foreach (var c in map.Cells)
+            if (!c.IsWater && !c.HasBeach && !(road && c.LocalR == 0) && !(river && c.LocalQ == 0)) open.Add(c);
+        foreach (int i in BattleNoise.Patches(open, ForestShare(biome), seed, 101, 2.6f))
+        {
+            var c = map.Cells[i];
+            c.Features |= BattleTerrainFeature.Forest | BattleTerrainFeature.SoftCover;
+            c.IsForest = c.HasSoftCover = true;
+        }
+        if (biome == Biome.Swamp)
+            foreach (int i in BattleNoise.Patches(open, .5f, seed, 211, 3.2f))
+            {
+                map.Cells[i].Features |= BattleTerrainFeature.Marsh | BattleTerrainFeature.SoftCover;
+                map.Cells[i].HasSoftCover = true;
+            }
+        float rough = biome == Biome.Desert ? .3f : anchor.isHill || anchor.isMountain ? .2f : 0f;
+        foreach (int i in BattleNoise.Patches(open, rough, seed, 307, 2.4f))
+            map.Cells[i].Features |= BattleTerrainFeature.RoughGround;
     }
 
     private sealed class CoastPlan
@@ -235,15 +261,10 @@ public sealed class BattleMapBuilder
         bool road = anchor.improvement != null && anchor.improvement.isRoad;
         bool river = anchor.isRiver || anchor.biome == Biome.River;
         foreach (var c in map.Cells)
+            if (!c.IsWater) { Grow(map, anchor, c.Biome, seed); break; }
+        foreach (var c in map.Cells)
         {
             if (c.IsWater) continue;
-            int roll = (StableHash(seed, c.LocalQ, c.LocalR) & 0x7fffffff) % 100;
-            bool forest = !c.HasBeach && ((c.Biome == Biome.Tropical && roll < 55) || (c.Biome == Biome.Temperate && roll < 30));
-            bool marsh = c.Biome == Biome.Swamp && roll < 60;
-            bool rough = (c.Biome == Biome.Desert || anchor.isHill || anchor.isMountain) && roll < 25;
-            if (forest) { c.Features |= BattleTerrainFeature.Forest | BattleTerrainFeature.SoftCover; c.IsForest = true; c.HasSoftCover = true; }
-            if (marsh) { c.Features |= BattleTerrainFeature.Marsh | BattleTerrainFeature.SoftCover; c.HasSoftCover = true; }
-            if (rough) c.Features |= BattleTerrainFeature.RoughGround;
             if (road && c.LocalR == 0) c.Features |= BattleTerrainFeature.Road;
             if (river && c.LocalQ == 0)
             {

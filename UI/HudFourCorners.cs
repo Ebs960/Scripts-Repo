@@ -13,7 +13,7 @@ using UnityEngine.UI;
 /// </summary>
 public partial class HudTopBar
 {
-    private const float Edge = 20f, StripHeight = 52f, TurnWidth = 384f, TurnHeight = 72f;
+    private const float Edge = 20f, StripHeight = 52f, TurnWidth = 384f, TurnHeight = 72f, MapHeight = 314f;
     private static readonly Color Deep = new Color(0.040f, 0.082f, 0.150f, 0.97f), Line = new Color(0.69f, 0.55f, 0.27f);
 
     /// <summary>Whether panels at the edge of the screen should take the places of the four corners.</summary>
@@ -207,7 +207,7 @@ public partial class HudTopBar
     {
         Image rim = MapUi.Plate("End Turn", canvas, Color.white, 9f);
         rim.raycastTarget = true;
-        Pin(rim.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-16f, 14f), new Vector2(TurnWidth, TurnHeight));
+        Pin(rim.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-16f, 14f + MapHeight + 6f), new Vector2(TurnWidth, TurnHeight));
         rim.rectTransform.SetSiblingIndex(1);
         Stretch(MapUi.Plate("Edge", rim.transform, new Color(0.40f, 0.29f, 0.10f), 8f).rectTransform, 2f);
         Stretch(MapUi.Plate("Shade", rim.transform, new Color(0.73f, 0.55f, 0.23f), 7f).rectTransform, 3.5f);
@@ -252,7 +252,8 @@ public partial class HudTopBar
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             scaler.matchWidthOrHeight = 0.5f;
         }
-        panel.anchoredPosition = new Vector2(-12f, 14f + TurnHeight + 2f);
+        panel.anchoredPosition = new Vector2(-12f, 10f);
+        PlaceEndTurn(panel);
 
         // One row above the map: layer, star map, map mode
         TMP_Dropdown layers = minimap.layerDropdown, modes = minimap.ModeDropdown;
@@ -280,6 +281,14 @@ public partial class HudTopBar
             starMap.SetParent(panel, false);
             SetRow(starMap, 198f, 92f);
         }
+    }
+
+    // The button stands on the row of the map, however tall the map turns out to be.
+    private void PlaceEndTurn(RectTransform panel)
+    {
+        if (endTurnButton == null) return;
+        float top = (262f + 17f) * Mathf.Max(1f, panel.localScale.y); // the upper edge of that row, see SetRow
+        ((RectTransform)endTurnButton.transform).anchoredPosition = new Vector2(-16f, 10f + top + 6f);
     }
 
     private static void SetRow(RectTransform rect, float x, float width)
@@ -401,8 +410,8 @@ public partial class HudTopBar
             civEmblem.sprite = emblem;
             civEmblem.gameObject.SetActive(emblem != null);
         }
-        scienceYieldWidget?.Bind("Science", 0, currentCiv.cachedSciencePerTurn, null);
-        cultureYieldWidget?.Bind("Culture", 0, currentCiv.cachedCulturePerTurn, null);
+        scienceYieldWidget?.Bind("Science", 0, currentCiv.cachedSciencePerTurn, null, currentCiv);
+        cultureYieldWidget?.Bind("Culture", 0, currentCiv.cachedCulturePerTurn, null, currentCiv);
         WatchCorners();
     }
 

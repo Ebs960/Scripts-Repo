@@ -239,7 +239,7 @@ MonoBehaviour:
   - 0.81
   - 2.241
   - 5.778
-  backHeight: 1.0
+  backHeight: 1
   startingGait: 2
   strideOffset: 0
   freeAnimal: 1
