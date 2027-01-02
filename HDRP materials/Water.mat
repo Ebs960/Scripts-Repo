@@ -202,7 +202,7 @@ Material:
     - _EnergyConservingSpecularColor: 1
     - _FlowSpeed: 1.6
     - _FreezeOpaqueThreshold: 0.9
-    - _FreezeProgress: 0.4813323
+    - _FreezeProgress: 1
     - _FresnelPower: 4
     - _HeightAmplitude: 0.02
     - _HeightCenter: 0.5
