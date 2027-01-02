@@ -78,6 +78,12 @@ The shared Band data also offers Lean-To, Advanced Tents, Trapper's Hut, Burial 
 
 `BandCampVisual` arranges the camp when it is shown: the fire in the middle of the tile, five homes in a ring around it and the buildings outside and between them (`HomePlaces`, `BuildingPlaces`, seen from the fire). Positions in the camp prefabs only say which way a model faces. A camp with everything in it fills a tile almost to its edge, and gets smaller on maps with smaller tiles. Everything that stands directly under the camp root and is neither fire, person nor socket counts as a hut. One home is shown for every 15 people: sleeping furs (`BandData.sleepingPlaceVisual`) before any shelter, the huts of the culture with the Lean-To, which has no attachment prefab on purpose, and the `Advanced Tent` model of the culture with Advanced Tents. The tents and the models in `Camp Models` are made in metres, open toward their front, and are scaled by `BandCampVisual.ModelScale`.
 
+## People at work in the camp
+
+`BandCampPeople` adds one person for each entry in `BandStructureData.workers` of every building that stands, and `BandData.sleepers` on the furs as long as there is no shelter. They are copies of the four people who sit at the fire in every camp prefab, so each culture gets its own without extra setup; no attachment prefab needs people in it. Never more are shown than the Band has. `place` is in metres from the middle of the building: sideways, and toward the fire. With `atModel` on it is measured in the building's own model instead and turns with it, as for the tool maker, who has to reach the slab of the workshop. At the fire only the distance counts, and the widest gap between the others is taken. The fire tender needs a fire that burns or glows, and in a blizzard only those at the fire stay outside.
+
+`Animations/Camp Motions.fbx` holds the clips made for this game: Fire Tending, Hide Scraping, Wood Chopping, Mourning, Mending and Sleeping. The others come from the free packs in the project. Each activity has a controller of its own whose default state is the activity. Clips that are not imported as loops are started over by `BandCampAmbientActor`. Tools follow the arms (`BandCampTool`), because the skeletons of the cultures differ.
+
 ## Fire, wood and the stockpile (`BandCamp.cs`)
 
 A campfire burns 1 Wood for two encamped turns, in winter (and so during the Long Cold) for one. Wood is laid on when the Band encamps and at the start of each turn, from the Wood Stockpile first and then from the civilization's stores. Burning gives the Campfire's full warmth, embers half of it for one turn, then the fire is out until there is wood again. A packed Band burns nothing. The stockpile fills itself at the start of a turn but leaves 2 Wood in the stores; the player can switch that off or take the wood back.
@@ -85,6 +91,10 @@ A campfire burns 1 Wood for two encamped turns, in winter (and so during the Lon
 Gathering wood costs one move, once per turn, on the Band's own tile: 1 Wood, with Wood Cutting 2, and 3 on a tile of real forest. The tile then rests for 4 turns for every Band. Reeds work the same way in swamps and along rivers and lakes. Stone and flint keep their own stock. Bone, Animal Fat, Hides and Ivory come from hunting. Fat can be eaten for food and is eaten on its own before anybody starves.
 
 `BandStructureData.substituteResourceGroups` lets one good replace another in a cost. `settlementGift` is what a building hands on when the Band founds a settlement; the panel shows the sum in advance.
+
+## Blizzards (`Weather.cs`)
+
+Every turn of winter has a chance of 10 % (`Weather.BlizzardChance`) to bring a blizzard that lasts for that turn. Where snow falls it costs 1 movement, adds 2 to the winter damage of everyone without shelter (equipment and structures still protect), asks 2 more warmth of every Band, and takes another 25 % of what Bands forage and fish. The world turns dark the same way as in a crisis.
 
 ## Bands in battles
 

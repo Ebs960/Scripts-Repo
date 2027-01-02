@@ -260,3 +260,22 @@ MonoBehaviour:
   reeds: {fileID: 11400000, guid: 78e3c41146a7f0e986a1153e64e993c5, type: 2}
   reedsRestTurns: 4
   sleepingPlaceVisual: {fileID: 919132149155446097, guid: 5ff2be536a139e20689b49fbf596141d, type: 3}
+  sleepers:
+  - activity: {fileID: 9100000, guid: 07f29ffb7e895cc59cb4d5f0293b22b6, type: 2}
+    place: {x: -0.95, y: -0.1}
+    look: -90
+    atModel: 0
+    raised: 0.12
+    workplace: {fileID: 0}
+    workplaceAhead: 0.6
+    tool: {fileID: 0}
+    grip: 0
+  - activity: {fileID: 9100000, guid: 07f29ffb7e895cc59cb4d5f0293b22b6, type: 2}
+    place: {x: 0.85, y: -0.1}
+    look: -90
+    atModel: 0
+    raised: 0.12
+    workplace: {fileID: 0}
+    workplaceAhead: 0.6
+    tool: {fileID: 0}
+    grip: 0

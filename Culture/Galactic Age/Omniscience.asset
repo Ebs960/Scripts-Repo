@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Omniscience
   cultureAge: 19
-  description: "Every question has been answered, and the scholars are asking for new ones."
+  description: Every question has been answered.
   cultureIcon: {fileID: 21300000, guid: 5de031e7713b85047b460e0e24193315, type: 3}
   positionHint: 0
   category: 5
@@ -27,7 +27,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 1d8603e8dd247f9479279ef4fb1ee6a0, type: 2}
   requiredCityCount: 0
   requiredControlledBiomes: 
-  unlockedGovernments: []
   unlockedReligions: []
   unlockedLeaders: []
   attackBonus: 0
@@ -56,6 +55,7 @@ MonoBehaviour:
   unlockedGovernorTraits: []
   enablesGovernors: 0
   unitBonuses: []
+  unitProductionModifiers: []
   unitYieldBonuses: []
   workerBonuses: []
   workerYieldBonuses: []
@@ -71,6 +71,12 @@ MonoBehaviour:
     layers: 
     useSeasonFilter: 0
     seasons: 
+    useNewWorldFilter: 0
+    newWorldRegions: 
+    earthWorldScope: 0
+    usePlanetFilter: 0
+    planets: 
+    planetTypes: 
     foodAdd: 0
     productionAdd: 0
     goldAdd: 0
@@ -80,6 +86,7 @@ MonoBehaviour:
     policyPointsAdd: 0
     defenseAdd: 0
     happinessAdd: 0
+    orderAdd: 0
     foodPct: 0
     productionPct: 0
     goldPct: 0
@@ -89,15 +96,18 @@ MonoBehaviour:
     policyPointsPct: 0
     defensePct: 0
     happinessPct: 0
+    orderPct: 0
   nonStateReligionUnhappinessModifiers: []
   diseaseBonuses: []
   attritionBonuses: []
   genericYieldBonuses: []
   herdStarvationPercentReduction: 0
   herdYieldBonuses: []
+  grantedBandCap: 0
   cityCapIncrease: 2
   pantheonCapIncrease: 2
   unlocksPantheons: []
   unlocksBeliefs: []
   unitLimitModifiers: []
   buildingLimitModifiers: []
+  citySlotModifiers: []

@@ -14,8 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Nationalism
   cultureAge: 12
-  description: "People who will never meet begin to think of themselves as one family, with one language, one flag, and one history. They will build a great deal in its name, and they will die for it."
-  cultureIcon: {fileID: 0}
+  description: People who will never meet begin to think of themselves as one family,
+    with one language, one flag, and one history. They will build a great deal in
+    its name, and they will die for it.
+  cultureIcon: {fileID: 21300000, guid: a26e5fd1cb31c284b8a0465615a3b878, type: 3}
   positionHint: 0
   category: 3
   cultureColor: {r: 1, g: 1, b: 1, a: 1}
@@ -26,7 +28,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 0c6f3d3c41ee1b94aad06d6b5153ee03, type: 2}
   requiredCityCount: 0
   requiredControlledBiomes: 
-  unlockedGovernments: []
   unlockedReligions: []
   unlockedLeaders: []
   attackBonus: 0
@@ -55,22 +56,28 @@ MonoBehaviour:
   unlockedGovernorTraits: []
   enablesGovernors: 0
   unitBonuses: []
+  unitProductionModifiers: []
   unitYieldBonuses: []
   workerBonuses: []
   workerYieldBonuses: []
   allWorkersWorkPoints: 0
   equipmentBonuses: []
   equipmentYieldBonuses: []
+  tileYieldBonuses: []
   improvementBonuses: []
   buildingBonuses: []
+  cityBonuses: []
+  nonStateReligionUnhappinessModifiers: []
   diseaseBonuses: []
   attritionBonuses: []
   genericYieldBonuses: []
   herdStarvationPercentReduction: 0
   herdYieldBonuses: []
+  grantedBandCap: 0
   cityCapIncrease: 0
   pantheonCapIncrease: 0
   unlocksPantheons: []
   unlocksBeliefs: []
   unitLimitModifiers: []
   buildingLimitModifiers: []
+  citySlotModifiers: []

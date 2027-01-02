@@ -88,3 +88,5 @@ MonoBehaviour:
   herdYieldBonuses: []
   buildableByHerd: 0
   herdStorageBonus: 0
+  cityWall: 2
+  cityMoat: 1

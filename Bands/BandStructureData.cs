@@ -81,6 +81,8 @@ public sealed class BandStructureData : ScriptableObject
     public List<BandStructureVisualOverride> civilizationVisualOverrides = new List<BandStructureVisualOverride>();
     [Tooltip("Optional replacements shared by civilizations of the selected culture group. Falls back to visualAttachmentPrefab.")]
     public List<BandStructureCultureGroupVisualOverride> cultureGroupVisualOverrides = new List<BandStructureCultureGroupVisualOverride>();
+    [Tooltip("Who is busy here while the Band is encamped. Decoration only.")]
+    public BandCampWorker[] workers;
 
     public bool CanBePaidBy(Civilization civ) => ResourceCost.CanAfford(civ, resourceCosts) &&
         (substituteResourceGroups == null || Array.TrueForAll(substituteResourceGroups, x => x == null || ResourceCost.CanAfford(civ, x.alternatives, true)));

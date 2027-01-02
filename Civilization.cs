@@ -5871,42 +5871,24 @@ return true;
         {
             cityGO.transform.SetParent(planetToUse.transform, true);
         }
-        // Register city GameObject with HexMapChunkManager so it follows world-wrap columns
-        try {
-            var mgr = FindObjectsByType<HexMapChunkManager>().FirstOrDefault(m => m.PlanetGenerator == planetToUse);
-            if (mgr != null) mgr.RegisterObjectForWrapAtTile(tileIndex, cityGO);
-        } catch { }
-// --- Position and orient the city on the correct tile ---
-        if (gridToUse != null)
+        // --- Place the city on the ground of its tile, then let it follow the world-wrap columns ---
+        var cityTiles = planetToUse != null ? TileSystem.GetForPlanet(planetToUse.planetIndex) : null;
+        if (cityTiles != null)
         {
-            Vector3 tileCenter = gridToUse.tileCenters[tileIndex];
-            Vector3 planetCenter = planetToUse.transform.position;
-            Vector3 surfaceNormal = (tileCenter - planetCenter).normalized;
-            float planetRadius = planetToUse.transform.localScale.x * 0.5f;
-            // Slightly above surface
-            float baseOffset = 0.1f;
-            Vector3 surfacePosition = planetCenter + surfaceNormal * (planetRadius + baseOffset);
-            cityGO.transform.position = surfacePosition;
-
-            // Orient city to stand upright on the surface
-            Vector3 planetUp = planetToUse.transform.up;
-            Vector3 right = Vector3.Cross(planetUp, surfaceNormal);
-            if (right.sqrMagnitude < 0.01f)
-            {
-                right = Vector3.Cross(Vector3.forward, surfaceNormal);
-                if (right.sqrMagnitude < 0.01f)
-                {
-                    right = Vector3.Cross(Vector3.right, surfaceNormal);
-                }
-            }
-            right.Normalize();
-            Vector3 forward = Vector3.Cross(right, surfaceNormal).normalized;
-            cityGO.transform.rotation = Quaternion.LookRotation(forward, surfaceNormal);
+            cityGO.transform.SetPositionAndRotation(cityTiles.GetTileSurfacePosition(tileIndex), Quaternion.identity);
+        }
+        else if (gridToUse != null)
+        {
+            cityGO.transform.SetPositionAndRotation(gridToUse.tileCenters[tileIndex], Quaternion.identity);
         }
         else
         {
             Debug.LogWarning("[FoundNewCity] gridToUse is null, city will not be positioned correctly!");
         }
+        try {
+            var mgr = FindObjectsByType<HexMapChunkManager>().FirstOrDefault(m => m.PlanetGenerator == planetToUse);
+            if (mgr != null) mgr.RegisterObjectForWrapAtTile(tileIndex, cityGO);
+        } catch { }
 
         // --- Determine City Name ---
         string cityName;

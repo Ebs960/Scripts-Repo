@@ -58,3 +58,13 @@ MonoBehaviour:
     - resource: {fileID: 11400000, guid: 12667ab8105402e4daffbddf9589d544, type: 2}
       amount: 2
   fuelCapacity: 6
+  workers:
+  - activity: {fileID: 9100000, guid: 7f01090529c75ac6beb42786e1bc2ae7, type: 2}
+    place: {x: 0.6, y: 1.4}
+    look: -90
+    atModel: 0
+    raised: 0
+    workplace: {fileID: 919132149155446097, guid: bc1b9dab5a7355b8a438127089b34f38, type: 3}
+    workplaceAhead: 1.1
+    tool: {fileID: 919132149155446097, guid: 8aebbf7e10d95ca58b7d089bbbec642e, type: 3}
+    grip: 2

@@ -200,7 +200,7 @@ public sealed partial class Band : MonoBehaviour
 
     private static readonly float[] HungerFromCold = { 0f, .1f, .2f, .25f, .3f };
     /// <summary>Warmth this Band needs right now. Nothing outside of winter, and under a shelter improvement.</summary>
-    public int WarmthNeeded => IsWinter && CurrentTile?.improvement?.isShelter != true ? ClimateManager.Instance.WarmthNeeded : 0;
+    public int WarmthNeeded => IsWinter && CurrentTile?.improvement?.isShelter != true ? ClimateManager.Instance.WarmthNeeded + Weather.ExtraCold(planetIndex, CurrentTile) : 0;
     /// <summary>Warmth from the fire and the shelter of the camp. A Band on the move has none.</summary>
     public int Warmth => WinterAttritionResistance;
     public int ColdDeficit => Mathf.Max(0, WarmthNeeded - Warmth);
@@ -259,7 +259,8 @@ public sealed partial class Band : MonoBehaviour
     /// <summary>0..1 share of the catch lost to the season.</summary>
     public float SeasonalFishingPenalty => SeasonalPenalty(data != null ? data.winterFishingPenalty : 0f, ClimateManager.Instance != null ? ClimateManager.Instance.crisisFishingYieldModifier : 0f);
     // A crisis replaces the ordinary winter loss.
-    private float SeasonalPenalty(float winter, float crisis) => Mathf.Clamp01(crisis != 0f ? -crisis : IsWinter ? winter : 0f);
+    private float SeasonalPenalty(float winter, float crisis) =>
+        Mathf.Clamp01((crisis != 0f ? -crisis : IsWinter ? winter : 0f) + Weather.FoodLoss(planetIndex, CurrentTile));
     private float FoodMultiplier(float seasonalPenalty) => Mathf.Max(0f, 1f + (owner != null ? owner.ActiveLegacyHuntingForagingYieldModifier : 0f)) *
         (1f - seasonalPenalty) * (1f - ForageClimatePenalty);
     public float ForageClimatePenalty
@@ -1673,6 +1674,11 @@ public sealed partial class Band : MonoBehaviour
             occupied.Add(anchor);
             structureVisuals.Add(attachment);
             if (structure.fuelCapacity > 0) attachment.AddComponent<BandWoodStack>().Show(storedWood, WoodCapacity);
+        }
+        if (camp != null && data != null)
+        {
+            camp.ShowPeople(builtStructures, data.campfireStructure, data.sleepers, population, planetIndex);
+            RefreshFireVisual();
         }
     }
 

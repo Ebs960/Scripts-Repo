@@ -361,10 +361,20 @@ public class ClimateManager : MonoBehaviour, ISaveGameParticipant
         if (turnNumber == currentTurn) return;
         currentTurn = turnNumber;
         CheckSeasonChange();
+        RollForBlizzards(turnNumber);
         Weather.BeginRound(turnNumber);
         ApplyPerTurnWinterAttrition();
         ApplyPerTurnMissilePollution();
         ApplyPerTurnSubjectProcessing(turnNumber);
+    }
+
+    // Every turn of winter may bring a blizzard, also in a winter that a crisis forces on the world.
+    private void RollForBlizzards(int turn)
+    {
+        var planetData = GameManager.Instance?.GetPlanetData();
+        if (planetData == null) return;
+        foreach (int planet in planetData.Keys)
+            if (GetSeasonForPlanet(planet) == Season.Winter && HasRain(planet)) Weather.RollBlizzard(planet, turn);
     }
 
     /// <summary>
@@ -640,7 +650,7 @@ public class ClimateManager : MonoBehaviour, ISaveGameParticipant
         }
     }
 
-    // Only worlds with seas and air know rain, and not those that burn.
+    // Only worlds with seas and air know rain and blizzards, and not those that burn.
     private bool HasRain(int planetIndex)
     {
         var world = GetGeneratorForPlanet(planetIndex);
@@ -761,7 +771,7 @@ public class ClimateManager : MonoBehaviour, ISaveGameParticipant
                     float totalReduction = Mathf.Clamp01(equipReduction + civReduction);
                     int structureResistance = GetBandWinterAttritionResistance(unit.owner, planetIndex, idx);
                     int damage = Mathf.Max(0,
-                        Mathf.RoundToInt(winterAttritionDamage * (1f - totalReduction)) - structureResistance);
+                        Mathf.RoundToInt((winterAttritionDamage + Weather.ExtraAttrition(planetIndex, tileData)) * (1f - totalReduction)) - structureResistance);
                     if (damage > 0) unit.ApplyDamage(damage);
                 }
             }
@@ -799,7 +809,7 @@ public class ClimateManager : MonoBehaviour, ISaveGameParticipant
                     float totalReductionW = Mathf.Clamp01(equipReductionW + civReductionW);
                     int structureResistance = GetBandWinterAttritionResistance(worker.owner, planetIndex, idx);
                     int damage = Mathf.Max(0,
-                        Mathf.RoundToInt(winterAttritionDamage * (1f - totalReductionW)) - structureResistance);
+                        Mathf.RoundToInt((winterAttritionDamage + Weather.ExtraAttrition(planetIndex, tileData)) * (1f - totalReductionW)) - structureResistance);
                     if (damage > 0) worker.ApplyDamage(damage);
                 }
             }

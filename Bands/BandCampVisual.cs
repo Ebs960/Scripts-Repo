@@ -58,7 +58,7 @@ public sealed class BandCampVisual : MonoBehaviour
         (BandStructureVisualSlot.ForagingTent, -76f, 1.33f),
         (BandStructureVisualSlot.FishingTent, 210f, 1.33f),
         (BandStructureVisualSlot.ToolMaker, 61f, 1.34f),
-        (BandStructureVisualSlot.StonePile, 61f, .88f),
+        (BandStructureVisualSlot.StonePile, 61f, .74f),
         (BandStructureVisualSlot.BurialPit, 134f, 1.33f),
         (BandStructureVisualSlot.TrappersHut, -8f, 1.31f),
         (BandStructureVisualSlot.WoodStockpile, 134f, .85f),
@@ -216,6 +216,7 @@ public sealed class BandCampVisual : MonoBehaviour
     /// <summary>The fire place is there once Fire is known. The flames are as big as the wood allows.</summary>
     public void SetFire(CampfireState state)
     {
+        if (people != null) people.SetFire(state == CampfireState.Burning || state == CampfireState.Embers);
         if (fireRoot == null)
         {
             if (!missingFireRootWarningLogged)
@@ -236,6 +237,35 @@ public sealed class BandCampVisual : MonoBehaviour
         }
         fireRoot.gameObject.SetActive(state != CampfireState.None);
     }
+
+    /// <summary>Shows who is at work: at the fire, at the buildings and in front of the first home, or asleep on the furs without a shelter.</summary>
+    public void ShowPeople(IEnumerable<BandStructureData> built, BandStructureData campfire, BandCampWorker[] sleepers, int population, int planet)
+    {
+        ArrangeCamp();
+        var posts = new List<BandCampPeople.Post>();
+        void Add(BandCampWorker[] workers, Vector3 place, bool atFire = false, Transform model = null)
+        {
+            foreach (var worker in workers ?? Array.Empty<BandCampWorker>())
+                if (worker != null && worker.activity != null) posts.Add(new BandCampPeople.Post { worker = worker, place = place, atFire = atFire, model = model });
+        }
+        var standing = built.Where(x => x != null).ToList();
+        // Those at the fire first: a small Band rather has nobody at the buildings.
+        foreach (var structure in standing.Where(x => x == campfire)) Add(structure.workers, FirePlace, true);
+        foreach (var structure in standing.Where(x => x != campfire && x.visualSlot == BandStructureVisualSlot.StoryCircle)) Add(structure.workers, FirePlace, true);
+        var shelter = standing.LastOrDefault(x => x.isShelterStructure);
+        if (shelter != null) Add(shelter.workers, homes[0].place);
+        else for (int i = 0; i < (sleepers?.Length ?? 0) && i < Mathf.Max(1, shownHomes); i++) Add(new[] { sleepers[i] }, homes[i].place);
+        foreach (var structure in standing)
+        {
+            if (structure == campfire || structure.isShelterStructure || structure.visualSlot == BandStructureVisualSlot.StoryCircle) continue;
+            var anchor = structureSockets.FirstOrDefault(x => x != null && x.slot == structure.visualSlot && x.anchor != null)?.anchor;
+            if (anchor != null) Add(structure.workers, new Vector3(anchor.localPosition.x, anchor.localPosition.y), false, anchor);
+        }
+        if (people == null) people = gameObject.AddComponent<BandCampPeople>();
+        people.Show(posts, FirePlace, ModelScale, population, planet);
+    }
+
+    private BandCampPeople people;
 
     public bool TryGetSocket(BandStructureVisualSlot slot, ISet<Transform> occupied, out Transform anchor)
     {

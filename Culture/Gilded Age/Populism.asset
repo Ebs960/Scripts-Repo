@@ -14,8 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Populism
   cultureAge: 13
-  description: "He tells the crowd that they are the nation, and that a few people at the top have stolen it from them. Some of what he says is true, and that is why they came."
-  cultureIcon: {fileID: 0}
+  description: He tells the crowd that they are the nation, and that a few people
+    at the top have stolen it from them. Some of what he says is true, and that is
+    why they came.
+  cultureIcon: {fileID: 21300000, guid: ea4fabfdc2a2de748b214ff15b18a303, type: 3}
   positionHint: 0
   category: 2
   cultureColor: {r: 1, g: 1, b: 1, a: 1}
@@ -26,7 +28,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 17e6e44990da77e44ac23547fd660f40, type: 2}
   requiredCityCount: 0
   requiredControlledBiomes: 
-  unlockedGovernments: []
   unlockedReligions: []
   unlockedLeaders: []
   attackBonus: 0
@@ -55,22 +56,28 @@ MonoBehaviour:
   unlockedGovernorTraits: []
   enablesGovernors: 0
   unitBonuses: []
+  unitProductionModifiers: []
   unitYieldBonuses: []
   workerBonuses: []
   workerYieldBonuses: []
   allWorkersWorkPoints: 0
   equipmentBonuses: []
   equipmentYieldBonuses: []
+  tileYieldBonuses: []
   improvementBonuses: []
   buildingBonuses: []
+  cityBonuses: []
+  nonStateReligionUnhappinessModifiers: []
   diseaseBonuses: []
   attritionBonuses: []
   genericYieldBonuses: []
   herdStarvationPercentReduction: 0
   herdYieldBonuses: []
+  grantedBandCap: 0
   cityCapIncrease: 0
   pantheonCapIncrease: 0
   unlocksPantheons: []
   unlocksBeliefs: []
   unitLimitModifiers: []
   buildingLimitModifiers: []
+  citySlotModifiers: []

@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Refined Oil Paintings
   cultureAge: 9
-  description: "Oil paint dries slowly, so the painter can take his time. He can soften a shadow, change his mind, or spend a week on a single hand."
-  cultureIcon: {fileID: 21300000, guid: ccb670f291d37e243b397c9b8f771082, type: 3}
+  description: Oil paint dries slowly, so the painter can take his time. He can soften
+    a shadow, change his mind, or spend a week on a single hand.
+  cultureIcon: {fileID: 21300000, guid: 1b2d614cadd6ee449918065f42ae7992, type: 3}
   positionHint: 0
   category: 3
   cultureColor: {r: 1, g: 1, b: 1, a: 1}
@@ -26,7 +27,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 3d8da4ee3a2155c4f9e2a55c72ea3e25, type: 2}
   requiredCityCount: 0
   requiredControlledBiomes: 
-  unlockedGovernments: []
   unlockedReligions: []
   unlockedLeaders: []
   attackBonus: 0
@@ -55,26 +55,59 @@ MonoBehaviour:
   unlockedGovernorTraits: []
   enablesGovernors: 0
   unitBonuses: []
+  unitProductionModifiers: []
   unitYieldBonuses: []
   workerBonuses: []
   workerYieldBonuses: []
   allWorkersWorkPoints: 0
   equipmentBonuses: []
   equipmentYieldBonuses: []
+  tileYieldBonuses: []
   improvementBonuses: []
   buildingBonuses:
   - building: {fileID: 0}
     useBuildingCategoryFilter: 1
     buildingCategory: 4
+    requiredCityResource: {fileID: 0}
+    requiredBuildings: []
+    useSeasonFilter: 0
+    seasons: 
+    earthWorldScope: 0
+    usePlanetFilter: 0
+    planets: 
+    planetTypes: 
+    foodAdd: 0
+    productionAdd: 0
+    goldAdd: 0
+    scienceAdd: 0
     cultureAdd: 1
+    faithAdd: 0
+    policyPointsAdd: 0
+    defenseAdd: 0
+    happinessAdd: 0
+    orderAdd: 0
+    foodPct: 0
+    productionPct: 0
+    goldPct: 0
+    sciencePct: 0
+    culturePct: 0
+    faithPct: 0
+    policyPointsPct: 0
+    defensePct: 0
+    happinessPct: 0
+    orderPct: 0
+  cityBonuses: []
+  nonStateReligionUnhappinessModifiers: []
   diseaseBonuses: []
   attritionBonuses: []
   genericYieldBonuses: []
   herdStarvationPercentReduction: 0
   herdYieldBonuses: []
+  grantedBandCap: 0
   cityCapIncrease: 0
   pantheonCapIncrease: 0
   unlocksPantheons: []
   unlocksBeliefs: []
   unitLimitModifiers: []
   buildingLimitModifiers: []
+  citySlotModifiers: []

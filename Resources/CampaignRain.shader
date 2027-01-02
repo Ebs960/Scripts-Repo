@@ -1,10 +1,11 @@
 Shader "Campaign/Rain"
 {
-    // Drops that fall through a box around the view (see SpringRainEffect). They stay where they are in the world when the
+    // Drops or driven snow that fall through a box around the view (see SpringRainEffect). They stay where they are in the world when the
     // camera moves, and take the light of the scene like snow does.
     Properties
     {
         _RainColor ("Color", Color) = (0.72, 0.8, 0.9, 0.3)
+        _RainShape ("Width and length", Vector) = (1, 1, 0, 0)
     }
     SubShader
     {
@@ -37,7 +38,7 @@ Shader "Campaign/Rain"
 
             #include "../Shaders/SceneLight.hlsl"
 
-            float4 _RainColor, _RainBox, _RainEye, _RainFall; // box: lower corner and width; fall: speed along x, down and z, time
+            float4 _RainColor, _RainBox, _RainEye, _RainFall, _RainShape; // box: lower corner and width; fall: speed along x, down and z, time
             float _RainHeight;
 
             struct Attributes { float3 positionOS : POSITION; float4 corner : TEXCOORD0; };
@@ -54,8 +55,8 @@ Shader "Campaign/Rain"
                 float away = length(toEye);
                 float3 along = -normalize(fall), across = normalize(cross(along, toEye));
                 // About as wide on the screen near and far, or distant drops would flicker.
-                float wide = 0.0011 * away * input.corner.z + 0.004;
-                world += across * (input.corner.x * wide) + along * (input.corner.y * (0.55 + 0.013 * away) * input.corner.z);
+                float wide = (0.0011 * away * input.corner.z + 0.004) * _RainShape.x;
+                world += across * (input.corner.x * wide) + along * (input.corner.y * (0.55 + 0.013 * away) * input.corner.z * _RainShape.y);
                 Varyings o;
                 o.positionCS = TransformWorldToHClip(TransformObjectToWorld(world));
                 float2 rim = saturate((0.5 - abs(inBox.xz - 0.5)) * 8.0);

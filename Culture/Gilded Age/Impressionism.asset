@@ -14,8 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Impressionism
   cultureAge: 13
-  description: "The painter leaves the studio and works quickly, outdoors, before the light can change. Up close there is only loose color. From a few steps back, it is a river at sunrise."
-  cultureIcon: {fileID: 0}
+  description: The painter leaves the studio and works quickly, outdoors, before
+    the light can change. Up close there is only loose color. From a few steps back,
+    it is a river at sunrise.
+  cultureIcon: {fileID: 21300000, guid: 4510fd7a16219184c8b97cffd7ede2c9, type: 3}
   positionHint: 0
   category: 3
   cultureColor: {r: 1, g: 1, b: 1, a: 1}
@@ -26,7 +28,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 62e8959c2eab16f42b298108a5e696e6, type: 2}
   requiredCityCount: 0
   requiredControlledBiomes: 
-  unlockedGovernments: []
   unlockedReligions: []
   unlockedLeaders: []
   attackBonus: 0
@@ -55,26 +56,59 @@ MonoBehaviour:
   unlockedGovernorTraits: []
   enablesGovernors: 0
   unitBonuses: []
+  unitProductionModifiers: []
   unitYieldBonuses: []
   workerBonuses: []
   workerYieldBonuses: []
   allWorkersWorkPoints: 0
   equipmentBonuses: []
   equipmentYieldBonuses: []
+  tileYieldBonuses: []
   improvementBonuses: []
   buildingBonuses:
   - building: {fileID: 0}
     useBuildingCategoryFilter: 1
     buildingCategory: 4
+    requiredCityResource: {fileID: 0}
+    requiredBuildings: []
+    useSeasonFilter: 0
+    seasons: 
+    earthWorldScope: 0
+    usePlanetFilter: 0
+    planets: 
+    planetTypes: 
+    foodAdd: 0
+    productionAdd: 0
+    goldAdd: 0
+    scienceAdd: 0
     cultureAdd: 2
+    faithAdd: 0
+    policyPointsAdd: 0
+    defenseAdd: 0
+    happinessAdd: 0
+    orderAdd: 0
+    foodPct: 0
+    productionPct: 0
+    goldPct: 0
+    sciencePct: 0
+    culturePct: 0
+    faithPct: 0
+    policyPointsPct: 0
+    defensePct: 0
+    happinessPct: 0
+    orderPct: 0
+  cityBonuses: []
+  nonStateReligionUnhappinessModifiers: []
   diseaseBonuses: []
   attritionBonuses: []
   genericYieldBonuses: []
   herdStarvationPercentReduction: 0
   herdYieldBonuses: []
+  grantedBandCap: 0
   cityCapIncrease: 0
   pantheonCapIncrease: 0
   unlocksPantheons: []
   unlocksBeliefs: []
   unitLimitModifiers: []
   buildingLimitModifiers: []
+  citySlotModifiers: []

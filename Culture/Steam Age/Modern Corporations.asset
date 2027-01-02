@@ -14,8 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Modern Corporations
   cultureAge: 12
-  description: "Ownership is divided into shares and sold to thousands of strangers, while salaried managers run the business. A single firm may employ more people than live in a small city."
-  cultureIcon: {fileID: 0}
+  description: Ownership is divided into shares and sold to thousands of strangers,
+    while salaried managers run the business. A single firm may employ more people
+    than live in a small city.
+  cultureIcon: {fileID: 21300000, guid: e765553baa8955f48af0884f6aa5aeb1, type: 3}
   positionHint: 0
   category: 3
   cultureColor: {r: 1, g: 1, b: 1, a: 1}
@@ -26,7 +28,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 764501556dca6a64f984909f6ac53cad, type: 2}
   requiredCityCount: 0
   requiredControlledBiomes: 
-  unlockedGovernments: []
   unlockedReligions: []
   unlockedLeaders: []
   attackBonus: 0
@@ -55,26 +56,59 @@ MonoBehaviour:
   unlockedGovernorTraits: []
   enablesGovernors: 0
   unitBonuses: []
+  unitProductionModifiers: []
   unitYieldBonuses: []
   workerBonuses: []
   workerYieldBonuses: []
   allWorkersWorkPoints: 0
   equipmentBonuses: []
   equipmentYieldBonuses: []
+  tileYieldBonuses: []
   improvementBonuses: []
   buildingBonuses:
   - building: {fileID: 0}
     useBuildingCategoryFilter: 1
     buildingCategory: 2
+    requiredCityResource: {fileID: 0}
+    requiredBuildings: []
+    useSeasonFilter: 0
+    seasons: 
+    earthWorldScope: 0
+    usePlanetFilter: 0
+    planets: 
+    planetTypes: 
+    foodAdd: 0
+    productionAdd: 0
     goldAdd: 2
+    scienceAdd: 0
+    cultureAdd: 0
+    faithAdd: 0
+    policyPointsAdd: 0
+    defenseAdd: 0
+    happinessAdd: 0
+    orderAdd: 0
+    foodPct: 0
+    productionPct: 0
+    goldPct: 0
+    sciencePct: 0
+    culturePct: 0
+    faithPct: 0
+    policyPointsPct: 0
+    defensePct: 0
+    happinessPct: 0
+    orderPct: 0
+  cityBonuses: []
+  nonStateReligionUnhappinessModifiers: []
   diseaseBonuses: []
   attritionBonuses: []
   genericYieldBonuses: []
   herdStarvationPercentReduction: 0
   herdYieldBonuses: []
+  grantedBandCap: 0
   cityCapIncrease: 0
   pantheonCapIncrease: 0
   unlocksPantheons: []
   unlocksBeliefs: []
   unitLimitModifiers: []
   buildingLimitModifiers: []
+  citySlotModifiers: []

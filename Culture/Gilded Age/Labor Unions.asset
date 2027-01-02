@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Labor Unions
   cultureAge: 13
-  description: "One worker who asks for better pay can be dismissed by noon. When every worker in the mill asks on the same morning, the owner has to listen."
-  cultureIcon: {fileID: 21300000, guid: 6803f0cae7614b1409155564feface7d, type: 3}
+  description: One worker who asks for better pay can be dismissed by noon. When
+    every worker in the mill asks on the same morning, the owner has to listen.
+  cultureIcon: {fileID: 21300000, guid: a4597241aee46dd408caaafb1f07be14, type: 3}
   positionHint: 0
   category: 2
   cultureColor: {r: 1, g: 1, b: 1, a: 1}
@@ -26,7 +27,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 0e4fd87574b6c214d9f3cc0ffa4df786, type: 2}
   requiredCityCount: 0
   requiredControlledBiomes: 
-  unlockedGovernments: []
   unlockedReligions: []
   unlockedLeaders: []
   attackBonus: 0
@@ -55,22 +55,28 @@ MonoBehaviour:
   unlockedGovernorTraits: []
   enablesGovernors: 0
   unitBonuses: []
+  unitProductionModifiers: []
   unitYieldBonuses: []
   workerBonuses: []
   workerYieldBonuses: []
   allWorkersWorkPoints: 0
   equipmentBonuses: []
   equipmentYieldBonuses: []
+  tileYieldBonuses: []
   improvementBonuses: []
   buildingBonuses: []
+  cityBonuses: []
+  nonStateReligionUnhappinessModifiers: []
   diseaseBonuses: []
   attritionBonuses: []
   genericYieldBonuses: []
   herdStarvationPercentReduction: 0
   herdYieldBonuses: []
+  grantedBandCap: 0
   cityCapIncrease: 0
   pantheonCapIncrease: 0
   unlocksPantheons: []
   unlocksBeliefs: []
   unitLimitModifiers: []
   buildingLimitModifiers: []
+  citySlotModifiers: []

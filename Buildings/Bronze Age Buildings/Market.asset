@@ -88,3 +88,4 @@ MonoBehaviour:
   herdYieldBonuses: []
   buildableByHerd: 0
   herdStorageBonus: 0
+  cityLandmark: 3

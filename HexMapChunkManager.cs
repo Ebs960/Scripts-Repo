@@ -2170,6 +2170,7 @@ public partial class HexMapChunkManager : MonoBehaviour
             {
                 city.transform.position = ReconcileObjectPosition(tiles, city.centerTileIndex, city.transform.position);
                 RegisterObjectForWrapAtTile(city.centerTileIndex, city.gameObject);
+                city.RefreshCityVisual(force: true); // its houses stand on the ground as it is now
             }
 
         AncientRuinsManager.Instance?.ReconcileTerrainPositions(planetGenerator, tiles, this);
@@ -4146,9 +4147,13 @@ public partial class HexMapChunkManager : MonoBehaviour
     // Dark times come and go slowly.
     private void UpdateGloom()
     {
-        float wanted = CrisisManager.Instance != null ? CrisisManager.Instance.WorldDarkness : 0f;
+        float crisis = CrisisManager.Instance != null ? CrisisManager.Instance.WorldDarkness : 0f;
+        float storm = planetGenerator != null ? Weather.Darkness(planetGenerator.planetIndex) : 0f;
+        float wanted = Mathf.Max(crisis, storm);
         if (_gloom == wanted) return;
-        _gloom = _gloom < 0f ? wanted : Mathf.MoveTowards(_gloom, wanted, Time.unscaledDeltaTime * 0.08f);
+        // A blizzard draws in and clears up within seconds.
+        float pace = storm > 0f || _gloom > crisis ? 0.3f : 0.08f;
+        _gloom = _gloom < 0f ? wanted : Mathf.MoveTowards(_gloom, wanted, Time.unscaledDeltaTime * pace);
         if (_sceneLightingProfile != null && _sceneLightingProfile.TryGet(out HD.IndirectLightingController indirect))
             indirect.indirectDiffuseLightingMultiplier.Override(SkyShare());
     }

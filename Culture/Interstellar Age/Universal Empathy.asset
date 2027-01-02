@@ -14,8 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Universal Empathy
   cultureAge: 18
-  description: "\"I do not ask the wounded person how he feels, I myself become the wounded person.\"\n- Walt Whitman, Song of Myself"
-  cultureIcon: {fileID: 21300000, guid: 5fe706d30587e864f8a5ec416fa22137, type: 3}
+  description: '"I do not ask the wounded person how he feels, I myself become the
+    wounded person."
+
+    - Walt Whitman, Song of Myself'
+  cultureIcon: {fileID: 21300000, guid: d99c254f0d2b87041b8e540bc124612e, type: 3}
   positionHint: 0
   category: 3
   cultureColor: {r: 1, g: 1, b: 1, a: 1}
@@ -26,8 +29,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f38b7b46d5743e6499d29855ced7377a, type: 2}
   requiredCityCount: 0
   requiredControlledBiomes: 
-  unlockedGovernments:
-  - {fileID: 11400000, guid: b1dce6179b6e4750b01a2e70f93ebb00, type: 2}
   unlockedReligions: []
   unlockedLeaders: []
   attackBonus: 0
@@ -56,6 +57,7 @@ MonoBehaviour:
   unlockedGovernorTraits: []
   enablesGovernors: 0
   unitBonuses: []
+  unitProductionModifiers: []
   unitYieldBonuses: []
   workerBonuses: []
   workerYieldBonuses: []
@@ -71,6 +73,12 @@ MonoBehaviour:
     layers: 
     useSeasonFilter: 0
     seasons: 
+    useNewWorldFilter: 0
+    newWorldRegions: 
+    earthWorldScope: 0
+    usePlanetFilter: 0
+    planets: 
+    planetTypes: 
     foodAdd: 20
     productionAdd: 0
     goldAdd: 0
@@ -80,6 +88,7 @@ MonoBehaviour:
     policyPointsAdd: 0
     defenseAdd: 0
     happinessAdd: 0
+    orderAdd: 0
     foodPct: 0
     productionPct: 0
     goldPct: 0
@@ -89,15 +98,18 @@ MonoBehaviour:
     policyPointsPct: 0
     defensePct: 0
     happinessPct: 0.1
+    orderPct: 0
   nonStateReligionUnhappinessModifiers: []
   diseaseBonuses: []
   attritionBonuses: []
   genericYieldBonuses: []
   herdStarvationPercentReduction: 0
   herdYieldBonuses: []
+  grantedBandCap: 0
   cityCapIncrease: 1
   pantheonCapIncrease: 0
   unlocksPantheons: []
   unlocksBeliefs: []
   unitLimitModifiers: []
   buildingLimitModifiers: []
+  citySlotModifiers: []

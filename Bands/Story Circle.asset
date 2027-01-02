@@ -50,3 +50,13 @@ MonoBehaviour:
     culture: 10
     faith: 0
     resources: []
+  workers:
+  - activity: {fileID: 9100000, guid: 8466f1b012c043b488f78345e5db9549, type: 2}
+    place: {x: 0, y: 2.2}
+    look: 0
+    atModel: 0
+    raised: 0
+    workplace: {fileID: 0}
+    workplaceAhead: 0.6
+    tool: {fileID: 0}
+    grip: 0

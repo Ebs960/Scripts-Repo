@@ -12,6 +12,7 @@ public class City : MonoBehaviour
     private GameObject currentVisualPrefab;
     private CityVisualPeriod lastVisualPeriod;
     private CityVisualSize lastVisualSize;
+    private CityBuildings buildings;
 
     public GameObject CurrentVisualInstance => currentVisualInstance;
     // ─── Events ───
@@ -1080,6 +1081,7 @@ if (UIManager.Instance != null)
         governor = null;
         DiplomacyManager.Instance?.SetState(oldOwner, rebelCiv, DiplomaticState.War);
         RefreshCityVisual();
+        ShowFire(0.25f, 12f);
 
         // 4) Reassign any garrisoned units (those on the city tile)
         //    Combat units:
@@ -4261,6 +4263,7 @@ Destroy(oldTuple.instance);
             owner = attackerCiv;
             attackerCiv?.AddCity(this);
             RefreshCityVisual();
+            ShowFire(0.6f, 16f);
             
             // 3) Reassign any garrisoned units (those on the city tile)
             //    Combat units:
@@ -4701,6 +4704,15 @@ cityUI.ShowForCity(this);
 
         TechAge age = owner.GetCurrentAge();
         CityVisualPeriod period = CityVisualResolver.GetVisualPeriod(age);
+        CityKit kit = CityKit.For(owner.civData, period);
+        if (kit != null)
+        {
+            ShowBuildings(kit, period, force);
+            return;
+        }
+
+        // Without separate houses for this civilization the city is one model, as it was before.
+        if (buildings != null) return;
         CityVisualSize size = CityVisualResolver.GetVisualSizeForAge(age, level);
         GameObject desiredPrefab = CityVisualResolver.ResolveCityVisual(owner.civData, age, level);
         if (desiredPrefab == null)
@@ -4729,6 +4741,28 @@ cityUI.ShowForCity(this);
         lastVisualPeriod = period;
         lastVisualSize = size;
         if (previous != null) Destroy(previous);
+    }
+
+    private void ShowBuildings(CityKit kit, CityVisualPeriod period, bool force)
+    {
+        if (buildings == null)
+        {
+            var body = new GameObject("City Buildings") { layer = gameObject.layer };
+            body.transform.SetParent(EnsureVisualRoot(), false);
+            buildings = body.AddComponent<CityBuildings>();
+            if (TryGetComponent<MeshRenderer>(out var placeholder)) placeholder.enabled = false;
+        }
+        buildings.Show(this, kit, period, force);
+        if (currentVisualInstance != null) Destroy(currentVisualInstance);
+        currentVisualInstance = null;
+        currentVisualPrefab = null;
+        lastVisualPeriod = period;
+    }
+
+    /// <summary>Flames and smoke over a part of the city, for a sack or a raid. It changes nothing in the city.</summary>
+    public void ShowFire(float share, float seconds)
+    {
+        if (buildings != null) buildings.Burn(share, seconds);
     }
 
     private Transform EnsureVisualRoot()

@@ -44,3 +44,13 @@ MonoBehaviour:
   civilizationVisualOverrides: []
   cultureGroupVisualOverrides: []
   substituteResourceGroups: []
+  workers:
+  - activity: {fileID: 9100000, guid: 2d722c9e1d235fdb8f88a7e80a05ff3d, type: 2}
+    place: {x: 0, y: 1.8}
+    look: 0
+    atModel: 0
+    raised: 0
+    workplace: {fileID: 0}
+    workplaceAhead: 0.6
+    tool: {fileID: 919132149155446097, guid: ebfcf557edce5cdc807bc37bdc2304db, type: 3}
+    grip: 1

@@ -397,7 +397,12 @@ public partial class HudTopBar : MonoBehaviour
         }
 
         var season = ClimateManager.Instance.GetSeasonForPlanet(worldView.PlanetIndex.Value);
-        seasonText.text = Weather.On(worldView.PlanetIndex.Value) == WeatherKind.SpringRain ? $"{season}, rain" : season.ToString();
+        seasonText.text = Weather.On(worldView.PlanetIndex.Value) switch
+        {
+            WeatherKind.SpringRain => $"{season}, rain",
+            WeatherKind.Blizzard => $"{season}, blizzard",
+            _ => season.ToString(),
+        };
     }
 
     private void UpdateTurnChangePanelForCurrentTurn()

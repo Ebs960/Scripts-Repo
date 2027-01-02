@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CultureData
   cultureName: Universal Translation
   cultureAge: 19
-  description: "Every language ever spoken can be understood by anyone, though the jokes still need explaining."
+  description: Language no longer serves as a barrier between peoples and nations.
   cultureIcon: {fileID: 21300000, guid: f85a89ecb50c30241ad46f9ba926c338, type: 3}
   positionHint: 0
   category: 5
@@ -27,7 +27,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: cccf634530f045f48b66f28e2befb6dc, type: 2}
   requiredCityCount: 0
   requiredControlledBiomes: 
-  unlockedGovernments: []
   unlockedReligions: []
   unlockedLeaders: []
   attackBonus: 0
@@ -56,6 +55,7 @@ MonoBehaviour:
   unlockedGovernorTraits: []
   enablesGovernors: 0
   unitBonuses: []
+  unitProductionModifiers: []
   unitYieldBonuses: []
   workerBonuses: []
   workerYieldBonuses: []
@@ -72,9 +72,11 @@ MonoBehaviour:
   genericYieldBonuses: []
   herdStarvationPercentReduction: 0
   herdYieldBonuses: []
+  grantedBandCap: 0
   cityCapIncrease: 2
   pantheonCapIncrease: 0
   unlocksPantheons: []
   unlocksBeliefs: []
   unitLimitModifiers: []
   buildingLimitModifiers: []
+  citySlotModifiers: []

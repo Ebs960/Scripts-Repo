@@ -126,6 +126,8 @@ public sealed class BandData : ScriptableObject
     public GameObject encampedVisual;
     [Tooltip("Where the people of a camp sleep before they have built any shelter.")]
     public GameObject sleepingPlaceVisual;
+    [Tooltip("Who rests on the sleeping furs as long as there is no shelter. Decoration only.")]
+    public BandCampWorker[] sleepers;
     public List<BandVisualOverride> civilizationVisualOverrides = new List<BandVisualOverride>();
 }
 

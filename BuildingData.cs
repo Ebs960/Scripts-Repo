@@ -138,6 +138,12 @@ public class BuildingData : ScriptableObject
     public bool IsEquipmentProducer;
     [Tooltip("Marks this building as a wonder for filtering/UI/special logic.")]
     public bool IsWonder;
+    [Tooltip("Great building that stands in the city on the map once this is built. Leave at None for everyday buildings.")]
+    public CityLandmark cityLandmark;
+    [Tooltip("Wall that stands around the city on the map once this is built. The strongest one is shown.")]
+    public CityWall cityWall;
+    [Tooltip("Puts a ditch with water around the walls of the city on the map.")]
+    public bool cityMoat;
     [Tooltip("Marks this building as a happiness building for filtering/UI/special logic.")]
     public bool IsHappinessBuilding;
     [Tooltip("Marks this building as an order building for filtering/UI/special logic.")]
