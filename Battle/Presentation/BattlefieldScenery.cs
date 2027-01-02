@@ -13,6 +13,7 @@ public static class BattlefieldScenery
     /// <summary>The land of this battle, with the hills and mountains of the neighboring campaign tiles on its horizon.</summary>
     public static BattleGround CreateGround(BattleSession session, BattleBoardLayout layout)
     {
+        planet = session.PlanetIndex;
         var map = session.Map;
         var cells = new List<BattleGround.Cell>(map.CellCount);
         for (int i = 0; i < map.CellCount; i++)
@@ -76,9 +77,13 @@ public static class BattlefieldScenery
         return land != null ? land.TerrainStyle : null;
     }
 
-    /// <summary>The winter snow of a biome right now, 0 outside of winter.</summary>
-    public static float SnowOf(BiomeVisualData visual) =>
-        visual != null && ClimateManager.Instance != null && ClimateManager.Instance.currentSeason == Season.Winter ? visual.winterResponse.snow : 0f;
+    private static int planet;
+
+    /// <summary>The season on the planet of this battle.</summary>
+    public static Season SeasonNow => ClimateManager.Instance != null ? ClimateManager.Instance.GetSeasonForPlanet(planet) : Season.Spring;
+
+    /// <summary>The winter snow of a biome right now, 0 outside of winter. The same amount that whitens its tiles on the map.</summary>
+    public static float SnowOf(BiomeVisualData visual) => visual != null && SeasonNow == Season.Winter ? visual.winterResponse.snow : 0f;
 
     /// <summary>Null when the shader is missing. The board then keeps its plain cells.</summary>
     public static Material GroundMaterial(BattleGroundSurface surface, Biome biome, BattleGround ground, Vector3 origin)

@@ -41,6 +41,37 @@ public class LegacyTrackerUI : MonoBehaviour
         if (playerCiv != ResolvePlayerCivilization()) RefreshAll();
     }
 
+    private void LateUpdate()
+    {
+        if (list != null && list.Host != null && list.Visible) StandBelowCards();
+    }
+
+    private readonly Vector3[] corners = new Vector3[4];
+    private Component cultureCard, scienceCard;
+    private Vector2 place;
+
+    // Research and culture have the corner to themselves. The list begins where the lower card ends.
+    private void StandBelowCards()
+    {
+        if (cultureCard == null) cultureCard = FindAnyObjectByType<HudCultureProgress>();
+        if (scienceCard == null) scienceCard = FindAnyObjectByType<HudScienceProgress>();
+        Rect screen = list.Host.rect;
+        var wanted = new Vector2(16f, 96f);
+        Below(scienceCard);
+        Below(cultureCard);
+        if ((wanted - place).sqrMagnitude < 0.25f) return;
+        place = wanted;
+        list.ToUpperLeft(wanted.x, wanted.y);
+
+        void Below(Component card)
+        {
+            if (card == null || !card.gameObject.activeInHierarchy) return;
+            ((RectTransform)card.transform).GetWorldCorners(corners);
+            Vector3 foot = list.Host.InverseTransformPoint(corners[0]);
+            wanted = new Vector2(Mathf.Max(8f, foot.x - screen.xMin), Mathf.Max(wanted.y, screen.yMax - foot.y + 12f));
+        }
+    }
+
     private void TrySubscribe()
     {
         if (subscribedLegacyManager != null || LegacyManager.Instance == null) return;
@@ -72,7 +103,8 @@ public class LegacyTrackerUI : MonoBehaviour
         {
             // The place given to this object holds the list; it is scaled with the screen like every other window.
             list = new RoyalScreen("Legacies", transform.parent, 330f, 480f, 0f);
-            list.ToUpperLeft(16f, 96f);
+            place = Vector2.zero;
+            StandBelowCards();
             list.Host.SetSiblingIndex(transform.GetSiblingIndex());
         }
         list.Visible = true;

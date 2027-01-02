@@ -156,6 +156,11 @@ public class UnitReinforcementManager : MonoBehaviour
         {
             reinforcementRate = reinforcementRateInCity;
         }
+        else if (unit.StoredInBand != null)
+        {
+            // Looked after by the people of the Band, better so in a camp than on the way
+            reinforcementRate = unit.StoredInBand.State == BandState.Encamped ? reinforcementRateInShelter : 8f;
+        }
         else if (unit.isStored && unit.storedInImprovement != null)
         {
             // Stored inside a shelter improvement
@@ -192,7 +197,7 @@ public class UnitReinforcementManager : MonoBehaviour
         // Apply civilization/unit-specific healing modifiers. Normal location reinforcement
         // only happens when the unit rested last turn; guaranteed unit regen always applies.
         float extraPct = unit.owner != null ? unit.owner.GetUnitHealingPct(unit, cityContext) : 0f;
-        float effectiveRate = unit.actedLastTurn ? 0f : reinforcementRate * (1f + extraPct);
+        float effectiveRate = unit.actedLastTurn && unit.StoredInBand == null ? 0f : reinforcementRate * (1f + extraPct);
         float guaranteedRate = Mathf.Max(0f, unit.data.guaranteedRegenPercentPerTurn);
 
         // Calculate healing amount (percentage of max HP)

@@ -338,7 +338,6 @@ public sealed class BandMovementTests
         var resource = ScriptableObject.CreateInstance<ResourceData>();
         objects.Add(resource);
         resource.name = "Gather test";
-        band.Data.gatheringWood = resource;
         band.Data.gatherableResources.Add(new BandGatherableResource { resource = resource, amount = 3 });
         tileData[0].resource = resource;
         tileData[1].resource = resource;

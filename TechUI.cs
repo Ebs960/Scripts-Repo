@@ -646,6 +646,12 @@ public class TechUI : MonoBehaviour
             info.bonuses = JoinInfo(info.bonuses, $"+{tech.bandWinterResistanceBonus} Band winter protection");
         if (tech.bandForagingBonus > 0)
             info.bonuses = JoinInfo(info.bonuses, $"+{tech.bandForagingBonus * 2} food when a Band forages");
+        foreach (var bands in Resources.FindObjectsOfTypeAll<BandData>())
+        {
+            if (bands.woodCuttingTechnology == tech) info.bonuses = JoinInfo(info.bonuses, $"Bands gather {bands.woodAfterCutting} Wood instead of {bands.woodBeforeCutting}, and {bands.woodFromForest} in real forest");
+            if (bands.fireTechnology == tech) info.bonuses = JoinInfo(info.bonuses, "Bands can make camp around a fire");
+            break;
+        }
         if (tech.bandGatheringBonus > 0)
             info.bonuses = JoinInfo(info.bonuses, $"+{tech.bandGatheringBonus} of each resource a Band gathers");
         if (tech.huntingYieldModifier != 0f)

@@ -79,7 +79,7 @@ MonoBehaviour:
     scavengedWoodRecoveryTurns: 6
   - biome: 8
     canForage: 1
-    scavengedWoodAmount: 0
+    scavengedWoodAmount: 1
     scavengedWoodCapacity: 3
     scavengedWoodRecoveryTurns: 5
   - biome: 9
@@ -134,6 +134,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 34e66bee723c41f5adf9af97395a82b0, type: 2}
   - {fileID: 11400000, guid: 0769e7476eb644d295227b57d2157164, type: 2}
   - {fileID: 11400000, guid: 6b1f0c5f3c0e4bd2a4c5d0a86f2e91b7, type: 2}
+  - {fileID: 11400000, guid: c960600d8bf010d7d63574f38a4cac5a, type: 2}
   allowedMilitaryRecruitment:
   - {fileID: 11400000, guid: a2182e07ab550974cb9d28ecfaab6e98, type: 2}
   - {fileID: 11400000, guid: 792bc24fe24e7854ba78a98f1079695c, type: 2}
@@ -152,8 +153,8 @@ MonoBehaviour:
     production: 2
     gold: 2
     science: 2
-    culture: 1
-    faith: 0
+    culture: 2
+    faith: 2
     policyPoints: 0
   canFoundSettlement: 1
   cityPopulationDivisor: 10
@@ -234,7 +235,7 @@ MonoBehaviour:
   - civilization: {fileID: 11400000, guid: e07c9ddbee3f7da498fe718a19dcb22c, type: 2}
     packedVisual: {fileID: 8373606117427327079, guid: 33514bc4f5e2a294eb717186d6140a8c, type: 3}
     encampedVisual: {fileID: 3180282770297683692, guid: 3eca4adeabaea1a4d9a262a3cf5b3319, type: 3}
-  winterForagePenalty: 0.6
+  winterForagePenalty: 0.4
   winterFishingPenalty: 0.1
   fishingTechnology: {fileID: 11400000, guid: e08dba9323c763740a39d60a322535c5, type: 2}
   fishingMovementCost: 1
@@ -248,3 +249,14 @@ MonoBehaviour:
   - resource: {fileID: 11400000, guid: e427caeeba215d640a24944aa420566b, type: 2}
     requiredTech: {fileID: 0}
     amount: 1
+  - resource: {fileID: 11400000, guid: 62301542829c683449810f765cf5f2c8, type: 2}
+    requiredTech: {fileID: 11400000, guid: e17df6d84b75e0a4ca54b5e6f6819008, type: 2}
+    amount: 1
+  woodCuttingTechnology: {fileID: 11400000, guid: f26334ec00b86d64e9179772671f6d79, type: 2}
+  woodBeforeCutting: 1
+  woodAfterCutting: 2
+  woodFromForest: 3
+  woodRestTurns: 4
+  reeds: {fileID: 11400000, guid: 78e3c41146a7f0e986a1153e64e993c5, type: 2}
+  reedsRestTurns: 4
+  sleepingPlaceVisual: {fileID: 919132149155446097, guid: 5ff2be536a139e20689b49fbf596141d, type: 3}

@@ -60,4 +60,4 @@ MonoBehaviour:
   buildingLimitModifiers: []
   cityCapIncrease: 0
   pantheonCapIncrease: 0
-  bandWinterResistanceBonus: 1
+  bandWinterResistanceBonus: 0

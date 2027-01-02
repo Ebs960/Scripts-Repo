@@ -33,7 +33,7 @@ internal static class UnitVisualMotion
         return ramp > .0001f ? cruise / ramp : float.PositiveInfinity;
     }
 
-    /// <summary>One step along the way. Setting off begins gently and grows, and the last bit is walked ever slower.</summary>
+    /// <summary>One step along the way. Setting off begins gently and grows; at the end a few steps are enough to stop.</summary>
     public static void Advance(float cruise, float acceleration, float length, float deltaTime,
         ref float speed, ref float travelled)
     {
@@ -42,8 +42,8 @@ internal static class UnitVisualMotion
         {
             float reached = Mathf.Clamp01(speed / Mathf.Max(cruise, .01f));
             speed = Mathf.MoveTowards(speed, cruise, acceleration * (.35f + 2.6f * reached * (1f - reached)) * deltaTime);
-            float braking = cruise * cruise / (2f * acceleration), left = length - travelled;
-            if (left < braking) speed = Mathf.Min(speed, cruise * Mathf.Pow(Mathf.Max(0f, left) / braking, 2f / 3f));
+            float braking = cruise * cruise / (2f * acceleration) * .4f, left = length - travelled;
+            if (left < braking) speed = Mathf.Min(speed, cruise * Mathf.Max(.25f, Mathf.Sqrt(Mathf.Max(0f, left) / braking)));
         }
         travelled = Mathf.Min(length, travelled + Mathf.Max(speed, cruise * .04f) * deltaTime);
     }

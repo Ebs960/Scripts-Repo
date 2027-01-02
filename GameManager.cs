@@ -1225,6 +1225,7 @@ public class GameManager : MonoBehaviour
             loadTransitionActive = false;
             gamePaused = false;
             Time.timeScale = 1f;
+            yield return StartCoroutine(WaitUntilMapIsDrawn());
             if (pendingLoadSave == null)
                 HideLoadingPanel();
             OnGameStarted?.Invoke();
@@ -1514,7 +1515,10 @@ public class GameManager : MonoBehaviour
 
         // Hide loading panel before startup audio/events so generation is fully finished first.
         if (pendingLoadSave == null)
+        {
+            yield return StartCoroutine(WaitUntilMapIsDrawn());
             HideLoadingPanel();
+        }
 
         if (pendingLoadSave == null)
         {
@@ -1650,18 +1654,18 @@ public class GameManager : MonoBehaviour
                 minimapUI.StartMinimapGeneration();
                 while (!minimapUI.MinimapsPreGenerated)
                     yield return null;
-                UpdateLoadingProgress(0.80f, "Minimaps complete...");
+                UpdateLoadingProgress(0.75f, "Minimaps complete...");
             }
             else
             {
                 // Event-driven mode: MinimapUI will generate textures per-planet as events fire; no blocking here
-                UpdateLoadingProgress(0.80f, "Minimap generation deferred...");
+                UpdateLoadingProgress(0.75f, "Minimap generation deferred...");
             }
         }
         else
         {
             Debug.LogWarning("[GameManager] (Multi-Planet) MinimapUI component not found! Skipping minimap generation.");
-            UpdateLoadingProgress(0.80f, "Minimap generation skipped...");
+            UpdateLoadingProgress(0.75f, "Minimap generation skipped...");
         }
 
         // REMOVED: Explicit Rebuild() call here was redundant.
@@ -1669,7 +1673,7 @@ public class GameManager : MonoBehaviour
         // for the current planet. Calling Rebuild() here caused BuildChunks to run TWICE — wasting the
         // entire first coroutine (batched LUT, biome maps, heightmap, meshes) and doubling init time.
         // The flatPlaneY update now uses the cached chunk manager reference.
-        UpdateLoadingProgress(0.82f, "Building surface map...");
+        UpdateLoadingProgress(0.76f, "Building surface map...");
         var chunkManagerMulti = _cachedManagers.hexMapChunkManager;
         if (chunkManagerMulti != null)
         {
@@ -1679,7 +1683,7 @@ public class GameManager : MonoBehaviour
         }
 
         // Update loading progress - UI setup
-        UpdateLoadingProgress(0.85f, "Setting up interface systems...");
+        UpdateLoadingProgress(0.77f, "Setting up interface systems...");
         
 
 
@@ -1688,7 +1692,7 @@ public class GameManager : MonoBehaviour
         
 
         // Update loading progress - UI initialization
-        UpdateLoadingProgress(0.95f, "Initializing interface...");
+        UpdateLoadingProgress(0.78f, "Initializing interface...");
 
         // Initialize UI after civilizations are spawned
         yield return new WaitForEndOfFrame(); // Give everything a frame to settle
@@ -1698,12 +1702,12 @@ public class GameManager : MonoBehaviour
 
         
 
-        // Update loading progress - Final steps
-        UpdateLoadingProgress(1.0f, "Game ready!");
-
         // Keep the loading screen visible until saved state restoration has finished.
         if (pendingLoadSave == null)
+        {
+            yield return StartCoroutine(WaitUntilMapIsDrawn());
             HideLoadingPanel();
+        }
 
         if (pendingLoadSave == null)
         {
@@ -1870,11 +1874,11 @@ public class GameManager : MonoBehaviour
         
         // Move spawning logic here - after all planets are generated but before game completion
         
-        UpdateLoadingProgress(0.75f, "Spawning civilizations and animals...");
+        UpdateLoadingProgress(0.71f, "Spawning civilizations and animals...");
         yield return StartCoroutine(SpawnCivsAndAnimalsOnAllPlanets());
         
         // Now that spawning is complete, spawn resources
-        UpdateLoadingProgress(0.85f, "Spawning strategic resources...");
+        UpdateLoadingProgress(0.72f, "Spawning strategic resources...");
         if (ResourceManager.Instance != null)
         {
             ResourceManager.Instance.SpawnResourcesWhenReady();
@@ -2433,6 +2437,7 @@ public class GameManager : MonoBehaviour
         if (WorldViewContext.Instance != null)
             WorldViewContext.Instance.ForceRefresh();
 
+        yield return StartCoroutine(WaitUntilMapIsDrawn(arriving: true));
         UpdateSpaceTravelProgress(1.0f, "Complete!");
         // Brief pause so the player sees 100%
         yield return new WaitForSeconds(0.5f);
@@ -2731,6 +2736,40 @@ public class GameManager : MonoBehaviour
             cachedLoadingPanel.SetProgress(progress);
             cachedLoadingPanel.SetStatus(status);
         }
+    }
+
+    /// <summary>
+    /// The land, the water and the plants are built over many frames after the world itself exists. The loading
+    /// screen stays until all of them stand, and for the first frames in which the finished map is drawn.
+    /// </summary>
+    private IEnumerator WaitUntilMapIsDrawn(bool arriving = false)
+    {
+        const float GiveUpAfterSeconds = 12f;
+        var map = _cachedManagers.hexMapChunkManager;
+        if (map == null) map = FindAnyObjectByType<HexMapChunkManager>();
+        float began = Time.realtimeSinceStartup, last = -1f, moved = began;
+        while (map != null && map.isActiveAndEnabled && !map.IsMapFinished)
+        {
+            float progress = map.MapProgress;
+            if (progress != last) { last = progress; moved = Time.realtimeSinceStartup; }
+            if (Time.realtimeSinceStartup - Mathf.Max(moved, MapWork.LastActivity) > GiveUpAfterSeconds)
+            {
+                Debug.LogWarning($"[GameManager] The map stopped building at '{map.MapStage}' ({progress:P0}). Showing it as it is.");
+                break;
+            }
+            if (arriving) UpdateSpaceTravelProgress(Mathf.Lerp(0.9f, 0.99f, progress), map.MapStage);
+            else UpdateLoadingProgress(Mathf.Lerp(0.78f, 0.99f, progress), map.MapStage);
+            yield return null;
+        }
+
+        if (!arriving) UpdateLoadingProgress(1f, "Game ready!");
+        // The first look at the finished map is the slowest one, because its shaders are prepared then.
+        for (int frame = 0; frame < 4; frame++) yield return null;
+#if UNITY_EDITOR
+        float shaders = Time.realtimeSinceStartup;
+        while (UnityEditor.ShaderUtil.anythingCompiling && Time.realtimeSinceStartup - shaders < 15f) yield return null;
+#endif
+        Debug.Log($"[Loading] Waited {Time.realtimeSinceStartup - began:F1} s for the map to be fully drawn.");
     }
 
     /// <summary>
@@ -3066,7 +3105,9 @@ public class GameManager : MonoBehaviour
                             foodStorage = city.foodStorage,
                             foodGrowthRequirement = city.foodGrowthRequirement,
                             loyalty = city.loyalty,
-                            productionPerTurn = city.productionPerTurn
+                            productionPerTurn = city.productionPerTurn,
+                            headStart = city.HeadStart,
+                            foodBuildingHeadStart = city.FoodBuildingHeadStart
                         };
 
                         if (city.builtBuildings != null)
@@ -3210,6 +3251,7 @@ public class GameManager : MonoBehaviour
                             population = band.Population,
                             populationGrowthProgress = band.PopulationGrowthProgress,
                             consecutiveStarvationTurns = band.ConsecutiveStarvationTurns,
+                            coldTurns = band.ColdTurns,
                             queuedStructureId = band.QueuedStructure != null ? band.QueuedStructure.name : null,
                             queuedCombatUnitDataId = band.QueuedUnit != null ? band.QueuedUnit.unitName : null,
                             queuedEquipmentId = band.QueuedEquipment != null
@@ -3222,6 +3264,7 @@ public class GameManager : MonoBehaviour
                         foreach (var unit in band.Garrison)
                             if (unit != null) savedBand.garrisonCombatUnitPersistentIds.Add(unit.PersistentId);
                         savedBand.people = band.CapturePeople();
+                        band.WriteCamp(savedBand);
                         savedBand.hasAttackedThisTurn = band.HasAttackedThisTurn;
                         snapshot.bands.Add(savedBand);
                     }
@@ -3725,6 +3768,7 @@ public class GameManager : MonoBehaviour
             city.foodGrowthRequirement = cityData.foodGrowthRequirement;
             city.loyalty = cityData.loyalty;
             city.productionPerTurn = cityData.productionPerTurn;
+            city.AddHeadStart(cityData.headStart, cityData.foodBuildingHeadStart);
 
             if (ownerCiv != null)
             {
@@ -4315,13 +4359,14 @@ public class GameManager : MonoBehaviour
             equipmentLookup.TryGetValue(saved.queuedEquipmentId ?? string.Empty, out var queuedEquipment);
             band.RestoreState(saved.persistentId, saved.state, saved.population, saved.foodReserve,
                 saved.consecutiveStarvationTurns, saved.movementPoints, structures, queuedStructure, queuedUnit, saved.productionProgress,
-                saved.hasForagedThisTurn, saved.populationGrowthProgress, queuedEquipment);
+                saved.hasForagedThisTurn, saved.populationGrowthProgress, queuedEquipment, saved.coldTurns);
             if (saved.state == BandState.Packed && saved.moveOrderPath != null &&
                 saved.moveOrderNextStep >= 0 && saved.moveOrderNextStep < saved.moveOrderPath.Count)
                 band.SetMoveOrder(saved.moveOrderDestination, saved.moveOrderPath, saved.moveOrderNextStep);
             band.RestoreActionState(saved.hasFishedThisTurn, saved.hasGatheredThisTurn, saved.populationGrowthRemainder,
                 saved.hasPackedThisTurn, saved.hasEncampedThisTurn);
             band.RestorePeople(saved.people, saved.hasAttackedThisTurn);
+            band.RestoreCamp(saved);
             foreach (string unitId in saved.garrisonCombatUnitPersistentIds ?? new List<string>())
             {
                 var unit = UnitRegistry.GetByPersistentId(unitId)?.GetComponent<CombatUnit>();

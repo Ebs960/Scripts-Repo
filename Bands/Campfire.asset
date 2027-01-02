@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Campfire
   m_EditorClassIdentifier: Assembly-CSharp::BandStructureData
   structureName: Campfire
-  description: Fire provides warmth and protection through severe winter weather. It activates automatically when Fire is researched.
+  description: A fire in the middle of the camp. It gives warmth in winter and is there as soon as Fire is known.
   icon: {fileID: 21300000, guid: 7cbbce6381c43794f8cc2b0d140bf0ef, type: 3}
   productionCost: 0
   goldCost: 0
@@ -43,3 +43,4 @@ MonoBehaviour:
   visualAttachmentPrefab: {fileID: 0}
   civilizationVisualOverrides: []
   cultureGroupVisualOverrides: []
+  substituteResourceGroups: []

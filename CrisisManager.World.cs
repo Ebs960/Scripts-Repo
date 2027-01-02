@@ -398,7 +398,7 @@ public partial class CrisisManager
                 if (structure.requiredCulture != null && !civ.researchedCultures.Contains(structure.requiredCulture)) continue;
                 if ((structure.requiredStructures ?? System.Array.Empty<BandStructureData>())
                     .Any(required => required != null && !band.HasBuiltStructure(required))) continue;
-                if (civ.gold < structure.goldCost || !ResourceCost.CanAfford(civ, structure.resourceCosts)) continue;
+                if (civ.gold < structure.goldCost || !structure.CanBePaidBy(civ)) continue;
                 int remainingProduction = Mathf.Max(0, structure.productionCost - band.ProductionProgress);
                 int production = band.GetProductionYield();
                 if (remainingProduction > 0 && production <= 0) continue;
@@ -558,6 +558,7 @@ public partial class CrisisManager
         if (ClimateManager.Instance != null)
         {
             ClimateManager.Instance.crisisForagingYieldModifier = 0f;
+            ClimateManager.Instance.crisisFishingYieldModifier = 0f;
             ClimateManager.Instance.crisisBandFoodConsumptionModifier = 0f;
             ClimateManager.Instance.crisisUnprotectedBandGrowthModifier = 0f;
         }

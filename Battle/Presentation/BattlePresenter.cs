@@ -80,6 +80,7 @@ public sealed class BattlePresenter : MonoBehaviour
             {
                 if(other==null||other.Side==unit.Side||!other.IsAliveAndActive||other.CellIndex<0||other.CellIndex>=session.Map.CellCount)continue;
                 Vector3 there=Layout.GetCellCenter(other.CellIndex);float distance=(there-here).sqrMagnitude;
+                if(other.UnitId==view.Rival)distance*=.3f; // the one it is fighting with matters more than a closer one
                 if(distance<best){best=distance;nearest=there;}
             }
             if(best<float.MaxValue)view.Watch(view.transform.position+root.transform.TransformVector(nearest-here));
@@ -162,7 +163,7 @@ public sealed class BattlePresenter : MonoBehaviour
         unitViews.TryGetValue(action.TargetUnitId,out var defender);
         var attackerState=manager.GetBattleUnit(action.UnitId);
         Vector3 target=defender!=null?defender.transform.position:GetBattleCellWorldPosition(action.TargetCell,attackerState?.Domain??BattleDomain.Land,attackerState?.DepthBand??BattleDepthBand.Surface);
-        attacker.Face(target);
+        if(defender!=null){attacker.TurnTo(defender);if(!action.Died)defender.TurnTo(attacker);}else attacker.Face(target);
         if(action.IsRanged||UnitSounds.Fires(attacker.Snapshot,action.WeaponIndex))yield return StartCoroutine(Shoot(attacker,defender,action.WeaponIndex,action.AttackProfile,action.ProjectileCount,target));
         else
         {
@@ -184,7 +185,8 @@ public sealed class BattlePresenter : MonoBehaviour
         if(counter!=null&&unitViews.TryGetValue(counter.AttackerUnitId,out var counterView)&&unitViews.TryGetValue(counter.TargetUnitId,out var counterTarget))
         {
             Vector3 counterPoint=counterTarget.transform.position;
-            counterView.Face(counterPoint);
+            counterView.BeginPresentation();
+            counterView.TurnTo(counterTarget);
             if(counter.IsRanged||UnitSounds.Fires(counterView.Snapshot,counter.WeaponIndex))yield return StartCoroutine(Shoot(counterView,counterTarget,counter.WeaponIndex,null,1,counterPoint));
             else yield return StartCoroutine(counterView.Strike(counter.WeaponIndex));
             UnitSounds.Hits(counterView.Snapshot,counterTarget.Snapshot,counter.WeaponIndex,counter.IsRanged,counterPoint,counterView.Standing,true);
@@ -222,15 +224,16 @@ public sealed class BattlePresenter : MonoBehaviour
         if(BattleShots.IsThrown(style)&&BattleProjectileVisualResolver.Resolve(from.Snapshot,weaponIndex,special).Prefab!=null)
         {
             int count=Mathf.Min(muzzles.Count,12);
-            for(int i=1;i<count;i++)StartCoroutine(FireLater(.28f*i/count,from.Snapshot,weaponIndex,muzzles[i],marks[i*5%marks.Count]));
+            for(int i=1;i<count;i++)StartCoroutine(FireLater(.28f*i/count,from.Snapshot,weaponIndex,muzzles[i],marks[i*5%marks.Count],style,i));
+            UnitSounds.Launches(style,muzzles[0],0);
             yield return StartCoroutine(PlayProjectile(from.Snapshot,weaponIndex,special,muzzles[0],marks[0]));
             yield break;
         }
         bool burst=from.Snapshot?.UnitData!=null&&from.Snapshot.UnitData.unitType==CombatCategory.MachineGun;
         yield return shots.Fire(style,manager.TacticalCamera,muzzles,marks,to!=null?to.Floor:null,to!=null?to.Ground:BattleShotGround.Land,to!=null&&UnitSounds.Rings(to.Snapshot),burst);
     }
-    private System.Collections.IEnumerator FireLater(float delay,BattleUnitSnapshot snapshot,int weaponIndex,Vector3 from,Vector3 to)
-    {yield return new WaitForSecondsRealtime(delay);yield return StartCoroutine(PlayProjectile(snapshot,weaponIndex,null,from,to,false));}
+    private System.Collections.IEnumerator FireLater(float delay,BattleUnitSnapshot snapshot,int weaponIndex,Vector3 from,Vector3 to,BattleShots.Style style,int number)
+    {yield return new WaitForSecondsRealtime(delay);UnitSounds.Launches(style,from,number);yield return StartCoroutine(PlayProjectile(snapshot,weaponIndex,null,from,to,false));}
 
     private System.Collections.IEnumerator PlayProjectile(BattleUnitSnapshot snapshot,int weaponIndex,BattleAttackProfile specialProfile,Vector3 from,Vector3 to,bool showImpact=true)
     {

@@ -43,7 +43,12 @@ MonoBehaviour:
   goldCost: 28
   requiredResourceCosts: []
   upkeepPerTurn: []
-  substituteResourceGroups: []
+  substituteResourceGroups:
+  - alternatives:
+    - resource: {fileID: 11400000, guid: 62301542829c683449810f765cf5f2c8, type: 2}
+      amount: 1
+    - resource: {fileID: 11400000, guid: e427caeeba215d640a24944aa420566b, type: 2}
+      amount: 1
   requiredManufacturingCapabilities: []
   attackBonus: 0
   meleeAttackBonus: 0

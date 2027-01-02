@@ -33,9 +33,7 @@ public sealed class BandBiomeSupplyRule
     public Biome biome;
     [Tooltip("Off where the land itself feeds no one. Berries and other wild food can still be picked there.")]
     public bool canForage = true;
-    [Min(0)] public int scavengedWoodAmount;
-    [Min(0)] public int scavengedWoodCapacity = 3;
-    [Min(1)] public int scavengedWoodRecoveryTurns = 5;
+    [Min(0), Tooltip("Zero where no wood lies around. How much a Band brings in is set for the whole Band, not here.")] public int scavengedWoodAmount;
 }
 
 /// <summary>Authoring data for a mobile, non-combat proto-settlement.</summary>
@@ -74,7 +72,7 @@ public sealed class BandData : ScriptableObject
     public int forageRestTurns = 3;
     public List<BandBiomeSupplyRule> biomeSupplyRules = new List<BandBiomeSupplyRule>();
     [Range(0f, 1f), Tooltip("Share of the forage lost in an ordinary winter. Berries and other wild food are spared. A harsher crisis penalty replaces it.")]
-    public float winterForagePenalty = .6f;
+    public float winterForagePenalty = .4f;
     [Range(0f, 1f), Tooltip("Share of the catch lost in an ordinary winter. A harsher crisis penalty replaces it.")]
     public float winterFishingPenalty = .1f;
     [Tooltip("Technology that enables the Fish action next to open water.")]
@@ -85,6 +83,15 @@ public sealed class BandData : ScriptableObject
     [Tooltip("Wood resource gathered from local deposits or configured biome scavenging.")]
     public ResourceData gatheringWood;
     public List<BandGatherableResource> gatherableResources = new List<BandGatherableResource>();
+    [Tooltip("With this technology a Band brings in more wood.")]
+    public TechData woodCuttingTechnology;
+    [Min(0)] public int woodBeforeCutting = 1;
+    [Min(0), Tooltip("Away from real forest.")] public int woodAfterCutting = 2;
+    [Min(0), Tooltip("On a tile of real forest, with the technology.")] public int woodFromForest = 3;
+    [Min(1), Tooltip("Turns until a tile has wood again. All Bands share it.")] public int woodRestTurns = 4;
+    [Tooltip("Gathered in swamps and along rivers and lakes.")]
+    public ResourceData reeds;
+    [Min(1)] public int reedsRestTurns = 4;
     [Min(0)] public int visionRange = 2;
 
     [Header("Battle")]
@@ -117,6 +124,8 @@ public sealed class BandData : ScriptableObject
     public TechData fireTechnology;
     public GameObject packedVisual;
     public GameObject encampedVisual;
+    [Tooltip("Where the people of a camp sleep before they have built any shelter.")]
+    public GameObject sleepingPlaceVisual;
     public List<BandVisualOverride> civilizationVisualOverrides = new List<BandVisualOverride>();
 }
 

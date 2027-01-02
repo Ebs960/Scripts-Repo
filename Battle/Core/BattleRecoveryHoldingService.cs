@@ -24,7 +24,7 @@ public sealed class BattleRecoveryHoldingService : MonoBehaviour, ISaveGameParti
     private void Awake() { if (Instance!=null&&Instance!=this){Destroy(gameObject);return;} Instance=this; DontDestroyOnLoad(gameObject); SaveGameRegistry.Register(this); }
     private void OnDestroy(){if(Instance==this)Instance=null; SaveGameRegistry.Unregister(this);}
     public static BattleRecoveryHoldingService GetOrCreate()
-    { if(Instance!=null)return Instance; var existing=FindAnyObjectByType<BattleRecoveryHoldingService>(); return existing!=null?existing:new GameObject("Battle Recovery Holding").AddComponent<BattleRecoveryHoldingService>(); }
+    { if(Instance!=null)return Instance; if(!MilitaryCommanderAssignmentService.GameIsRunning)return null; var existing=FindAnyObjectByType<BattleRecoveryHoldingService>(); return existing!=null?existing:new GameObject("Battle Recovery Holding").AddComponent<BattleRecoveryHoldingService>(); }
 
     public void Hold(CombatUnit unit, string reason, bool deepSpace)
     {

@@ -37,6 +37,7 @@ public sealed partial class Band : MonoBehaviour
     [SerializeField] private int population;
     [SerializeField, Min(0)] private int populationGrowthProgress;
     [SerializeField] private int consecutiveStarvationTurns;
+    [SerializeField] private int coldTurns;
     [SerializeField] private int currentMovePoints;
     [SerializeField] private bool hasForagedThisTurn;
     [SerializeField] private bool hasFishedThisTurn;
@@ -136,7 +137,9 @@ public sealed partial class Band : MonoBehaviour
     public EquipmentData QueuedEquipment => queuedEquipment;
     public int ProductionProgress => productionProgress;
     public bool IsStarving => owner != null && owner.famineActive && consecutiveStarvationTurns > 0;
-    public int FoodRequiredPerTurn
+    /// <summary>Food the Band eats this turn. Parts of a food are carried over to the next turn instead of being rounded up.</summary>
+    public int FoodRequiredPerTurn => Mathf.FloorToInt(ExactFoodRequired + foodRemainder + .0001f);
+    private float ExactFoodRequired
     {
         get
         {
@@ -145,9 +148,9 @@ public sealed partial class Band : MonoBehaviour
                 Mathf.CeilToInt(population / (float)Mathf.Max(1, data.populationPerFoodUnit));
             if (!IsWinter) return baseCost;
             float reduction = ActiveStructures.Sum(x => Mathf.Clamp01(x.winterFoodConsumptionReduction));
-            float crisisIncrease = Mathf.Max(0f, ClimateManager.Instance.crisisBandFoodConsumptionModifier);
-            // The epsilon keeps float error from rounding an exact cost up by one.
-            return Mathf.CeilToInt(baseCost * (1f + crisisIncrease) * (1f - Mathf.Clamp01(reduction)) - .0001f);
+            // Who freezes eats more. Cold and crisis together never cost more than two fifths.
+            float increase = Mathf.Min(.4f, Mathf.Max(0f, ClimateManager.Instance.crisisBandFoodConsumptionModifier) + HungerFromCold[Mathf.Min(ColdDeficit, HungerFromCold.Length - 1)]);
+            return baseCost * (1f + increase) * (1f - Mathf.Clamp01(reduction));
         }
     }
     public int FoodPerTurn => data == null || owner == null ? 0 : Mathf.RoundToInt(GetCurrentYields().food * (1f + owner.foodModifier));
@@ -161,8 +164,8 @@ public sealed partial class Band : MonoBehaviour
             if (owner.famineActive || consecutiveStarvationTurns > 0) return "Starvation";
             if (population >= MaximumPopulation) return "Population capacity reached";
             if (owner.food < Mathf.Max(0, data.foodCostPerPopulation)) return "Not enough food for growth";
-            if (IsWinter && !IsWinterProtected && ClimateManager.Instance.crisisUnprotectedBandGrowthModifier <= -1f)
-                return "Unprotected winter";
+            if (ColdDeficit >= 2 || (ColdDeficit == 1 && ClimateManager.Instance.crisisUnprotectedBandGrowthModifier <= -1f))
+                return "Too cold";
             return string.Empty;
         }
     }
@@ -178,8 +181,8 @@ public sealed partial class Band : MonoBehaviour
             if (owner.FoodSurplusForPopulationGrowth > 0)
                 points += Mathf.Max(0, data.positiveFoodSurplusGrowthBonus);
             float rate = Mathf.Max(0, points) * Mathf.Max(0f, 1f + (owner != null ? owner.TotalPopulationGrowthModifier : 0f));
-            if (IsWinter && !IsWinterProtected)
-                rate *= Mathf.Clamp01(1f + ClimateManager.Instance.crisisUnprotectedBandGrowthModifier);
+            if (ColdDeficit > 0)
+                rate *= Mathf.Min(.5f, Mathf.Clamp01(1f + ClimateManager.Instance.crisisUnprotectedBandGrowthModifier));
             return rate;
         }
     }
@@ -193,17 +196,27 @@ public sealed partial class Band : MonoBehaviour
     private bool IsWinter => ClimateManager.Instance != null &&
         ClimateManager.Instance.GetSeasonForPlanet(planetIndex) == Season.Winter;
 
-    /// <summary>True while an active fire or shelter, or a shelter improvement on the tile, keeps the Band warm.</summary>
-    public bool IsWinterProtected => ActiveStructures.Any(x => x.winterAttritionResistance > 0) ||
-        CurrentTile?.improvement?.isShelter == true;
-    public bool HasActiveCampfire => state == BandState.Encamped && data != null && data.campfireStructure != null &&
-        builtStructures.Contains(data.campfireStructure);
+    // ---- the cold: what a Band needs in winter against what its camp gives ----
+
+    private static readonly float[] HungerFromCold = { 0f, .1f, .2f, .25f, .3f };
+    /// <summary>Warmth this Band needs right now. Nothing outside of winter, and under a shelter improvement.</summary>
+    public int WarmthNeeded => IsWinter && CurrentTile?.improvement?.isShelter != true ? ClimateManager.Instance.WarmthNeeded : 0;
+    /// <summary>Warmth from the fire and the shelter of the camp. A Band on the move has none.</summary>
+    public int Warmth => WinterAttritionResistance;
+    public int ColdDeficit => Mathf.Max(0, WarmthNeeded - Warmth);
+    public int ColdTurns => coldTurns;
+    /// <summary>People the cold takes at the next turn if nothing changes. The first turn out in the cold is only a warning.</summary>
+    public int ColdLoss => ColdDeficit < DeadlyCold || coldTurns < 1 ? 0 : Mathf.Max(ColdDeficit - DeadlyCold + 1, Mathf.CeilToInt(population * .04f * (ColdDeficit - DeadlyCold + 1)));
+    private const int DeadlyCold = 3;
+    public bool IsWinterProtected => ColdDeficit == 0;
+    /// <summary>A campfire that still gives warmth, even if only from its embers.</summary>
+    public bool HasActiveCampfire => Fire == CampfireState.Burning || Fire == CampfireState.Embers;
     public bool HasShelterStructure => builtStructures.Any(x => x != null && x.isShelterStructure);
     /// <summary>An encamped Band with fire and at least one shelter structure.</summary>
     public bool IsProtectedEncampment => HasActiveCampfire && HasShelterStructure;
 
     private bool IsWaterRequirementMet(BandStructureData structure) =>
-        !structure.requiresAdjacentWater || HasAdjacentWater(false);
+        !structure.requiresAdjacentWater || HasAdjacentWater(true);
 
     private IEnumerable<HexTileData> SurroundingTiles(bool includeOwn)
     {
@@ -242,15 +255,11 @@ public sealed partial class Band : MonoBehaviour
     }
 
     /// <summary>0..1 share of the forage lost to the season. Berries and other wild food are spared.</summary>
-    public float SeasonalForagePenalty => SeasonalPenalty(data != null ? data.winterForagePenalty : 0f);
+    public float SeasonalForagePenalty => SeasonalPenalty(data != null ? data.winterForagePenalty : 0f, ClimateManager.Instance != null ? ClimateManager.Instance.crisisForagingYieldModifier : 0f);
     /// <summary>0..1 share of the catch lost to the season.</summary>
-    public float SeasonalFishingPenalty => SeasonalPenalty(data != null ? data.winterFishingPenalty : 0f);
-    // A crisis penalty replaces the ordinary winter one.
-    private float SeasonalPenalty(float winter)
-    {
-        float crisis = ClimateManager.Instance != null ? -ClimateManager.Instance.crisisForagingYieldModifier : 0f;
-        return Mathf.Clamp01(Mathf.Max(crisis, IsWinter ? winter : 0f));
-    }
+    public float SeasonalFishingPenalty => SeasonalPenalty(data != null ? data.winterFishingPenalty : 0f, ClimateManager.Instance != null ? ClimateManager.Instance.crisisFishingYieldModifier : 0f);
+    // A crisis replaces the ordinary winter loss.
+    private float SeasonalPenalty(float winter, float crisis) => Mathf.Clamp01(crisis != 0f ? -crisis : IsWinter ? winter : 0f);
     private float FoodMultiplier(float seasonalPenalty) => Mathf.Max(0f, 1f + (owner != null ? owner.ActiveLegacyHuntingForagingYieldModifier : 0f)) *
         (1f - seasonalPenalty) * (1f - ForageClimatePenalty);
     public float ForageClimatePenalty
@@ -332,7 +341,7 @@ public sealed partial class Band : MonoBehaviour
     public int GatherMovementCost => data == null ? 1 : Mathf.Max(1, data.gatherMovementCost);
     public int GarrisonCapacity => Mathf.Max(0,
         (data != null ? data.baseGarrisonCapacity : 0) + builtStructures.Where(x => x != null).Sum(x => x.garrisonCapacityBonus));
-    public int WinterAttritionResistance => ActiveStructures.Sum(x => Mathf.Max(0, x.winterAttritionResistance)) +
+    public int WinterAttritionResistance => FireWarmth + ActiveStructures.Where(x => x != data?.campfireStructure).Sum(x => Mathf.Max(0, x.winterAttritionResistance)) +
         SumTech(x => x.bandWinterResistanceBonus);
     public int TrappingYieldBonus => builtStructures
         .Where(x => x != null && state == BandState.Encamped)
@@ -347,11 +356,26 @@ public sealed partial class Band : MonoBehaviour
             .Sum(x => Mathf.Max(0, trapping ? x.trappingYieldBonus : x.huntingYieldBonus));
     }
 
-    public void ApplyWinterAttrition(int damage)
+    /// <summary>One winter turn. A cold camp grows slower and eats more; without fire or shelter people die.</summary>
+    public void FeelCold()
     {
-        if (this == null || damage <= 0 || population <= 0) return;
-        int loss = Mathf.Max(0, damage - WinterAttritionResistance);
-        if (loss == 0) return;
+        if (this == null || population <= 0) return;
+        int loss = ColdLoss;
+        bool deadly = ColdDeficit >= DeadlyCold, first = deadly && coldTurns == 0;
+        coldTurns = deadly ? coldTurns + 1 : 0;
+        if (owner != null && owner.isPlayerControlled)
+        {
+            string need = state != BandState.Encamped ? "It has to make camp beside a fire." :
+                Fire != CampfireState.Burning ? "It needs Wood for its fire." : "It needs a better shelter.";
+            if (first) UIManager.Instance?.ShowNotification($"A Band is freezing. {need}");
+            else if (loss > 0) UIManager.Instance?.ShowNotification($"The cold took {loss} {(loss == 1 ? "person" : "people")} of a Band. {need}");
+        }
+        LoseToCold(loss);
+    }
+
+    public void LoseToCold(int loss)
+    {
+        if (this == null || loss <= 0 || population <= 0) return;
         int oldPopulation = population;
         population = Mathf.Max(0, population - loss);
         BandPopulationChanged?.Invoke(this, oldPopulation, population);
@@ -363,15 +387,19 @@ public sealed partial class Band : MonoBehaviour
             NotifyChanged();
     }
 
+    /// <summary>Food a raid carries off: a quarter of the stores, but never more than this Band eats in two turns.</summary>
+    public int RaidFoodLoss => owner == null || owner.food <= 0 ? 0 : Mathf.Min(Mathf.CeilToInt(owner.food * .25f), 2 * FoodRequiredPerTurn);
+
     /// <summary>Ownerless raiders cannot hold a Band, so an undefended camp loses people and stores instead.</summary>
     public void ApplyRaid(float populationLossPct = .25f)
     {
         if (population <= 0) return;
+        int raided = RaidFoodLoss;
         int oldPopulation = population;
         population = Mathf.Max(0, population - Mathf.Max(1, Mathf.CeilToInt(population * Mathf.Clamp01(populationLossPct))));
         BandPopulationChanged?.Invoke(this, oldPopulation, population);
         BandPopulationLost?.Invoke(this, oldPopulation - population, BandLossReason.Raid);
-        if (owner != null && owner.food > 0) owner.AddFood(-Mathf.CeilToInt(owner.food * .25f));
+        if (owner != null && raided > 0) owner.AddFood(-raided);
         owner?.RecalculateCachedYieldRates();
         if (population == 0) DestroyBand(BandLossReason.Raid);
         else NotifyChanged();
@@ -405,7 +433,7 @@ public sealed partial class Band : MonoBehaviour
         int savedStarvationTurns, int savedMovePoints, IEnumerable<BandStructureData> structures,
         BandStructureData savedQueuedStructure, CombatUnitData savedQueuedUnit, int savedProgress,
         bool savedHasForagedThisTurn = false, int savedPopulationGrowthProgress = 0,
-        EquipmentData savedQueuedEquipment = null)
+        EquipmentData savedQueuedEquipment = null, int savedColdTurns = 0)
     {
         if (!string.IsNullOrEmpty(savedId)) persistentId = savedId;
         state = savedState;
@@ -420,6 +448,7 @@ public sealed partial class Band : MonoBehaviour
         // Old saves held food locally. New saves leave that legacy field at zero.
         if (savedFood > 0) owner?.AddFood(savedFood);
         consecutiveStarvationTurns = Mathf.Max(0, savedStarvationTurns);
+        coldTurns = Mathf.Max(0, savedColdTurns);
         populationGrowthProgress = Mathf.Max(0, savedPopulationGrowthProgress);
         currentMovePoints = Mathf.Max(0, savedMovePoints);
         hasForagedThisTurn = savedHasForagedThisTurn;
@@ -460,6 +489,8 @@ public sealed partial class Band : MonoBehaviour
     public void ResetForNewTurn()
     {
         SyncAutomaticStructures();
+        FeedFire();
+        StockUpWood();
         hasForagedThisTurn = hasFishedThisTurn = hasGatheredThisTurn = false;
         hasPackedThisTurn = hasEncampedThisTurn = false;
         RestPeople();
@@ -499,6 +530,7 @@ public sealed partial class Band : MonoBehaviour
     public void ProcessFoodUpkeep(bool famine, bool allowPopulationGrowth)
     {
         SyncAutomaticStructures();
+        foodRemainder = Mathf.Clamp(ExactFoodRequired + foodRemainder - FoodRequiredPerTurn, 0f, .9999f);
         if (!famine || FoodRequiredPerTurn == 0)
         {
             bool wasStarving = consecutiveStarvationTurns > 0;
@@ -539,7 +571,7 @@ public sealed partial class Band : MonoBehaviour
         if (unlocked) builtStructures.Add(campfire);
         else builtStructures.Remove(campfire);
         RefreshStructureVisuals();
-        if (unlocked) BandStructureActivated?.Invoke(this, campfire);
+        if (unlocked) { FeedFire(true); BandStructureActivated?.Invoke(this, campfire); }
         owner?.RecalculateCachedYieldRates();
         NotifyChanged();
     }
@@ -547,7 +579,7 @@ public sealed partial class Band : MonoBehaviour
     public void RefreshAutomaticCampfire(bool playIgnition = false)
     {
         SyncAutomaticStructures();
-        RefreshFireVisual(playIgnition);
+        RefreshFireVisual();
     }
 
     private void ApplyPopulationGrowth()
@@ -596,7 +628,7 @@ public sealed partial class Band : MonoBehaviour
     {
         if (!CanEncamp(out _)) return false;
         UnitMovementController.Instance?.CancelBandMove(this, true);
-        currentMovePoints -= data.encampMovementCost; hasEncampedThisTurn = true; state = BandState.Encamped; SyncAutomaticStructures(); RefreshVisual(); BandEncamped?.Invoke(this); owner?.RecalculateCachedYieldRates(); NotifyChanged(); return true;
+        currentMovePoints -= data.encampMovementCost; hasEncampedThisTurn = true; state = BandState.Encamped; SyncAutomaticStructures(); RefreshVisual(); FeedFire(true); StockUpWood(); BandEncamped?.Invoke(this); owner?.RecalculateCachedYieldRates(); NotifyChanged(); return true;
     }
 
     public bool CanPack(out string reason)
@@ -614,6 +646,7 @@ public sealed partial class Band : MonoBehaviour
         reason = string.Empty;
         if (data == null) { reason = "This Band has no data."; return false; }
         if (state == BandState.Encamped) { reason = "This Band is already encamped."; return false; }
+        if (!KnowsFire) { reason = $"Requires {data.fireTechnology.techName}"; return false; }
         if (hasEncampedThisTurn) { reason = "This Band has already encamped this turn."; return false; }
         if (currentMovePoints < data.encampMovementCost) { reason = "Not enough movement to encamp."; return false; }
         return true;
@@ -765,10 +798,11 @@ public sealed partial class Band : MonoBehaviour
         public int available;
         public int amount;
         internal int amountToConsume;
+        internal string restKey; // set for what is all picked up at once and then has to grow back
+        internal int restTurns;
     }
 
     private const string ForageSupplyKey = "$BandForage";
-    private const string ScavengedWoodSupplyKey = "$BandScavengedWood";
     private int CurrentTurn => TurnManager.Instance != null ? TurnManager.Instance.round :
         (GameManager.Instance != null ? GameManager.Instance.currentTurn : 0);
 
@@ -793,7 +827,7 @@ public sealed partial class Band : MonoBehaviour
         if (tile == null || !tile.isLand || !tile.isPassable) return result;
         int turn = CurrentTurn;
         var deposit = tile.resource;
-        if (deposit != null && data.gatherableResources != null)
+        if (deposit != null && deposit != Wood && data.gatherableResources != null)
         {
             int baseAmount = 0;
             foreach (var entry in data.gatherableResources)
@@ -814,23 +848,8 @@ public sealed partial class Band : MonoBehaviour
             }
         }
 
-        var wood = data.gatheringWood;
-        var rule = GetBiomeSupplyRule(tile.biome);
-        if (wood != null && rule != null && rule.scavengedWoodAmount > 0 && deposit != wood)
-        {
-            int capacity = Mathf.Max(0, rule.scavengedWoodCapacity);
-            int available = manager.BandGatheringSupplies.Available(planetIndex, tileIndex,
-                ScavengedWoodSupplyKey + ":" + wood.name, turn, capacity, 1, rule.scavengedWoodRecoveryTurns);
-            int amount = Mathf.Min(available, rule.scavengedWoodAmount);
-            if (amount > 0)
-                result.Add(new GatheringOption
-                {
-                    resource = wood,
-                    available = available,
-                    amount = amount,
-                    amountToConsume = amount
-                });
-        }
+        AddRestingOption(result, Wood, WoodOn(tile), WoodSupplyKey, data.woodRestTurns, tileIndex);
+        if (ReedsGrowOn(tile, tileIndex, tiles)) AddRestingOption(result, data.reeds, 1, ReedsSupplyKey, data.reedsRestTurns, tileIndex);
         return result;
     }
 
@@ -848,7 +867,12 @@ public sealed partial class Band : MonoBehaviour
         if (GameManager.Instance == null) { reason = "Gathering is unavailable until the game is ready."; return false; }
         if (data.gatheringWood == null && (data.gatherableResources == null || data.gatherableResources.Count == 0))
         { reason = "This Band has no gatherable resources configured."; return false; }
-        if (!GetGatheringOptions().Any(x => x.amount > 0)) { reason = "This Band is not on a valid gathering tile."; return false; }
+        if (!GetGatheringOptions().Any(x => x.amount > 0))
+        {
+            int rest = WoodRestsFor;
+            reason = rest > 0 ? $"The wood here has been picked up. There will be more in {rest} {(rest == 1 ? "turn" : "turns")}." : "There is nothing to gather on this tile.";
+            return false;
+        }
         return true;
     }
 
@@ -861,13 +885,8 @@ public sealed partial class Band : MonoBehaviour
         foreach (var option in GetGatheringOptions())
         {
             int amount = option.amountToConsume;
-            if (option.resource == data.gatheringWood && option.resource != CurrentTile.resource)
-            {
-                var rule = GetBiomeSupplyRule(CurrentTile.biome);
-                amount = manager.BandGatheringSupplies.Take(planetIndex, currentTileIndex,
-                    ScavengedWoodSupplyKey + ":" + option.resource.name, turn, amount,
-                    rule.scavengedWoodCapacity, 1, rule.scavengedWoodRecoveryTurns);
-            }
+            if (option.restKey != null)
+                amount = manager.BandGatheringSupplies.UseAndRest(planetIndex, currentTileIndex, option.restKey, turn, 1, option.restTurns) ? amount : 0;
             else
                 amount = manager.BandGatheringSupplies.Take(planetIndex, currentTileIndex,
                     option.resource, turn, amount);
@@ -881,6 +900,8 @@ public sealed partial class Band : MonoBehaviour
             owner.AddResource(item.resource, item.amount);
             BandResourceGathered?.Invoke(this, item.resource, item.amount);
         }
+        if (gathered.Any(x => x.resource == Wood))
+            foreach (var band in owner.bands) if (band != null) band.RelightFire();
         PlayPackedForageAnimation();
         UnitSounds.Plays(UnitSounds.WorkFor(gathered[0].resource), this);
         NotifyChanged();
@@ -890,7 +911,7 @@ public sealed partial class Band : MonoBehaviour
     public bool QueueStructure(BandStructureData structure)
     {
         if (!CanQueueStructure(structure, out _)) return false;
-        if (!ResourceCost.Consume(owner, structure.resourceCosts)) return false;
+        if (!structure.Pay(owner)) return false;
         if (structure.goldCost > 0) owner.gold -= structure.goldCost;
         queuedStructure = structure; queuedUnit = null; queuedEquipment = null; productionProgress = 0; NotifyChanged(); return true;
     }
@@ -910,7 +931,7 @@ public sealed partial class Band : MonoBehaviour
             if (required != null && !HasBuiltStructure(required))
             { reason = $"Requires {required.structureName}"; return false; }
         if (owner.gold < structure.goldCost) { reason = $"Requires {structure.goldCost} Gold"; return false; }
-        if (!ResourceCost.CanAfford(owner, structure.resourceCosts)) { reason = "Missing resources"; return false; }
+        if (!structure.CanBePaidBy(owner)) { reason = $"Needs {structure.DescribeCosts()}"; return false; }
         return true;
     }
 
@@ -972,6 +993,7 @@ public sealed partial class Band : MonoBehaviour
             var completed = queuedStructure;
             builtStructures.RemoveAll(existing => StructureIncludes(completed.upgradesStructure, existing));
             builtStructures.Add(completed); queuedStructure = null; productionProgress = 0;
+            StockUpWood();
             RefreshStructureVisuals(); BandStructureCompleted?.Invoke(this, completed);
             BandProductionCompleted?.Invoke(this, completed);
             owner?.RecalculateCachedYieldRates();
@@ -1093,7 +1115,7 @@ public sealed partial class Band : MonoBehaviour
         owner.FoundNewCity(currentTileIndex, null, GameManager.Instance?.GetPlanetGenerator(planetIndex), GameManager.PlanetLayerType.Surface);
         if (owner.cities.Count <= oldCount) { reason = "Settlement creation failed."; return null; }
         City city = owner.cities[owner.cities.Count - 1];
-        city.level = Mathf.Max(1, population / Mathf.Max(1, data.cityPopulationDivisor));
+        PassOnTo(city);
         city.UpdateLabel();
         ReleaseSurvivingGarrisonAsArmy();
         DestroyBand(BandLossReason.ConvertedToSettlement);
@@ -1155,7 +1177,7 @@ public sealed partial class Band : MonoBehaviour
         }
 
         newBand.Initialize(data, owner, planetIndex, targetTileIndex, null, false, data.splinterPopulationCost);
-        newBand.builtStructures.Clear(); // Splinters never inherit built structures; only the researched campfire carries over.
+        newBand.builtStructures.Clear(); // Splinters never inherit built structures; only the knowledge of fire carries over.
         newBand.SyncAutomaticStructures();
         BandPopulationChanged?.Invoke(newBand, 0, newBand.population);
         owner?.RecalculateCachedYieldRates();
@@ -1255,7 +1277,7 @@ public sealed partial class Band : MonoBehaviour
 
     private void NotifyChanged()
     {
-        if (Application.isPlaying) { EnsureWorldUI(); worldUi?.Refresh(); }
+        if (Application.isPlaying) { EnsureWorldUI(); worldUi?.Refresh(); RefreshHomes(); }
         BandChanged?.Invoke(this);
     }
 
@@ -1329,7 +1351,17 @@ public sealed partial class Band : MonoBehaviour
         // Preserve authored rotation and scale; only position the visual at its parent origin.
         stateVisual.transform.localPosition = Vector3.zero;
         DisableNestedGameplayComponents(stateVisual);
-        if (state == BandState.Packed) { CampaignTroops.Crowd(stateVisual); InitializePackedAnimators(); }
+        if (state == BandState.Encamped && stateVisual.TryGetComponent(out BandCampVisual campVisual))
+        {
+            var grid = GameManager.Instance?.GetPlanetGenerator(planetIndex)?.Grid;
+            campVisual.FitToTile(grid != null && grid.IsBuilt ? grid.GetLookupData().s : 0f);
+        }
+        if (state == BandState.Packed)
+        {
+            var everybody = CampaignTroops.Crowd(stateVisual);
+            InitializePackedAnimators();
+            travellers = TravellingPeople.Attach(stateVisual, everybody, planetIndex, ShowWalking);
+        }
         else
         {
             RefreshStructureVisuals();
@@ -1357,8 +1389,8 @@ public sealed partial class Band : MonoBehaviour
             nestedWorldUi.gameObject.SetActive(false);
     }
 
-    /// <summary>Updates only the existing campfire presentation from the owner's Fire research.</summary>
-    public void RefreshFireVisual(bool playIgnition = false)
+    /// <summary>Updates only the campfire of the camp: burning, down to embers or out.</summary>
+    public void RefreshFireVisual()
     {
         if (state != BandState.Encamped || stateVisual == null) return;
 
@@ -1369,9 +1401,7 @@ public sealed partial class Band : MonoBehaviour
             return;
         }
 
-        bool unlocked = data != null && data.fireTechnology != null && owner != null
-            && owner.researchedTechs != null && owner.researchedTechs.Contains(data.fireTechnology);
-        camp.SetFireUnlocked(unlocked, playIgnition);
+        camp.SetFire(Fire);
     }
 
     private void InitializePackedAnimators()
@@ -1402,14 +1432,20 @@ public sealed partial class Band : MonoBehaviour
         }
     }
 
+    private TravellingPeople travellers; // each of them walks when his own feet do
+
     private void SetPackedAnimatorsMoving(bool moving)
     {
         if (moving) StopPackedForageAnimation();
         foreach (var animator in packedAnimators)
-        {
-            if (!SetPackedAnimatorState(animator, moving))
-                PlayFallbackMovementClip(animator, moving);
-        }
+            if (travellers == null) ShowWalking(animator, moving);
+            else if (animator != null) SetPackedAnimatorState(animator, travellers.IsWalking(animator));
+    }
+
+    private void ShowWalking(Animator animator, bool walking)
+    {
+        if (!SetPackedAnimatorState(animator, walking))
+            PlayFallbackMovementClip(animator, walking);
     }
 
     private bool SetPackedAnimatorState(Animator animator, bool moving)
@@ -1596,10 +1632,11 @@ public sealed partial class Band : MonoBehaviour
             return;
         }
 
+        RefreshHomes();
         var occupied = new HashSet<Transform>();
         foreach (var structure in builtStructures.Where(x => x != null))
         {
-            if (structure == data?.campfireStructure) continue;
+            if (structure == data?.campfireStructure || structure.isShelterStructure) continue;
             GameObject prefab = structure.GetVisualAttachmentPrefab(civData);
             if (prefab == null)
             {
@@ -1617,7 +1654,18 @@ public sealed partial class Band : MonoBehaviour
             attachment.transform.localRotation = Quaternion.identity;
             occupied.Add(anchor);
             structureVisuals.Add(attachment);
+            if (structure.fuelCapacity > 0) attachment.AddComponent<BandWoodStack>().Show(storedWood, WoodCapacity);
         }
+    }
+
+    /// <summary>People sleep on furs until they have put up something better: first the huts of their culture, which count as its Lean-Tos, later real tents.</summary>
+    private void RefreshHomes()
+    {
+        if (state != BandState.Encamped || stateVisual == null || data == null) return;
+        var camp = stateVisual.GetComponent<BandCampVisual>();
+        if (camp == null) return;
+        var shelter = builtStructures.LastOrDefault(x => x != null && x.isShelterStructure);
+        camp.ShowHomes(population, shelter == null ? data.sleepingPlaceVisual : shelter.GetVisualAttachmentPrefab(owner != null ? owner.civData : null));
     }
 
     public void ClearVisuals()
@@ -1633,6 +1681,7 @@ public sealed partial class Band : MonoBehaviour
         visualMovementRoot = null;
         SetPackedAnimatorsMoving(false);
         packedAnimators = Array.Empty<Animator>();
+        travellers = null;
 
         foreach (var visual in structureVisuals) if (visual != null) Destroy(visual);
         structureVisuals.Clear();

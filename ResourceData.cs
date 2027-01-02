@@ -122,6 +122,9 @@ public class ResourceData : ScriptableObject
     public int foragePolicyPoints;
     public int forageFaith;
 
+    [Min(0), Tooltip("Food one unit gives when the people eat it from their stores. They do so on their own before they starve.")]
+    public int foodWhenEaten;
+
     [Header("Band Gathering Supply")]
     [Min(0), Tooltip("Maximum stock at each eligible tile for this resource.")]
     public int bandGatheringSupply = 10;

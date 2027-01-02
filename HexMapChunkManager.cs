@@ -887,6 +887,7 @@ public partial class HexMapChunkManager : MonoBehaviour
             wetAlbedoDarkenMaximum = seasonal ? p.maximumWetnessDarkening : wetAlbedoDarkenMaximum,
         };
         _styleResolved = true;
+        WaitForGroundWorkers();
         _riverCourses = null;
         _regionalReliefCache = null;
         _regionalReliefCached = null;
@@ -1869,7 +1870,34 @@ public partial class HexMapChunkManager : MonoBehaviour
         }
         CancelPendingLutBuild();
 
+        _mapUnfinished = true;
         _buildCoroutine = StartCoroutine(BuildChunksCoroutine(planetGen));
+    }
+
+    private bool _mapUnfinished;
+    private float _stageSince;
+    private readonly System.Text.StringBuilder _stageTimes = new System.Text.StringBuilder();
+
+    /// <summary>False until the land, the water and every plant of the current map stand.</summary>
+    public bool IsMapFinished => !_mapUnfinished && (vegetationRenderer == null || !vegetationRenderer.IsBuilding);
+    /// <summary>How far the drawing of the map has come, from 0 to 1.</summary>
+    public float MapProgress => _mapUnfinished ? _mapProgress : vegetationRenderer != null ? 0.7f + 0.3f * vegetationRenderer.Progress : 1f;
+    /// <summary>What is being drawn right now, in words for the loading screen.</summary>
+    public string MapStage => _mapUnfinished ? _mapStage : "Growing forests and grass...";
+    private float _mapProgress;
+    private string _mapStage = "Drawing the land...";
+
+    private void BeginStage(string stage, float progress)
+    {
+        _mapStage = stage;
+        _mapProgress = progress;
+    }
+
+    private void EndStage(string what)
+    {
+        float now = Time.realtimeSinceStartup;
+        _stageTimes.Append(what).Append(' ').Append((now - _stageSince).ToString("F1")).Append(" s, ");
+        _stageSince = now;
     }
 
     /// <summary>
@@ -1889,6 +1917,9 @@ public partial class HexMapChunkManager : MonoBehaviour
     {
         // Clean up existing chunks
         DestroyAllChunks();
+        _stageTimes.Clear();
+        _stageSince = Time.realtimeSinceStartup;
+        BeginStage("Painting the ground...", 0f);
 
         this.planetGenerator = planetGen;
         this.grid = planetGen.Grid;
@@ -1941,6 +1972,7 @@ public partial class HexMapChunkManager : MonoBehaviour
             out pendingLut, out pendingLutJob))
         {
             Debug.LogError("[HexMapChunkManager] Failed to build LUT via Burst!");
+            _mapUnfinished = false;
             _buildCoroutine = null;
             yield break;
         }
@@ -1986,6 +2018,7 @@ public partial class HexMapChunkManager : MonoBehaviour
         if (bakeResult.texture == null)
         {
             Debug.LogError("[HexMapChunkManager] Failed to bake texture!");
+            _mapUnfinished = false;
             _buildCoroutine = null;
             yield break;
         }
@@ -2018,7 +2051,10 @@ public partial class HexMapChunkManager : MonoBehaviour
         UpdateSeasonMasksForCurrentSeason();
 
         // Build all chunk meshes (batched)
+        EndStage("ground textures");
+        BeginStage("Raising hills and mountains...", 0.15f);
         yield return StartCoroutine(RefreshAllChunksCoroutine());
+        EndStage("land");
 
         // Modular pieces sit on top of the continuous procedural foundation.
         if (mountainVisualRenderer != null)
@@ -2034,6 +2070,7 @@ public partial class HexMapChunkManager : MonoBehaviour
         vegetationRenderer.Rebuild();
 
         // Build chunk-based water and foam meshes (batched)
+        BeginStage("Filling rivers, lakes and seas...", 0.55f);
         yield return StartCoroutine(BuildAllWaterMeshesCoroutine());
 
         // Build continuous SDF water mesh (batched)
@@ -2077,6 +2114,9 @@ public partial class HexMapChunkManager : MonoBehaviour
         ApplyViewLayer(currentViewLayer);
         CaptureGeometryStamps();
         ReconcileTerrainBoundObjects();
+        EndStage("water");
+        Debug.Log($"[Loading] Map drawn: {_stageTimes}plants are at {(vegetationRenderer != null ? vegetationRenderer.Progress : 1f):P0}.");
+        _mapUnfinished = false;
         _buildCoroutine = null;
     }
 
@@ -2634,6 +2674,7 @@ public partial class HexMapChunkManager : MonoBehaviour
 
     private void InvalidateGeographicalElevation()
     {
+        WaitForGroundWorkers();
         _geographicalCenters = null;
         _geographicalWater = null;
         _geographicalFoundations = null;
@@ -4031,6 +4072,8 @@ public partial class HexMapChunkManager : MonoBehaviour
     private Color _matchedColor, _authoredColor;
     private bool _authoredTemperature;
     private float _lightCheckAt = -1f;
+    private float _gloom = -1f; // 0 in ordinary times, 1 in the darkest days of a crisis
+    private static readonly Color GloomySun = new Color(0.72f, 0.82f, 1f);
     private bool _lightChecked;
 
     private void MatchSceneLighting(Light sun, Color sunColor)
@@ -4093,9 +4136,21 @@ public partial class HexMapChunkManager : MonoBehaviour
         }
         if (_sceneLightingProfile.TryGet(out HD.IndirectLightingController indirect))
         {
-            indirect.indirectDiffuseLightingMultiplier.Override(Mathf.Max(0f, s.ambientFloor) / SkyBrightness);
+            indirect.indirectDiffuseLightingMultiplier.Override(SkyShare());
             indirect.reflectionLightingMultiplier.Override(0.5f);
         }
+    }
+
+    private float SkyShare() => Mathf.Max(0f, Style.ambientFloor) / SkyBrightness * Mathf.Lerp(1f, 0.74f, _gloom);
+
+    // Dark times come and go slowly.
+    private void UpdateGloom()
+    {
+        float wanted = CrisisManager.Instance != null ? CrisisManager.Instance.WorldDarkness : 0f;
+        if (_gloom == wanted) return;
+        _gloom = _gloom < 0f ? wanted : Mathf.MoveTowards(_gloom, wanted, Time.unscaledDeltaTime * 0.08f);
+        if (_sceneLightingProfile != null && _sceneLightingProfile.TryGet(out HD.IndirectLightingController indirect))
+            indirect.indirectDiffuseLightingMultiplier.Override(SkyShare());
     }
 
     /// <summary>Writes the exposure, sun and sky the renderer really used to the Console once. Changes nothing.</summary>
@@ -4128,9 +4183,11 @@ public partial class HexMapChunkManager : MonoBehaviour
         if (_sceneLighting == null) return;
         if (show && !_sceneLighting.enabled && !_lightChecked) _lightCheckAt = Time.unscaledTime + 5f;
         if (_sceneLighting.enabled != show) _sceneLighting.enabled = show;
+        if (show) UpdateGloom();
         if (_matchedSun == null) return;
-        float intensity = show ? _matchedIntensity : _authoredIntensity;
-        Color color = show ? _matchedColor : _authoredColor;
+        float gloom = Mathf.Max(0f, _gloom);
+        float intensity = show ? _matchedIntensity * Mathf.Lerp(1f, 0.56f, gloom) : _authoredIntensity;
+        Color color = show ? Color.Lerp(_matchedColor, _matchedColor * GloomySun, gloom) : _authoredColor;
         bool temperature = !show && _authoredTemperature;
         if (_matchedSun.intensity != intensity) _matchedSun.intensity = intensity;
         if (_matchedSun.color != color) _matchedSun.color = color;
@@ -4393,8 +4450,7 @@ public partial class HexMapChunkManager : MonoBehaviour
 
                 chunks[x, z] = chunk;
 
-                count++;
-                if (count >= batchSize) { count = 0; yield return null; }
+                if (MapWork.Pause(ref count, batchSize)) yield return null;
             }
         }
     }
@@ -4476,16 +4532,11 @@ public partial class HexMapChunkManager : MonoBehaviour
 
             tileToChunk[i] = chunks[chunkX, chunkZ];
 
-            count++;
-            if (count >= batchSize) { count = 0; yield return null; }
+            if (MapWork.Pause(ref count, batchSize)) yield return null;
         }
 
-        // Assign to chunks (small number of chunks, do synchronously)
         foreach (var kvp in chunkTiles)
-        {
             chunks[kvp.Key.Item1, kvp.Key.Item2].SetTileIndices(kvp.Value);
-            yield return null; // yield between chunk assignments to be safe
-        }
     }
 
     private void InitializeTerrainOverlays()
@@ -5307,8 +5358,7 @@ public partial class HexMapChunkManager : MonoBehaviour
                     BuildWaterMeshForChunk(chunks[x, z], out int lakes, out int rivers, out int oceans);
                     if (debugWaterVerbose && (lakes + rivers + oceans) > 0)
                         Debug.Log($"[HexMapChunkManager][WaterDiag] Chunk({x},{z}) per-tile mesh: lakes={lakes}, rivers={rivers}, oceans={oceans}");
-                    count++;
-                    if (count >= batchSize) { count = 0; yield return null; }
+                    if (MapWork.Pause(ref count, batchSize)) yield return null;
                 }
             }
         }
@@ -5518,10 +5568,10 @@ public partial class HexMapChunkManager : MonoBehaviour
 
         const int rowsPerBatch = 32;
         var points = ArrayPoolUtils.Rent<WaterFieldPoint>(wPts * hPts, false);
-        int riverPoints = 0, lakePoints = 0, oceanPoints = 0;
+        int riverPoints = 0, lakePoints = 0, oceanPoints = 0, rows = 0;
         for (int y = 0; y < hPts; y++)
         {
-            if (y > 0 && y % rowsPerBatch == 0) yield return null;
+            if (y > 0 && MapWork.Pause(ref rows, rowsPerBatch)) yield return null;
             for (int x = 0; x < wPts; x++)
             {
                 WaterFieldPoint point = SampleWaterField(minX + x * dx, minZ + y * dz, riverRadius, visibleWater, nearWater);
@@ -5658,7 +5708,7 @@ public partial class HexMapChunkManager : MonoBehaviour
         }
         for (int y = 0; y < hCells; y++)
         {
-            if (y > 0 && y % rowsPerBatch == 0)
+            if (y > 0 && MapWork.Pause(ref rows, rowsPerBatch))
                 yield return null; // Batch marching squares to avoid frame freeze
 
             for (int x = 0; x < wCells; x++)
@@ -7215,6 +7265,11 @@ public partial class HexMapChunkManager : MonoBehaviour
         if (chunks == null) yield break;
         int batchSize = Mathf.Max(1, chunksPerBatch);
         int count = 0;
+        if (UsesCampaignTerrainStyle && SystemInfo.processorCount > 2)
+        {
+            yield return StartCoroutine(RefreshAllChunksTogether(batchSize));
+            yield break;
+        }
         for (int x = 0; x < chunksX; x++)
         {
             for (int z = 0; z < chunksZ; z++)
@@ -7222,11 +7277,101 @@ public partial class HexMapChunkManager : MonoBehaviour
                 if (chunks[x, z] != null)
                 {
                     chunks[x, z].ForceRefresh();
-                    count++;
-                    if (count >= batchSize) { count = 0; yield return null; }
+                    if (MapWork.Pause(ref count, batchSize)) yield return null;
                 }
             }
         }
+    }
+
+    /// <summary>Chunks whose ground other processor cores are calculating right now.</summary>
+    private readonly List<System.Threading.Tasks.Task> _groundWorkers = new List<System.Threading.Tasks.Task>();
+
+    /// <summary>The workers read the same height tables the main thread is about to replace, so those have to wait for them.</summary>
+    private void WaitForGroundWorkers()
+    {
+        if (_groundWorkers.Count == 0) return;
+        try { System.Threading.Tasks.Task.WaitAll(_groundWorkers.ToArray()); }
+        catch (System.AggregateException) { } // reported where the result is used
+        _groundWorkers.Clear();
+    }
+
+    /// <summary>
+    /// Builds the ground of all chunks on every processor core at once. The main thread only hands the finished
+    /// shapes to the graphics card.
+    /// </summary>
+    private System.Collections.IEnumerator RefreshAllChunksTogether(int batchSize)
+    {
+        // Every table that is filled on first use gets filled here, so the workers only ever read.
+        int count = 0;
+        for (int tile = 0; tile < grid.TileCount; tile++)
+        {
+            GetRenderedTerrainWorldY(tile);
+            GetTopSubdivision(tile);
+            for (int corner = 0; corner < 6; corner++) GetSharedCornerWorldY(tile, corner);
+            if (RiverCourses != null)
+            {
+                RiverCourses.TrySample(tile, Vector2.zero, out _);
+                RiverCourses.TrySampleBrook(tile, Vector2.zero, out _);
+            }
+            ReliefData(tile, grid.tileCenters[tile].x, grid.tileCenters[tile].z);
+            if (MapWork.Pause(ref count, 400)) yield return null;
+        }
+
+        var all = new List<HexMapChunk>();
+        foreach (HexMapChunk chunk in chunks)
+            if (chunk != null) all.Add(chunk);
+        int cores = Mathf.Max(1, SystemInfo.processorCount - 1), next = 0, finished = 0;
+        var running = new Queue<(HexMapChunk chunk, System.Threading.Tasks.Task<HexMapChunk.TerrainBuffers[]> work)>();
+        var cooking = new List<System.Threading.Tasks.Task>();
+        bool warned = false;
+        while (!warned && next < all.Count || running.Count > 0)
+        {
+            while (!warned && next < all.Count && running.Count < cores + 2)
+            {
+                HexMapChunk chunk = all[next++];
+                var work = System.Threading.Tasks.Task.Run(chunk.CalculateGround);
+                running.Enqueue((chunk, work));
+                _groundWorkers.Add(work);
+            }
+            var first = running.Peek();
+            if (!first.work.IsCompleted) { yield return null; continue; }
+            running.Dequeue();
+            _groundWorkers.Remove(first.work);
+            _mapProgress = Mathf.Lerp(0.15f, 0.55f, ++finished / (float)all.Count);
+            if (first.chunk == null) continue;
+            if (first.work.IsFaulted)
+            {
+                if (!warned) Debug.LogWarning($"[HexMapChunkManager] A chunk had to be built the slow way: {first.work.Exception.GetBaseException()}", this);
+                warned = true;
+                first.chunk.ForceRefresh();
+            }
+            else
+            {
+                first.chunk.ApplyGround(first.work.Result);
+                // Preparing the shape for mouse picking is slow too and needs no main thread either.
+                Mesh shape = first.chunk.CollisionMesh;
+                if (shape && shape.vertexCount > 0)
+                {
+                    var id = shape.GetEntityId();
+                    cooking.Add(System.Threading.Tasks.Task.Run(() => Physics.BakeMesh(id, false)));
+                }
+            }
+            if (MapWork.Pause(ref count, batchSize)) yield return null;
+        }
+        for (; next < all.Count; next++) // only if the other cores could not do it
+        {
+            if (all[next] != null) all[next].ForceRefresh();
+            if (MapWork.Pause(ref count, batchSize)) yield return null;
+        }
+        foreach (var cook in cooking)
+            while (!cook.IsCompleted) yield return null;
+        foreach (HexMapChunk chunk in all)
+        {
+            if (chunk == null) continue;
+            chunk.UpdatePickingMesh(currentViewLayer != GameManager.PlanetLayerType.Orbit);
+            if (MapWork.Pause(ref count, batchSize)) yield return null;
+        }
+        HexMapChunk.ForgetSpareBuffers();
     }
 
     private void HandlePlanetSeasonChanged(int planetIndex, Season season)
@@ -7585,6 +7730,7 @@ public partial class HexMapChunkManager : MonoBehaviour
         RefreshEnvironment(tileIndex,true);
         HexEdgeTraversal.InvalidateAccessibility();
         if (!GeometryChanged(tileIndex)) return;
+        WaitForGroundWorkers();
         _geographicalRefreshPending = true;
         _riverCourses = null;
         bool geographical = UsesGeographicalElevation;
@@ -7683,6 +7829,7 @@ public partial class HexMapChunkManager : MonoBehaviour
         HexEdgeTraversal.InvalidateAccessibility();
         var tileList = changed.Where(GeometryChanged).ToList();
         if (tileList.Count == 0) return;
+        WaitForGroundWorkers();
         _geographicalRefreshPending = true;
         _riverCourses = null;
         bool geographical = UsesGeographicalElevation;

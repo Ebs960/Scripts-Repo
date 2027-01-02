@@ -368,7 +368,7 @@ public class MinimapUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
         if (Planet(planetIndex) == null) yield break;
         if (_loadingPanel != null)
         {
-            _loadingPanel.SetProgress(0.9f);
+            _loadingPanel.SetProgress(0.73f);
             _loadingPanel.SetStatus($"Drawing the map of {GetPlanetName(planetIndex)}...");
         }
         yield return PaintPlanet(planetIndex);

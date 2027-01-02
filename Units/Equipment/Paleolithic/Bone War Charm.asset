@@ -47,7 +47,9 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 1ce063573841c1946935b174126bd229, type: 2}
   productionCost: 16
   goldCost: 28
-  requiredResourceCosts: []
+  requiredResourceCosts:
+  - resource: {fileID: 11400000, guid: d0e69a9a9c1d407e5065d7e5f668afb6, type: 2}
+    amount: 1
   upkeepPerTurn: []
   substituteResourceGroups: []
   requiredManufacturingCapabilities: []

@@ -88,9 +88,12 @@ public class ClimateManager : MonoBehaviour, ISaveGameParticipant
     [Header("Winter Attrition")]
     [Tooltip("HP damage applied to exposed units each turn during Winter")]
     public int winterAttritionDamage = 1;
-    [Min(0), Tooltip("People an unprotected Band loses per winter turn. Kept separate from unit damage so a harsh crisis hurts Bands through food and growth.")]
-    public int bandExposurePopulationLoss = 1;
+    [Min(0), Tooltip("Warmth a Band needs in an ordinary winter: a fire gives 2, a Lean-To 2, Advanced Tents 4. A crisis that makes the cold worse also raises this.")]
+    public int ordinaryWarmthNeeded = 3;
+    /// <summary>Warmth every Band needs while it is winter.</summary>
+    public int WarmthNeeded => winterAttritionDamage <= 1 ? ordinaryWarmthNeeded : Mathf.Max(ordinaryWarmthNeeded, 2 + winterAttritionDamage / 2);
     [System.NonSerialized] public float crisisForagingYieldModifier;
+    [System.NonSerialized] public float crisisFishingYieldModifier;
     [System.NonSerialized] public float crisisBandFoodConsumptionModifier;
     [System.NonSerialized] public float crisisUnprotectedBandGrowthModifier;
     [Tooltip("If true, apply winter attrition to units that are not sheltered")]
@@ -815,9 +818,7 @@ public class ClimateManager : MonoBehaviour, ISaveGameParticipant
             {
                 var band = civilization.bands[i];
                 if (band == null || band.PlanetIndex != planetIndex || band.CurrentTileIndex < 0) continue;
-                var tile = ts?.GetTileData(band.CurrentTileIndex);
-                if (tile == null || (tile.improvement != null && tile.improvement.isShelter)) continue;
-                band.ApplyWinterAttrition(Mathf.Min(winterAttritionDamage, bandExposurePopulationLoss));
+                band.FeelCold();
             }
         }
     }
@@ -831,7 +832,7 @@ public class ClimateManager : MonoBehaviour, ISaveGameParticipant
             if (band == null || band.State != BandState.Encamped ||
                 band.PlanetIndex != planetIndex || band.CurrentTileIndex != tileIndex)
                 continue;
-            resistance = Mathf.Max(resistance, band.WinterAttritionResistance);
+            resistance = Mathf.Max(resistance, band.Warmth * 2); // soldiers stand closest to the fire
         }
         return resistance;
     }

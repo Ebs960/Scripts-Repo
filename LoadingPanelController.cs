@@ -40,6 +40,8 @@ public class LoadingPanelController : MonoBehaviour
     private Canvas transitionCanvas;
     private int previousSortingOrder;
     private int lastDisplayedPercent = -1;
+    private float furthestProgress;
+    private int vSyncBefore, frameRateBefore;
     
     public static LoadingPanelController Instance => instance;
     public bool IsLoadingVisible => loadingPanel != null && loadingPanel.activeInHierarchy;
@@ -156,6 +158,8 @@ public class LoadingPanelController : MonoBehaviour
 
     public void SetProgress(float value)
     {
+        // Several systems report at the same time. The bar only ever moves forward.
+        value = furthestProgress = Mathf.Max(furthestProgress, value);
         if (progressSlider != null)
             progressSlider.value = value;
 
@@ -231,14 +235,24 @@ public class LoadingPanelController : MonoBehaviour
         if (regularLoadingSessionActive) return;
         regularLoadingSessionActive = true;
         lastDisplayedPercent = -1;
+        furthestProgress = 0f;
+        // Loading is split into many small steps with one frame between them, so it must not wait for the screen.
+        vSyncBefore = QualitySettings.vSyncCount;
+        frameRateBefore = Application.targetFrameRate;
+        QualitySettings.vSyncCount = 0;
+        Application.targetFrameRate = -1;
         if (historicalBackground != null)
             historicalBackground.BeginSession();
     }
+
+    private void OnDestroy() => EndRegularLoadingSession();
 
     private void EndRegularLoadingSession()
     {
         if (!regularLoadingSessionActive) return;
         regularLoadingSessionActive = false;
+        QualitySettings.vSyncCount = vSyncBefore;
+        Application.targetFrameRate = frameRateBefore;
         if (historicalBackground != null)
             historicalBackground.EndSession();
     }

@@ -28,6 +28,12 @@ public sealed class BandSaveData
     public int populationGrowthProgress;
     public int foodReserve; // Legacy saves only; transferred to civilization food on load.
     public int consecutiveStarvationTurns;
+    public int coldTurns;
+    public int fireState; // zero is a burning fire, as in saves from before there was fuel
+    public int fireFuel;
+    public int storedWood;
+    public bool stockpileClosed;
+    public float foodRemainder;
     public List<string> builtStructureIds = new List<string>();
     public string queuedStructureId;
     public string queuedCombatUnitDataId;

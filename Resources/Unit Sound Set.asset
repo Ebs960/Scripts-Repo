@@ -109,9 +109,86 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 8975df3b69eb070f4dea41b52ef3bf7e, type: 3}
   nuclear:
   - {fileID: 8300000, guid: 58a84cde4a61d8cb88ca9a8a66f79aff, type: 3}
+  fireBow:
+  - {fileID: 8300000, guid: fac74f836ef28bb05060c645a8a24dfc, type: 3}
+  - {fileID: 8300000, guid: 827ee9f147d67288e9b3cf4d71bc5e8e, type: 3}
+  - {fileID: 8300000, guid: 750a681f36efea68caede290fffe01d6, type: 3}
+  fireCrossbow:
+  - {fileID: 8300000, guid: 8d499eb641cf035ede2acc87c8f42060, type: 3}
+  - {fileID: 8300000, guid: 6f7f978712b91d33e8eca14210788ded, type: 3}
+  - {fileID: 8300000, guid: 2e2f7c8e2a9f6f303c47f4659a1a3945, type: 3}
+  fireBallista:
+  - {fileID: 8300000, guid: 2c3b30517deaab4a88d2fd6b8918bf5b, type: 3}
+  - {fileID: 8300000, guid: 96823e8d13c7529d42780df391f708c4, type: 3}
+  fireThrow:
+  - {fileID: 8300000, guid: ec68eeb9d8a73ca63627ce38365adf10, type: 3}
+  - {fileID: 8300000, guid: 0acbc9f08aa08694c6090535315407be, type: 3}
+  - {fileID: 8300000, guid: a6e305699a76691e0c19a9fd45e4d2fe, type: 3}
+  fireSling:
+  - {fileID: 8300000, guid: ef23fdffb0315fb452a20c0586098f39, type: 3}
+  - {fileID: 8300000, guid: a80adc3bfe235b3acb9e8644bab7cf17, type: 3}
+  - {fileID: 8300000, guid: 8c337eda8c049d57449ea5a92961b49b, type: 3}
+  fireCatapult:
+  - {fileID: 8300000, guid: cfaa6e9549c03fccbaddd428ac9a98a8, type: 3}
+  - {fileID: 8300000, guid: 6d2effcd9da54e93164327e327e11927, type: 3}
+  - {fileID: 8300000, guid: 28f0d312b5421f08d36fbe14c2dc9e2a, type: 3}
+  fireMusket:
+  - {fileID: 8300000, guid: 6effeb44bff1e556cb4bb0487e4d09e2, type: 3}
+  - {fileID: 8300000, guid: eb8ff12030c971fe7118e58495a0098f, type: 3}
+  - {fileID: 8300000, guid: d6f9811c3cfab95d4ed545877481249b, type: 3}
+  fireCannon:
+  - {fileID: 8300000, guid: aee8b74893cac0058a795ccda01d12c8, type: 3}
+  - {fileID: 8300000, guid: a6f98f41b139740a4155b9cfdec39a03, type: 3}
+  - {fileID: 8300000, guid: 68e48604b050a80f4e18af8d9de2f955, type: 3}
+  fireRifle:
+  - {fileID: 8300000, guid: 60f6fc504963e8af5da23f35d3859025, type: 3}
+  - {fileID: 8300000, guid: 85ec583e05a054f7d0e8e54d63718ece, type: 3}
+  - {fileID: 8300000, guid: b3b592eeec127f02079a36109844c214, type: 3}
+  - {fileID: 8300000, guid: 609f7f8f8bd6c98778a37812ede0b23c, type: 3}
+  fireMachineGun:
+  - {fileID: 8300000, guid: e9c0dfcf16100365f4d468c075ed2e2f, type: 3}
+  - {fileID: 8300000, guid: 741c153d1f0c5ac54c099cd9c4f93ea4, type: 3}
+  fireGun:
+  - {fileID: 8300000, guid: 022d3b540a5142e87a9e73507b9db6b5, type: 3}
+  - {fileID: 8300000, guid: 99ead2ced082c19cbe40e5582d8d942d, type: 3}
+  - {fileID: 8300000, guid: 931ff7ada15850b5608f688c6953f5e0, type: 3}
+  fireMortar:
+  - {fileID: 8300000, guid: 6b6534d184f136d22a7162d4a56fa2f6, type: 3}
+  - {fileID: 8300000, guid: 4fd523c61841cf83c6ec80c1f1d1ebef, type: 3}
+  fireRocket:
+  - {fileID: 8300000, guid: 95089baee79b7d9175f1aa41fca1c62e, type: 3}
+  - {fileID: 8300000, guid: c8741279e93f6f7d0b9073722e219ef4, type: 3}
+  - {fileID: 8300000, guid: cd4550be258daedd8e3840e2af38279b, type: 3}
+  fireBomb:
+  - {fileID: 8300000, guid: e50aaf51bb6f6f378e6523c6786dd98a, type: 3}
+  - {fileID: 8300000, guid: cabccfd0c27850b0466d1184e6a86df8, type: 3}
+  fireTorpedo:
+  - {fileID: 8300000, guid: ab6801ac5e2a24109131600cf7710bc8, type: 3}
+  - {fileID: 8300000, guid: 278f67062234f65705b770c3cdee2ec9, type: 3}
+  fireLaser:
+  - {fileID: 8300000, guid: 6fa7db447eb7012742aa9a03f09738eb, type: 3}
+  - {fileID: 8300000, guid: c0029aa09a2da5ffeee3a0be13defc73, type: 3}
+  - {fileID: 8300000, guid: 426152e8efd1f5f2bb1ca5eff2ec3a8b, type: 3}
+  fireHeavyLaser:
+  - {fileID: 8300000, guid: caeb0675c2ebaf9788a0e8ded64d5acf, type: 3}
+  - {fileID: 8300000, guid: f884f6a83103de90997dc02a4d290e97, type: 3}
+  firePlasma:
+  - {fileID: 8300000, guid: a541c61798627f18e2fa022bc15dd626, type: 3}
+  - {fileID: 8300000, guid: dba16be2bd84399bd87e353dd8b5a4bc, type: 3}
+  - {fileID: 8300000, guid: ba34495135c0581d882931a9c6d25883, type: 3}
+  fireHeavyPlasma:
+  - {fileID: 8300000, guid: 65f704c8ed859763d38ba4d77f983ddc, type: 3}
+  - {fileID: 8300000, guid: 9ab2fd8af34ad9ddcbd2e8e3c128dd7d, type: 3}
+  fireRailgun:
+  - {fileID: 8300000, guid: 1940b704d3f1347b4d417f983b891df6, type: 3}
+  - {fileID: 8300000, guid: 2f310bf6442e825c8adab5aeab612da7, type: 3}
+  fireDarkEnergy:
+  - {fileID: 8300000, guid: 5d8e2149f77c30cf455479c9060dc372, type: 3}
+  - {fileID: 8300000, guid: b7112fb72aea8ef65f7d9c53007ab4b4, type: 3}
   movementVolume: 0.75
   workVolume: 0.9
   impactVolume: 0.85
+  firingVolume: 0.75
   near: 18
   far: 115
   mostUnits: 7

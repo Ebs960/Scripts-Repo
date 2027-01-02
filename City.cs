@@ -1321,6 +1321,26 @@ if (UIManager.Instance != null)
         return gen;
     }
 
+    /// <summary>Production a Band left behind when it settled here, for the first thing the city builds and for its first food building.</summary>
+    public int HeadStart { get; private set; }
+    public int FoodBuildingHeadStart { get; private set; }
+
+    public void AddHeadStart(int production, int foodBuildingProduction)
+    {
+        HeadStart += Mathf.Max(0, production);
+        FoodBuildingHeadStart += Mathf.Max(0, foodBuildingProduction);
+    }
+
+    private int UseHeadStart(ProdEntry entry, int needed)
+    {
+        int used = Mathf.Min(HeadStart, Mathf.Max(0, needed));
+        HeadStart -= used;
+        if (entry.data is not BuildingData { isFoodBuilding: true }) return used;
+        int food = Mathf.Min(FoodBuildingHeadStart, Mathf.Max(0, needed - used));
+        FoodBuildingHeadStart -= food;
+        return used + food;
+    }
+
     void ProcessProduction()
     {
         // If nothing in queue, just return
@@ -1348,6 +1368,7 @@ if (UIManager.Instance != null)
             return;
         }
         prodEntry.remainingPts -= productionApplied;
+        prodEntry.remainingPts -= UseHeadStart(prodEntry, prodEntry.remainingPts);
         resourceSurplusProductionBonusThisTurn = 0;
         
         // Check if completed

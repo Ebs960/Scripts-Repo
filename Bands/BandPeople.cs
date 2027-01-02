@@ -103,6 +103,28 @@ public sealed partial class Band
         people.ApplyBattleHealth(people.currentHealth + Mathf.Max(1, Mathf.CeilToInt(people.MaxHealth * (state == BandState.Encamped ? 0.15f : 0.08f))));
     }
 
+    private const float FallenShare = .25f, SurvivorHealth = .4f;
+
+    /// <summary>The Band won, but its people were beaten on the way. A quarter of them are dead, the others are hurt.</summary>
+    public void BuryTheFallen()
+    {
+        if (population <= 0) return;
+        var left = CapturePeople();
+        left.exists = true;
+        if (people != null) left.health = Mathf.Max(1, Mathf.CeilToInt(people.MaxHealth * SurvivorHealth));
+        DropPeople();
+        savedPeople = left;
+        int before = population;
+        population = Mathf.Max(1, population - Mathf.Max(1, Mathf.CeilToInt(population * FallenShare)));
+        if (population != before)
+        {
+            BandPopulationChanged?.Invoke(this, before, population);
+            BandPopulationLost?.Invoke(this, before - population, BandLossReason.Raid);
+            owner?.RecalculateCachedYieldRates();
+        }
+        NotifyChanged();
+    }
+
     // ---------------------------------------------------------------- attacking
 
     public bool HasAttackedThisTurn => attackedThisTurn;

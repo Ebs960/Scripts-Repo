@@ -78,6 +78,7 @@ public sealed class BattleParticipantCollector
 
         // Reinforcement support: find nearby allied armies and queue them as reserve groups.
         BuildReinforcements(preview, attacker.owner, defender.owner);
+        JoinAtOnce(preview, attacker.currentTileIndex);
 
         preview.IsValid = true;
         return true;
@@ -101,8 +102,28 @@ public sealed class BattleParticipantCollector
             preview.RejectionReason = reason;
             return false;
         }
+        // Found anew: whoever fights from a camp from the start is not one of the reserves as well.
+        preview.Reinforcements.Clear();
+        BuildReinforcements(preview, attacker.Owner, defender.Owner);
+        JoinAtOnce(preview, attacker.CampaignTileIndex);
         preview.IsValid = true;
         return true;
+    }
+
+    // An army that stands on the same tile as its side does not have to march up first.
+    private void JoinAtOnce(EngagementPreview preview, int attackerTile)
+    {
+        if (preview.Theater == BattleTheater.DeepSpace) return;
+        for (int i = preview.Reinforcements.Count - 1; i >= 0; i--)
+        {
+            var group = preview.Reinforcements[i];
+            var side = group.Side == BattleSide.Attacker ? preview.AttackerUnits : preview.DefenderUnits;
+            int home = group.Side == BattleSide.Attacker ? attackerTile : preview.AnchorTile;
+            if (home < 0 || group.OriginCampaignTile != home || group.Domain != BattleDomain.Land && group.Domain != BattleDomain.NavalSurface) continue;
+            if (side.Count + group.Units.Count > Mathf.Max(ruleset.maxInitialUnitsPerSide, 10)) continue;
+            side.AddRange(group.Units);
+            preview.Reinforcements.RemoveAt(i);
+        }
     }
 
     /// <summary>
@@ -203,9 +224,9 @@ public sealed class BattleParticipantCollector
                 if (units == null) continue;
                 var domain = DomainForLayer(layer);
 
-                for (int i = 0; i < units.Count; i++)
+                // On the map one soldier stands for his army; all of them come.
+                foreach (var cu in ArmiesOf(units))
                 {
-                    var cu = units[i] != null ? units[i].GetComponent<CombatUnit>() : null;
                     if (cu == null || cu.currentHealth <= 0)
                         continue;
 
@@ -256,6 +277,19 @@ public sealed class BattleParticipantCollector
                     queue.Enqueue((neigh[i], depth + 1));
             }
         }
+    }
+
+    private static List<CombatUnit> ArmiesOf(List<GameObject> occupants)
+    {
+        var all = new List<CombatUnit>();
+        foreach (var occupant in occupants)
+        {
+            var unit = occupant != null ? occupant.GetComponent<CombatUnit>() : null;
+            if (unit == null) continue;
+            if (!CampaignArmyService.IsLandArmy(unit)) { if (!all.Contains(unit)) all.Add(unit); continue; }
+            foreach (var member in CampaignArmyService.GetMembers(unit)) if (member != null && !all.Contains(member)) all.Add(member);
+        }
+        return all;
     }
 
     private bool HasStrategicAccess(EngagementPreview preview, CombatUnit unit, int origin, TileSystem tileSystem)

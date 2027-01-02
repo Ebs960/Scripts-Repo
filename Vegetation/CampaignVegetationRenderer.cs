@@ -15,6 +15,7 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
 {
     private const int PlacementSalt = 0x5EED7E61;
     private const float BuildBudgetMilliseconds = 4f;
+    private const float LoadingBudgetMilliseconds = 70f;
     // Radius of a grass clump, in hex radii of the original map.
     private const float GrassClumpReach = 0.13f;
     private const float BeachWidth = 0.38f; // bare sand along seas and lakes, in hex radii
@@ -118,6 +119,8 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
 
     public int InstanceCount => _renderer?.InstanceCount ?? 0;
     public bool IsBuilding => _buildQueue.Count > 0 || _rebuildPending;
+    /// <summary>The share of the map whose plants stand, from 0 to 1.</summary>
+    public float Progress => _rebuildPending ? 0f : 1f - _buildQueue.Count / (float)Mathf.Max(1, _chunks.Count);
     internal VegetationGpuRenderer GpuRenderer => _renderer;
 
     private void OnEnable()
@@ -336,8 +339,10 @@ public sealed class CampaignVegetationRenderer : MonoBehaviour
     {
         if (_buildQueue.Count == 0 || _renderer == null) return;
         _stopwatch.Restart();
+        // Nobody sees the plants grow behind the loading screen, so most of the frame is free for them there.
+        float budget = MapWork.BehindLoadingScreen ? LoadingBudgetMilliseconds : BuildBudgetMilliseconds;
         // Chunks rebuild incrementally so map generation and live edits never stall a frame.
-        while (_buildQueue.Count > 0 && _stopwatch.Elapsed.TotalMilliseconds < BuildBudgetMilliseconds)
+        while (_buildQueue.Count > 0 && _stopwatch.Elapsed.TotalMilliseconds < budget)
         {
             int chunk = _buildQueue.Dequeue();
             _queued.Remove(chunk);

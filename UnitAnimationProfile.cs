@@ -30,7 +30,7 @@ public sealed class UnitAnimationProfile : ScriptableObject
     {
         if (weapon == null) return UnitWeaponFamily.Unarmed;
         if (weapon.animationFamily != UnitWeaponFamily.Any) return weapon.animationFamily;
-        if (!weapon.usesProjectiles && weapon.projectileData == null) return UnitWeaponFamily.Other;
+        if (!weapon.usesProjectiles && weapon.projectileData == null) return ByName(string.IsNullOrEmpty(weapon.equipmentName) ? weapon.name : weapon.equipmentName);
         var category = weapon.usesProjectiles ? weapon.projectileCategory : weapon.projectileData.category;
         return category switch
         {
@@ -44,6 +44,24 @@ public sealed class UnitAnimationProfile : ScriptableObject
         };
     }
 
+    // Most weapons say what they are.
+    private static UnitWeaponFamily ByName(string name)
+    {
+        bool Is(params string[] words)
+        {
+            foreach (string word in words) if (name.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            return false;
+        }
+        if (Is("musket", "rifle", "pistol", "carbine", "arquebus", "revolver", "needle gun")) return UnitWeaponFamily.Firearm;
+        if (Is("crossbow", "arbalest")) return UnitWeaponFamily.Crossbow;
+        if (Is("spear", "pike", "lance", "halberd", "partisan", "glaive", "polearm", "trident", "bayonet", "naginata", "sarissa", "bardiche", "spontoon", "poleaxe", "billhook")) return UnitWeaponFamily.Polearm;
+        if (Is("axe", "adze", "hatchet", "tomahawk")) return UnitWeaponFamily.Axe;
+        if (Is("sword", "blade", "knife", "dagger", "sabre", "saber", "rapier", "cutlass", "gladius", "khopesh", "falchion", "machete", "scimitar", "katana", "dao")) return UnitWeaponFamily.Blade;
+        if (Is("club", "mace", "hammer", "maul", "flail", "stick", "staff", "cudgel", "morning star")) return UnitWeaponFamily.Club;
+        if (Is("sling")) return UnitWeaponFamily.Sling;
+        return Is("bow") ? UnitWeaponFamily.Bow : UnitWeaponFamily.Other;
+    }
+
     internal int Match(UnitWeaponFamily weapon, UnitWeaponGrip hands, UnitAnimationRig physicalRig, UnitMountSpecies species, UnitShieldUsage shieldUsage)
     {
         if ((family != 0 && family != weapon) || (grip != 0 && grip != hands) || (rig != 0 && rig != physicalRig) ||
@@ -51,6 +69,14 @@ public sealed class UnitAnimationProfile : ScriptableObject
         return (family != 0 ? 16 : 0) + (rig != 0 ? 8 : 0) + (mount != 0 ? 4 : 0) +
             (grip != 0 ? 2 : 0) + (shield != 0 ? 1 : 0);
     }
+}
+
+/// <summary>A controller made for one kind of weapon.</summary>
+[Serializable]
+public sealed class UnitAnimationSpecialist
+{
+    public RuntimeAnimatorController controller;
+    public UnitWeaponFamily weapon;
 }
 
 [Serializable]

@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 154cd678fc784d5b9002dd7d032e6cdc, type: 3}
+  m_Name: Wood Stockpile
+  m_EditorClassIdentifier: Assembly-CSharp::BandStructureData
+  structureName: Wood Stockpile
+  description: Logs stacked beside the fire. They keep it burning when there is no wood to be found.
+  icon: {fileID: 21300000, guid: 612affca8fc288188c2cf30923bd37a0, type: 3}
+  productionCost: 8
+  goldCost: 0
+  resourceCosts:
+  - resource: {fileID: 11400000, guid: 12667ab8105402e4daffbddf9589d544, type: 2}
+    amount: 2
+  requiredTech: {fileID: 11400000, guid: f26334ec00b86d64e9179772671f6d79, type: 2}
+  requiredCulture: {fileID: 0}
+  yields:
+    food: 0
+    production: 0
+    gold: 0
+    science: 0
+    culture: 0
+    faith: 0
+    policyPoints: 0
+  garrisonCapacityBonus: 0
+  populationCapacityBonus: 0
+  populationGrowthBonus: 0
+  winterAttritionResistance: 0
+  winterFoodConsumptionReduction: 0
+  huntingYieldBonus: 0
+  equipmentProductionBonus: 0
+  movementBonus: 0
+  forageBonus: 0
+  activeWhilePacked: 0
+  packedEffectMultiplier: 0
+  visualSlot: 9
+  visualAttachmentPrefab: {fileID: 919132149155446097, guid: 0b69a40df5667d5b486e5cbe1685e1a2, type: 3}
+  civilizationVisualOverrides: []
+  cultureGroupVisualOverrides: []
+  isShelterStructure: 0
+  substituteResourceGroups: []
+  settlementGift:
+    population: 0
+    food: 0
+    production: 0
+    foodBuildingProduction: 0
+    culture: 0
+    faith: 0
+    resources:
+    - resource: {fileID: 11400000, guid: 12667ab8105402e4daffbddf9589d544, type: 2}
+      amount: 2
+  fuelCapacity: 6

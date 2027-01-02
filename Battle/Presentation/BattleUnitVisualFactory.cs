@@ -89,7 +89,7 @@ public static class BattleUnitVisualFactory
             else SanitizeVisualClone(figure);
             ApplyCampaignScale(figure, source, leadSource, liveLead ? null : unitPrefab, campaignUnit);
             if (trained != null) MatchHeight(figure, trained, parent, random);
-            else if (i > 0 && source != leadSource && figures.Count > 0) MatchHeight(figure, figures[0], parent, random);
+            else if (i > 0 && source != leadSource && figures.Count > 0 && snapshot.UnitData?.unitType != CombatCategory.Animal) MatchHeight(figure, figures[0], parent, random);
             figure.SetActive(true);
             figures.Add(figure);
         }
@@ -139,6 +139,53 @@ public static class BattleUnitVisualFactory
             // The weapon keeps its proportion to the arm that holds it.
             float wanted = Mathf.Abs(model.lossyScale.y) * size, given = Mathf.Abs(ours.lossyScale.y);
             holder.localScale = Vector3.one * (given > 1e-6f ? wanted / given : 1f);
+        }
+    }
+
+    /// <summary>
+    /// Puts a spear into both hands of somebody whose model has no place of its own for one: the shaft runs from the right palm
+    /// through the left one, point first. Needs the stance that belongs to the spear, so it is done once the animator has it.
+    /// </summary>
+    internal static void HoldShaft(Animator body)
+    {
+        if (body == null || !body.isHuman || !body.isActiveAndEnabled || body.runtimeAnimatorController == null) return;
+        Transform right = body.GetBoneTransform(HumanBodyBones.RightHand), left = body.GetBoneTransform(HumanBodyBones.LeftHand);
+        Transform holder = right != null ? FindHolder(right, new[] { "Weapon Holder", "WeaponHolder", "weaponHolder", "Projectile Weapon Holder", "ProjectileWeaponHolder", "projectileWeaponHolder" }) : null;
+        if (holder == null || left == null) return;
+        var culling = body.cullingMode;
+        body.cullingMode = AnimatorCullingMode.AlwaysAnimate; // nobody has seen him yet, but the stance is needed now
+        body.Update(0f);
+        body.cullingMode = culling;
+        Vector3 back = Palm(right, HumanBodyBones.RightMiddleProximal, HumanBodyBones.RightLowerArm), front = Palm(left, HumanBodyBones.LeftMiddleProximal, HumanBodyBones.LeftLowerArm);
+        Vector3 way = front - back;
+        if (way.sqrMagnitude < 1e-8f) return;
+        way.Normalize();
+        for (int i = 0; i < holder.childCount; i++)
+        {
+            Transform item = holder.GetChild(i);
+            MeshFilter shaft = null;
+            foreach (var part in item.GetComponentsInChildren<MeshFilter>(true))
+                if (part.sharedMesh != null && (shaft == null || Length(part).sqrMagnitude > Length(shaft).sqrMagnitude)) shaft = part;
+            if (shaft == null) continue;
+            Vector3 length = Length(shaft);
+            if (Vector3.Dot(length, holder.up) < 0f) length = -length; // weapons are made with their point upwards
+            item.rotation = Quaternion.FromToRotation(length, way) * item.rotation;
+            // He holds it a third of the way up from its end.
+            Vector3 grip = shaft.transform.TransformPoint(shaft.sharedMesh.bounds.center) - way * (length.magnitude * .17f);
+            item.position += back - grip;
+        }
+
+        Vector3 Palm(Transform hand, HumanBodyBones finger, HumanBodyBones arm)
+        {
+            Transform knuckle = body.GetBoneTransform(finger), elbow = body.GetBoneTransform(arm);
+            return knuckle != null ? Vector3.Lerp(hand.position, knuckle.position, .6f) : elbow != null ? hand.position + (hand.position - elbow.position) * .25f : hand.position;
+        }
+
+        static Vector3 Length(MeshFilter part)
+        {
+            Vector3 size = part.sharedMesh.bounds.size;
+            Vector3 x = part.transform.TransformVector(new Vector3(size.x, 0f, 0f)), y = part.transform.TransformVector(new Vector3(0f, size.y, 0f)), z = part.transform.TransformVector(new Vector3(0f, 0f, size.z));
+            return x.sqrMagnitude >= y.sqrMagnitude && x.sqrMagnitude >= z.sqrMagnitude ? x : y.sqrMagnitude >= z.sqrMagnitude ? y : z;
         }
     }
 
@@ -221,7 +268,7 @@ public static class BattleUnitVisualFactory
         return visual != null && visual.name.StartsWith("Soldier_", System.StringComparison.Ordinal);
     }
 
-    private static GameObject PickVariant(SoldierVariant[] variants, System.Random random)
+    internal static GameObject PickVariant(SoldierVariant[] variants, System.Random random)
     {
         if (variants == null || variants.Length == 0)
             return null;
@@ -536,6 +583,9 @@ public static class BattleUnitVisualFactory
             var prefab = data != null ? data.ResolveEquipmentPrefab(culture) : null;
             if (prefab == null) return;
             holder ??= FindHolder(figure.transform, holderNames);
+            // Whoever has one place for weapons only holds his throwing spear there.
+            if (holder == null && data == snapshot.VisualProjectileWeapon && snapshot.VisualWeapon == null)
+                holder = FindHolder(figure.transform, new[] { "WeaponHolder", "Weapon Holder", "weaponHolder" });
             if (holder == null) return;
             var item = Object.Instantiate(prefab, holder, false);
             EquipmentVisualAttachment.Attach(item.transform, holder, data.equipmentType, pose);

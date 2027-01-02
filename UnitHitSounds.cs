@@ -11,7 +11,7 @@ public sealed partial class UnitSounds
 {
     private struct Blow { public AudioClip clip; public float at, loudness, side, pitch; }
 
-    private const int MostBlows = 16; // heard at once
+    private const int MostBlows = 24; // heard at once
     private readonly List<Blow> blows = new List<Blow>();
     private readonly List<AudioSource> landing = new List<AudioSource>();
 
@@ -21,7 +21,7 @@ public sealed partial class UnitSounds
     {
         string name = data == null ? string.Empty : string.IsNullOrEmpty(data.unitName) ? data.name : data.unitName;
         if (data != null && data.unitType == CombatCategory.Animal)
-            return Has(name, "bear", "tiger", "sabretooth", "wolf", "lion", "leopard", "jaguar", "panther", "hyena") ? UnitImpactSound.Claws : UnitImpactSound.Blunt;
+            return Has(name, "bear", "tiger", "sabretooth", "wolf", "lion", "leopard", "jaguar", "panther", "hyena", "crocodile") ? UnitImpactSound.Claws : UnitImpactSound.Blunt;
         // Whoever carries a gun and nothing else shoots at his neighbor too.
         return ranged || weapon == null && Shoots(data) ? Shot(data, name, weapon, projectile) : Strike(data, name, weapon);
     }

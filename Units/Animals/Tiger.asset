@@ -24,7 +24,7 @@ MonoBehaviour:
   selectPitchVariation: 0.08
   movementSound: 0
   weaponAnimations: []
-  _iconDirect: {fileID: 0}
+  _iconDirect: {fileID: 21300000, guid: 881f48ce253dd1c4094fb75e92383865, type: 3}
   addressableAddress: Assets/Units/Animals/Models/Tiger Model.prefab
   requiresAirport: 0
   requiresSpaceport: 0
@@ -230,6 +230,8 @@ MonoBehaviour:
   resourcesOnKill:
   - resource: {fileID: 11400000, guid: e03ff09a67195654da64c608913f88b8, type: 2}
     amount: 1
+  - resource: {fileID: 11400000, guid: d0e69a9a9c1d407e5065d7e5f668afb6, type: 2}
+    amount: 2
   huntingFoodBonusPct: 0
   buildableTraps: []
   trapMovementCost: 1

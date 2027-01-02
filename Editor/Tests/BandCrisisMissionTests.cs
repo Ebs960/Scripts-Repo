@@ -505,12 +505,12 @@ public sealed class BandCrisisMissionTests
     public void HearthOathCountsDeathsButNotSplinteringAndFailsPastTenPercent()
     {
         var state = Begin(Load<MissionData>("Missions/Ice Age/Missions/Oath of the Hearth.asset"));
-        band.ApplyWinterAttrition(2);
+        band.LoseToCold(2);
         Poll(state, 1);
         Assert.That(state.objectiveProgress[1], Is.EqualTo(92));
         Assert.That(ActiveMissions, Does.ContainKey(owner.MapActorSlot));
 
-        band.ApplyWinterAttrition(1);
+        band.LoseToCold(1);
         Assert.That(ActiveMissions, Does.Not.ContainKey(owner.MapActorSlot));
     }
 
@@ -534,19 +534,28 @@ public sealed class BandCrisisMissionTests
     {
         data.encampedGrowthPointsPerTurn = 2;
         SetSeason(Season.Winter);
-        Assert.That(band.FoodRequiredPerTurn, Is.EqualTo(5));
+        Assert.That(band.ColdDeficit, Is.EqualTo(3));
+        Assert.That(band.FoodRequiredPerTurn, Is.EqualTo(6)); // 5, and a quarter more without any fire
+        band.ProcessFoodUpkeep(false, false);
+        band.ProcessFoodUpkeep(false, false);
+        band.ProcessFoodUpkeep(false, false);
+        Assert.That(band.FoodRequiredPerTurn, Is.EqualTo(7)); // the quarters add up to a whole one in the fourth turn
+        band.ProcessFoodUpkeep(false, false);
         climate.crisisBandFoodConsumptionModifier = .2f;
         climate.crisisUnprotectedBandGrowthModifier = -1f;
-        Assert.That(band.FoodRequiredPerTurn, Is.EqualTo(6));
+        Assert.That(band.FoodRequiredPerTurn, Is.EqualTo(7)); // never more than two fifths on top
         Assert.That(band.PopulationGrowthRate, Is.Zero);
 
-        Set(band, "builtStructures", new List<BandStructureData> { data.campfireStructure });
+        var shelter = Asset<BandStructureData>();
+        shelter.winterAttritionResistance = 2;
+        Set(band, "builtStructures", new List<BandStructureData> { data.campfireStructure, shelter });
+        Assert.That(band.IsWinterProtected, Is.True);
         Assert.That(band.PopulationGrowthRate, Is.EqualTo(2f));
     }
 
     [TestCase(0f, 3)]
-    [TestCase(-.2f, 3)]
-    [TestCase(-.75f, 2)]
+    [TestCase(-.2f, 4)]
+    [TestCase(-.75f, 1)]
     public void CrisisForagePenaltyReplacesTheOrdinaryWinterPenalty(float crisisModifier, int expected)
     {
         SetSeason(Season.Winter);
@@ -579,6 +588,7 @@ public sealed class BandCrisisMissionTests
         wood.name = "Mission test wood";
         stone.name = "Mission test stone";
         data.gatheringWood = wood;
+        data.biomeSupplyRules.Add(new BandBiomeSupplyRule { biome = Biome.Plains, scavengedWoodAmount = 1 });
         data.gatherableResources.Add(new BandGatherableResource { resource = stone });
         land[1].resource = stone;
         var previousGame = GameManager.Instance;
@@ -594,6 +604,115 @@ public sealed class BandCrisisMissionTests
             Assert.That(band.CanGatherResources(out _), Is.False);
         }
         finally { typeof(GameManager).GetProperty(nameof(GameManager.Instance)).SetValue(null, previousGame); }
+    }
+
+    private ResourceData CampWithFire(int woodInStore)
+    {
+        var wood = Asset<ResourceData>();
+        data.gatheringWood = wood;
+        data.fireTechnology = Asset<TechData>();
+        owner.researchedTechs.Add(data.fireTechnology);
+        if (woodInStore > 0) owner.AddResource(wood, woodInStore);
+        Set(band, "builtStructures", new List<BandStructureData> { data.campfireStructure });
+        Set(band, "state", BandState.Packed);
+        Assert.That(band.Encamp(), Is.True);
+        return wood;
+    }
+
+    [Test]
+    public void OneWoodBurnsForTwoTurnsAndForOneInWinter()
+    {
+        var wood = CampWithFire(3);
+        Assert.That(band.Fire, Is.EqualTo(CampfireState.Burning));
+        Assert.That(owner.GetResourceCount(wood), Is.EqualTo(2));
+        band.ResetForNewTurn();
+        Assert.That(owner.GetResourceCount(wood), Is.EqualTo(2));
+        band.ResetForNewTurn();
+        Assert.That(owner.GetResourceCount(wood), Is.EqualTo(1));
+        band.ResetForNewTurn();
+        SetSeason(Season.Winter);
+        band.ResetForNewTurn();
+        Assert.That(owner.GetResourceCount(wood), Is.Zero);
+        Assert.That(band.Warmth, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void AFireWithoutWoodGlowsForOneTurnAndIsLitAgainWhenThereIsWood()
+    {
+        var wood = CampWithFire(1);
+        band.ResetForNewTurn();
+        band.ResetForNewTurn();
+        Assert.That(band.Fire, Is.EqualTo(CampfireState.Embers));
+        Assert.That(band.Warmth, Is.EqualTo(1));
+        band.ResetForNewTurn();
+        Assert.That(band.Fire, Is.EqualTo(CampfireState.Out));
+        Assert.That(band.Warmth, Is.Zero);
+        Assert.That(band.HasActiveCampfire, Is.False);
+        owner.AddResource(wood, 1);
+        band.ResetForNewTurn();
+        Assert.That(band.Fire, Is.EqualTo(CampfireState.Burning));
+    }
+
+    [Test]
+    public void TheStockpileLeavesWoodForBuildingFeedsTheFireFirstAndComesBackWithASave()
+    {
+        var wood = CampWithFire(1);
+        Build(x => x.fuelCapacity = 6);
+        owner.AddResource(wood, 5);
+        band.ResetForNewTurn();
+        Assert.That(band.StoredWood, Is.EqualTo(3));
+        Assert.That(owner.GetResourceCount(wood), Is.EqualTo(2));
+        band.ResetForNewTurn();
+        Assert.That(band.StoredWood, Is.EqualTo(2));
+        Assert.That(owner.GetResourceCount(wood), Is.EqualTo(2));
+
+        var save = new BandSaveData();
+        band.WriteCamp(save);
+        save = JsonUtility.FromJson<BandSaveData>(JsonUtility.ToJson(save));
+        band.ReleaseStoredWood();
+        Assert.That(owner.GetResourceCount(wood), Is.EqualTo(4));
+        Assert.That(band.FillsStockpile, Is.False);
+        band.RestoreCamp(save);
+        Assert.That(band.StoredWood, Is.EqualTo(2));
+        Assert.That(band.FillsStockpile, Is.True);
+    }
+
+    [Test]
+    public void WhatACampHasBuiltIsPassedOnToTheSettlement()
+    {
+        var wood = CampWithFire(1);
+        Build(x => x.settlementGift = new BandSettlementGift { population = 1, food = 5 });
+        Build(x => x.settlementGift = new BandSettlementGift { production = 8, resources = new[] { new ResourceCost { resource = wood, amount = 2 } } });
+        Build(x => { x.requiresAdjacentWater = true; x.settlementGift = new BandSettlementGift { food = 5 }; });
+        Set(band, "storedWood", 3);
+        var gift = band.SettlementGift;
+        Assert.That(gift.population, Is.EqualTo(1));
+        Assert.That(gift.food, Is.EqualTo(5)); // the third building stands far from any water
+        Assert.That(gift.production, Is.EqualTo(8));
+        Assert.That(gift.resources.Single().amount, Is.EqualTo(5));
+    }
+
+    [Test]
+    public void ARaidTakesAQuarterOfTheFoodButNoMoreThanTheBandEatsInTwoTurns()
+    {
+        owner.food = 12;
+        Assert.That(band.RaidFoodLoss, Is.EqualTo(3));
+        owner.food = 400;
+        Assert.That(band.RaidFoodLoss, Is.EqualTo(2 * band.FoodRequiredPerTurn));
+        owner.food = -2;
+        Assert.That(band.RaidFoodLoss, Is.Zero);
+    }
+
+    [Test]
+    public void BandsCannotMakeCampBeforeTheyKnowFire()
+    {
+        data.fireTechnology = Asset<TechData>();
+        data.fireTechnology.techName = "Fire";
+        Set(band, "state", BandState.Packed);
+        Assert.That(band.CanEncamp(out string reason), Is.False);
+        Assert.That(reason, Is.EqualTo("Requires Fire"));
+        owner.researchedTechs.Add(data.fireTechnology);
+        Assert.That(band.CanEncamp(out _), Is.True);
     }
 
     [Test]
@@ -655,7 +774,7 @@ public sealed class BandCrisisMissionTests
         var hunt = prefabCrises.Single(c => c.crisisName == "Predator Hunting Season");
         Assert.That(cold.maximumAge, Is.EqualTo(TechAge.PaleolithicAge));
         Assert.That(cold.climaxWorldOverrides, Has.Some.Matches<CrisisData.WorldOverride>(o =>
-            o.type == CrisisData.WorldOverrideType.ForagingYieldModifier && Mathf.Approximately(o.value, -.5f)));
+            o.type == CrisisData.WorldOverrideType.ForagingYieldModifier && Mathf.Approximately(o.value, -.7f)));
         Assert.That(hunt.worldOverrides, Has.All.Matches<CrisisData.WorldOverride>(o =>
             o.type == CrisisData.WorldOverrideType.PredatorSpawnMultiplier));
         Assert.That(CrisisSchedulingPriority.Compare(cold, hunt), Is.LessThan(0));

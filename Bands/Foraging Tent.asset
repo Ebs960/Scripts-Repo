@@ -22,18 +22,18 @@ MonoBehaviour:
   requiredTech: {fileID: 11400000, guid: cadd255d81a7ae94da84b507e2fb7a7a, type: 2}
   requiredCulture: {fileID: 0}
   yields:
-    food: 2
-    production: 1
+    food: 1
+    production: 0
     gold: 0
     science: 0
     culture: 0
     faith: 0
     policyPoints: 0
-  garrisonCapacityBonus: 1
-  populationGrowthBonus: 2
+  garrisonCapacityBonus: 0
+  populationGrowthBonus: 1
   movementBonus: 0
   forageBonus: 2
-  activeWhilePacked: 1
+  activeWhilePacked: 0
   packedEffectMultiplier: 0
   visualSlot: 1
   visualAttachmentPrefab: {fileID: 0}
@@ -43,12 +43,12 @@ MonoBehaviour:
     visualAttachmentPrefab: {fileID: 919132149155446097, guid: 5bbe7b4ed7aea9e4982fbdc472b6234e, type: 3}
   - cultureGroup: 1
     visualAttachmentPrefab: {fileID: 919132149155446097, guid: 5bbe7b4ed7aea9e4982fbdc472b6234e, type: 3}
-  - cultureGroup: 3
-    visualAttachmentPrefab: {fileID: 919132149155446097, guid: 841f3254518869041999e9a0010607e5, type: 3}
   - cultureGroup: 2
     visualAttachmentPrefab: {fileID: 919132149155446097, guid: 41c7b1aa9bc0aa74d8e9dd70eb2b0d0c, type: 3}
+  - cultureGroup: 3
+    visualAttachmentPrefab: {fileID: 919132149155446097, guid: 841f3254518869041999e9a0010607e5, type: 3}
   - cultureGroup: 4
-    visualAttachmentPrefab: {fileID: 919132149155446097, guid: bca8442d35f46eb4ebb1d104a2cbec5b, type: 3}
+    visualAttachmentPrefab: {fileID: 919132149155446097, guid: ff708b8f8fa20874fb9d7103c45a1014, type: 3}
   - cultureGroup: 9
     visualAttachmentPrefab: {fileID: 919132149155446097, guid: 2cf904c884bc4174cb35196bfacfa747, type: 3}
   - cultureGroup: 10
@@ -57,3 +57,17 @@ MonoBehaviour:
     visualAttachmentPrefab: {fileID: 919132149155446097, guid: 2f082422484acde45bbf8d841965a9f4, type: 3}
   - cultureGroup: 13
     visualAttachmentPrefab: {fileID: 919132149155446097, guid: b5130afef1d112c4ca24f008363e65a0, type: 3}
+  substituteResourceGroups:
+  - alternatives:
+    - resource: {fileID: 11400000, guid: 12667ab8105402e4daffbddf9589d544, type: 2}
+      amount: 2
+    - resource: {fileID: 11400000, guid: 78e3c41146a7f0e986a1153e64e993c5, type: 2}
+      amount: 3
+  settlementGift:
+    population: 0
+    food: 5
+    production: 0
+    foodBuildingProduction: 0
+    culture: 0
+    faith: 0
+    resources: []

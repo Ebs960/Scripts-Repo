@@ -50,11 +50,8 @@ public class SoldierGroup : MonoBehaviour
         public EquipmentData[] currentEquipment;
         public int lifeRevision;
         public BaseUnit member;       // whose soldier this is, in an army of several units
-        public Vector3 place;         // in the formation, world units around the leader
-        public float restYaw, marchYaw;
-        public Vector3 at, speed;     // where he stands in the world and how fast he goes
-        public float yaw, spin, lag;  // lag: seconds he hangs behind his place in the formation
-        public bool walking;
+        public readonly CampaignMarch.Walker step = new CampaignMarch.Walker(); // where he is on the campaign map
+        public bool walking;          // what his animation shows
 
         // Cached for visual suspension and equipment distribution
         public Animator[] animators;
@@ -214,8 +211,6 @@ public class SoldierGroup : MonoBehaviour
             baseMiscHolder = miscHolder
         };
 
-        si.lag = Mathf.Lerp(0.07f, 0.13f, (float)variantRng.NextDouble());
-
         // Disable root motion on additional soldier animators
         foreach (var animator in instance.GetComponentsInChildren<Animator>(true)) animator.applyRootMotion = false;
 
@@ -239,6 +234,7 @@ public class SoldierGroup : MonoBehaviour
     private bool herd, walks;
     private float alertUntil, nextGroundCheck;
     private Vector3 groundedAt;
+    private CampaignMarch march;
 
     /// <summary>Replaces everybody by the people of these units. The leader's own model is the first of his squad.</summary>
     public void Muster(BaseUnit leadUnit, List<Squad> squads)
@@ -263,21 +259,23 @@ public class SoldierGroup : MonoBehaviour
             GameObject first = null;
             for (int i = 0; i < extras; i++)
             {
-                var figure = Instantiate(model, staging.transform);
+                GameObject kind = CampaignTroops.HerdMember(squad.unit, model, variantRng);
+                var figure = Instantiate(kind, staging.transform);
                 BattleUnitVisualFactory.SanitizeVisualClone(figure, stripGameplay: true);
                 figure.transform.SetParent(transform, false);
                 figure.transform.localPosition = Vector3.zero;
                 figure.transform.localRotation = Quaternion.identity;
                 float size = squad.size * (herd ? Young() : CampaignTroops.IsCrowd(squad.unit) ? 0.9f + 0.17f * (float)variantRng.NextDouble() : 0.96f + 0.08f * (float)variantRng.NextDouble());
-                Vector3 made = model.transform.lossyScale, parent = transform.lossyScale;
+                Vector3 made = kind.transform.lossyScale, parent = transform.lossyScale;
                 figure.transform.localScale = new Vector3(made.x * size / parent.x, made.y * size / parent.y, made.z * size / parent.z);
                 figure.SetActive(true);
                 var soldier = AddSoldier(figure, squad.unit);
                 bool crowd = CampaignTroops.IsCrowd(squad.unit);
-                soldier.restYaw = ((float)variantRng.NextDouble() * 2f - 1f) * (herd ? 130f : crowd ? 50f : 5f);
-                if (herd || crowd) soldier.lag = Mathf.Lerp(0.09f, 0.26f, (float)variantRng.NextDouble());
-                soldier.marchYaw = soldier.restYaw * (herd ? 0.1f : crowd ? 0.25f : 1f);
-                figure.transform.localRotation = Quaternion.Euler(0f, soldier.restYaw, 0f);
+                soldier.step.restYaw = ((float)variantRng.NextDouble() * 2f - 1f) * (herd ? 130f : crowd ? 50f : 5f);
+                soldier.step.marchYaw = soldier.step.restYaw * (herd ? 0.1f : crowd ? 0.25f : 1f);
+                soldier.step.ease = herd ? 1f : crowd ? 0.6f : 0.14f;
+                soldier.step.kind = squad.unit;
+                figure.transform.localRotation = Quaternion.Euler(0f, soldier.step.restYaw, 0f);
                 foreach (var animator in figure.GetComponentsInChildren<Animator>(true))
                 {
                     animator.updateMode = AnimatorUpdateMode.Normal;
@@ -296,7 +294,12 @@ public class SoldierGroup : MonoBehaviour
         Destroy(staging);
 
         var places = CampaignTroops.Places(shown, sizes, TileRadius() * 0.66f, variantRng);
-        for (int i = 0; i < soldiers.Count; i++) soldiers[i].place = places[i + 1]; // the first place is the leader's own
+        march = new CampaignMarch(leadUnit.gameObject.GetRuntimeId()) { onFoot = walks };
+        for (int i = 0; i < soldiers.Count; i++)
+        {
+            soldiers[i].step.place = places[i + 1]; // the first place is the leader's own
+            march.walkers.Add(soldiers[i].step);
+        }
         visibleCount = targetSoldierCount;
         nextGroundCheck = 0f;
         StandOnGround();
@@ -326,26 +329,14 @@ public class SoldierGroup : MonoBehaviour
 
     private static readonly int Walking = Animator.StringToHash("IsWalking");
     private const float MarchSpeed = 5f; // times the scale of the map: the pace of UnitMovementController
-    private float formationYaw, formationSpin, seenYaw, nextReform;
-    private bool settled, stoodTogether;
 
     // Puts everybody on his place at once.
     private void StandOnGround()
     {
+        if (march == null) return;
         groundedAt = transform.position;
-        formationYaw = seenYaw = transform.eulerAngles.y;
-        formationSpin = 0f;
-        settled = false;
-        var ground = Ground(out float under);
-        foreach (var soldier in soldiers)
-        {
-            if (soldier.root == null) continue;
-            soldier.at = Target(soldier, ground, under);
-            soldier.speed = Vector3.zero;
-            soldier.yaw = seenYaw + soldier.restYaw;
-            soldier.spin = 0f;
-            Show(soldier);
-        }
+        march.Place(groundedAt, transform.eulerAngles.y);
+        Stand();
     }
 
     // The map under the army, or null when it does not walk on it.
@@ -356,105 +347,43 @@ public class SoldierGroup : MonoBehaviour
         return map != null && map.TryGetGround(groundedAt, out under) ? map : null;
     }
 
-    private Vector3 Target(SoldierInstance soldier, HexMapChunkManager ground, float under)
+    // Everybody is shown where he has walked to, with the ground under his own feet.
+    private void Stand()
     {
-        Vector3 spot = groundedAt + Quaternion.Euler(0f, formationYaw, 0f) * soldier.place;
-        spot.y = Height(spot, ground, under);
-        return spot;
-    }
-
-    // Every figure follows the ground under its own feet.
-    private float Height(Vector3 spot, HexMapChunkManager ground, float under) =>
-        ground != null && ground.TryGetGround(spot, out float height) ? groundedAt.y + Mathf.Clamp(height - under, -1.1f, 1.1f) : groundedAt.y;
-
-    private void Show(SoldierInstance soldier)
-    {
-        soldier.root.transform.localPosition = transform.InverseTransformPoint(soldier.at);
-        soldier.root.transform.rotation = Quaternion.Euler(0f, soldier.yaw, 0f);
-    }
-
-    /// <summary>
-    /// Everybody walks to his own place behind the leader: he sets off a moment later, looks where he goes and stops when he is
-    /// there. When the leader turns off, the places are dealt out anew, so that nobody has to run round the whole army.
-    /// </summary>
-    private void Follow()
-    {
-        if (soldiers.Count == 0) return;
-        float dt = Mathf.Min(Time.deltaTime, 0.05f), yaw = transform.eulerAngles.y;
-        if (dt <= 0f) return;
-        Vector3 step = transform.position - groundedAt;
-        bool moved = step.sqrMagnitude > 1e-6f || Mathf.Abs(Mathf.DeltaAngle(yaw, seenYaw)) > 0.05f, together = moved || Time.time < alertUntil;
-        if (moved || together != stoodTogether) settled = false;
-        bool look = Time.time >= nextGroundCheck; // the ground itself can change under a standing army
-        if (settled && !look) return;
-        if (look) nextGroundCheck = Time.time + 1.7f;
-        stoodTogether = together;
-        groundedAt = transform.position;
-        seenYaw = yaw;
-
-        float reach = TileRadius();
-        // Set down elsewhere, or seen on the other side of the round world: they are all there at once.
-        if (step.x * step.x + step.z * step.z > reach * reach * 0.8f)
-            foreach (var soldier in soldiers) soldier.at += step;
-
-        if (Mathf.Abs(Mathf.DeltaAngle(formationYaw, yaw)) > 38f && Time.time >= nextReform)
-        {
-            nextReform = Time.time + 0.18f;
-            formationYaw = yaw;
-            formationSpin = 0f;
-            Reform();
-        }
-        else formationYaw = Mathf.SmoothDampAngle(formationYaw, yaw, ref formationSpin, 0.5f, 200f, dt);
-
         var ground = Ground(out float under);
-        float march = MarchSpeed * GameManager.MapPhysicalScale;
-        bool still = !moved && Mathf.Abs(Mathf.DeltaAngle(formationYaw, yaw)) < 0.3f;
         foreach (var soldier in soldiers)
         {
             if (soldier.root == null) continue;
-            Vector3 target = groundedAt + Quaternion.Euler(0f, formationYaw, 0f) * soldier.place;
-            target.y = soldier.at.y;
-            if (!soldier.isAlive) { soldier.at = target; continue; }
-            soldier.at = Vector3.SmoothDamp(soldier.at, target, ref soldier.speed, moved ? soldier.lag : soldier.lag + 0.12f, march * (moved ? 1.5f : 0.75f), dt);
-            soldier.at.y = Height(soldier.at, ground, under);
-            soldier.speed.y = 0f;
-            float pace = soldier.speed.magnitude;
-            bool walking = pace > march * (soldier.walking ? 0.05f : 0.12f);
-            if (walks && walking != soldier.walking)
-            {
-                soldier.animation.SetBool(Walking, walking);
-                soldier.animation.SetBool(UnitAnimationDriver.Idle, !walking);
-            }
-            soldier.walking = walking;
-            float wanted = walking && walks ? Mathf.Atan2(soldier.speed.x, soldier.speed.z) * Mathf.Rad2Deg + soldier.marchYaw * 0.5f : yaw + (together ? soldier.marchYaw : soldier.restYaw);
-            soldier.yaw = Mathf.SmoothDampAngle(soldier.yaw, wanted, ref soldier.spin, walking ? 0.14f : together ? 0.22f : 0.55f, walking ? 420f : 200f, dt);
-            if (walking || Mathf.Abs(Mathf.DeltaAngle(soldier.yaw, wanted)) > 0.4f || (target - soldier.at).sqrMagnitude > 0.0025f) still = false;
-            Show(soldier);
+            Vector3 at = soldier.step.at;
+            at.y = ground != null && ground.TryGetGround(at, out float height) ? groundedAt.y + Mathf.Clamp(height - under, -1.1f, 1.1f) : groundedAt.y;
+            soldier.step.at = at;
+            soldier.root.transform.localPosition = transform.InverseTransformPoint(at);
+            soldier.root.transform.rotation = Quaternion.Euler(0f, soldier.step.yaw, 0f);
         }
-        settled = still;
     }
 
-    // Soldiers of one unit are alike, so whoever is nearest takes a place. Changing pairs until nobody gains is enough for so few.
-    private void Reform()
+    /// <summary>Everybody walks to his own place behind the leader, see CampaignMarch.</summary>
+    private void Follow()
     {
-        Quaternion turn = Quaternion.Euler(0f, formationYaw, 0f);
-        float Way(SoldierInstance soldier, Vector3 place)
-        {
-            Vector3 way = groundedAt + turn * place - soldier.at;
-            return way.x * way.x + way.z * way.z;
+        float dt = Mathf.Min(Time.deltaTime, 0.05f);
+        if (soldiers.Count == 0 || march == null || dt <= 0f) return;
+        if (Time.time >= nextGroundCheck)
+        {   // the ground itself can change under a standing army
+            nextGroundCheck = Time.time + 1.7f;
+            march.cruise = MarchSpeed * GameManager.MapPhysicalScale;
+            march.reach = TileRadius();
+            march.Wake();
         }
-        for (int round = 0; round < 4; round++)
+        groundedAt = transform.position;
+        if (!march.Step(groundedAt, transform.eulerAngles.y, dt, Time.time < alertUntil)) return;
+        Stand();
+        if (!walks) return;
+        foreach (var soldier in soldiers)
         {
-            bool changed = false;
-            for (int i = 0; i < soldiers.Count; i++)
-                for (int j = i + 1; j < soldiers.Count; j++)
-                {
-                    SoldierInstance a = soldiers[i], b = soldiers[j];
-                    if (a.member != b.member || Way(a, b.place) + Way(b, a.place) >= Way(a, a.place) + Way(b, b.place) - 0.01f) continue;
-                    (a.place, b.place) = (b.place, a.place);
-                    changed = true;
-                }
-            if (!changed) break;
+            if (soldier.root == null || !soldier.isAlive || soldier.step.walking == soldier.walking) continue;
+            soldier.walking = soldier.step.walking;
+            soldier.animation.SetBool(Walking, soldier.walking);
+            soldier.animation.SetBool(UnitAnimationDriver.Idle, !soldier.walking);
         }
     }
 
@@ -627,7 +556,7 @@ public class SoldierGroup : MonoBehaviour
     public void ArrangeFormation()
     {
         if (soldiers.Count == 0) return;
-        if (leader != null) { settled = false; return; }
+        if (leader != null) { march?.Wake(); return; }
 
         Vector3[] offsets = ComputeFormationOffsets(soldiers.Count, formation, spacing);
         for (int i = 0; i < soldiers.Count; i++)
@@ -953,8 +882,11 @@ public class SoldierGroup : MonoBehaviour
             bool alive = number++ < standing;
             if (alive == soldier.isAlive) continue;
             soldier.isAlive = alive;
+            soldier.step.gone = !alive;
             if (alive)
             {
+                march?.Join(soldier.step);
+                soldier.walking = false;
                 soldier.animation.Revive();
                 soldier.root.SetActive(true);
                 continue;
@@ -995,6 +927,7 @@ public class SoldierGroup : MonoBehaviour
             }
         }
         soldiers.Clear();
+        march = null;
         visibleCount = 0;
     }
 

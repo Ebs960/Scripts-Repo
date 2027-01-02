@@ -15,11 +15,11 @@ public sealed class BattleUnitAnimator : MonoBehaviour
     private Transform projectileSpawn;
 
     // Nobody does anything at the same moment as his neighbors. What is still to come is kept here.
-    private struct Later { public float at; public bool step; public Action act; }
+    private struct Later { public float at; public Action act; }
     private readonly List<Later> later = new();
     private System.Random random = new(1);
     private float Any(float most) => (float)random.NextDouble() * most;
-    private void After(float delay, Action act, bool step = false) => later.Add(new Later { at = Time.unscaledTime + delay, step = step, act = act });
+    private void After(float delay, Action act) => later.Add(new Later { at = Time.unscaledTime + delay, act = act });
 
     public void Rebuild(IReadOnlyList<GameObject> figures, BattleUnitSnapshot snapshot)
     {
@@ -36,6 +36,8 @@ public sealed class BattleUnitAnimator : MonoBehaviour
             driver.Configure(snapshot?.VisualProjectileWeapon ?? snapshot?.VisualWeapon, snapshot?.VisualShield != null);
             // Without this a soldier who has not walked yet never comes back from his first blow.
             driver.SetMovement(false);
+            if (snapshot?.UnitData != null && snapshot.UnitData.variantsOnly && driver.OwnProfile != null && driver.OwnProfile.family is UnitWeaponFamily.Polearm or UnitWeaponFamily.Javelin)
+                BattleUnitVisualFactory.HoldShaft(driver.Lead);
             drivers.Add(driver);
             people.Add(figure);
             foreach (var animator in figure.GetComponentsInChildren<Animator>(true))
@@ -67,26 +69,29 @@ public sealed class BattleUnitAnimator : MonoBehaviour
 
     private bool walking, fleeing;
 
-    public void SetWalking(bool value)
+    /// <summary>The unit sets off or has arrived. Its people begin and stop to walk one by one, see Walk.</summary>
+    public void March(bool value)
     {
         walking = value;
-        later.RemoveAll(item => item.step);
         if (value && shown) Show(false);
-        for (int i = 0; i < drivers.Count; i++)
-        {
-            var driver = drivers[i];
-            // Whoever runs for his life does not fall into a walk.
-            if (value && fleeing && driver.CanFlee) { driver.SetBool(UnitAnimationDriver.Idle, false); continue; }
-            // Followers react a moment after the leader instead of all stepping off on the same frame.
-            if (value && i > 0) After(.02f + Any(.16f), () => driver.SetMovement(true), step: true);
-            else
-            {
-                driver.SetMovement(value);
-                if (!value) driver.ClearRout();
-            }
-        }
-        if (!value) fleeing = false;
+        if (value) return;
+        if (fleeing) foreach (var driver in drivers) driver.ClearRout();
+        fleeing = false;
     }
+
+    /// <summary>One of them begins or stops to walk.</summary>
+    public void Walk(int figure, bool value)
+    {
+        if (figure < 0 || figure >= drivers.Count) return;
+        var driver = drivers[figure];
+        // Whoever runs for his life does not fall into a walk.
+        if (value && fleeing && driver.CanFlee) { driver.SetBool(UnitAnimationDriver.Idle, false); return; }
+        driver.SetMovement(value);
+        if (!value && shown && driver.Knows(UnitAnimationDriver.Fortified)) driver.SetBool(UnitAnimationDriver.Idle, false);
+    }
+
+    /// <summary>Whether he is in the middle of a blow or a shot.</summary>
+    public bool Swings(int figure) => figure >= 0 && figure < drivers.Count && drivers[figure].Busy;
 
     /// <summary>Scales locomotion playback so feet keep pace with the unit while it accelerates and slows.</summary>
     public void SetLocomotionScale(float value)
@@ -169,8 +174,9 @@ public sealed class BattleUnitAnimator : MonoBehaviour
         {
             if (i > 0 && !Here(i)) continue;
             var driver = drivers[i];
-            if (i == 0) driver.Attack(weapon, ranged, profile, useSnapshot: true);
-            else After(Any(ranged ? .22f : .38f), () => driver.Attack(weapon, ranged, profile, useSnapshot: true));
+            // Nobody swings while his legs are still walking.
+            if (i == 0) Swing(); else After(Any(ranged ? .22f : .38f), Swing);
+            void Swing() { driver.SetMovement(false); driver.Attack(weapon, ranged, profile, useSnapshot: true); }
         }
         Drop(SecondsLeft + .5f);
     }

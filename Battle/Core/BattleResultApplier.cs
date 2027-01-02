@@ -11,6 +11,14 @@ public sealed class BattleResultApplier
             return;
         if (preview == null)
         { Debug.LogError("[BattleResultApplier] Result cannot be applied without its campaign engagement context."); return; }
+        // From here on a second call must not do anything, even if something below fails.
+        result.CampaignApplied = true;
+        if (result.ResolutionType == BattleResolutionType.Invalid)
+        {
+            // Nobody won and nobody lost. Only the attack itself is spent, or the same fight would begin again and again.
+            if (preview.AttackerParty?.BandHost != null) preview.AttackerParty.BandHost.SpendAttack();
+            return;
+        }
 
         var byId = BuildUnitLookup(preview);
         var deferredCargo = new List<BattleUnitOutcome>();
@@ -28,9 +36,11 @@ public sealed class BattleResultApplier
                 initiatingArmy.UnionWith(CampaignArmyService.GetMembers(attacker));
         }
 
-        for (int i = 0; i < result.UnitOutcomes.Count; i++)
+        // First those who fell: whoever takes their place at the head of an army has to be known before the army is moved.
+        // Then the losers, so that the ground is free when the winners move onto it.
+        advancing = initiatingArmy;
+        foreach (var outcome in result.UnitOutcomes.OrderBy(o => o.Died ? 0 : o.Side != result.WinningSide ? 1 : 2).ToList())
         {
-            var outcome = result.UnitOutcomes[i];
             if (!byId.TryGetValue(outcome.CampaignRuntimeId, out var unit) || unit == null)
                 continue;
 
@@ -53,8 +63,7 @@ public sealed class BattleResultApplier
 
             if (outcome.Died)
             {
-                if (result.ResolutionType != BattleResolutionType.Invalid &&
-                    outcome.Side != result.WinningSide && unit.owner == null &&
+                if (outcome.Side != result.WinningSide && unit.owner == null &&
                     unit.data != null && unit.data.unitType == CombatCategory.Animal)
                     harvest.Add((unit.data, HuntingRewards.GetFood(victor, unit.data, preview.PlanetIndex, preview.AnchorTile, hunterBonus)));
                 unit.KillFromBattle();
@@ -67,6 +76,9 @@ public sealed class BattleResultApplier
                 continue;
             }
 
+            // An animal that was hurt remembers it and flees or fights back on the map.
+            if (outcome.FinalHealth < unit.currentHealth && unit.owner == null && unit.data != null && unit.data.unitType == CombatCategory.Animal)
+                AnimalManager.Instance?.MarkAnimalAsAttacked(unit);
             unit.ApplyBattleHealth(outcome.FinalHealth);
 
             if (outcome.IsEmbarked)
@@ -109,6 +121,8 @@ public sealed class BattleResultApplier
             fleet.location = SpaceLocation.InSpace(pair.Value);
         }
 
+        if (preview.Theater != BattleTheater.DeepSpace)
+            foreach (var unit in byId.Values) BattleCampaignPlacementService.Settle(unit);
         foreach (var unit in byId.Values)
             if (unit != null && unit.currentHealth > 0)
             {
@@ -119,7 +133,6 @@ public sealed class BattleResultApplier
         ApplyBandObjectiveResult(result, preview);
         ApplyHerdObjectiveResult(result, preview);
         ApplySiegeObjectiveResult(result, preview);
-        result.CampaignApplied = true;
         foreach (var (prey, food) in harvest) HuntingRewards.Award(victor, prey, food);
         CrisisManager.Instance?.ReportBattleResolved(result, preview, victor);
     }
@@ -168,7 +181,7 @@ public sealed class BattleResultApplier
         CivilianAttachmentService.ResolveFormationLoss(losing.Owner, losing.ArmyFormationId, victor);
     }
 
-    // A Band lives as long as its people do. That goes for both sides: even a battle that is won is the end of a Band whose people fell in it.
+    // A Band that loses a battle and its people in it is lost. If it wins, those who hid or were only hurt carry on.
     private static void ApplyBandObjectiveResult(BattleResult result, EngagementPreview preview)
     {
         var losingParty = result.WinningSide == BattleSide.Attacker ? preview.DefenderParty : preview.AttackerParty;
@@ -188,11 +201,17 @@ public sealed class BattleResultApplier
                 continue;
             }
 
+            if (!lost)
+            {
+                band.BuryTheFallen();
+                continue;
+            }
+
             // Legitimate survivors withdraw as their old owner's real army before the objective changes hands.
             band.ReleaseSurvivingGarrisonAsArmy();
-            var victor = lost ? winningParty?.CombatUnits?.FirstOrDefault(x => x != null && x.currentHealth > 0) : null;
+            var victor = winningParty?.CombatUnits?.FirstOrDefault(x => x != null && x.currentHealth > 0);
             if (victor != null && victor.data != null && victor.data.unitType == CombatCategory.Animal) band.DestroyBand(BandLossReason.AnimalAttack);
-            else if (lost && winningParty?.Owner != null) band.Capture(winningParty.Owner);
+            else if (winningParty?.Owner != null) band.Capture(winningParty.Owner);
             else band.DestroyBand(BandLossReason.Raid);
         }
     }
@@ -262,13 +281,13 @@ public sealed class BattleResultApplier
                 attempted=spaceTile;
                 if(placement.TryPlaceAfterBattle(unit,new BattleCampaignPlacementRequest{PlanetIndex=preview.PlanetIndex,
                     SpaceTileIndex=spaceTile,Layer=unit.currentLayer,PreferredStackSlot=outcome.SuggestedStackSlot},out _))
-                { BattleRecoveryHoldingService.GetOrCreate().Resolve(unit); return true; }
+                { BattleRecoveryHoldingService.GetOrCreate()?.Resolve(unit); return true; }
             }
             string reason = $"Living space unit {unit.GetRuntimeId()} has no legal post-battle placement; it remains at its recoverable pre-placement location.";
             result.PlacementFailures.Add(new BattlePlacementFailure { CampaignRuntimeId=outcome.CampaignRuntimeId, Side=outcome.Side,
                 Reason=reason, OriginalTile=unit.currentSpaceTileIndex, RequestedTile=attempted, IsDeepSpace=true });
             Debug.LogError($"[BattleResultApplier] {reason}");
-            BattleRecoveryHoldingService.GetOrCreate().Hold(unit, reason, true);
+            BattleRecoveryHoldingService.GetOrCreate()?.Hold(unit, reason, true);
             return false;
         }
 
@@ -281,21 +300,26 @@ public sealed class BattleResultApplier
                 Layer = unit.currentLayer,
                 PreferredStackSlot = outcome.SuggestedStackSlot,
             }, out _))
-            { BattleRecoveryHoldingService.GetOrCreate().Resolve(unit); return true; }
+            { BattleRecoveryHoldingService.GetOrCreate()?.Resolve(unit); return true; }
         }
         string failure = $"Living unit {unit.GetRuntimeId()} has no legal post-battle placement; it remains at its recoverable pre-placement location.";
         result.PlacementFailures.Add(new BattlePlacementFailure { CampaignRuntimeId=outcome.CampaignRuntimeId, Side=outcome.Side,
             Reason=failure, OriginalTile=unit.currentTileIndex, RequestedTile=outcome.WithdrawalCampaignTile, IsDeepSpace=false });
         Debug.LogError($"[BattleResultApplier] {failure}");
-        BattleRecoveryHoldingService.GetOrCreate().Hold(unit, failure, false);
+        BattleRecoveryHoldingService.GetOrCreate()?.Hold(unit, failure, false);
         return false;
     }
 
-    private static IEnumerable<int> GetPlacementCandidates(BattleResult result, EngagementPreview preview, CombatUnit unit, BattleUnitOutcome outcome)
+    // The army that attacked moves onto the tile it has won. Whoever came to help goes back to where he was.
+    private HashSet<CombatUnit> advancing;
+
+    private IEnumerable<int> GetPlacementCandidates(BattleResult result, EngagementPreview preview, CombatUnit unit, BattleUnitOutcome outcome)
     {
         int startingTile = outcome.SuggestedCampaignTile >= 0 ? outcome.SuggestedCampaignTile : unit.currentTileIndex;
         int origin = unit.currentTileIndex >= 0 ? unit.currentTileIndex : startingTile;
         bool winner = outcome.Side == result.WinningSide;
+        // Defenders who lost the heart of their town but not their lives have to leave it.
+        bool drivenOut = !winner && result.ResolutionType == BattleResolutionType.ObjectiveCaptured && origin == preview.AnchorTile;
         int preferredTile = outcome.Retreated && outcome.WithdrawalCampaignTile >= 0
             ? outcome.WithdrawalCampaignTile
             : winner
@@ -304,6 +328,8 @@ public sealed class BattleResultApplier
 
         if (!outcome.Retreated && winner && outcome.Side == BattleSide.Defender)
             preferredTile = preview.AnchorTile;
+        if (!outcome.Retreated && winner && CampaignArmyService.IsLandArmy(unit) && (advancing == null || !advancing.Contains(unit)))
+            preferredTile = origin;
 
         var tileSystem = TileSystem.GetForPlanet(preview.PlanetIndex) ?? TileSystem.Instance;
         if (tileSystem == null || origin < 0) yield break;
@@ -330,8 +356,9 @@ public sealed class BattleResultApplier
                 queue.Enqueue((candidate, current.depth + 1));
             }
         }
-        if (preferredTile == origin || (winner && !outcome.Retreated)) yield return origin;
+        if (!drivenOut && (preferredTile == origin || (winner && !outcome.Retreated))) yield return origin;
         foreach (int candidate in alternatives) yield return candidate;
+        if (drivenOut) yield return origin;
     }
 
     private static IEnumerable<int> GetSpacePlacementCandidates(BattleResult result, EngagementPreview preview, CombatUnit unit, BattleUnitOutcome outcome)

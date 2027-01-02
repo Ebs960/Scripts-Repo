@@ -3,7 +3,8 @@ public sealed class BattleReinforcementController
     public void DeployRoundReinforcements(BattleSession session, BattleOccupancy occupancy, int round)
     {
         session?.MarkStateChanged();
-        if (session == null || occupancy == null)
+        // Who would arrive after the last round stays where he is.
+        if (session == null || occupancy == null || round > session.MaximumRounds)
             return;
 
         for (int i = 0; i < session.Reinforcements.Count; i++)
@@ -18,7 +19,7 @@ public sealed class BattleReinforcementController
                 var reserve = session.Units[u];
                 if (reserve == null || !reserve.IsReserve || reserve.ReinforcementGroupId != g.ReinforcementGroupId) continue;
                 int entry = FindEntry(session, occupancy, reserve, g);
-                if (entry < 0) continue;
+                if (entry < 0 || !occupancy.TryMove(reserve, entry, session.Map)) continue;
                 reserve.IsReserve = false;
                 if (!reserve.HasEnteredBattle)
                 {
@@ -27,7 +28,6 @@ public sealed class BattleReinforcementController
                 }
                 reserve.HasEnteredBattle = true;
                 reserve.HasActed |= reserve.Side != session.ActiveSide;
-                occupancy.TryMove(reserve, entry, session.Map);
                 enteredAny = true;
             }
             g.LastEntryDelayReason = enteredAny ? string.Empty : "all compatible tactical entries are currently blocked; reinforcement remains queued";

@@ -176,6 +176,7 @@ public class AIPlanner
                 score += structure.isShelterStructure ? (harshWinter ? 20f : 12f)
                     : 4f + (structure.yields.food + structure.forageBonus + structure.populationGrowthBonus) * 2f;
         if (tech == data.fishingTechnology) score += 6f;
+        if (tech == data.woodCuttingTechnology) score += 5f;
         score += tech.bandForagingBonus * 10f + tech.flatFoodBonus * (civ.GetNetFoodPerTurn() < 0 ? 7f : 3f);
         score += tech.bandPopulationCapacityBonus * .4f + tech.trappingFoodBonus + tech.huntingYieldModifier * 20f;
         return score;
@@ -247,6 +248,7 @@ public class AIPlanner
             bool foodDanger = IsBandFoodDanger(civ);
             bool nearbyThreat = IsBandThreatened(civ, band, ts, occupancy, dangerMap);
 
+            if (!nearbyThreat && !foodDanger) FetchWood(civ, band);
             // The day begins with food: a forage costs one move and feeds the people for most of the turn.
             if ((!nearbyThreat || foodDanger) && band.CanForage(out _)) band.Forage();
             foodDanger = IsBandFoodDanger(civ);
@@ -368,7 +370,7 @@ public class AIPlanner
                     bool needsRoof = !band.HasShelterStructure && (preparing ||
                         (ClimateManager.Instance != null && ClimateManager.Instance.GetTurnsUntilWinter(band.PlanetIndex) <= 4));
                     var structure = band.Data.allowedStructures
-                        .Where(x => x != null && band.CanQueueStructure(x, out _))
+                        .Where(x => x != null && band.CanQueueStructure(x, out _) && ScoreBandStructure(x, foodDanger, band, preparing) > -10f)
                         .OrderByDescending(x => ScoreBandStructure(x, foodDanger || civ.GetNetFoodPerTurn() < 0, band, preparing) +
                             (needsRoof && x.isShelterStructure ? 60f : 0f))
                         .FirstOrDefault();
@@ -453,13 +455,29 @@ public class AIPlanner
     private const int BandMaterialReserve = 3;
 
     private static bool NeedsBandMaterials(Band band, int tile) =>
-        band.GetGatheringOptions(tile).Any(x => x.amount > 0 && band.Owner.GetResourceCount(x.resource) < BandMaterialReserve);
+        band.GetGatheringOptions(tile).Any(x => x.amount > 0 && band.Owner.GetResourceCount(x.resource) < MaterialReserve(band, x.resource));
+
+    /// <summary>Wood is what keeps a camp alive in winter. Reeds only replace other things and are not worth a walk.</summary>
+    private static int MaterialReserve(Band band, ResourceData resource) =>
+        resource == band.Data.reeds ? 0 : resource == band.Data.gatheringWood && IsWinterNear(band.PlanetIndex) ? 2 * BandMaterialReserve : BandMaterialReserve;
+
+    /// <summary>A camp that runs out of firewood packs up, gathers what lies around and makes camp again on the same day.</summary>
+    private static void FetchWood(Civilization civ, Band band)
+    {
+        if (band.State != BandState.Encamped || band.Fire == CampfireState.None || band.FireTurnsLeft > 2 || band.HasGatheredThisTurn || band.HasEncampedThisTurn ||
+            band.CurrentMovePoints < band.Data.packMovementCost + band.GatherMovementCost + band.Data.encampMovementCost) return;
+        bool sworn = CrisisManager.Instance != null && CrisisManager.Instance.IsPursuing(civ, MissionData.ObjectiveType.MaintainProtectedEncampment);
+        if (sworn && band.FireTurnsLeft > 0) return;
+        if (!band.GetGatheringOptions().Any(x => x.resource == band.Data.gatheringWood && x.amount > 0) || !band.Pack()) return;
+        band.GatherResources();
+        band.Encamp();
+    }
 
     private static int ChooseBandGatheringDestination(Band band, TileSystem ts,
         TileOccupancyManager occupancy, DangerMap dangerMap)
     {
         if (GameManager.Instance == null || band.Owner == null || band.Data?.gatheringWood == null) return -1;
-        if (band.Owner.GetResourceCount(band.Data.gatheringWood) < BandMaterialReserve &&
+        if (band.Owner.GetResourceCount(band.Data.gatheringWood) < MaterialReserve(band, band.Data.gatheringWood) &&
             NeedsBandMaterials(band, band.CurrentTileIndex)) return band.CurrentTileIndex;
         if (band.Data.gatherableResources == null) return -1;
         bool needsMaterial = false;
@@ -633,7 +651,7 @@ public class AIPlanner
         var data = ts.GetTileData(tile);
         if (data == null || !data.isLand || !data.isPassable) return float.MinValue;
         var yields = data.GetTotalYield();
-        float score = yields.Food * 4f + yields.Production * 2f;
+        float score = yields.Food * 4f + yields.Production * 2f + band.WoodOn(data) * 1.5f;
         foreach (int neighbor in ts.GetNeighbors(tile))
         {
             var nearby = ts.GetTileData(neighbor);
@@ -661,12 +679,16 @@ public class AIPlanner
 
     private static float ScoreBandStructure(BandStructureData structure, bool foodDanger, Band band, bool preparing = false)
     {
-        float score = structure.yields.production * 5f + structure.populationGrowthBonus * 4f +
+        float score = structure.yields.production * 5f + structure.yields.food * 4f + structure.yields.science * 3f + structure.yields.culture * 2f + structure.yields.faith + structure.populationGrowthBonus * 4f +
                       structure.forageBonus * 3f +
                       structure.garrisonCapacityBonus;
         score += structure.populationCapacityBonus * .3f + structure.equipmentProductionBonus + structure.resourceGatheringBonus * 2f +
                  structure.trappingYieldBonus + structure.huntingYieldBonus;
-        if (preparing) score += structure.winterAttritionResistance * 5f + structure.winterFoodConsumptionReduction * 60f;
+        if (preparing) score += structure.winterAttritionResistance * 9f + structure.winterFoodConsumptionReduction * 60f + structure.fuelCapacity;
+        // The last wood before winter belongs to the fire, unless it goes into a roof.
+        var wood = band.Data.gatheringWood;
+        if (preparing && !structure.isShelterStructure && wood != null && (structure.resourceCosts?.Any(x => x != null && x.resource == wood) ?? false) &&
+            band.Owner.GetResourceCount(wood) < 4) score -= 60f;
         if (structure.requiresAdjacentWater && !band.HasAdjacentWater(false)) return score - 100f;
         if (foodDanger) score += structure.yields.food * 10f + structure.forageBonus * 8f;
         if (band.Garrison.Count >= band.GarrisonCapacity) score += structure.garrisonCapacityBonus * 5f;

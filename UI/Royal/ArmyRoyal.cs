@@ -91,9 +91,9 @@ public sealed partial class CampaignArmyPanel
             // The same numbers a battle counts with.
             int unpaid = combat.Count(u => !u.IsGoldMaintenanceSatisfied);
             RoyalTone tone = unpaid > 0 ? RoyalTone.Bad : RoyalTone.Plain;
-            string why = unpaid == 0 ? null : (combat.Count == 1 ? "This unit was" : $"{unpaid} of {combat.Count} units were") + " not paid this turn and " + (unpaid == 1 ? "fights" : "fight") + " at half strength.\nThey need " +
+            string why = unpaid == 0 ? null : (combat.Count == 1 ? "This unit was" : $"{unpaid} of {combat.Count} units were") + " not paid at the start of this turn and " + (unpaid == 1 ? "fights" : "fight") + " at half strength.\nThey need " +
                 $"{combat.Where(u => !u.IsGoldMaintenanceSatisfied && u.data != null).Sum(u => u.data.goldMaintenancePerTurn)} gold in the treasury when the turn begins.";
-            model.chips.Add(new RoyalFact(unpaid > 0 ? "unpaid" : "attack", combat.Sum(u => Mathf.Max(u.CurrentMeleeAttack, u.CurrentRangedAttack)).ToString(), tone, why ?? string.Join("\n", combat.Select(u => ExplainAttack(u, u.CurrentRangedAttack > u.CurrentMeleeAttack, combat.Count > 1)))));
+            model.chips.Add(new RoyalFact("attack", combat.Sum(u => Mathf.Max(u.CurrentMeleeAttack, u.CurrentRangedAttack)).ToString(), tone, why ?? string.Join("\n", combat.Select(u => ExplainAttack(u, u.CurrentRangedAttack > u.CurrentMeleeAttack, combat.Count > 1)))));
             model.chips.Add(new RoyalFact("defense", combat.Sum(u => u.CurrentDefense).ToString(), tone, why));
             model.chipIcons.AddRange(new[] { RoyalUi.Art("Boot"), RoyalUi.Art("Swords"), RoyalUi.Art("Shield") });
         }

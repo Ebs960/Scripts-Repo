@@ -176,7 +176,7 @@ public class SubjectManager : MonoBehaviour, ISaveGameParticipant
             if (c.overlord == null || c.subject == null) continue;
 
             float tributeModifier = GetLegacyInstitutionTotal(c.overlord, m=>m.subjectTributeModifier);
-            int goldTransfer    = Mathf.FloorToInt(c.subject.cachedGoldPerTurn * c.goldTributePct * (1f+tributeModifier));
+            int goldTransfer    = Mathf.FloorToInt(Mathf.Max(0, c.subject.cachedGoldPerTurn) * c.goldTributePct * (1f+tributeModifier));
             int foodTransfer    = Mathf.FloorToInt(c.subject.cachedFoodPerTurn * c.foodTributePct * (1f+tributeModifier));
 
             // Deduct from subject

@@ -60,11 +60,12 @@ MonoBehaviour:
     that were lost to snow are found again.\n\nWe survived.\n\nWhat we have learned
     in the Long Cold will shape us forever. Ahead lies a new age, one that will
     belong to those who survived."
-  ominousWarningTurns: 2
-  obviousWarningTurns: 1
-  durationTurns: 13
-  escalationAtTurn: 4
-  climaxAtTurn: 9
+  ominousWarningTurns: 5
+  obviousWarningTurns: 4
+  durationTurns: 15
+  escalationAtTurn: 5
+  climaxAtTurn: 10
+  worldDarkness: 1
   earliestTurn: 4
   latestTurn: 6
   automaticSchedulingPriority: 100
@@ -85,6 +86,8 @@ MonoBehaviour:
   - type: 4
     value: 1.5
   - type: 8
+    value: -0.5
+  - type: 12
     value: -0.2
   - type: 9
     value: 0.1
@@ -98,9 +101,11 @@ MonoBehaviour:
   - type: 4
     value: 1.75
   - type: 8
-    value: -0.35
+    value: -0.6
+  - type: 12
+    value: -0.3
   - type: 9
-    value: 0.2
+    value: 0.15
   - type: 10
     value: -1
   climaxWorldOverrides:
@@ -111,9 +116,11 @@ MonoBehaviour:
   - type: 4
     value: 2
   - type: 8
-    value: -0.5
+    value: -0.7
+  - type: 12
+    value: -0.4
   - type: 9
-    value: 0.3
+    value: 0.2
   - type: 10
     value: -1
   useAgeWindow: 1

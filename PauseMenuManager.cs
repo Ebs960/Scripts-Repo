@@ -431,6 +431,8 @@ public class PauseMenuManager : MonoBehaviour
         public int foodGrowthRequirement;
         public float loyalty;
         public int productionPerTurn;
+        public int headStart;
+        public int foodBuildingHeadStart;
         public List<string> builtBuildingNames = new List<string>();
         public List<CityProductionEntrySaveData> productionQueue = new List<CityProductionEntrySaveData>();
         public List<string> storedMissileNames = new List<string>(); // missile inventory

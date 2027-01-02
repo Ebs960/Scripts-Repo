@@ -23,7 +23,7 @@ MonoBehaviour:
   requiredCulture: {fileID: 0}
   yields:
     food: 0
-    production: 2
+    production: 1
     gold: 0
     science: 0
     culture: 0
@@ -40,6 +40,20 @@ MonoBehaviour:
   civilizationVisualOverrides: []
   cultureGroupVisualOverrides: []
   resourceGatheringBonus: 1
-  resourcesPerTurn:
-  - resource: {fileID: 11400000, guid: e427caeeba215d640a24944aa420566b, type: 2}
-    amount: 1
+  resourcesPerTurn: []
+  substituteResourceGroups:
+  - alternatives:
+    - resource: {fileID: 11400000, guid: e427caeeba215d640a24944aa420566b, type: 2}
+      amount: 1
+    - resource: {fileID: 11400000, guid: 62301542829c683449810f765cf5f2c8, type: 2}
+      amount: 1
+  settlementGift:
+    population: 0
+    food: 0
+    production: 0
+    foodBuildingProduction: 0
+    culture: 0
+    faith: 0
+    resources:
+    - resource: {fileID: 11400000, guid: e427caeeba215d640a24944aa420566b, type: 2}
+      amount: 2

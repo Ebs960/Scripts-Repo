@@ -63,12 +63,12 @@ public sealed class BattleCampaignPlacementService : IBattleCampaignPlacementSer
             ClearUnitFromAllLayers(occupancy, request.CampaignTileIndex, runtimeId);
 
         int stackSlot = isRepresentative
-            ? occupancy.TryAddToStack(request.CampaignTileIndex, request.Layer, unit.gameObject, 1)
+            ? Claim(occupancy, request.CampaignTileIndex, request.Layer, unit)
             : unit.stackSlot;
         if (isRepresentative && stackSlot < 0)
         {
             if (previousOccupancy != null && previousTile >= 0)
-                previousOccupancy.TryAddToStack(previousTile, previousLayer, unit.gameObject, 1);
+                Claim(previousOccupancy, previousTile, previousLayer, unit);
             return false;
         }
 
@@ -87,6 +87,58 @@ public sealed class BattleCampaignPlacementService : IBattleCampaignPlacementSer
             StackSlot = stackSlot,
         };
         return true;
+    }
+
+    // An army can stand beside a camp of its own people, otherwise it needs the tile for itself.
+    private static int Claim(TileOccupancyManager occupancy, int tile, TileLayer layer, CombatUnit unit) =>
+        TileOccupancyManager.IsFriendlyCamp(UnitRegistry.GetObject(occupancy.GetOccupantIdAtSlot(tile, layer, 0)), unit.owner)
+            ? occupancy.TryAddAlongsideCamp(tile, layer, unit.gameObject)
+            : occupancy.TryAddToStack(tile, layer, unit.gameObject, 1);
+
+    /// <summary>
+    /// After a battle every army is one again: all of its members are where its first unit is, and that unit holds its tile,
+    /// so that it can be found and selected.
+    /// </summary>
+    public static void Settle(CombatUnit unit)
+    {
+        if (unit == null || unit.currentHealth <= 0 || unit.IsTransported || unit.isStored || unit.isPackedInSpaceFleet || unit.IsBandGarrisoned ||
+            unit.storedInHerd != null || unit.currentTileIndex < 0 || BattleTheaterResolver.IsOnSpaceMap(unit) || !CampaignArmyService.IsRepresentative(unit)) return;
+        var occupancy = TileOccupancyManager.GetForPlanet(unit.planetIndex) ?? TileOccupancyManager.Instance;
+        var tiles = TileSystem.GetForPlanet(unit.planetIndex) ?? TileSystem.Instance;
+        if (occupancy == null || tiles == null) return;
+        int id = unit.gameObject.GetRuntimeId();
+        unit.RegisterToRegistry();
+        if (occupancy.GetSlotForOccupant(unit.currentTileIndex, unit.currentLayer, id) < 0 && Claim(occupancy, unit.currentTileIndex, unit.currentLayer, unit) < 0)
+        {   // somebody else stands there: the nearest free tile
+            var seen = new System.Collections.Generic.HashSet<int> { unit.currentTileIndex };
+            var queue = new System.Collections.Generic.Queue<int>();
+            queue.Enqueue(unit.currentTileIndex);
+            bool found = false;
+            while (queue.Count > 0 && !found && seen.Count < 160)
+                foreach (int next in (int[])tiles.GetNeighbors(queue.Dequeue()).Clone())
+                {
+                    if (!seen.Add(next)) continue;
+                    queue.Enqueue(next);
+                    var tile = tiles.GetTileData(next);
+                    if (tile == null || !tile.isPassable || !UnitLayerRules.CanUnitUseTileOnLayer(unit, tile, unit.currentLayer) || Claim(occupancy, next, unit.currentLayer, unit) < 0) continue;
+                    unit.currentTileIndex = next;
+                    PositionUnitForLayer(unit, tiles, next, unit.currentLayer);
+                    found = true;
+                    break;
+                }
+        }
+        var members = CampaignArmyService.GetMembers(unit);
+        for (int i = 0; i < members.Count; i++)
+        {
+            CombatUnit member = members[i];
+            if (member == null || member == unit || member.IsTransported || member.isStored) continue;
+            occupancy.ClearOccupantById(member.currentTileIndex, member.currentLayer, member.gameObject.GetRuntimeId());
+            member.planetIndex = unit.planetIndex;
+            member.currentTileIndex = unit.currentTileIndex;
+            member.currentLayer = unit.currentLayer;
+            member.transform.position = unit.transform.position;
+        }
+        CampaignArmyService.RefreshPresentation(unit);
     }
 
     private static void ClearUnitFromAllLayers(TileOccupancyManager occupancy, int tileIndex, int runtimeId)

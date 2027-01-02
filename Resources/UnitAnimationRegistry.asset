@@ -20,6 +20,12 @@ MonoBehaviour:
     - {fileID: 9100000, guid: b5d4e5b52bfa68e48add1f073afad44a, type: 2}
     - {fileID: 9100000, guid: b198a15610f78864193270c555eaf224, type: 2}
     - {fileID: 9100000, guid: 937db298d2db09646b680c997a1b7001, type: 2}
+    - {fileID: 9100000, guid: 56b0254886b8fcd478e933fb4de7e66b, type: 2}
+    - {fileID: 9100000, guid: 38f0d5b6012003d448c9839e16aa04ac, type: 2}
+    - {fileID: 9100000, guid: 888ca49c5718d7343aad0146ba228958, type: 2}
+    - {fileID: 9100000, guid: 94ac5b9f2ec45934e831cfcf6fa928bf, type: 2}
+    - {fileID: 9100000, guid: b23e5391debd6c1439c3524159c50ddd, type: 2}
+    - {fileID: 9100000, guid: 15ee62d787b1655468513fe1a1548f12, type: 2}
   - rig: 5
     mountSpecies: 1
     controller: {fileID: 9100000, guid: 7dc3188e179a11ec86e09ee2516b9fe4, type: 2}
@@ -37,3 +43,18 @@ MonoBehaviour:
   - {fileID: 11400000, guid: d2fc77b75ac8618d872f7c3d7993c1e5, type: 2}
   - {fileID: 11400000, guid: 50186eca3d22df931c21bfaeacf3a989, type: 2}
   - {fileID: 11400000, guid: 61833e973de433961843639f3b31d84b, type: 2}
+  - {fileID: 11400000, guid: 6c9ac826090578abfe764ca85e9a4501, type: 2}
+  - {fileID: 11400000, guid: 142a1c2862078f91982d2d3c67fb523c, type: 2}
+  - {fileID: 11400000, guid: 22cd10a2b46c1eb2c67fb19170dd9bad, type: 2}
+  - {fileID: 11400000, guid: 89ec9950d253a0fc4ab888a3f2dc4258, type: 2}
+  - {fileID: 11400000, guid: e743dfb0aec7e2f6fcb209a4e85f982c, type: 2}
+  - {fileID: 11400000, guid: 8460305303cdb86c13a79df5a1ba5eb7, type: 2}
+  - {fileID: 11400000, guid: 5cbc39e5e9414577bb2e5600d256dea3, type: 2}
+  - {fileID: 11400000, guid: b88c0c68cf6ccb9fe6fbe7081904b1db, type: 2}
+  - {fileID: 11400000, guid: d6f18b9378d86ddd3a65d8fe7ece39f6, type: 2}
+  - {fileID: 11400000, guid: ce16be5fa872716685b0faf79dc2572d, type: 2}
+  specialists:
+  - controller: {fileID: 9100000, guid: 38f0d5b6012003d448c9839e16aa04ac, type: 2}
+    weapon: 6
+  - controller: {fileID: 9100000, guid: 15ee62d787b1655468513fe1a1548f12, type: 2}
+    weapon: 8

@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 90d10fed4b13467284f91014f3f648f1, type: 3}
+  m_Name: Infantry Two Handed Polearm
+  m_EditorClassIdentifier: 
+  family: 4
+  grip: 2
+  rig: 1
+  mount: 0
+  shield: 0
+  idle: {fileID: 3094330708855449807, guid: 9f9814d6db7dee249a02232be7e76834, type: 3}
+  locomotion: {fileID: 0}
+  meleeAttack: {fileID: 3094330708855449807, guid: 08863d62f12ca6241aef8f1646261088, type: 3}
+  rangedAttack: {fileID: 0}
+  defensiveStance: {fileID: 0}
+  reload: {fileID: 0}
+  retrieveProjectile: {fileID: 0}
+  hit: {fileID: 0}
+  rout: {fileID: 0}
+  death: {fileID: 0}
+  victory: {fileID: 0}
+  speed: 1
+  projectileReleaseSeconds: 0.35
+  overrideWeaponPose: 0
+  weaponLocalPosition: {x: 0, y: 0, z: 0}
+  weaponLocalEulerAngles: {x: 0, y: 0, z: 0}
+  backEquipmentPrefab: {fileID: 0}

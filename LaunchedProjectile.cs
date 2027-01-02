@@ -49,6 +49,7 @@ public class LaunchedProjectile : MonoBehaviour
         float maxDuration = Mathf.Max(0.05f, data != null ? data.maxFlightDuration : 1.25f);
         duration = Mathf.Min(maxDuration, distance / speed);
         duration = Mathf.Max(0.05f, duration);
+        UnitSounds.Launches(shooter, data, startPosition);
     }
 
     private void Update()

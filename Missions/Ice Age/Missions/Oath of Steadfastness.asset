@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MissionData
   missionName: Oath of Steadfastness
   icon: {fileID: 0}
-  description: Raise an encampment with fire and a Primitive Shelter or Advanced Tents, then hold a protected encampment for 8 turns in a row. Packing up or losing your last protected encampment starts the count again.
+  description: Raise an encampment with fire and a Lean-To or Advanced Tents, then hold a protected encampment for 8 turns in a row. Packing up or losing your last protected encampment starts the count again.
   flavorText: "The cold tightens around us. Snow buries the paths we once followed,
     and hunger waits beyond every frozen hill. If we wander, we weaken. If we scatter,
     we die. Here we build our shelter. Here we defend our fire. Predators will test

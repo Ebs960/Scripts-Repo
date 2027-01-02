@@ -24,7 +24,9 @@ public class AnimalManager : MonoBehaviour
 
     public static AnimalManager Instance { get; private set; }
     private const float SpawnRateMultiplier = 1.35f;
-    private const float StartingAnimals = 1.5f; // how many more there are when a world begins; later births are not affected
+    // How many more there are when a world begins; later births are not affected. Game to hunt is plentiful, those who hunt people are not.
+    private const float StartingGame = 2.6f, StartingPredators = 1.5f;
+    private const float OrdinaryLand = 3300f; // land tiles of a standard world, for which the numbers of the rules are meant
 
     [System.Serializable]
     public class AnimalSpawnRule
@@ -34,6 +36,10 @@ public class AnimalManager : MonoBehaviour
         public int spawnRate;
         public int maxCount;
         public Biome[] allowedBiomes;
+        [Tooltip("Lives only on hills.")]
+        public bool hillsOnly;
+        [Tooltip("Lives only in swamps and beside rivers and lakes.")]
+        public bool nearFreshWater;
 
         [Header("Turn Appearance Window")]
         [Tooltip("Earliest turn this animal can start spawning. 0 = available from the start.")]
@@ -168,6 +174,36 @@ public class AnimalManager : MonoBehaviour
         StartCoroutine(SpawnInitialAnimalsOnPlanetCoroutine(pIndex, mult));
     }
 
+    /// <summary>Whether the land here suits an animal. Who is standing on it is another question.</summary>
+    private static bool IsHabitat(AnimalSpawnRule rule, HexTileData tile, int index, TileSystem tiles)
+    {
+        if (tile == null) return false;
+        if (rule.allowedBiomes != null && rule.allowedBiomes.Length > 0 && !System.Array.Exists(rule.allowedBiomes, b => b == tile.biome)) return false;
+        if (!tile.isLand) return System.Array.Exists(rule.allowedBiomes ?? System.Array.Empty<Biome>(), b => b == Biome.Ocean || b == Biome.Seas || b == Biome.Lake || b == Biome.River);
+        if (!tile.isPassable || tile.isMountain && (rule.unitData == null || !rule.unitData.canCrossMountains)) return false;
+        if (rule.hillsOnly && !tile.isHill) return false;
+        if (!rule.nearFreshWater || tile.biome == Biome.Swamp) return true;
+        foreach (int neighbor in tiles.GetNeighbors(index))
+        {
+            var beside = tiles.GetTileData(neighbor);
+            if (beside != null && (beside.isRiver || beside.isLake)) return true;
+        }
+        return false;
+    }
+
+    // Large worlds have more room for animals than small ones.
+    private readonly Dictionary<int, float> roomByPlanet = new Dictionary<int, float>();
+    private float RoomFor(int planetIndex)
+    {
+        if (roomByPlanet.TryGetValue(planetIndex, out float room)) return room;
+        var tiles = TileSystem.GetForPlanet(planetIndex);
+        int count = GameManager.Instance?.GetPlanetGenerator(planetIndex)?.Grid?.TileCount ?? 0;
+        if (tiles == null || !tiles.IsReady() || count == 0) return 1f;
+        int land = 0;
+        for (int i = 0; i < count; i++) if (tiles.GetTileData(i) is { isLand: true }) land++;
+        return roomByPlanet[planetIndex] = Mathf.Clamp(land / OrdinaryLand, 0.6f, 3f);
+    }
+
     private bool HasAnyLiveAnimalsOnPlanet(int pIndex)
     {
         // Check manager-tracked list first
@@ -220,9 +256,8 @@ public class AnimalManager : MonoBehaviour
 
             float effectiveMult = mult * GetCrisisMultiplierForBehavior(rule.unitData);
             if (effectiveMult <= 0f) continue;
-            int count = Mathf.CeilToInt(rule.initialCount * effectiveMult);
-            if (count < 1 && effectiveMult > 0f) count = 1;
-            count = ScaleSpawnCount(count, StartingAnimals);
+            bool predator = rule.unitData != null && rule.unitData.animalBehavior == AnimalBehaviorType.Predator;
+            int count = Mathf.Max(1, ScaleSpawnCount(Mathf.Max(1, Mathf.CeilToInt(rule.initialCount * effectiveMult)), (predator ? StartingPredators : StartingGame) * RoomFor(pIndex)));
 
             // Build candidate list once for this rule (avoid rescanning the map per spawn)
             var candidates = new List<int>();
@@ -242,20 +277,7 @@ public class AnimalManager : MonoBehaviour
                 var tile = ts.GetTileData(i);
                 if (tile == null) continue;
 
-                bool isWaterTile = !tile.isLand;
-                if (isWaterTile)
-                {
-                    bool allowsWater = rule.allowedBiomes != null && (
-                        System.Array.Exists(rule.allowedBiomes, b => b == Biome.Ocean || b == Biome.Seas || b == Biome.Lake || b == Biome.River)
-                    );
-                    if (!allowsWater) continue;
-                }
-
-                if (rule.allowedBiomes != null && rule.allowedBiomes.Length > 0)
-                {
-                    bool biomeAllowed = System.Array.Exists(rule.allowedBiomes, b => b == tile.biome);
-                    if (!biomeAllowed) continue;
-                }
+                if (!IsHabitat(rule, tile, i, ts)) continue;
 
                 if (continentManager != null && !continentManager.CanAnimalSpawnOnTile(rule.unitData, i))
                     continue;
@@ -313,8 +335,45 @@ public class AnimalManager : MonoBehaviour
             }
         }
 
+        if (currentTurnNumber <= 1) StockHuntingGrounds(pIndex);
         spawnedPlanetIndices.Add(pIndex);
         yield break;
+    }
+
+    // Every Band begins its journey with something to hunt within reach.
+    private const int HuntingReach = 5, GameInReach = 4;
+
+    private void StockHuntingGrounds(int pIndex)
+    {
+        var tiles = TileSystem.GetForPlanet(pIndex) ?? TileSystem.Instance;
+        var civs = CivilizationManager.Instance != null ? CivilizationManager.Instance.GetAllCivs() : null;
+        if (tiles == null || civs == null) return;
+        var ground = new List<int>();
+        var near = new List<CombatUnit>();
+        var kinds = new List<AnimalSpawnRule>();
+        foreach (var civ in civs)
+        {
+            if (civ == null || civ.bands == null) continue;
+            foreach (var band in civ.bands)
+            {
+                if (band == null || band.PlanetIndex != pIndex || band.CurrentTileIndex < 0) continue;
+                QueryActiveAnimalsNear(pIndex, band.CurrentTileIndex, HuntingReach, near);
+                int missing = GameInReach - near.Count(a => a.data != null && a.data.animalBehavior != AnimalBehaviorType.Predator);
+                tiles.GetTilesWithinSteps(band.CurrentTileIndex, HuntingReach, ground);
+                for (int attempt = 0; missing > 0 && attempt < 60 && ground.Count > 0; attempt++)
+                {
+                    int tile = ground[Random.Range(0, ground.Count)];
+                    if (tiles.GetTileDistance(band.CurrentTileIndex, tile) < 2 || IsTileOccupiedByUnitOrCity(pIndex, tile)) continue;
+                    var land = tiles.GetTileData(tile);
+                    kinds.Clear();
+                    foreach (var rule in spawnRules)
+                        if (rule?.unitData != null && rule.unitData.animalBehavior == AnimalBehaviorType.Prey && rule.IsAvailableOnTurn(0) &&
+                            land != null && land.isLand && IsHabitat(rule, land, tile, tiles)) kinds.Add(rule);
+                    if (kinds.Count == 0) continue;
+                    if (SpawnAnimalAtTile(kinds[Random.Range(0, kinds.Count)], pIndex, tile) != null) missing--;
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -563,10 +622,7 @@ public class AnimalManager : MonoBehaviour
 
         var tiles = TileSystem.GetForPlanet(planetIndex) ?? TileSystem.Instance;
         var tile = tiles != null ? tiles.GetTileData(tileIndex) : null;
-        if (tile == null || !tile.isLand || !tile.isPassable || tile.isMountain && !data.canCrossMountains) return false;
-        if (rule.allowedBiomes != null && rule.allowedBiomes.Length > 0 &&
-            !System.Array.Exists(rule.allowedBiomes, biome => biome == tile.biome))
-            return false;
+        if (tile == null || !tile.isLand || !IsHabitat(rule, tile, tileIndex, tiles)) return false;
 
         var planet = GameManager.Instance != null ? GameManager.Instance.GetPlanetGenerator(planetIndex) : null;
         var continentManager = planet != null ? planet.GetComponent<global::ContinentManager>() : null;
@@ -601,7 +657,7 @@ public class AnimalManager : MonoBehaviour
             GetCrisisMultiplierForBehavior(rule.unitData);
         if (effective <= 0f) return 0;
 
-        int maximum = Mathf.CeilToInt(rule.maxCount * effective);
+        int maximum = Mathf.CeilToInt(rule.maxCount * effective * RoomFor(GameManager.Instance != null ? GameManager.Instance.currentPlanetIndex : 0));
         if (maximum < 1) maximum = 1;
         int current = 0;
         for (int i = 0; i < activeAnimals.Count; i++)
@@ -720,7 +776,7 @@ public class AnimalManager : MonoBehaviour
             int tile = random.Next(tileCount);
             var td = ts.GetTileData(tile);
             if (td == null || IsTileOccupiedByUnitOrCity(planetIndex, tile)) continue;
-            if (rule.allowedBiomes != null && rule.allowedBiomes.Length > 0 && !System.Array.Exists(rule.allowedBiomes, b => b == td.biome)) continue;
+            if (!IsHabitat(rule, td, tile, ts)) continue;
             SpawnAnimalAtTile(rule, planetIndex, tile); return;
         }
     }
@@ -740,6 +796,8 @@ public class AnimalManager : MonoBehaviour
         float[] multipliers = { 0f, 0.25f, 0.5f, 1f, 2f, 3f };
         float mult = multipliers[Mathf.Clamp(prevalence, 0, multipliers.Length - 1)];
         if (mult == 0f) return;
+
+        float room = RoomFor(GameManager.Instance != null ? GameManager.Instance.currentPlanetIndex : 0);
 
         // Pre-count animals per data type to avoid O(n) LINQ Count per rule
         var countByType = new Dictionary<CombatUnitData, int>();
@@ -766,7 +824,7 @@ public class AnimalManager : MonoBehaviour
             float effectiveMult = mult * GetCrisisMultiplierForBehavior(rule.unitData);
             if (effectiveMult <= 0f) continue;
             countByType.TryGetValue(rule.unitData, out int already);
-            int maxCount = Mathf.CeilToInt(rule.maxCount * effectiveMult);
+            int maxCount = Mathf.CeilToInt(rule.maxCount * effectiveMult * room);
             if (maxCount < 1 && effectiveMult > 0f) maxCount = 1;
             int spawnRate = Mathf.CeilToInt(rule.spawnRate * effectiveMult);
             if (spawnRate < 1 && effectiveMult > 0f) spawnRate = 1;
@@ -1218,21 +1276,14 @@ public class AnimalManager : MonoBehaviour
 
         // Rejection sampling: randomly probe tiles instead of scanning every tile on the planet.
         // This turns O(tileCount) into O(maxAttempts) which is bounded and much cheaper.
-        bool allowsWater = rule.allowedBiomes != null && (
-            System.Array.Exists(rule.allowedBiomes, b => b == Biome.Ocean || b == Biome.Seas || b == Biome.Lake || b == Biome.River)
-        );
-        int maxAttempts = Mathf.Min(200, tileCount);
+        int maxAttempts = Mathf.Min(rule.hillsOnly || rule.nearFreshWater ? 600 : 200, tileCount);
         for (int attempt = 0; attempt < maxAttempts; attempt++)
         {
             int i = Random.Range(0, tileCount);
             var tile = ts.GetTileData(i);
             if (tile == null) continue;
 
-            if (!tile.isLand && !allowsWater) continue;
-            if (!tile.isPassable && tile.isLand) continue;
-            if (tile.isMountain && (rule.unitData == null || !rule.unitData.canCrossMountains)) continue;
-            if (rule.allowedBiomes != null && rule.allowedBiomes.Length > 0 &&
-                !System.Array.Exists(rule.allowedBiomes, b => b == tile.biome)) continue;
+            if (!IsHabitat(rule, tile, i, ts)) continue;
             if (continentManager != null && !continentManager.CanAnimalSpawnOnTile(rule.unitData, i)) continue;
             if (IsTileOccupiedByUnitOrCity(pIndex, i)) continue;
 

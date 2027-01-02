@@ -23,7 +23,8 @@ MonoBehaviour:
   selectSound: {fileID: 8300000, guid: 1ff291a4d59df464e8803b509d348e9e, type: 3}
   selectPitchVariation: 0.08
   movementSound: 0
-  weaponAnimations: []
+  weaponAnimations:
+  - {fileID: 11400000, guid: bcddca120fb426a4f0152077ba57a7a5, type: 2}
   _iconDirect: {fileID: 21300000, guid: 80ddb15cae4c0654f8dc0be93592bd97, type: 3}
   addressableAddress: Assets/Units/Paleolithic Units/Clubman.prefab
   requiresAirport: 0
@@ -264,7 +265,7 @@ MonoBehaviour:
   culturePerTurn: 0
   policyPointsPerTurn: 0
   faithPerTurn: 0
-  goldMaintenancePerTurn: 2
+  goldMaintenancePerTurn: 1
   resourceUpkeepPerTurn: []
   upkeepFailureBehavior: 0
   upkeepFailureDebuffMultiplier: 0.5

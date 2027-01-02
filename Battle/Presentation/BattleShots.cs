@@ -68,6 +68,11 @@ public sealed class BattleShots : MonoBehaviour
         bool indexed = weaponIndex >= 0 && weaponIndex < unit.Weapons.Count;
         EquipmentData weapon = indexed ? unit.Weapons[weaponIndex].equipment : unit.VisualProjectileWeapon;
         GameCombat.ProjectileData ammunition = weaponIndex >= 0 && weaponIndex < unit.WeaponProjectiles.Count ? unit.WeaponProjectiles[weaponIndex] : null;
+        return StyleOf(data, weapon, ammunition);
+    }
+
+    internal static Style StyleOf(CombatUnitData data, EquipmentData weapon, GameCombat.ProjectileData ammunition)
+    {
         string names = (data != null ? data.unitName : string.Empty) + "|" + (weapon != null ? weapon.equipmentName : string.Empty) + "|" + (ammunition != null ? ammunition.projectileName : string.Empty);
         CombatCategory kind = data != null ? data.unitType : CombatCategory.Gunman;
         bool large = kind is CombatCategory.Artillery or CombatCategory.Tank or CombatCategory.AntiAircraft or CombatCategory.Bomber or CombatCategory.Mech
@@ -121,7 +126,7 @@ public sealed class BattleShots : MonoBehaviour
         public Vector3 spin;
     }
 
-    private sealed class Volley { public bool landed; }
+    private sealed class Volley { public bool landed, burst; public int fired; }
 
     private readonly List<Shot> shots = new List<Shot>();
     private readonly Dictionary<Style, Stack<Transform>> spare = new Dictionary<Style, Stack<Transform>>();
@@ -184,7 +189,8 @@ public sealed class BattleShots : MonoBehaviour
         view = camera;
         int each = burst ? manner.each * 4 : manner.each, count = Mathf.Min(muzzles.Count * each, manner.most);
         float spread = burst ? 1f : manner.spread;
-        var volley = new Volley();
+        var volley = new Volley { burst = burst && style == Style.Bullet };
+        if (volley.burst) UnitSounds.Rattles(muzzles[0]);
         for (int i = 0; i < count; i++)
         {
             Vector3 mark = marks[random.Next(marks.Count)];
@@ -241,6 +247,7 @@ public sealed class BattleShots : MonoBehaviour
     private void Leave(Shot shot)
     {
         Vector3 towards = (shot.to - shot.from).normalized;
+        if (!shot.volley.burst) UnitSounds.Launches(shot.style, shot.from, shot.volley.fired++);
         if (shot.manner.arc > 0.25f) towards = (towards + Vector3.up * 1.1f).normalized;
         if (shot.manner.flash > 0f) effects.Muzzle(shot.from, towards, shot.manner.flash * Range(0.85f, 1.15f), shot.manner.powder);
         switch (shot.style)

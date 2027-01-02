@@ -13,11 +13,15 @@ MonoBehaviour:
   m_Name: Advanced Tents
   m_EditorClassIdentifier: Assembly-CSharp::BandStructureData
   structureName: Advanced Tents
-  description: Improved tents extend population capacity and reduce winter food needs.
+  description: Tents of stitched hides that replace the Lean-To. They hold more people, keep twice the warmth and save food in winter.
   icon: {fileID: 21300000, guid: 1cc3d01ce1ecf224cb718f904db3d704, type: 3}
   productionCost: 14
   goldCost: 0
-  resourceCosts: []
+  resourceCosts:
+  - resource: {fileID: 11400000, guid: e03ff09a67195654da64c608913f88b8, type: 2}
+    amount: 3
+  - resource: {fileID: 11400000, guid: 12667ab8105402e4daffbddf9589d544, type: 2}
+    amount: 2
   requiredTech: {fileID: 11400000, guid: 46a63724e058a4e4b95339e72ec1c10d, type: 2}
   requiredCulture: {fileID: 0}
   requiredStructures:
@@ -34,16 +38,43 @@ MonoBehaviour:
   garrisonCapacityBonus: 0
   populationCapacityBonus: 20
   populationGrowthBonus: 0
-  winterAttritionResistance: 6
-  winterFoodConsumptionReduction: 0.1
+  winterAttritionResistance: 4
+  winterFoodConsumptionReduction: 0.15
   huntingYieldBonus: 0
   equipmentProductionBonus: 0
   movementBonus: 0
   forageBonus: 0
   activeWhilePacked: 0
   packedEffectMultiplier: 0
-  visualSlot: 0
-  visualAttachmentPrefab: {fileID: 0}
+  visualSlot: 7
+  visualAttachmentPrefab: {fileID: 919132149155446097, guid: 06dc95aac33c471c0d76daa972574e27, type: 3}
   civilizationVisualOverrides: []
-  cultureGroupVisualOverrides: []
+  cultureGroupVisualOverrides:
+  - cultureGroup: 0
+    visualAttachmentPrefab: {fileID: 919132149155446097, guid: 06dc95aac33c471c0d76daa972574e27, type: 3}
+  - cultureGroup: 1
+    visualAttachmentPrefab: {fileID: 919132149155446097, guid: 06dc95aac33c471c0d76daa972574e27, type: 3}
+  - cultureGroup: 2
+    visualAttachmentPrefab: {fileID: 919132149155446097, guid: 71eba8fd7dfabb0152fd88421c066659, type: 3}
+  - cultureGroup: 3
+    visualAttachmentPrefab: {fileID: 919132149155446097, guid: 4800642387e5b5704cc22ec4aa5af1e9, type: 3}
+  - cultureGroup: 4
+    visualAttachmentPrefab: {fileID: 919132149155446097, guid: 65bbf82458c2c301797f949a283e3846, type: 3}
+  - cultureGroup: 9
+    visualAttachmentPrefab: {fileID: 919132149155446097, guid: 6b7ede37e484e7983f4394059d2fafb7, type: 3}
+  - cultureGroup: 10
+    visualAttachmentPrefab: {fileID: 919132149155446097, guid: 5765a6e70695160f58e40d3972a10961, type: 3}
+  - cultureGroup: 12
+    visualAttachmentPrefab: {fileID: 919132149155446097, guid: e2b0e5a51869b22d476c9db48b3579c8, type: 3}
+  - cultureGroup: 13
+    visualAttachmentPrefab: {fileID: 919132149155446097, guid: 6e79351dd0e5be18434d9e1a50a44f6b, type: 3}
   isShelterStructure: 1
+  substituteResourceGroups: []
+  settlementGift:
+    population: 2
+    food: 0
+    production: 0
+    foodBuildingProduction: 0
+    culture: 0
+    faith: 0
+    resources: []

@@ -16,6 +16,19 @@ public sealed class BandStructureCultureGroupVisualOverride
     public GameObject visualAttachmentPrefab;
 }
 
+/// <summary>What a building of the camp passes on when the Band founds a settlement.</summary>
+[Serializable]
+public struct BandSettlementGift
+{
+    public int population;
+    public int food;
+    public int production;
+    public int foodBuildingProduction;
+    public int culture;
+    public int faith;
+    public ResourceCost[] resources;
+}
+
 /// <summary>Internal Band development; it never creates an ImprovementInstance.</summary>
 [CreateAssetMenu(fileName = "NewBandStructure", menuName = "Data/Band Structure Data")]
 public sealed class BandStructureData : ScriptableObject
@@ -26,6 +39,8 @@ public sealed class BandStructureData : ScriptableObject
     [Min(0)] public int productionCost = 10;
     [Min(0)] public int goldCost;
     public ResourceCost[] resourceCosts;
+    [Tooltip("For each group the first alternative the people can pay is used, such as Reeds in place of Wood.")]
+    public SubstituteResourceGroup[] substituteResourceGroups;
     public TechData requiredTech;
     public CultureData requiredCulture;
     public BandStructureData[] requiredStructures;
@@ -49,6 +64,10 @@ public sealed class BandStructureData : ScriptableObject
     public bool requiresAdjacentWater;
     [Tooltip("Counts as a shelter for protected-encampment objectives.")]
     public bool isShelterStructure;
+    [Min(0), Tooltip("Wood this building can hold for the campfire.")]
+    public int fuelCapacity;
+    [Tooltip("What the settlement gets from this building when the Band settles down.")]
+    public BandSettlementGift settlementGift;
     public int movementBonus;
     public int forageBonus;
     public bool activeWhilePacked;
@@ -62,6 +81,33 @@ public sealed class BandStructureData : ScriptableObject
     public List<BandStructureVisualOverride> civilizationVisualOverrides = new List<BandStructureVisualOverride>();
     [Tooltip("Optional replacements shared by civilizations of the selected culture group. Falls back to visualAttachmentPrefab.")]
     public List<BandStructureCultureGroupVisualOverride> cultureGroupVisualOverrides = new List<BandStructureCultureGroupVisualOverride>();
+
+    public bool CanBePaidBy(Civilization civ) => ResourceCost.CanAfford(civ, resourceCosts) &&
+        (substituteResourceGroups == null || Array.TrueForAll(substituteResourceGroups, x => x == null || ResourceCost.CanAfford(civ, x.alternatives, true)));
+
+    public bool Pay(Civilization civ)
+    {
+        if (!CanBePaidBy(civ) || !ResourceCost.Consume(civ, resourceCosts)) return false;
+        foreach (var group in substituteResourceGroups ?? Array.Empty<SubstituteResourceGroup>())
+            if (group != null) ResourceCost.Consume(civ, group.alternatives, true);
+        return true;
+    }
+
+    /// <summary>"2 Wood, 1 Hides or 2 Reeds"</summary>
+    public string DescribeCosts()
+    {
+        var parts = new List<string>();
+        void Add(ResourceCost[] costs, string separator)
+        {
+            var items = new List<string>();
+            foreach (var cost in costs ?? Array.Empty<ResourceCost>())
+                if (cost?.resource != null && cost.amount > 0) items.Add($"{cost.amount} {cost.resource.resourceName}");
+            if (items.Count > 0) parts.Add(string.Join(separator, items));
+        }
+        Add(resourceCosts, ", ");
+        foreach (var group in substituteResourceGroups ?? Array.Empty<SubstituteResourceGroup>()) Add(group?.alternatives, " or ");
+        return string.Join(", ", parts);
+    }
 
     public GameObject GetVisualAttachmentPrefab(CivData civilization)
     {

@@ -1366,6 +1366,18 @@ public class UnitSelectionManager : MonoBehaviour
         if (previewDebug) Debug.Log($"[USM] SelectUnit -> {unit.name} (tile {unit.currentTileIndex})");
     }
 
+    /// <summary>What was selected before a battle is picked afresh, so that its panel opens again and nobody holds on to the fallen.</summary>
+    public void SelectAgainAfterBattle()
+    {
+        BaseUnit unit = selectedUnit;
+        Band band = selectedBand;
+        DeselectUnit();
+        DeselectBand();
+        if (unit is CombatUnit army && army.currentHealth > 0) unit = CampaignArmyService.GetRepresentative(army);
+        if (unit != null && unit.currentHealth > 0 && !unit.isStored && unit.gameObject.activeInHierarchy) SelectUnit(unit);
+        else if (band != null) SelectBand(band);
+    }
+
     /// <summary>
     /// Select a packed herd (acts like a movable unit)
     /// </summary>

@@ -21,6 +21,8 @@ public sealed class BattleSession
     public IReadOnlyList<BattleFortificationState> Fortifications => fortifications;
 
     public BattleObjective Objective;
+    /// <summary>Ends of a round in a row at which the attackers stood on the objective with nobody left around it to stop them.</summary>
+    public int ObjectiveHeldRounds;
     public IReadOnlyList<BattleReinforcementGroup> Reinforcements => reinforcements;
 
     public int RandomSeed { get; }

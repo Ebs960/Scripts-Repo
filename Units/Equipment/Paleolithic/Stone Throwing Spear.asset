@@ -42,9 +42,18 @@ MonoBehaviour:
     buildingCategory: 0
   productionCost: 8
   goldCost: 14
-  requiredResourceCosts: []
+  requiredResourceCosts:
+  - resource: {fileID: 11400000, guid: 12667ab8105402e4daffbddf9589d544, type: 2}
+    amount: 1
   upkeepPerTurn: []
-  substituteResourceGroups: []
+  substituteResourceGroups:
+  - alternatives:
+    - resource: {fileID: 11400000, guid: 62301542829c683449810f765cf5f2c8, type: 2}
+      amount: 1
+    - resource: {fileID: 11400000, guid: e427caeeba215d640a24944aa420566b, type: 2}
+      amount: 1
+    - resource: {fileID: 11400000, guid: d0e69a9a9c1d407e5065d7e5f668afb6, type: 2}
+      amount: 1
   requiredManufacturingCapabilities: []
   attackBonus: 0
   rangedAttackBonus: 2

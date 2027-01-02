@@ -45,6 +45,33 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   spawnRules:
+  - unitData: {fileID: 11400000, guid: 5571e81397a508843a27aadf863bbd51, type: 2}
+    initialCount: 6
+    spawnRate: 1
+    maxCount: 14
+    allowedBiomes: 040000000500000003000000
+    hillsOnly: 0
+    nearFreshWater: 0
+    earliestSpawnTurn: 0
+    latestSpawnTurn: 0
+  - unitData: {fileID: 11400000, guid: 3e359971cffe5ff428b67f7b28bcc51f, type: 2}
+    initialCount: 3
+    spawnRate: 1
+    maxCount: 8
+    allowedBiomes: 0500000008000000
+    hillsOnly: 0
+    nearFreshWater: 0
+    earliestSpawnTurn: 0
+    latestSpawnTurn: 0
+  - unitData: {fileID: 11400000, guid: 18a1069a66481364087b2da393adfa94, type: 2}
+    initialCount: 2
+    spawnRate: 1
+    maxCount: 6
+    allowedBiomes: 0600000009000000
+    hillsOnly: 0
+    nearFreshWater: 0
+    earliestSpawnTurn: 0
+    latestSpawnTurn: 0
   - unitData: {fileID: 11400000, guid: cace335e8947a2541999b4036e6beedd, type: 2}
     initialCount: 2
     spawnRate: 1
@@ -90,7 +117,7 @@ MonoBehaviour:
   - unitData: {fileID: 11400000, guid: 92f67b8ac6e8cd6419033fe19c304add, type: 2}
     initialCount: 4
     spawnRate: 1
-    maxCount: 8
+    maxCount: 18
     allowedBiomes: 0800000014000000070000000500000004000000
     earliestSpawnTurn: 0
     latestSpawnTurn: 80
@@ -101,6 +128,105 @@ MonoBehaviour:
     allowedBiomes: 050000000800000004000000
     earliestSpawnTurn: 0
     latestSpawnTurn: 0
+  - unitData: {fileID: 11400000, guid: 2e86bfea621b9641da57cd4a2924128d, type: 2}
+    initialCount: 4
+    spawnRate: 1
+    maxCount: 12
+    allowedBiomes: 0500000009000000
+    hillsOnly: 0
+    nearFreshWater: 0
+    earliestSpawnTurn: 0
+    latestSpawnTurn: 0
+  - unitData: {fileID: 11400000, guid: bca41794e1e73eee3e1bed8dcd39496f, type: 2}
+    initialCount: 4
+    spawnRate: 1
+    maxCount: 12
+    allowedBiomes: 0400000005000000
+    hillsOnly: 0
+    nearFreshWater: 0
+    earliestSpawnTurn: 0
+    latestSpawnTurn: 0
+  - unitData: {fileID: 11400000, guid: e25d5a053f80b528e6c992927942d67e, type: 2}
+    initialCount: 2
+    spawnRate: 1
+    maxCount: 8
+    allowedBiomes: 080000001400000004000000
+    hillsOnly: 0
+    nearFreshWater: 0
+    earliestSpawnTurn: 0
+    latestSpawnTurn: 80
+  - unitData: {fileID: 11400000, guid: cd2bd33e52ffeeac3388d157f53243b8, type: 2}
+    initialCount: 3
+    spawnRate: 1
+    maxCount: 10
+    allowedBiomes: 0500000004000000
+    hillsOnly: 0
+    nearFreshWater: 0
+    earliestSpawnTurn: 0
+    latestSpawnTurn: 0
+  - unitData: {fileID: 11400000, guid: 38f3698b3075de0cadd9b36a5c9f74d8, type: 2}
+    initialCount: 4
+    spawnRate: 1
+    maxCount: 12
+    allowedBiomes: 0500000004000000030000000800000002000000
+    hillsOnly: 1
+    nearFreshWater: 0
+    earliestSpawnTurn: 0
+    latestSpawnTurn: 0
+  - unitData: {fileID: 11400000, guid: 89c0dda8d0fc4df1292b97d8fd281de1, type: 2}
+    initialCount: 5
+    spawnRate: 1
+    maxCount: 14
+    allowedBiomes: 0800000014000000
+    hillsOnly: 0
+    nearFreshWater: 0
+    earliestSpawnTurn: 0
+    latestSpawnTurn: 0
+  - unitData: {fileID: 11400000, guid: 19e8522e5b7e53c00eb90b63dba32683, type: 2}
+    initialCount: 5
+    spawnRate: 1
+    maxCount: 14
+    allowedBiomes: 0300000002000000
+    hillsOnly: 0
+    nearFreshWater: 0
+    earliestSpawnTurn: 0
+    latestSpawnTurn: 0
+  - unitData: {fileID: 11400000, guid: bc1ef4366242bb4165560b9b315c2da7, type: 2}
+    initialCount: 3
+    spawnRate: 1
+    maxCount: 8
+    allowedBiomes: 090000000600000003000000
+    hillsOnly: 0
+    nearFreshWater: 1
+    earliestSpawnTurn: 0
+    latestSpawnTurn: 0
+  - unitData: {fileID: 11400000, guid: 548507af251b19bd4685b24e4b95b21f, type: 2}
+    initialCount: 2
+    spawnRate: 1
+    maxCount: 8
+    allowedBiomes: 0300000004000000
+    hillsOnly: 0
+    nearFreshWater: 0
+    earliestSpawnTurn: 0
+    latestSpawnTurn: 0
+  - unitData: {fileID: 11400000, guid: 3087666202bbdc8b4b3bfcbe3009eb9d, type: 2}
+    initialCount: 3
+    spawnRate: 1
+    maxCount: 8
+    allowedBiomes: 0300000004000000
+    hillsOnly: 0
+    nearFreshWater: 0
+    earliestSpawnTurn: 0
+    latestSpawnTurn: 0
+  - unitData: {fileID: 11400000, guid: 81863fdf5b345d73bc77a3fa7260c13c, type: 2}
+    initialCount: 2
+    spawnRate: 1
+    maxCount: 6
+    allowedBiomes: 080000001400000005000000
+    hillsOnly: 0
+    nearFreshWater: 0
+    earliestSpawnTurn: 0
+    latestSpawnTurn: 110
   crisisPreySpawnMultiplier: 1
   crisisPredatorSpawnMultiplier: 1
   debugSpawning: 0

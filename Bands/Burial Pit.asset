@@ -40,7 +40,16 @@ MonoBehaviour:
   activeWhilePacked: 0
   packedEffectMultiplier: 0
   visualSlot: 3
-  visualAttachmentPrefab: {fileID: 0}
+  visualAttachmentPrefab: {fileID: 919132149155446097, guid: 4e09fb1b5f463af90e8531b50a62f45d, type: 3}
   civilizationVisualOverrides: []
   cultureGroupVisualOverrides: []
   isShelterStructure: 0
+  substituteResourceGroups: []
+  settlementGift:
+    population: 0
+    food: 0
+    production: 5
+    foodBuildingProduction: 0
+    culture: 0
+    faith: 10
+    resources: []

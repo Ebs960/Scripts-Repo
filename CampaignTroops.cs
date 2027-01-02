@@ -21,11 +21,13 @@ public sealed class CampaignTroops : MonoBehaviour
     {
         { "Deer", 6 }, { "Rabbit", 5 }, { "Sheep", 6 }, { "Horse Animal", 5 }, { "Camel (Wild)", 4 }, { "Mammoth", 3 },
         { "Wolf", 4 }, { "Dire Wolf", 3 }, { "Sabretooth", 2 }, { "Brown Bear", 1 }, { "Tiger", 1 },
+        { "Wild Boar", 4 }, { "Bison", 5 }, { "Woolly Rhino", 2 }, { "Aurochs", 4 }, { "Wild Goat", 5 }, { "Reindeer", 6 }, { "Gazelle", 6 },
+        { "Crocodile", 2 }, { "Hyena", 4 }, { "Lion", 4 }, { "Cave Lion", 2 },
     };
 
     private static readonly Dictionary<string, int> HerdsInBattle = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
     {
-        { "Mammoth", 5 }, { "Sabretooth", 3 }, { "Brown Bear", 1 }, { "Tiger", 1 },
+        { "Mammoth", 5 }, { "Sabretooth", 3 }, { "Brown Bear", 1 }, { "Tiger", 1 }, { "Woolly Rhino", 3 }, { "Crocodile", 2 }, { "Cave Lion", 3 },
     };
 
     /// <summary>Figures of a unit on the battlefield, where it has a large tile for itself: always more than on the map.</summary>
@@ -263,6 +265,14 @@ public sealed class CampaignTroops : MonoBehaviour
         return BattleUnitVisualFactory.FindLeadVisualSource(prefab);
     }
 
+    /// <summary>The model of one more animal of a herd: bulls and cows, lions and lionesses belong to the same kind. The leader keeps its own.</summary>
+    internal static GameObject HerdMember(BaseUnit unit, GameObject leader, System.Random random)
+    {
+        var data = (unit as CombatUnit)?.data;
+        if (data == null || data.unitType != CombatCategory.Animal) return leader;
+        return BattleUnitVisualFactory.FindLeadVisualSource(BattleUnitVisualFactory.PickVariant(data.soldierVariants, random)) ?? leader;
+    }
+
     internal static bool IsHerd(BaseUnit unit) => unit is CombatUnit fighter && fighter.data != null && fighter.data.unitType == CombatCategory.Animal;
 
     /// <summary>Whether the figures of a unit stand on the ground, each at its own height.</summary>
@@ -398,9 +408,10 @@ public sealed class CampaignTroops : MonoBehaviour
     }
 
     /// <summary>Doubles the people of a travelling band and brings them to the size of everybody else on the map.</summary>
-    internal static void Crowd(GameObject visual)
+    /// <returns>Everybody, or null when these people cannot be told apart.</returns>
+    internal static List<Transform> Crowd(GameObject visual)
     {
-        if (!Application.isPlaying || visual == null) return;
+        if (!Application.isPlaying || visual == null) return null;
         var people = new List<Transform>();
         foreach (var animator in visual.GetComponentsInChildren<Animator>(true))
         {
@@ -408,7 +419,8 @@ public sealed class CampaignTroops : MonoBehaviour
             if (person == visual.transform || people.Exists(p => person.IsChildOf(p))) continue;
             people.Add(person);
         }
-        if (people.Count == 0 || people.Count > 12) return;
+        if (people.Count == 0 || people.Count > 12) return null;
+        var everybody = new List<Transform>(people);
         Vector3 middle = Vector3.zero;
         foreach (var person in people) middle += person.localPosition / people.Count;
         const float Smaller = 0.72f;
@@ -422,6 +434,8 @@ public sealed class CampaignTroops : MonoBehaviour
             other.localPosition = middle + new Vector3(Mathf.Cos(angle) * reach, 0f, Mathf.Sin(angle) * reach) + Vector3.up * (person.localPosition.y - middle.y);
             other.localRotation = person.localRotation * Quaternion.Euler(0f, 14f * Mathf.Sin(i * 5.1f), 0f);
             other.localScale = person.localScale * (0.92f + 0.05f * Mathf.Sin(i * 3.7f));
+            everybody.Add(other);
         }
+        return everybody;
     }
 }

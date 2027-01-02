@@ -286,6 +286,12 @@ public class ResearchPopupUI : MonoBehaviour
             if (tech.bandPopulationGrowthBonus > 0) Add($"+{tech.bandPopulationGrowthBonus} Band growth per turn", "Population");
             if (tech.bandWinterResistanceBonus > 0) Add($"+{tech.bandWinterResistanceBonus} winter protection", "Resilience");
             if (tech.bandForagingBonus > 0) Add($"+{tech.bandForagingBonus * 2} Food when foraging", "Food");
+            foreach (var bands in Resources.FindObjectsOfTypeAll<BandData>())
+            {
+                if (bands.woodCuttingTechnology == tech) Add($"Bands gather {bands.woodAfterCutting} Wood instead of {bands.woodBeforeCutting}, and {bands.woodFromForest} in real forest", "Labor");
+                if (bands.fireTechnology == tech) Add("Bands can make camp around a fire", "Warmth");
+                break;
+            }
             if (tech.bandGatheringBonus > 0) Add($"+{tech.bandGatheringBonus} of each gathered resource", "Labor");
         }
         if (research is CultureData culture && culture.grantedBandCap > 0) Add($"Up to {Mathf.Clamp(culture.grantedBandCap, 1, 3)} Bands", "Bands");

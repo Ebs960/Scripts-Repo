@@ -250,7 +250,7 @@ public sealed partial class BattleEnvironmentRenderer : MonoBehaviour
         vegetation.Render(new VegetationRenderContext
         {
             camera=camera,preset=vegetationQuality.ActivePreset,distanceUnit=BattleBoardLayout.HexRadius,distanceScale=vegetationQuality.battleDistanceScale,
-            getRoots=vegetationRoots,seasonTint=land!=null&&vegetationDatabase!=null&&ClimateManager.Instance!=null?vegetationDatabase.GetSeasonTint(ClimateManager.Instance.currentSeason):Color.white,lighting=BattlefieldLight(),database=vegetationDatabase,layer=gameObject.layer,
+            getRoots=vegetationRoots,seasonTint=land!=null&&vegetationDatabase!=null&&ClimateManager.Instance!=null?vegetationDatabase.GetSeasonTint(BattlefieldScenery.SeasonNow):Color.white,lighting=BattlefieldLight(),database=vegetationDatabase,layer=gameObject.layer,
         });
     }
     private VegetationLighting BattlefieldLight()

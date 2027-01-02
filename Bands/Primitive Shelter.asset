@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 154cd678fc784d5b9002dd7d032e6cdc, type: 3}
   m_Name: Primitive Shelter
   m_EditorClassIdentifier: Assembly-CSharp::BandStructureData
-  structureName: Primitive Shelter
-  description: A sturdy shelter that protects the Band from winter attrition and supports a larger population.
+  structureName: Lean-To
+  description: A simple hut of branches, brush and hides. It keeps the wind off, adds warmth in winter and gives more people a place to sleep.
   icon: {fileID: 21300000, guid: a4fecec0e0527ad4bb89ad69614bcfad, type: 3}
   productionCost: 6
   goldCost: 0
@@ -31,7 +31,7 @@ MonoBehaviour:
   garrisonCapacityBonus: 0
   populationCapacityBonus: 10
   populationGrowthBonus: 0
-  winterAttritionResistance: 4
+  winterAttritionResistance: 2
   winterFoodConsumptionReduction: 0
   huntingYieldBonus: 0
   equipmentProductionBonus: 0
@@ -39,8 +39,22 @@ MonoBehaviour:
   forageBonus: 0
   activeWhilePacked: 0
   packedEffectMultiplier: 0
-  visualSlot: 0
+  visualSlot: 7
   visualAttachmentPrefab: {fileID: 0}
   civilizationVisualOverrides: []
   cultureGroupVisualOverrides: []
   isShelterStructure: 1
+  substituteResourceGroups:
+  - alternatives:
+    - resource: {fileID: 11400000, guid: 12667ab8105402e4daffbddf9589d544, type: 2}
+      amount: 2
+    - resource: {fileID: 11400000, guid: 78e3c41146a7f0e986a1153e64e993c5, type: 2}
+      amount: 3
+  settlementGift:
+    population: 1
+    food: 0
+    production: 0
+    foodBuildingProduction: 0
+    culture: 0
+    faith: 0
+    resources: []

@@ -286,6 +286,8 @@ MonoBehaviour:
   foodConsumptionPerTurn: 2
   soldierCount: 4
   looseCrowd: 1
+  weaponAnimations:
+  - {fileID: 11400000, guid: bcddca120fb426a4f0152077ba57a7a5, type: 2}
   formationType: 0
   soldierVariants: []
   formationSpacing: 1.2

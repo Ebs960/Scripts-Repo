@@ -366,11 +366,17 @@ public sealed class BattleCommandExecutor
             unit.RetreatFailureReason = reason;
             return false;
         }
-        int reached = unit.CellIndex;
+        int start = unit.CellIndex, reached = start;
         for (int i = retreat.Route.Count - 1; i > 0; i--)
         {
             if (!movementService.TryMove(session, unit, retreat.Route[i], occupancy, out _)) continue;
             reached = retreat.Route[i]; break;
+        }
+        if (reached == start)
+        {
+            reason = unit.CurrentMovePoints <= 0 ? "no movement left to retreat" : "the way out is blocked";
+            unit.RetreatFailureReason = reason;
+            return false;
         }
         unit.RetreatPath.Clear();
         for (int i = 0; i < retreat.Route.Count; i++) unit.RetreatPath.Add(retreat.Route[i]);

@@ -13,15 +13,19 @@ MonoBehaviour:
   m_Name: Trapper's Hut
   m_EditorClassIdentifier: Assembly-CSharp::BandStructureData
   structureName: Trapper's Hut
-  description: Racks, snares, and drying frames bring more food home from hunts and traps within 8 tiles.
+  description: Snares, racks and drying frames. Traps within 8 tiles bring in more food, and the dried meat feeds the Band on the move as well.
   icon: {fileID: 21300000, guid: 2ed2902e076c3d1449897c084f04f0ba, type: 3}
   productionCost: 12
   goldCost: 0
-  resourceCosts: []
+  resourceCosts:
+  - resource: {fileID: 11400000, guid: 12667ab8105402e4daffbddf9589d544, type: 2}
+    amount: 2
+  - resource: {fileID: 11400000, guid: e03ff09a67195654da64c608913f88b8, type: 2}
+    amount: 1
   requiredTech: {fileID: 11400000, guid: de3ddceb3f87c8640923792c23f64107, type: 2}
   requiredCulture: {fileID: 0}
   yields:
-    food: 0
+    food: 2
     production: 0
     gold: 0
     science: 0
@@ -33,15 +37,24 @@ MonoBehaviour:
   populationGrowthBonus: 0
   winterAttritionResistance: 0
   winterFoodConsumptionReduction: 0
-  huntingYieldBonus: 2
+  huntingYieldBonus: 0
   huntingSupportRadius: 8
   equipmentProductionBonus: 0
   movementBonus: 0
   forageBonus: 0
-  activeWhilePacked: 0
-  packedEffectMultiplier: 0
-  visualSlot: 0
-  visualAttachmentPrefab: {fileID: 0}
+  activeWhilePacked: 1
+  packedEffectMultiplier: 0.5
+  visualSlot: 8
+  visualAttachmentPrefab: {fileID: 919132149155446097, guid: d90394e065476341b1f6fd6f2b2eaa62, type: 3}
   civilizationVisualOverrides: []
   cultureGroupVisualOverrides: []
   trappingYieldBonus: 4
+  substituteResourceGroups: []
+  settlementGift:
+    population: 0
+    food: 5
+    production: 5
+    foodBuildingProduction: 0
+    culture: 0
+    faith: 0
+    resources: []

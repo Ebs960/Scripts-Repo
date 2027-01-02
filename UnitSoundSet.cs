@@ -47,10 +47,33 @@ public sealed class UnitSoundSet : ScriptableObject
     [Tooltip("Nuclear missiles on the campaign map.")]
     public AudioClip[] nuclear;
 
+    [Header("Firing")]
+    public AudioClip[] fireBow;
+    public AudioClip[] fireCrossbow;
+    [Tooltip("Ballistas and other engines that shoot great bolts.")]
+    public AudioClip[] fireBallista;
+    [Tooltip("Javelins and other thrown spears.")]
+    public AudioClip[] fireThrow;
+    public AudioClip[] fireSling, fireCatapult, fireMusket, fireCannon;
+    [Tooltip("Single shots of rifles and pistols since the Steam Age.")]
+    public AudioClip[] fireRifle;
+    [Tooltip("A whole burst of about one second.")]
+    public AudioClip[] fireMachineGun;
+    [Tooltip("Guns of tanks, ships and artillery that fire straight ahead.")]
+    public AudioClip[] fireGun;
+    [Tooltip("Mortars and howitzers.")]
+    public AudioClip[] fireMortar;
+    [Tooltip("Rockets and missiles.")]
+    public AudioClip[] fireRocket;
+    [Tooltip("A bomb falls.")]
+    public AudioClip[] fireBomb;
+    public AudioClip[] fireTorpedo, fireLaser, fireHeavyLaser, firePlasma, fireHeavyPlasma, fireRailgun, fireDarkEnergy;
+
     [Header("Loudness")]
     [Range(0f, 1f)] public float movementVolume = 0.75f;
     [Range(0f, 1f)] public float workVolume = 0.9f;
     [Range(0f, 1f)] public float impactVolume = 0.85f;
+    [Range(0f, 1f)] public float firingVolume = 0.75f;
     [Tooltip("Units closer to the camera than this are heard at full volume.")]
     [Min(1f)] public float near = 18f;
     [Tooltip("Units farther from the camera than this are not heard at all.")]

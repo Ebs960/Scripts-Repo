@@ -45,9 +45,17 @@ public sealed class MilitaryCommanderAssignmentService : MonoBehaviour, ISaveGam
     [SerializeField] private List<MilitaryCommanderAssignment> assignments = new();
     public string SaveKey => "MilitaryCommanderAssignments_v1";
 
+    /// <summary>
+    /// False in the editor outside of play mode and while the game shuts down. Anything created then would stay behind
+    /// in the open scene.
+    /// </summary>
+    internal static bool GameIsRunning => Application.isPlaying && !Application.exitCancellationToken.IsCancellationRequested;
+
+    /// <summary>Null when the game is not running.</summary>
     public static MilitaryCommanderAssignmentService GetOrCreate()
     {
         if (Instance != null) return Instance;
+        if (!GameIsRunning) return null;
         var existing = FindAnyObjectByType<MilitaryCommanderAssignmentService>();
         if (existing != null) return existing;
         return new GameObject("MilitaryCommanderAssignmentService").AddComponent<MilitaryCommanderAssignmentService>();

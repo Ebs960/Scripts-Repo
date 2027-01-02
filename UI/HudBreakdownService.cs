@@ -117,6 +117,8 @@ public class HudBreakdownService : MonoBehaviour
             return new List<BreakdownItem>();
 
         var items = CollectFromProviders(currentCiv, goldProviders);
+        int pay = currentCiv.GoldMaintenancePerTurn();
+        if (pay > 0) BreakdownProviderHelpers.AddItem(items, "Pay of the Army", -pay, "Units");
         AddResidual(items, currentCiv.cachedGoldPerTurn, "Other Gold Effects", "Policies / Government / Misc");
         return items;
     }

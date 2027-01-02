@@ -3043,6 +3043,8 @@ break; // Only propose one alliance per turn
     {
         // Example: player presses End Turn (Enter key to avoid conflict with Space for space travel)
         var kb = Keyboard.current;
+        var battles = BattleManager.Instance;
+        if (battles != null && (battles.IsBattleActive || battles.PendingPreview != null || battles.PendingResult != null)) return; // there it ends the turn of the battle
         if (kb != null && (kb[Key.Enter].wasPressedThisFrame || kb[Key.NumpadEnter].wasPressedThisFrame))
         {
             if (TurnManager.Instance != null)

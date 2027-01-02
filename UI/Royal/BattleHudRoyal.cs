@@ -243,6 +243,13 @@ public sealed partial class BattleHUD
     {
         if (!authored || royalScreen == null || input == null || !input.IsActive || input.IsCommandInputLocked || Keyboard.current == null) return;
         Keyboard keys = Keyboard.current;
+        if (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame)
+        {
+            BattleSession fight = manager != null ? manager.ActiveBattle : null;
+            if (fight == null || !manager.IsHumanControlledSide(fight.ActiveSide)) return;
+            if (fight.Phase == BattlePhase.Deployment) ConfirmDeployment(); else EndSide();
+            return;
+        }
         int pressed = keys.digit1Key.wasPressedThisFrame ? 0 : keys.digit2Key.wasPressedThisFrame ? 1 : keys.digit3Key.wasPressedThisFrame ? 2 : keys.digit4Key.wasPressedThisFrame ? 3 : -1;
         if (pressed >= 0 && pressed < attackKeys.Count) attackKeys[pressed]();
     }

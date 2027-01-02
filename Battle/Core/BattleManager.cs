@@ -25,7 +25,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
 
     [Serializable] private sealed class ActiveSessionSave
     {
-        public int battleId, phase, activeSide, round, randomState;
+        public int battleId, phase, activeSide, round, randomState, objectiveHeld;
         public int tacticalMode, selectedUnit, selectedCell, domainFilter;
         public bool attackerDeploymentConfirmed, defenderDeploymentConfirmed;
         public List<UnitSave> units = new();
@@ -607,13 +607,18 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
             return;
 
         bool playerInvolved = IsPlayerInvolved(pendingPreview);
+        if (result == null || result.ResolutionType == BattleResolutionType.Invalid)
+        {
+            GiveUpBattle(result, playerInvolved);
+            return;
+        }
         try
         {
-            if (result != null) result.WasPlayerInvolved = playerInvolved;
-            BattleAftermath.Begin(playerInvolved && result != null && !result.WasAutoResolved);
+            result.WasPlayerInvolved = playerInvolved;
+            BattleAftermath.Begin(playerInvolved && !result.WasAutoResolved);
             try { resultApplier.Apply(result, pendingPreview); }
             finally { BattleAftermath.End(result, pendingPreview); }
-            if (result != null && (result.WasAutoResolved || !playerInvolved) && isActiveAndEnabled) StartCoroutine(BattleAftermath.Show(0f));
+            if ((result.WasAutoResolved || !playerInvolved) && isActiveAndEnabled) StartCoroutine(BattleAftermath.Show(0f));
             AwardCommanderExperience(result);
             LogResultDiagnostics(result);
             BattleResolved?.Invoke(result);
@@ -622,7 +627,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         finally
         {
             MusicManager.Instance?.RestoreCampaignMusic(GetPlayerParticipant(pendingPreview));
-            commitments.ReleaseBattle(result != null ? result.BattleId : ActiveBattle.BattleId);
+            commitments.ReleaseBattle(result.BattleId);
             ActiveBattleState = null;
             if (!playerInvolved) pendingPreview = null;
             pendingResult = playerInvolved ? result : null;
@@ -631,6 +636,25 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
             BattlePreviewClosed?.Invoke();
             if (!playerInvolved)
                 RaiseBattleClosed();
+        }
+    }
+
+    /// <summary>A battle without a result leaves the campaign as it was: nobody is hurt, moved or rewarded.</summary>
+    private void GiveUpBattle(BattleResult result, bool playerInvolved)
+    {
+        Debug.LogWarning($"[BattleManager] Battle {ActiveBattle.BattleId} (seed {ActiveBattle.RandomSeed}) ended without a result. The campaign stays unchanged.");
+        try { if (result != null) resultApplier.Apply(result, pendingPreview); }
+        finally
+        {
+            MusicManager.Instance?.RestoreCampaignMusic(GetPlayerParticipant(pendingPreview));
+            commitments.ReleaseBattle(ActiveBattle.BattleId);
+            ActiveBattleState = null;
+            pendingPreview = null;
+            pendingResult = null;
+            GameInteractionStateService.GetOrCreate().SetMode(GameInteractionMode.Campaign);
+            BattlePreviewClosed?.Invoke();
+            RaiseBattleClosed();
+            if (playerInvolved) UIManager.Instance?.ShowNotification("The battle could not be decided. Nothing has changed.");
         }
     }
 
@@ -656,6 +680,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         GameInteractionStateService.GetOrCreate().SetMode(GameInteractionMode.Campaign);
         RaiseBattleClosed();
         if (BattleAftermath.Waiting || !afterAutoResolve) StartCoroutine(BattleAftermath.Show(0.35f));
+        UnitSelectionManager.Instance?.SelectAgainAfterBattle();
     }
 
     // The battle is decided: the last blow is seen to its end and the winners cheer before the result appears.
@@ -747,7 +772,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
             deployed++;
         }
         if (available > 0 && deployed == 0) { reason = "at least one available unit must be deployed"; return false; }
-        if (deployed > ruleset.maxInitialUnitsPerSide) { reason = "deployment unit limit exceeded"; return false; }
+        if (deployed > DeployLimit(ActiveBattle.Units, side)) { reason = "deployment unit limit exceeded"; return false; }
         return true;
     }
 
@@ -765,17 +790,27 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         for (int i = 0; i < ActiveBattle.Units.Count; i++)
         {
             var unit = ActiveBattle.Units[i];
-            if (unit == null || unit.Side != side || unit.IsEmbarked) continue;
-            int cell = deployed < ruleset.maxInitialUnitsPerSide ? FindFreeDeploymentCell(ActiveBattle.Map, ActiveBattleState.Occupancy, side, unit) : -1;
-            unit.IsReserve = cell < 0; unit.HasEnteredBattle = cell >= 0;
-            if (cell >= 0) { ActiveBattleState.Occupancy.TryMove(unit, cell, ActiveBattle.Map); deployed++; }
+            if (unit == null || unit.Side != side || unit.IsEmbarked || unit.ReinforcementGroupId != 0) continue; // who is still on the way cannot be placed
+            int cell = deployed < DeployLimit(ActiveBattle.Units, side) ? FindFreeDeploymentCell(ActiveBattle.Map, ActiveBattleState.Occupancy, side, unit) : -1;
+            bool placed = cell >= 0 && ActiveBattleState.Occupancy.TryMove(unit, cell, ActiveBattle.Map);
+            unit.IsReserve = !placed; unit.HasEnteredBattle = placed;
+            if (placed) deployed++;
         }
         ActiveBattle.SetDeploymentConfirmed(side, false);
         NotifyBattleStateChanged();
         return true;
     }
 
-    public int DeploymentUnitLimit => ruleset != null ? ruleset.maxInitialUnitsPerSide : 0;
+    public int DeploymentUnitLimit => ruleset == null ? 0 : ActiveBattle != null ? DeployLimit(ActiveBattle.Units, ActiveBattle.ActiveSide) : ruleset.maxInitialUnitsPerSide;
+
+    // Everybody of the armies that meet fights from the start. The limit only holds for those who join them.
+    private int DeployLimit(IReadOnlyList<BattleUnitState> units, BattleSide side)
+    {
+        int own = 0;
+        for (int i = 0; i < units.Count; i++)
+            if (units[i] != null && units[i].Side == side && units[i].ReinforcementGroupId == 0) own++;
+        return Mathf.Max(ruleset.maxInitialUnitsPerSide, own);
+    }
 
     public BattleUnitState GetBattleUnit(int unitId) => FindUnit(unitId);
     public BattleDetectionLevel GetDetectionLevel(BattleSide observingSide, BattleUnitState target)
@@ -1152,6 +1187,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
             CompletePresentation(presentation, command);
             BattleActionPresented?.Invoke(presentation);
             NotifyBattleStateChanged();
+            ConcludeIfDecided();
         }
         return ok;
     }
@@ -1190,7 +1226,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
 
     public void EndPlayerSideTurn()
     {
-        if (ActiveBattleState == null
+        if (ActiveBattleState == null || concluding != null
             || (ActiveBattle.Phase != BattlePhase.AttackerTurn && ActiveBattle.Phase != BattlePhase.DefenderTurn)
             || (battleInput != null && battleInput.IsCommandInputLocked)
             || !IsHumanControlledSide(ActiveBattle.ActiveSide))
@@ -1220,6 +1256,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         while(ActiveBattleState!=null&&!IsHumanControlledSide(ActiveBattle.ActiveSide))
         {
             RunAISideTurnOneCommand(out int executed);
+            if(ConcludeIfDecided()){observedAiRoutine=null;yield break;}
             if(executed==0)break;
             var presenter=GetComponent<BattlePresenter>();
             while(presenter!=null&&presenter.IsPresenting)yield return null;
@@ -1240,6 +1277,17 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         NotifyBattleStateChanged();
     }
 
+    /// <summary>Nobody has to end his turn when there is no enemy left.</summary>
+    private bool ConcludeIfDecided()
+    {
+        if (concluding != null) return true;
+        if (ActiveBattleState == null || resolvingAiOnlyBattle) return false;
+        var winner = TryResolveWinner(ActiveBattle, allowObjectiveVictory: false);
+        if (!winner.HasValue) return false;
+        ConcludeManualBattle(BuildResult(ActiveBattle, winner.Value, false, BattleResolutionType.Elimination));
+        return true;
+    }
+
     private void AdvanceManualFlow()
     {
         if (concluding != null) return;
@@ -1253,9 +1301,11 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
                 var winner = TryResolveWinner(ActiveBattle, allowObjectiveVictory: true);
                 if (winner.HasValue)
                 {
-                    ConcludeManualBattle(BuildResult(ActiveBattle, winner.Value, false, BattleResolutionType.Elimination));
+                    ConcludeManualBattle(BuildResult(ActiveBattle, winner.Value, false, ReasonFor(ActiveBattle)));
                     return;
                 }
+                if (ActiveBattle.ObjectiveHeldRounds > 0)
+                    ActiveBattleState.ActionLog.Add("The attackers stand in the heart of the place. If nobody drives them out within a round, it is theirs.");
 
                 new BattleReinforcementController().DeployRoundReinforcements(ActiveBattle, ActiveBattleState.Occupancy, ActiveBattle.CurrentRound + 1);
                 if (!ActiveBattleState.TurnController.EndRoundAndAdvance(ActiveBattle))
@@ -1518,8 +1568,8 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
 
         InitializeTacticalCargo(units);
 
-        AutoDeployUnits(preview.Map, units, occupancy, BattleSide.Attacker, ruleset.maxInitialUnitsPerSide);
-        AutoDeployUnits(preview.Map, units, occupancy, BattleSide.Defender, ruleset.maxInitialUnitsPerSide);
+        AutoDeployUnits(preview.Map, units, occupancy, BattleSide.Attacker, DeployLimit(units, BattleSide.Attacker));
+        AutoDeployUnits(preview.Map, units, occupancy, BattleSide.Defender, DeployLimit(units, BattleSide.Defender));
 
         var reinforcementCopies = CloneReinforcements(preview.Reinforcements);
         var session = new BattleSession(
@@ -1734,7 +1784,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
             var roundEndWinner = TryResolveWinner(session, allowObjectiveVictory: true);
             if (roundEndWinner.HasValue)
             {
-                completed(BuildResult(session, roundEndWinner.Value, wasAutoResolved, BattleResolutionType.Elimination));
+                completed(BuildResult(session, roundEndWinner.Value, wasAutoResolved, ReasonFor(session)));
                 yield break;
             }
 
@@ -1753,20 +1803,8 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
 
     private static BattleSide? TryResolveWinner(BattleSession session, bool allowObjectiveVictory)
     {
-        bool attackerAlive = false;
-        bool defenderAlive = false;
-
-        for (int i = 0; i < session.Units.Count; i++)
-        {
-            var u = session.Units[i];
-            if (u == null || u.IsDead || u.HasRetreated || u.CurrentHealth <= 0)
-                continue;
-
-            if (u.Side == BattleSide.Attacker)
-                attackerAlive = true;
-            else
-                defenderAlive = true;
-        }
+        bool attackerAlive = CanGoOn(session, BattleSide.Attacker);
+        bool defenderAlive = CanGoOn(session, BattleSide.Defender);
 
         if (!attackerAlive && defenderAlive)
             return BattleSide.Defender;
@@ -1777,8 +1815,51 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
         if (!attackerAlive && !defenderAlive)
             return BattleSide.Defender;
 
+        if (allowObjectiveVictory)
+        {
+            session.ObjectiveHeldRounds = AttackersHoldObjective(session) ? session.ObjectiveHeldRounds + 1 : 0;
+            if (session.ObjectiveHeldRounds >= RoundsToTakeObjective) return BattleSide.Attacker;
+        }
+
         return null;
     }
+
+    private const int RoundsToTakeObjective = 2;
+
+    /// <summary>A side fights on while somebody of it is on the field. Help that is still on the way does not save an army that is already beaten.</summary>
+    private static bool CanGoOn(BattleSession session, BattleSide side)
+    {
+        bool waiting = false, fought = false;
+        for (int i = 0; i < session.Units.Count; i++)
+        {
+            var u = session.Units[i];
+            if (u == null || u.Side != side) continue;
+            bool inReserve = u.IsReserve && !u.HasEnteredBattle;
+            if (!inReserve) fought = true;
+            if (u.IsDead || u.HasRetreated || u.CurrentHealth <= 0) continue;
+            if (!inReserve) return true;
+            waiting = true;
+        }
+        return waiting && !fought;
+    }
+
+    /// <summary>Only places that are besieged have something to take. In the open field a battle goes on until one side is beaten.</summary>
+    private static bool AttackersHoldObjective(BattleSession session)
+    {
+        if (session.SiegeType == BattleSiegeType.None || session.Objective.CellIndex < 0) return false;
+        bool held = false;
+        for (int i = 0; i < session.Units.Count; i++)
+        {
+            var u = session.Units[i];
+            if (u == null || u.IsDead || u.HasRetreated || u.IsReserve || u.IsEmbarked || u.CurrentHealth <= 0 || u.CellIndex < 0) continue;
+            if (u.Side == BattleSide.Attacker) held |= u.CellIndex == session.Objective.CellIndex && CanCaptureObjective(u, session.Objective.Type, session.Theater);
+            else if (session.MapDistance(u.CellIndex, session.Objective.CellIndex) <= 1) return false;
+        }
+        return held;
+    }
+
+    private static BattleResolutionType ReasonFor(BattleSession session) => session.ObjectiveHeldRounds >= RoundsToTakeObjective
+        ? BattleResolutionType.ObjectiveCaptured : BattleResolutionType.Elimination;
 
     private static bool CanCaptureObjective(BattleUnitState unit, BattleObjectiveType objectiveType, BattleTheater theater)
     {
@@ -1810,6 +1891,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
 
         var awardedFormations = new HashSet<string>();
         var commanderService = MilitaryCommanderAssignmentService.GetOrCreate();
+        if (commanderService == null) return;
         for (int i = 0; i < ActiveBattle.Units.Count; i++)
         {
             var unit = ActiveBattle.Units[i];
@@ -1967,14 +2049,13 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
                 continue;
 
             int slot = FindFreeDeploymentCell(map, occupancy, side, u);
-            if (slot < 0)
+            if (slot < 0 || !occupancy.TryMove(u, slot, map))
             {
                 u.IsReserve = true;
                 u.HasEnteredBattle = false;
                 continue;
             }
 
-            occupancy.TryMove(u, slot, map);
             deployed++;
         }
 
@@ -2049,7 +2130,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
             var s = ActiveBattle;
             save.active = new ActiveSessionSave
             {
-                battleId = s.BattleId, phase = (int)s.Phase, activeSide = (int)s.ActiveSide, round = s.CurrentRound,
+                battleId = s.BattleId, phase = (int)s.Phase, activeSide = (int)s.ActiveSide, round = s.CurrentRound, objectiveHeld = s.ObjectiveHeldRounds,
                 randomState = unchecked((int)s.Random.CaptureState()),
                 attackerDeploymentConfirmed = s.IsDeploymentConfirmed(BattleSide.Attacker),
                 defenderDeploymentConfirmed = s.IsDeploymentConfirmed(BattleSide.Defender),
@@ -2169,6 +2250,7 @@ public sealed class BattleManager : MonoBehaviour, ISaveGameParticipant
                 throw new InvalidOperationException($"Saved occupancy for tactical unit {u.UnitId} is invalid.");
         }
         ActiveBattle.RestoreProgress((BattlePhase)saved.phase, (BattleSide)saved.activeSide, saved.round);
+        ActiveBattle.ObjectiveHeldRounds = Mathf.Max(0, saved.objectiveHeld);
         if (saved.fortifications != null)
             foreach (var f in saved.fortifications)
             {

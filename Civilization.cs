@@ -266,6 +266,16 @@ public class Civilization : MonoBehaviour
         }
     }
 
+    /// <summary>What all units of this civilization are paid each turn.</summary>
+    public int GoldMaintenancePerTurn()
+    {
+        int sum = 0;
+        if (combatUnits != null)
+            foreach (var unit in combatUnits)
+                if (unit != null) sum += Mathf.Max(0, unit.data != null ? unit.data.goldMaintenancePerTurn : 2);
+        return sum;
+    }
+
     private void ApplyPerTurnGoldMaintenance()
     {
         if (combatUnits == null)
@@ -3512,8 +3522,9 @@ public class Civilization : MonoBehaviour
         lastFoodOperatingSurplus = (int)Math.Max(int.MinValue, Math.Min(int.MaxValue,
             (long)food - foodOperatingPeriodStart - totalFoodConsumption));
 
-        // Consume food from stockpile
+        // Consume food from stockpile. Before anybody starves, the people eat the fat and whatever else their stores hold.
         food -= totalFoodConsumption;
+        while (food < 0 && EdibleGoods is ResourceData edible) EatFromStores(edible);
         bool foodShortage = food < 0;
         
         // Clamp to minimum (allows small negative buffer before critical famine)
@@ -3521,7 +3532,7 @@ public class Civilization : MonoBehaviour
             food = minimumFoodStockpile;
 
         // Cache per-turn rates so UI doesn't need to recompute them
-        cachedGoldPerTurn = totalGoldThisTurn;
+        cachedGoldPerTurn = totalGoldThisTurn - GoldMaintenancePerTurn();
         cachedFoodPerTurn = totalFoodThisTurn;
         cachedSciencePerTurn = totalScienceThisTurn;
         cachedCulturePerTurn = totalCultureThisTurn;
@@ -5192,7 +5203,7 @@ return true;
 
         int totalFoodConsumption = GetFoodConsumptionPerTurn();
 
-        cachedGoldPerTurn = totalGoldThisTurn;
+        cachedGoldPerTurn = totalGoldThisTurn - GoldMaintenancePerTurn();
         cachedFoodPerTurn = totalFoodThisTurn;
         cachedSciencePerTurn = totalScienceThisTurn;
         cachedCulturePerTurn = totalCultureThisTurn;
@@ -6129,6 +6140,16 @@ return true;
     }
 
     // Centralized yield modification helpers that raise events for UI to subscribe to.
+    /// <summary>Goods in the stores that can be eaten, such as animal fat. Null when there are none.</summary>
+    public ResourceData EdibleGoods => resourceStockpile.FirstOrDefault(x => x.Key != null && x.Key.foodWhenEaten > 0 && x.Value > 0).Key;
+
+    public bool EatFromStores(ResourceData goods)
+    {
+        if (goods == null || goods.foodWhenEaten <= 0 || !ConsumeResource(goods, 1)) return false;
+        AddFood(goods.foodWhenEaten);
+        return true;
+    }
+
     public void AddFood(int amount)
     {
         if (!foodOperatingTrackingInitialized)
@@ -6251,7 +6272,9 @@ return true;
 
         // Starting food stockpile for all civilizations. A band eats about 8 a turn, so this carries it through the
         // first turns until it forages and hunts.
-        food = 20;
+        food = 30;
+        // Enough to pay the first warriors until the first income arrives.
+        gold += 15;
         RestoreFoodOperatingState(food, 0);
     }
 

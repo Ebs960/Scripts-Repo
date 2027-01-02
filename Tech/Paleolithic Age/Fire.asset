@@ -19,7 +19,7 @@ MonoBehaviour:
   positionHint: 0
   category: 0
   techColor: {r: 1, g: 1, b: 1, a: 1}
-  scienceCost: 4
+  scienceCost: 2
   requiredTechnologies: []
   requiredCultures: []
   requiredCityCount: 0

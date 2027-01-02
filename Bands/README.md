@@ -74,7 +74,21 @@ instantiated and destroyed with the structure visual, so their people automatica
 while that built structure is visually present. Do not add save data for these actors, add them
 to Band population or garrison lists, or create gameplay units for them.
 
-The shared Band data also offers Primitive Shelter, Advanced Tents, Trapper's Hut, and Burial Pit alongside the five original structure choices. Campfire is added automatically when its technology is researched. Some structures have no visual attachment prefab yet; missing art does not prevent construction.
+The shared Band data also offers Lean-To, Advanced Tents, Trapper's Hut, Burial Pit and Wood Stockpile alongside the five original structure choices. Campfire is added automatically when its technology is researched, and no Band can encamp before that.
+
+`BandCampVisual` arranges the camp when it is shown: the fire in the middle of the tile, five homes in a ring around it and the buildings outside and between them (`HomePlaces`, `BuildingPlaces`, seen from the fire). Positions in the camp prefabs only say which way a model faces. A camp with everything in it fills a tile almost to its edge, and gets smaller on maps with smaller tiles. Everything that stands directly under the camp root and is neither fire, person nor socket counts as a hut. One home is shown for every 15 people: sleeping furs (`BandData.sleepingPlaceVisual`) before any shelter, the huts of the culture with the Lean-To, which has no attachment prefab on purpose, and the `Advanced Tent` model of the culture with Advanced Tents. The tents and the models in `Camp Models` are made in metres, open toward their front, and are scaled by `BandCampVisual.ModelScale`.
+
+## Fire, wood and the stockpile (`BandCamp.cs`)
+
+A campfire burns 1 Wood for two encamped turns, in winter (and so during the Long Cold) for one. Wood is laid on when the Band encamps and at the start of each turn, from the Wood Stockpile first and then from the civilization's stores. Burning gives the Campfire's full warmth, embers half of it for one turn, then the fire is out until there is wood again. A packed Band burns nothing. The stockpile fills itself at the start of a turn but leaves 2 Wood in the stores; the player can switch that off or take the wood back.
+
+Gathering wood costs one move, once per turn, on the Band's own tile: 1 Wood, with Wood Cutting 2, and 3 on a tile of real forest. The tile then rests for 4 turns for every Band. Reeds work the same way in swamps and along rivers and lakes. Stone and flint keep their own stock. Bone, Animal Fat, Hides and Ivory come from hunting. Fat can be eaten for food and is eaten on its own before anybody starves.
+
+`BandStructureData.substituteResourceGroups` lets one good replace another in a cost. `settlementGift` is what a building hands on when the Band founds a settlement; the panel shows the sum in advance.
+
+## Bands in battles
+
+If a Band loses and its people fall, it is captured, or destroyed when animals or raiders won. If it loses but its people get away, it is raided: a quarter of the population and a quarter of the food, at most two turns of what the Band eats. If it wins although its people fell, a quarter of them are dead and the others are hurt. A battle without a result changes nothing on the map.
 
 ## Civilization food
 
@@ -99,8 +113,7 @@ When loading old saves, any remaining local Band food is transferred to its owne
 new saves write no local food balance.
 
 Fishing and resource gathering each use movement and may each be performed once per turn.
-Fishing requires the relevant technology and nearby unfrozen water. Gathering uses eligible
-nearby terrain or resources and any researched prerequisites. These action flags are saved and
+Fishing requires the relevant technology and nearby unfrozen water. These action flags are saved and
 reset on the next turn. The Band panel explains unavailable actions in their tooltips.
 
 Famine resolves after civilization income and all food upkeep. Paying the full requirement
@@ -117,10 +130,11 @@ Growth points carry over and are saved. Population is capped by the Band's confi
 plus completed structure bonuses. Each increase costs the configured civilization-food amount,
 deducted after ordinary upkeep; positive empire food surplus can add a growth point while encamped.
 
-Winter attrition is applied to exposed Bands as population loss, separately from unit HP
-damage; the default maximum exposure loss is one person per winter turn. Active structures
-subtract their configured `winterAttritionResistance` from that loss; packed Bands receive only
-bonuses from structures marked `activeWhilePacked`. Shelter improvements protect Bands on their
+In winter a Band needs warmth: 3 in an ordinary one, up to 6 at the height of the Long Cold. Its
+fire and the `winterAttritionResistance` of its structures give it. Whoever has too little eats more,
+stops growing and in the end loses people. Food costs are not rounded up: what is left over is
+carried to the next turn. Winter takes 40 % of the forage and 10 % of the catch, the Long Cold 50 to
+70 % and 20 to 40 %; berries and other wild food are spared. Shelter improvements protect Bands on their
 tile. The same structure resistance reduces winter damage to friendly combat and worker units
 standing with an encamped Band. `winterFoodConsumptionReduction` lowers the Band's total food
 upkeep during Winter, and is capped at 100%. Encamped structures with `huntingYieldBonus` add

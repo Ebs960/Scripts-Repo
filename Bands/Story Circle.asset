@@ -36,8 +36,17 @@ MonoBehaviour:
   movementBonus: 0
   forageBonus: 0
   activeWhilePacked: 1
-  packedEffectMultiplier: 0.651
+  packedEffectMultiplier: 0.5
   visualSlot: 2
   visualAttachmentPrefab: {fileID: 919132149155446097, guid: b61545366a5589a4d92e4dc188f4b20f, type: 3}
   civilizationVisualOverrides: []
   cultureGroupVisualOverrides: []
+  substituteResourceGroups: []
+  settlementGift:
+    population: 0
+    food: 0
+    production: 5
+    foodBuildingProduction: 0
+    culture: 10
+    faith: 0
+    resources: []

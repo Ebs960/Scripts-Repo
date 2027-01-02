@@ -55,7 +55,8 @@ public static class UnitRegistry
                 var occ = TileOccupancyManager.GetForPlanet(bu2.planetIndex) ?? TileOccupancyManager.Instance;
                 if (occ != null && bu2.currentTileIndex >= 0)
                 {
-                    occ.ClearOccupant(bu2.currentTileIndex, bu2.currentLayer);
+                    // Only its own place: the army that beat it may have moved there in the meantime.
+                    occ.ClearOccupantById(bu2.currentTileIndex, bu2.currentLayer, obj.GetRuntimeId());
                 }
             }
             catch { }

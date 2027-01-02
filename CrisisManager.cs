@@ -49,6 +49,16 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
     public CrisisData ActiveCrisis => activeCrisis;
     public CrisisData.CrisisPhase CurrentPhase => currentPhase;
     public bool IsCrisisActive => activeCrisis != null && currentPhase != CrisisData.CrisisPhase.Dormant;
+    /// <summary>How dark this crisis makes the world just now, 0 to 1.</summary>
+    public float WorldDarkness => activeCrisis == null ? 0f : activeCrisis.worldDarkness * currentPhase switch
+    {
+        CrisisData.CrisisPhase.OminousWarning => 0.15f,
+        CrisisData.CrisisPhase.ObviousWarning => 0.35f,
+        CrisisData.CrisisPhase.Active => 0.6f,
+        CrisisData.CrisisPhase.Escalation => 0.8f,
+        CrisisData.CrisisPhase.Climax => 1f,
+        _ => 0f,
+    };
 
     /// <summary>Crises that have already completed (by crisisName). Prevents re-triggering.</summary>
     public HashSet<string> CrisisHistory => crisisHistory;
@@ -1670,6 +1680,9 @@ public partial class CrisisManager : MonoBehaviour, ISaveGameParticipant
                     break;
                 case CrisisData.WorldOverrideType.ForagingYieldModifier:
                     if (ClimateManager.Instance != null) ClimateManager.Instance.crisisForagingYieldModifier = ov.value;
+                    break;
+                case CrisisData.WorldOverrideType.FishingYieldModifier:
+                    if (ClimateManager.Instance != null) ClimateManager.Instance.crisisFishingYieldModifier = ov.value;
                     break;
                 case CrisisData.WorldOverrideType.BandFoodConsumptionModifier:
                     if (ClimateManager.Instance != null) ClimateManager.Instance.crisisBandFoodConsumptionModifier = ov.value;

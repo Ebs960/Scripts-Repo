@@ -209,13 +209,13 @@ public sealed partial class BandPanel : MonoBehaviour
                 starvationText.text = $"CIV FAMINE • next loss {loss} • collapse in {turnsRemaining} turn(s)";
             }
         }
-        Set(stateText, band.WinterAttritionResistance > 0
-            ? $"{band.State}  •  Winter protection {band.WinterAttritionResistance}"
-            : band.State.ToString());
+        Set(stateText, band.WarmthNeeded > 0
+            ? $"{band.State}  •  Warmth {band.Warmth} of {band.WarmthNeeded}{(band.ColdLoss > 0 ? $"  •  Cold takes {band.ColdLoss} / turn" : band.ColdDeficit >= 3 ? "  •  Freezing" : band.ColdDeficit > 0 ? "  •  Cold" : "")}"
+            : band.Warmth > 0 ? $"{band.State}  •  Warmth {band.Warmth}" : band.State.ToString());
         Set(movementText, $"Movement  {band.CurrentMovePoints}/{band.StartingMovePoints}");
         SetYields(band.FoodPerTurn, yields.production, yields.gold, yields.science, yields.culture, yields.faith, yields.policyPoints);
         Set(structuresText, "Built  " + (band.BuiltStructures.Count == 0 ? "None" : string.Join(", ", band.BuiltStructures.Where(x => x != null).Select(x => x.structureName))));
-        RefreshProduction(band.GetProductionYield()); RefreshProductionButtons(); RefreshActions(); RefreshGarrison(); RefreshDock();
+        RefreshCampRow(); RefreshProduction(band.GetProductionYield()); RefreshProductionButtons(); RefreshActions(); RefreshGarrison(); RefreshDock();
     }
 
     private static readonly string[] YieldFallbackLabels = { "F", "P", "G", "S", "C", "Faith", "PP" };
@@ -547,26 +547,40 @@ public sealed partial class BandPanel : MonoBehaviour
         Add(data.yields.culture, "Culture / turn"); Add(data.yields.faith, "Faith / turn");
         Add(data.yields.policyPoints, "Policy Points / turn");
         Add(data.garrisonCapacityBonus, "Garrison capacity"); Add(data.populationGrowthBonus, "Population growth");
-        Add(data.populationCapacityBonus, "Population capacity"); Add(data.winterAttritionResistance, "Winter protection");
+        Add(data.populationCapacityBonus, "Population capacity"); Add(data.winterAttritionResistance, "Warmth");
         Add(data.huntingYieldBonus, "Hunting yield"); Add(data.equipmentProductionBonus, "Equipment production");
         Add(data.trappingYieldBonus, "Food per trapped animal"); Add(data.fishingBonus, "Food when fishing");
         Add(data.resourceGatheringBonus, "of each gathered resource");
-        Add(data.movementBonus, "Movement"); Add(data.forageBonus, "Foraging bonus");
+        Add(data.movementBonus, "Movement"); Add(data.forageBonus, "Food when foraging");
+        if (data.fuelCapacity > 0) lines.Add($"Holds {data.fuelCapacity} Wood for the campfire");
         foreach (var delivery in data.resourcesPerTurn ?? System.Array.Empty<ResourceCost>())
             if (delivery?.resource != null) Add(delivery.amount, $"{delivery.resource.resourceName} / turn");
-        if (data.requiresAdjacentWater) lines.Add("Food and growth require adjacent water");
+        if (data.requiresAdjacentWater) lines.Add("Food and growth need open water next to the camp");
         if (data.winterFoodConsumptionReduction > 0f)
             lines.Add($"{data.winterFoodConsumptionReduction:P0} less winter food upkeep");
         var requirements = (data.requiredStructures ?? System.Array.Empty<BandStructureData>())
             .Where(x => x != null).Select(x => x.structureName).ToList();
         if (requirements.Count > 0) lines.Add("Requires " + string.Join(", ", requirements));
         if (data.activeWhilePacked)
-            lines.Add($"Packed effects: {data.packedEffectMultiplier:P0} strength");
+            lines.Add($"Gives {data.packedEffectMultiplier:P0} of its yields on the move as well.");
         else
-            lines.Add(data.resourceGatheringBonus > 0
-                ? "Gathering bonus remains active while packed; other effects require encampment."
-                : "Active only while encamped.");
+            lines.Add(data.resourceGatheringBonus > 0 || data.forageBonus > 0
+                ? $"The bonus for {(data.forageBonus > 0 ? "foraging" : "gathering")} also counts on the move, everything else only in camp."
+                : "Only counts in camp.");
+        string legacy = DescribeGift(data.settlementGift);
+        if (legacy.Length > 0) lines.Add("When the Band settles: " + legacy);
         return string.Join("\n", lines);
+    }
+
+    private static string DescribeGift(BandSettlementGift gift)
+    {
+        var parts = new List<string>();
+        void Add(int amount, string label) { if (amount != 0) parts.Add($"{amount:+0;-0} {label}"); }
+        Add(gift.population, "population"); Add(gift.food, "food"); Add(gift.production, "production");
+        Add(gift.foodBuildingProduction, "production for a food building"); Add(gift.culture, "culture"); Add(gift.faith, "faith");
+        foreach (var item in gift.resources ?? System.Array.Empty<ResourceCost>())
+            if (item?.resource != null) Add(item.amount, item.resource.resourceName);
+        return string.Join(", ", parts);
     }
 
     private static string BuildUnitDetails(CombatUnitData data)
@@ -588,8 +602,9 @@ public sealed partial class BandPanel : MonoBehaviour
         var parts = new List<string> { $"{production} Production" }; if (gold > 0) parts.Add($"{gold} Gold");
         string resourceCost = ResourceCost.FormatCosts(resources, binding.unit != null && binding.unit.hasSubstituteResourceCosts);
         if (!string.IsNullOrEmpty(resourceCost)) parts.Add(resourceCost);
-        if (binding.equipment?.substituteResourceGroups != null)
-            foreach (var group in binding.equipment.substituteResourceGroups)
+        var substitutes = binding.structure != null ? binding.structure.substituteResourceGroups : binding.equipment?.substituteResourceGroups;
+        if (substitutes != null)
+            foreach (var group in substitutes)
             {
                 if (group?.alternatives == null) continue;
                 string alternatives = ResourceCost.FormatCosts(group.alternatives, true);
@@ -624,19 +639,21 @@ public sealed partial class BandPanel : MonoBehaviour
             : fishReason);
         bool canGather = band.CanGatherResources(out string gatherReason); SetAction(gatherButton, canGather);
         var gatheringOptions = band.GetGatheringOptions();
-        string stocks = string.Join("\n", gatheringOptions.Select(x =>
-            $"{x.resource.resourceName}: +{x.amount}, {x.available} available on this tile."));
+        string stocks = string.Join("\n", gatheringOptions.Select(x => x.restKey != null
+            ? $"{x.resource.resourceName}: +{x.amount}. After that this tile has none for {x.restTurns} turns."
+            : $"{x.resource.resourceName}: +{x.amount}, {x.available} available on this tile."));
         BindActionTooltip(gatherButton, "Gather Resources",
             (canGather ? $"Once per turn; costs {band.GatherMovementCost} movement." : gatherReason) +
             (string.IsNullOrEmpty(stocks) ? "" : "\n" + stocks));
         bool canFound = band.CanFoundSettlement(out string foundReason); SetAction(foundSettlementButton, canFound);
-        BindActionTooltip(foundSettlementButton, "Found Settlement", canFound
-            ? "Turn this Band into a permanent settlement." : foundReason);
+        BindActionTooltip(foundSettlementButton, "Found Settlement", (canFound
+            ? "Turn this Band into a permanent settlement. What the camp has built is not lost:" : foundReason + "\nA settlement here would start like this:") +
+            "\n" + string.Join("\n", band.DescribeSettlement()));
         bool canSplinter = band.CanSplinterNewBand(out string splinterReason); SetAction(splinterButton, canSplinter);
         BindActionTooltip(splinterButton, "Splinter Band", canSplinter
             ? $"Send {data.splinterPopulationCost} people to an adjacent tile as a new Band. Bands: {band.Owner.BandCount}/{band.Owner.BandCap}." : splinterReason);
         BindActionTooltip(packEncampButton, packed ? "Encamp" : "Pack Camp", canChangeCampState
-            ? (packed ? "Settle here to build, recruit, manufacture and grow." : "Take down the camp so the Band can move. Structures and progress are kept.")
+            ? (packed ? $"Settle here to build, recruit, manufacture and grow. The fire burns 1 Wood every {(band.FirePerTurn > 1 ? "turn now that it is winter" : "2 turns, in winter every turn")}." : "Take down the camp so the Band can move. Structures and progress are kept.")
             : campStateReason);
         string reason = canChangeCampState ? string.Empty : campStateReason;
         if (canChangeCampState)

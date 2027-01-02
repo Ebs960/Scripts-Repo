@@ -67,8 +67,9 @@ public sealed partial class BattleEnvironmentRenderer
         ObjectiveFlag(session, seed);
         Piers(session, seed);
 
-        var visual = database != null && profile != null ? profile.biomeVisualOverride : null;
-        bool autumn = VegetationDatabase.TurnsInAutumn(country) && ClimateManager.Instance != null && ClimateManager.Instance.currentSeason == Season.Autumn;
+        var visual = profile != null ? profile.biomeVisualOverride : null;
+        if (visual == null) visual = Object.FindAnyObjectByType<BattleManager>()?.ResolveCampaignBiomeVisuals()?.Get(country);
+        bool autumn = VegetationDatabase.TurnsInAutumn(country) && BattlefieldScenery.SeasonNow == Season.Autumn;
         vegetation.SetTileStates(new[] { VegetationTileState.Pack(2, BattlefieldScenery.SnowOf(visual), autumn) }, 1);
     }
 

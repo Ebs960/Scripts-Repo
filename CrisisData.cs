@@ -64,6 +64,8 @@ public class CrisisData : ScriptableObject
     public int escalationAtTurn;
     [Tooltip("Turns after crisis start when climax phase begins. 0 = no climax phase.")]
     public int climaxAtTurn;
+    [Range(0f, 1f), Tooltip("How dark the world becomes while this crisis lasts. It starts with the warnings and is darkest at the climax.")]
+    public float worldDarkness;
 
     [Header("Activation Window")]
     [Tooltip("Earliest game turn this crisis can trigger. 0 = any turn.")]
@@ -183,6 +185,8 @@ public class CrisisData : ScriptableObject
         BandFoodConsumptionModifier,
         UnprotectedBandGrowthModifier,
         GoldYieldMultiplier,
+        /// <summary>Change of what Bands catch by fishing. Like the one for foraging it replaces the ordinary winter loss.</summary>
+        FishingYieldModifier,
     }
 }
 

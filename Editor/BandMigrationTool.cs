@@ -93,6 +93,9 @@ public static class BandMigrationTool
             case "Stone Pile": return BandStructureVisualSlot.StonePile;
             case "Tool Maker": return BandStructureVisualSlot.ToolMaker;
             case "Fishing Tent": return BandStructureVisualSlot.FishingTent;
+            case "Lean-To": case "Advanced Tents": return BandStructureVisualSlot.Shelter;
+            case "Trapper's Hut": return BandStructureVisualSlot.TrappersHut;
+            case "Wood Stockpile": return BandStructureVisualSlot.WoodStockpile;
             default: return BandStructureVisualSlot.Generic;
         }
     }

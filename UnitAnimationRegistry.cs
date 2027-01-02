@@ -7,6 +7,7 @@ public sealed class UnitAnimationRegistry : ScriptableObject
 {
     public UnitAnimationControllerFamily[] controllers;
     public UnitAnimationProfile[] profiles;
+    public UnitAnimationSpecialist[] specialists;
     private static UnitAnimationRegistry defaultRegistry;
     private static bool loadedDefault;
     private readonly Dictionary<(RuntimeAnimatorController, UnitAnimationProfile, UnitAnimationProfile), AnimatorOverrideController> overrides = new();
@@ -68,6 +69,8 @@ public sealed class UnitAnimationRegistry : ScriptableObject
             var family = selected;
             // A missing profile keeps existing prefab behaviour, including incompatible generic rigs.
             if (profile == null || family.slots == null) return legacy;
+            // Archers and musketeers have a whole set of moves of their own. It stays as long as they carry the weapon it was made for.
+            if (specialists != null && Array.Exists(specialists, s => s != null && s.controller == legacy && s.weapon == profile.family)) return legacy;
             var key = (family.controller, family.slots, profile);
             if (overrides.TryGetValue(key, out var cached) && cached != null) return cached;
             var controller = new AnimatorOverrideController(family.controller);

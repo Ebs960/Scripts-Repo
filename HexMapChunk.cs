@@ -410,6 +410,40 @@ public class HexMapChunk : MonoBehaviour
         UpdatePickingMesh(manager.CurrentTerrainLayer != GameManager.PlanetLayerType.Orbit);
         isDirty = false;
     }
+
+    /// <summary>
+    /// Works out the ground of every detail level without touching a Unity object, so several chunks can be
+    /// calculated at the same time on other processor cores. Hand the result to ApplyGround on the main thread.
+    /// </summary>
+    internal TerrainBuffers[] CalculateGround()
+    {
+        var heights = (scratch ??= new TerrainBuffers()).heights;
+        heights.Clear();
+        var levels = new TerrainBuffers[manager.BevelWidth > 0.0001f ? 3 : 1];
+        for (int level = 0; level < levels.Length; level++)
+        {
+            if (!spare.TryTake(out var buffers)) buffers = new TerrainBuffers();
+            levels[level] = BuildStyledGeometry(level, buffers, heights);
+        }
+        return levels;
+    }
+
+    internal void ApplyGround(TerrainBuffers[] levels)
+    {
+        lodMeshes[0] = mesh;
+        for (int level = 0; level < levels.Length; level++)
+        {
+            if (!lodMeshes[level]) lodMeshes[level] = new Mesh { name = $"Terrain LOD {level}" };
+            FillMesh(lodMeshes[level], levels[level]);
+            spare.Add(levels[level]);
+        }
+        meshFilter.sharedMesh = DisplayMesh;
+        geometryVersion++;
+        isDirty = false;
+    }
+
+    /// <summary>Lets go of the memory that was needed to build many chunks at once.</summary>
+    internal static void ForgetSpareBuffers() => spare.Clear();
     
     /// <summary>
     /// Force immediate mesh regeneration.
@@ -624,7 +658,7 @@ public class HexMapChunk : MonoBehaviour
     /// walls join the real upper rim to the real lower rim instead of nominal tile heights.
     /// </summary>
     // Chunk builds are synchronous. Share one scratch set per thread and cache sector connectivity.
-    sealed class TerrainBuffers
+    internal sealed class TerrainBuffers
     {
         public readonly Dictionary<(int,int,int),float> heights = new();
         public readonly List<Vector3> positions = new(), normals = new();
@@ -653,10 +687,16 @@ public class HexMapChunk : MonoBehaviour
         }
     }
     [System.ThreadStatic] static TerrainBuffers scratch;
+    static readonly System.Collections.Concurrent.ConcurrentBag<TerrainBuffers> spare = new();
 
     private void GenerateStyledTerrainMesh(Mesh output,int lod)
     {
-        var buffers = BuildStyledGeometry(lod);
+        scratch ??= new TerrainBuffers();
+        FillMesh(output, BuildStyledGeometry(lod, scratch, scratch.heights));
+    }
+
+    private static void FillMesh(Mesh output, TerrainBuffers buffers)
+    {
         output.Clear();
         output.indexFormat = buffers.positions.Count <= 65535 ? IndexFormat.UInt16 : IndexFormat.UInt32;
         output.SetVertices(buffers.positions);
@@ -669,7 +709,7 @@ public class HexMapChunk : MonoBehaviour
         output.RecalculateBounds();
     }
 
-    private TerrainBuffers BuildStyledGeometry(int lod)
+    private TerrainBuffers BuildStyledGeometry(int lod, TerrainBuffers buffers, Dictionary<(int,int,int),float> heights)
     {
         HexGrid grid = manager.Grid;
         float fullRadius = grid.GetLookupData().s;
@@ -683,7 +723,6 @@ public class HexMapChunk : MonoBehaviour
         float chunkOriginX = -manager.MapWidth * 0.5f + chunkX * (manager.MapWidth / Mathf.Max(1, manager.GridChunkCountX));
         float chunkOriginZ = -manager.MapHeight * 0.5f + chunkZ * (manager.MapHeight / Mathf.Max(1, manager.GridChunkCountZ));
 
-        var buffers = scratch ??= new TerrainBuffers();
         var vertices = buffers.positions; vertices.Clear();
         var uvs = buffers.uv; uvs.Clear();
         var normals = buffers.normals; normals.Clear();
@@ -699,8 +738,8 @@ public class HexMapChunk : MonoBehaviour
         float Sample(int tile,float x,float z)
         {
             var key = (tile,Mathf.RoundToInt(x*10000f),Mathf.RoundToInt(z*10000f));
-            if (!buffers.heights.TryGetValue(key,out float height))
-                buffers.heights[key] = height = manager.MeshY(tile,x,z);
+            if (!heights.TryGetValue(key,out float height))
+                heights[key] = height = manager.MeshY(tile,x,z);
             return height;
         }
         void FillSelection(int tile,Vector3 center)

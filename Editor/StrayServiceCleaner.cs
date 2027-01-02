@@ -16,7 +16,14 @@ internal static class StrayServiceCleaner
         EditorApplication.playModeStateChanged += change => { if (change == PlayModeStateChange.EnteredEditMode) CleanAll(); };
         EditorSceneManager.sceneOpened += (scene, mode) => Clean(scene);
         EditorSceneManager.sceneSaving += (scene, path) => Clean(scene);
+        EditorApplication.hierarchyChanged += CleanSoon;
         EditorApplication.delayCall += CleanAll;
+    }
+
+    // Catches whatever appears later, at any moment the scene is only being edited.
+    private static void CleanSoon()
+    {
+        if (!EditorApplication.isPlayingOrWillChangePlaymode) CleanAll();
     }
 
     private static void CleanAll()

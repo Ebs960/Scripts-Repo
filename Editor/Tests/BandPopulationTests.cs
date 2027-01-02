@@ -249,11 +249,11 @@ public sealed class BandPopulationTests
         SetField(band, "builtStructures", new List<BandStructureData> { shelter });
 
         SetField(band, "state", BandState.Encamped);
-        band.ApplyWinterAttrition(2);
-        Assert.That(band.Population, Is.EqualTo(25));
+        Assert.That(band.Warmth, Is.EqualTo(2));
 
         SetField(band, "state", BandState.Packed);
-        band.ApplyWinterAttrition(1);
+        Assert.That(band.Warmth, Is.Zero);
+        band.LoseToCold(1);
         Assert.That(band.Population, Is.EqualTo(24));
     }
 

@@ -14,17 +14,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResourceData
   resourceName: Honey
   icon: {fileID: 21300000, guid: 8167c8e868304334194882a626cef334, type: 3}
-  prefab: {fileID: 0}
+  prefab: {fileID: 5870493028381212590, guid: a57893f2b1584006079086406fe52ab3, type: 3}
   category: 3
-  selectSound: {fileID: 0}
+  selectSound: {fileID: 8300000, guid: 2cf73344c8ba0eb469b0475a1f27b004, type: 3}
   selectPitchVariation: 0.1
-  allowedBiomes: 0500000006000000040000000300000008000000
+  allowedBiomes: 050000000600000003000000
   allowedUnderwaterBiomes: 
-  spawnChance: 0
+  spawnChance: 0.008
   isOrbitalResource: 0
   requiredTechsToReveal: []
-  requiredCulturesToReveal:
-  - {fileID: 11400000, guid: 6e961f95d80802a4e8f3f56a0f4dce69, type: 2}
+  requiredCulturesToReveal: []
   foodPerTurn: 3
   productionPerTurn: 0
   goldPerTurn: 2
@@ -42,7 +41,7 @@ MonoBehaviour:
     faith: 0
     applyProductionToAllCities: 0
   happinessPerSurplusResource: 2
-  forageFood: 35
+  forageFood: 18
   forageGold: 0
   forageScience: 0
   forageCulture: 0
